@@ -1,0 +1,1700 @@
+{
+  "run": "2d8b1657bf303285",
+  "inicio": "2026-12-02T17:49:41.983Z",
+  "fin": "2026-12-02T18:00:35.485Z",
+  "minutos": 10,
+  "cargaBytes": 160,
+  "node": "v22.23.5",
+  "plataforma": "win32/x64",
+  "zonaHoraria": "Europe/Madrid",
+  "resultados": [
+    {
+      "protocolo": "nostr",
+      "url": "wss://relay.damus.io",
+      "nip11": {
+        "nombre": "damus.io",
+        "software": "git+https://github.com/hoytech/strfry.git",
+        "version": "1.1.0-158-gb705403ddf49",
+        "nips": [
+          1,
+          2,
+          4,
+          9,
+          11,
+          28,
+          40,
+          45,
+          59,
+          70
+        ],
+        "limitation": {
+          "max_limit": 500,
+          "max_message_length": 1000000,
+          "max_subscriptions": 200
+        },
+        "terminos": null,
+        "pagos": false
+      },
+      "conexion": {
+        "A": {
+          "ok": true,
+          "ms": 557,
+          "sesionMs": 557,
+          "intentos": 2
+        },
+        "B": {
+          "ok": true,
+          "ms": 563,
+          "sesionMs": 563,
+          "intentos": 1
+        }
+      },
+      "activo": true,
+      "eoseMs": 178,
+      "vivo": {
+        "previstos": 300,
+        "enviados": 300,
+        "sinEnviar": 0,
+        "aceptados": 0,
+        "rechazados": 300,
+        "sinAck": 0,
+        "motivos": {
+          "banned: too many rate-limit violations, try again later": 300
+        },
+        "ackMs": {
+          "n": 300,
+          "min": 173,
+          "p50": 181,
+          "p95": 203,
+          "max": 985
+        },
+        "recibidos": 0,
+        "perdidos": 300,
+        "perdidasPct": 100,
+        "perdidosTrasAceptar": 0,
+        "perdidasTrasAceptarPct": 0,
+        "duplicados": 0,
+        "latMs": {
+          "n": 0,
+          "min": null,
+          "p50": null,
+          "p95": null,
+          "max": null
+        }
+      },
+      "rafaga": {
+        "previstos": 20,
+        "enviados": 20,
+        "sinEnviar": 0,
+        "aceptados": 6,
+        "rechazados": 14,
+        "sinAck": 0,
+        "motivos": {
+          "rate-limited: you are noting too much": 2,
+          "banned: too many rate-limit violations, try again later": 12
+        },
+        "ackMs": {
+          "n": 20,
+          "min": 177,
+          "p50": 183,
+          "p95": 192,
+          "max": 207
+        },
+        "recibidos": 6,
+        "perdidos": 14,
+        "perdidasPct": 70,
+        "perdidosTrasAceptar": 0,
+        "perdidasTrasAceptarPct": 0,
+        "duplicados": 0,
+        "latMs": {
+          "n": 6,
+          "min": 246,
+          "p50": 280,
+          "p95": 286,
+          "max": 286
+        }
+      },
+      "regulares": {
+        "previstos": 10,
+        "enviados": 10,
+        "sinEnviar": 0,
+        "aceptados": 0,
+        "rechazados": 10,
+        "sinAck": 0,
+        "motivos": {
+          "banned: too many rate-limit violations, try again later": 10
+        },
+        "ackMs": {
+          "n": 10,
+          "min": 180,
+          "p50": 183,
+          "p95": 194,
+          "max": 194
+        },
+        "porTamano": {
+          "1024": {
+            "enviados": 4,
+            "aceptados": 0,
+            "motivos": {
+              "banned: too many rate-limit violations, try again later": 4
+            }
+          },
+          "2048": {
+            "enviados": 3,
+            "aceptados": 0,
+            "motivos": {
+              "banned: too many rate-limit violations, try again later": 3
+            }
+          },
+          "4096": {
+            "enviados": 3,
+            "aceptados": 0,
+            "motivos": {
+              "banned: too many rate-limit violations, try again later": 3
+            }
+          }
+        },
+        "trasReconectar": {
+          "encontrados": 0,
+          "consultados": 10
+        }
+      },
+      "direccionables": {
+        "previstos": 10,
+        "enviados": 10,
+        "sinEnviar": 0,
+        "aceptados": 0,
+        "rechazados": 10,
+        "sinAck": 0,
+        "motivos": {
+          "banned: too many rate-limit violations, try again later": 10
+        },
+        "ackMs": {
+          "n": 10,
+          "min": 180,
+          "p50": 183,
+          "p95": 193,
+          "max": 193
+        },
+        "porTamano": {
+          "1024": {
+            "enviados": 4,
+            "aceptados": 0,
+            "motivos": {
+              "banned: too many rate-limit violations, try again later": 4
+            }
+          },
+          "2048": {
+            "enviados": 3,
+            "aceptados": 0,
+            "motivos": {
+              "banned: too many rate-limit violations, try again later": 3
+            }
+          },
+          "4096": {
+            "enviados": 3,
+            "aceptados": 0,
+            "motivos": {
+              "banned: too many rate-limit violations, try again later": 3
+            }
+          }
+        },
+        "trasReconectar": {
+          "encontrados": 0,
+          "consultados": 10
+        }
+      },
+      "verificacion": {
+        "ok": false,
+        "error": "Received network error or non-101 status code.",
+        "ms": null,
+        "completo": false,
+        "cerrados": []
+      },
+      "cortes": {
+        "A": {
+          "n": 0,
+          "segundos": 0,
+          "detalles": []
+        },
+        "B": {
+          "n": 0,
+          "segundos": 0,
+          "detalles": []
+        }
+      },
+      "authPedida": false,
+      "avisos": [],
+      "cierres": [],
+      "errores": [
+        "Received network error or non-101 status code."
+      ]
+    },
+    {
+      "protocolo": "nostr",
+      "url": "wss://nos.lol",
+      "nip11": {
+        "nombre": "nos.lol",
+        "software": "git+https://github.com/hoytech/strfry.git",
+        "version": "1.1.3-3-g337829d",
+        "nips": [
+          1,
+          2,
+          4,
+          9,
+          11,
+          28,
+          40,
+          45,
+          70
+        ],
+        "limitation": {
+          "max_limit": 500,
+          "max_message_length": 131072,
+          "max_subscriptions": 200
+        },
+        "terminos": "https://wikifreedia.xyz/nos.lol/",
+        "pagos": false
+      },
+      "conexion": {
+        "A": {
+          "ok": true,
+          "ms": 206,
+          "sesionMs": 206,
+          "intentos": 1
+        },
+        "B": {
+          "ok": true,
+          "ms": 204,
+          "sesionMs": 205,
+          "intentos": 1
+        }
+      },
+      "activo": true,
+      "eoseMs": 46,
+      "vivo": {
+        "previstos": 300,
+        "enviados": 300,
+        "sinEnviar": 0,
+        "aceptados": 280,
+        "rechazados": 20,
+        "sinAck": 0,
+        "motivos": {
+          "rate-limited: too many ephemeral events": 3,
+          "rate-limited: slow down matey": 17
+        },
+        "ackMs": {
+          "n": 300,
+          "min": 46,
+          "p50": 53,
+          "p95": 97,
+          "max": 177
+        },
+        "recibidos": 280,
+        "perdidos": 20,
+        "perdidasPct": 6.7,
+        "perdidosTrasAceptar": 0,
+        "perdidasTrasAceptarPct": 0,
+        "duplicados": 0,
+        "latMs": {
+          "n": 280,
+          "min": 46,
+          "p50": 53,
+          "p95": 96,
+          "max": 177
+        }
+      },
+      "rafaga": {
+        "previstos": 20,
+        "enviados": 20,
+        "sinEnviar": 0,
+        "aceptados": 20,
+        "rechazados": 0,
+        "sinAck": 0,
+        "motivos": {},
+        "ackMs": {
+          "n": 20,
+          "min": 46,
+          "p50": 49,
+          "p95": 79,
+          "max": 120
+        },
+        "recibidos": 20,
+        "perdidos": 0,
+        "perdidasPct": 0,
+        "perdidosTrasAceptar": 0,
+        "perdidasTrasAceptarPct": 0,
+        "duplicados": 0,
+        "latMs": {
+          "n": 20,
+          "min": 46,
+          "p50": 49,
+          "p95": 79,
+          "max": 94
+        }
+      },
+      "regulares": {
+        "previstos": 10,
+        "enviados": 10,
+        "sinEnviar": 0,
+        "aceptados": 10,
+        "rechazados": 0,
+        "sinAck": 0,
+        "motivos": {},
+        "ackMs": {
+          "n": 10,
+          "min": 51,
+          "p50": 56,
+          "p95": 92,
+          "max": 92
+        },
+        "porTamano": {
+          "1024": {
+            "enviados": 4,
+            "aceptados": 4,
+            "motivos": {}
+          },
+          "2048": {
+            "enviados": 3,
+            "aceptados": 3,
+            "motivos": {}
+          },
+          "4096": {
+            "enviados": 3,
+            "aceptados": 3,
+            "motivos": {}
+          }
+        },
+        "trasReconectar": {
+          "encontrados": 10,
+          "consultados": 10
+        }
+      },
+      "direccionables": {
+        "previstos": 10,
+        "enviados": 10,
+        "sinEnviar": 0,
+        "aceptados": 10,
+        "rechazados": 0,
+        "sinAck": 0,
+        "motivos": {},
+        "ackMs": {
+          "n": 10,
+          "min": 51,
+          "p50": 56,
+          "p95": 92,
+          "max": 92
+        },
+        "porTamano": {
+          "1024": {
+            "enviados": 4,
+            "aceptados": 4,
+            "motivos": {}
+          },
+          "2048": {
+            "enviados": 3,
+            "aceptados": 3,
+            "motivos": {}
+          },
+          "4096": {
+            "enviados": 3,
+            "aceptados": 3,
+            "motivos": {}
+          }
+        },
+        "trasReconectar": {
+          "encontrados": 10,
+          "consultados": 10
+        }
+      },
+      "verificacion": {
+        "ok": true,
+        "error": null,
+        "ms": 165,
+        "completo": true,
+        "cerrados": [],
+        "efimerosGuardados": 5
+      },
+      "cortes": {
+        "A": {
+          "n": 0,
+          "segundos": 0,
+          "detalles": []
+        },
+        "B": {
+          "n": 0,
+          "segundos": 0,
+          "detalles": []
+        }
+      },
+      "authPedida": false,
+      "avisos": [],
+      "cierres": [],
+      "errores": []
+    },
+    {
+      "protocolo": "nostr",
+      "url": "wss://relay.primal.net",
+      "nip11": {
+        "nombre": "Primal Public Relay",
+        "software": "git+https://github.com/hoytech/strfry.git",
+        "version": "1.1.3",
+        "nips": [
+          1,
+          2,
+          4,
+          9,
+          11,
+          28,
+          40,
+          45,
+          70
+        ],
+        "limitation": {
+          "max_limit": 500,
+          "max_message_length": 1000000,
+          "max_subscriptions": 20
+        },
+        "terminos": null,
+        "pagos": false
+      },
+      "conexion": {
+        "A": {
+          "ok": true,
+          "ms": 135,
+          "sesionMs": 135,
+          "intentos": 1
+        },
+        "B": {
+          "ok": true,
+          "ms": 203,
+          "sesionMs": 204,
+          "intentos": 1
+        }
+      },
+      "activo": true,
+      "eoseMs": 263,
+      "vivo": {
+        "previstos": 300,
+        "enviados": 300,
+        "sinEnviar": 0,
+        "aceptados": 300,
+        "rechazados": 0,
+        "sinAck": 0,
+        "motivos": {},
+        "ackMs": {
+          "n": 300,
+          "min": 47,
+          "p50": 54,
+          "p95": 90,
+          "max": 340
+        },
+        "recibidos": 300,
+        "perdidos": 0,
+        "perdidasPct": 0,
+        "perdidosTrasAceptar": 0,
+        "perdidasTrasAceptarPct": 0,
+        "duplicados": 0,
+        "latMs": {
+          "n": 300,
+          "min": 58,
+          "p50": 122,
+          "p95": 192,
+          "max": 375
+        }
+      },
+      "rafaga": {
+        "previstos": 20,
+        "enviados": 20,
+        "sinEnviar": 0,
+        "aceptados": 20,
+        "rechazados": 0,
+        "sinAck": 0,
+        "motivos": {},
+        "ackMs": {
+          "n": 20,
+          "min": 49,
+          "p50": 53,
+          "p95": 189,
+          "max": 297
+        },
+        "recibidos": 20,
+        "perdidos": 0,
+        "perdidasPct": 0,
+        "perdidosTrasAceptar": 0,
+        "perdidasTrasAceptarPct": 0,
+        "duplicados": 0,
+        "latMs": {
+          "n": 20,
+          "min": 92,
+          "p50": 121,
+          "p95": 265,
+          "max": 326
+        }
+      },
+      "regulares": {
+        "previstos": 10,
+        "enviados": 10,
+        "sinEnviar": 0,
+        "aceptados": 10,
+        "rechazados": 0,
+        "sinAck": 0,
+        "motivos": {},
+        "ackMs": {
+          "n": 10,
+          "min": 52,
+          "p50": 57,
+          "p95": 339,
+          "max": 339
+        },
+        "porTamano": {
+          "1024": {
+            "enviados": 4,
+            "aceptados": 4,
+            "motivos": {}
+          },
+          "2048": {
+            "enviados": 3,
+            "aceptados": 3,
+            "motivos": {}
+          },
+          "4096": {
+            "enviados": 3,
+            "aceptados": 3,
+            "motivos": {}
+          }
+        },
+        "trasReconectar": {
+          "encontrados": 10,
+          "consultados": 10
+        }
+      },
+      "direccionables": {
+        "previstos": 10,
+        "enviados": 10,
+        "sinEnviar": 0,
+        "aceptados": 10,
+        "rechazados": 0,
+        "sinAck": 0,
+        "motivos": {},
+        "ackMs": {
+          "n": 10,
+          "min": 52,
+          "p50": 57,
+          "p95": 339,
+          "max": 339
+        },
+        "porTamano": {
+          "1024": {
+            "enviados": 4,
+            "aceptados": 4,
+            "motivos": {}
+          },
+          "2048": {
+            "enviados": 3,
+            "aceptados": 3,
+            "motivos": {}
+          },
+          "4096": {
+            "enviados": 3,
+            "aceptados": 3,
+            "motivos": {}
+          }
+        },
+        "trasReconectar": {
+          "encontrados": 10,
+          "consultados": 10
+        }
+      },
+      "verificacion": {
+        "ok": true,
+        "error": null,
+        "ms": 190,
+        "completo": true,
+        "cerrados": [],
+        "efimerosGuardados": 5
+      },
+      "cortes": {
+        "A": {
+          "n": 0,
+          "segundos": 0,
+          "detalles": []
+        },
+        "B": {
+          "n": 0,
+          "segundos": 0,
+          "detalles": []
+        }
+      },
+      "authPedida": false,
+      "avisos": [],
+      "cierres": [],
+      "errores": []
+    },
+    {
+      "protocolo": "nostr",
+      "url": "wss://nostr.mom",
+      "nip11": {
+        "error": "ENOENT"
+      },
+      "conexion": {
+        "A": {
+          "ok": false,
+          "error": "Received network error or non-101 status code.",
+          "intentos": 2
+        },
+        "B": {
+          "ok": false,
+          "error": "Received network error or non-101 status code.",
+          "intentos": 2
+        }
+      },
+      "activo": false
+    },
+    {
+      "protocolo": "nostr",
+      "url": "wss://offchain.pub",
+      "nip11": {
+        "nombre": "offchain.pub",
+        "software": "git+https://github.com/hoytech/strfry.git",
+        "version": "1.1.3",
+        "nips": [
+          1,
+          2,
+          4,
+          9,
+          11,
+          28,
+          40,
+          45,
+          70,
+          77
+        ],
+        "limitation": {
+          "max_limit": 500,
+          "max_message_length": 131072,
+          "max_subscriptions": 20
+        },
+        "terminos": null,
+        "pagos": false
+      },
+      "conexion": {
+        "A": {
+          "ok": true,
+          "ms": 427,
+          "sesionMs": 427,
+          "intentos": 1
+        },
+        "B": {
+          "ok": true,
+          "ms": 427,
+          "sesionMs": 427,
+          "intentos": 1
+        }
+      },
+      "activo": true,
+      "eoseMs": 148,
+      "vivo": {
+        "previstos": 300,
+        "enviados": 300,
+        "sinEnviar": 0,
+        "aceptados": 15,
+        "rechazados": 285,
+        "sinAck": 0,
+        "motivos": {
+          "Policy violated and pubkey is not in our web of trust.": 285
+        },
+        "ackMs": {
+          "n": 300,
+          "min": 131,
+          "p50": 143,
+          "p95": 185,
+          "max": 336
+        },
+        "recibidos": 15,
+        "perdidos": 285,
+        "perdidasPct": 95,
+        "perdidosTrasAceptar": 0,
+        "perdidasTrasAceptarPct": 0,
+        "duplicados": 0,
+        "latMs": {
+          "n": 15,
+          "min": 151,
+          "p50": 239,
+          "p95": 279,
+          "max": 279
+        }
+      },
+      "rafaga": {
+        "previstos": 20,
+        "enviados": 20,
+        "sinEnviar": 0,
+        "aceptados": 15,
+        "rechazados": 5,
+        "sinAck": 0,
+        "motivos": {
+          "Policy violated and pubkey is not in our web of trust.": 5
+        },
+        "ackMs": {
+          "n": 20,
+          "min": 134,
+          "p50": 145,
+          "p95": 175,
+          "max": 204
+        },
+        "recibidos": 15,
+        "perdidos": 5,
+        "perdidasPct": 25,
+        "perdidosTrasAceptar": 0,
+        "perdidasTrasAceptarPct": 0,
+        "duplicados": 0,
+        "latMs": {
+          "n": 15,
+          "min": 149,
+          "p50": 240,
+          "p95": 304,
+          "max": 304
+        }
+      },
+      "regulares": {
+        "previstos": 10,
+        "enviados": 10,
+        "sinEnviar": 0,
+        "aceptados": 1,
+        "rechazados": 9,
+        "sinAck": 0,
+        "motivos": {
+          "Policy violated and pubkey is not in our web of trust.": 9
+        },
+        "ackMs": {
+          "n": 10,
+          "min": 144,
+          "p50": 153,
+          "p95": 172,
+          "max": 172
+        },
+        "porTamano": {
+          "1024": {
+            "enviados": 4,
+            "aceptados": 0,
+            "motivos": {
+              "Policy violated and pubkey is not in our web of trust.": 4
+            }
+          },
+          "2048": {
+            "enviados": 3,
+            "aceptados": 0,
+            "motivos": {
+              "Policy violated and pubkey is not in our web of trust.": 3
+            }
+          },
+          "4096": {
+            "enviados": 3,
+            "aceptados": 1,
+            "motivos": {
+              "Policy violated and pubkey is not in our web of trust.": 2
+            }
+          }
+        },
+        "trasReconectar": {
+          "encontrados": 1,
+          "consultados": 10
+        }
+      },
+      "direccionables": {
+        "previstos": 10,
+        "enviados": 10,
+        "sinEnviar": 0,
+        "aceptados": 1,
+        "rechazados": 9,
+        "sinAck": 0,
+        "motivos": {
+          "Policy violated and pubkey is not in our web of trust.": 9
+        },
+        "ackMs": {
+          "n": 10,
+          "min": 151,
+          "p50": 163,
+          "p95": 178,
+          "max": 178
+        },
+        "porTamano": {
+          "1024": {
+            "enviados": 4,
+            "aceptados": 0,
+            "motivos": {
+              "Policy violated and pubkey is not in our web of trust.": 4
+            }
+          },
+          "2048": {
+            "enviados": 3,
+            "aceptados": 0,
+            "motivos": {
+              "Policy violated and pubkey is not in our web of trust.": 3
+            }
+          },
+          "4096": {
+            "enviados": 3,
+            "aceptados": 1,
+            "motivos": {
+              "Policy violated and pubkey is not in our web of trust.": 2
+            }
+          }
+        },
+        "trasReconectar": {
+          "encontrados": 1,
+          "consultados": 10
+        }
+      },
+      "verificacion": {
+        "ok": true,
+        "error": null,
+        "ms": 402,
+        "completo": true,
+        "cerrados": [],
+        "efimerosGuardados": 5
+      },
+      "cortes": {
+        "A": {
+          "n": 0,
+          "segundos": 0,
+          "detalles": []
+        },
+        "B": {
+          "n": 0,
+          "segundos": 0,
+          "detalles": []
+        }
+      },
+      "authPedida": false,
+      "avisos": [],
+      "cierres": [],
+      "errores": []
+    },
+    {
+      "protocolo": "nostr",
+      "url": "wss://relay.nostr.net",
+      "nip11": {
+        "nombre": "relay.nostr.net",
+        "software": "git+https://github.com/hoytech/strfry.git",
+        "version": "1.1.2-148-g4cd3cf6",
+        "nips": [
+          1,
+          2,
+          4,
+          9,
+          11,
+          28,
+          40,
+          45,
+          59,
+          70,
+          77
+        ],
+        "limitation": {
+          "max_limit": 100,
+          "max_message_length": 262144,
+          "max_subscriptions": 100
+        },
+        "terminos": null,
+        "pagos": false
+      },
+      "conexion": {
+        "A": {
+          "ok": true,
+          "ms": 149,
+          "sesionMs": 149,
+          "intentos": 1
+        },
+        "B": {
+          "ok": true,
+          "ms": 193,
+          "sesionMs": 193,
+          "intentos": 1
+        }
+      },
+      "activo": true,
+      "eoseMs": 60,
+      "vivo": {
+        "previstos": 300,
+        "enviados": 300,
+        "sinEnviar": 0,
+        "aceptados": 300,
+        "rechazados": 0,
+        "sinAck": 0,
+        "motivos": {},
+        "ackMs": {
+          "n": 300,
+          "min": 48,
+          "p50": 77,
+          "p95": 806,
+          "max": 1478
+        },
+        "recibidos": 300,
+        "perdidos": 0,
+        "perdidasPct": 0,
+        "perdidosTrasAceptar": 0,
+        "perdidasTrasAceptarPct": 0,
+        "duplicados": 0,
+        "latMs": {
+          "n": 300,
+          "min": 51,
+          "p50": 153,
+          "p95": 895,
+          "max": 1617
+        }
+      },
+      "rafaga": {
+        "previstos": 20,
+        "enviados": 20,
+        "sinEnviar": 0,
+        "aceptados": 20,
+        "rechazados": 0,
+        "sinAck": 0,
+        "motivos": {},
+        "ackMs": {
+          "n": 20,
+          "min": 50,
+          "p50": 53,
+          "p95": 71,
+          "max": 78
+        },
+        "recibidos": 20,
+        "perdidos": 0,
+        "perdidasPct": 0,
+        "perdidosTrasAceptar": 0,
+        "perdidasTrasAceptarPct": 0,
+        "duplicados": 0,
+        "latMs": {
+          "n": 20,
+          "min": 66,
+          "p50": 150,
+          "p95": 167,
+          "max": 167
+        }
+      },
+      "regulares": {
+        "previstos": 10,
+        "enviados": 10,
+        "sinEnviar": 0,
+        "aceptados": 10,
+        "rechazados": 0,
+        "sinAck": 0,
+        "motivos": {},
+        "ackMs": {
+          "n": 10,
+          "min": 60,
+          "p50": 82,
+          "p95": 176,
+          "max": 176
+        },
+        "porTamano": {
+          "1024": {
+            "enviados": 4,
+            "aceptados": 4,
+            "motivos": {}
+          },
+          "2048": {
+            "enviados": 3,
+            "aceptados": 3,
+            "motivos": {}
+          },
+          "4096": {
+            "enviados": 3,
+            "aceptados": 3,
+            "motivos": {}
+          }
+        },
+        "trasReconectar": {
+          "encontrados": 10,
+          "consultados": 10
+        }
+      },
+      "direccionables": {
+        "previstos": 10,
+        "enviados": 10,
+        "sinEnviar": 0,
+        "aceptados": 10,
+        "rechazados": 0,
+        "sinAck": 0,
+        "motivos": {},
+        "ackMs": {
+          "n": 10,
+          "min": 60,
+          "p50": 85,
+          "p95": 176,
+          "max": 176
+        },
+        "porTamano": {
+          "1024": {
+            "enviados": 4,
+            "aceptados": 4,
+            "motivos": {}
+          },
+          "2048": {
+            "enviados": 3,
+            "aceptados": 3,
+            "motivos": {}
+          },
+          "4096": {
+            "enviados": 3,
+            "aceptados": 3,
+            "motivos": {}
+          }
+        },
+        "trasReconectar": {
+          "encontrados": 10,
+          "consultados": 10
+        }
+      },
+      "verificacion": {
+        "ok": true,
+        "error": null,
+        "ms": 538,
+        "completo": true,
+        "cerrados": [],
+        "efimerosGuardados": 5
+      },
+      "cortes": {
+        "A": {
+          "n": 0,
+          "segundos": 0,
+          "detalles": []
+        },
+        "B": {
+          "n": 0,
+          "segundos": 0,
+          "detalles": []
+        }
+      },
+      "authPedida": false,
+      "avisos": [],
+      "cierres": [],
+      "errores": []
+    },
+    {
+      "protocolo": "nostr",
+      "url": "wss://relay.nos.social",
+      "nip11": {
+        "nombre": "nos.social strfry relay",
+        "software": "git+https://github.com/hoytech/strfry.git",
+        "version": "1.0.3",
+        "nips": [
+          1,
+          2,
+          4,
+          9,
+          11,
+          12,
+          16,
+          20,
+          22,
+          28,
+          33,
+          40,
+          62
+        ],
+        "limitation": {
+          "max_limit": 500,
+          "max_message_length": 262144,
+          "max_subscriptions": 100
+        },
+        "terminos": null,
+        "pagos": false
+      },
+      "conexion": {
+        "A": {
+          "ok": true,
+          "ms": 341,
+          "sesionMs": 341,
+          "intentos": 1
+        },
+        "B": {
+          "ok": true,
+          "ms": 342,
+          "sesionMs": 343,
+          "intentos": 1
+        }
+      },
+      "activo": true,
+      "eoseMs": 129,
+      "vivo": {
+        "previstos": 300,
+        "enviados": 300,
+        "sinEnviar": 0,
+        "aceptados": 0,
+        "rechazados": 300,
+        "sinAck": 0,
+        "motivos": {
+          "blocked: kind not allowed": 300
+        },
+        "ackMs": {
+          "n": 300,
+          "min": 111,
+          "p50": 116,
+          "p95": 134,
+          "max": 264
+        },
+        "recibidos": 0,
+        "perdidos": 300,
+        "perdidasPct": 100,
+        "perdidosTrasAceptar": 0,
+        "perdidasTrasAceptarPct": 0,
+        "duplicados": 0,
+        "latMs": {
+          "n": 0,
+          "min": null,
+          "p50": null,
+          "p95": null,
+          "max": null
+        }
+      },
+      "rafaga": {
+        "previstos": 20,
+        "enviados": 20,
+        "sinEnviar": 0,
+        "aceptados": 0,
+        "rechazados": 20,
+        "sinAck": 0,
+        "motivos": {
+          "blocked: kind not allowed": 20
+        },
+        "ackMs": {
+          "n": 20,
+          "min": 113,
+          "p50": 119,
+          "p95": 167,
+          "max": 235
+        },
+        "recibidos": 0,
+        "perdidos": 20,
+        "perdidasPct": 100,
+        "perdidosTrasAceptar": 0,
+        "perdidasTrasAceptarPct": 0,
+        "duplicados": 0,
+        "latMs": {
+          "n": 0,
+          "min": null,
+          "p50": null,
+          "p95": null,
+          "max": null
+        }
+      },
+      "regulares": {
+        "previstos": 10,
+        "enviados": 10,
+        "sinEnviar": 0,
+        "aceptados": 0,
+        "rechazados": 10,
+        "sinAck": 0,
+        "motivos": {
+          "blocked: kind not allowed": 10
+        },
+        "ackMs": {
+          "n": 10,
+          "min": 113,
+          "p50": 118,
+          "p95": 126,
+          "max": 126
+        },
+        "porTamano": {
+          "1024": {
+            "enviados": 4,
+            "aceptados": 0,
+            "motivos": {
+              "blocked: kind not allowed": 4
+            }
+          },
+          "2048": {
+            "enviados": 3,
+            "aceptados": 0,
+            "motivos": {
+              "blocked: kind not allowed": 3
+            }
+          },
+          "4096": {
+            "enviados": 3,
+            "aceptados": 0,
+            "motivos": {
+              "blocked: kind not allowed": 3
+            }
+          }
+        },
+        "trasReconectar": {
+          "encontrados": 0,
+          "consultados": 10
+        }
+      },
+      "direccionables": {
+        "previstos": 10,
+        "enviados": 10,
+        "sinEnviar": 0,
+        "aceptados": 0,
+        "rechazados": 10,
+        "sinAck": 0,
+        "motivos": {
+          "blocked: kind not allowed": 10
+        },
+        "ackMs": {
+          "n": 10,
+          "min": 113,
+          "p50": 118,
+          "p95": 131,
+          "max": 131
+        },
+        "porTamano": {
+          "1024": {
+            "enviados": 4,
+            "aceptados": 0,
+            "motivos": {
+              "blocked: kind not allowed": 4
+            }
+          },
+          "2048": {
+            "enviados": 3,
+            "aceptados": 0,
+            "motivos": {
+              "blocked: kind not allowed": 3
+            }
+          },
+          "4096": {
+            "enviados": 3,
+            "aceptados": 0,
+            "motivos": {
+              "blocked: kind not allowed": 3
+            }
+          }
+        },
+        "trasReconectar": {
+          "encontrados": 0,
+          "consultados": 10
+        }
+      },
+      "verificacion": {
+        "ok": true,
+        "error": null,
+        "ms": 398,
+        "completo": true,
+        "cerrados": [],
+        "efimerosGuardados": 0
+      },
+      "cortes": {
+        "A": {
+          "n": 0,
+          "segundos": 0,
+          "detalles": []
+        },
+        "B": {
+          "n": 0,
+          "segundos": 0,
+          "detalles": []
+        }
+      },
+      "authPedida": false,
+      "avisos": [],
+      "cierres": [],
+      "errores": []
+    },
+    {
+      "protocolo": "nostr",
+      "url": "wss://relay.snort.social",
+      "nip11": {
+        "error": "HTTP 503"
+      },
+      "conexion": {
+        "A": {
+          "ok": false,
+          "error": "Received network error or non-101 status code.",
+          "intentos": 2
+        },
+        "B": {
+          "ok": false,
+          "error": "Received network error or non-101 status code.",
+          "intentos": 2
+        }
+      },
+      "activo": false
+    },
+    {
+      "protocolo": "nostr",
+      "url": "wss://relay.nostr.band",
+      "nip11": {
+        "error": "The operation was aborted due to timeout"
+      },
+      "conexion": {
+        "A": {
+          "ok": false,
+          "error": "Received network error or non-101 status code.",
+          "intentos": 2
+        },
+        "B": {
+          "ok": false,
+          "error": "Received network error or non-101 status code.",
+          "intentos": 2
+        }
+      },
+      "activo": false
+    },
+    {
+      "protocolo": "nostr",
+      "url": "wss://nostr.wine",
+      "nip11": {
+        "nombre": "nostr.wine",
+        "software": "https://nostr.wine",
+        "version": "0.3.3",
+        "nips": [
+          1,
+          2,
+          4,
+          9,
+          11,
+          40,
+          42,
+          50,
+          70
+        ],
+        "limitation": {
+          "auth_required": false,
+          "created_at_lower_limit": 94608000,
+          "created_at_upper_limit": 300,
+          "max_event_tags": 4000,
+          "max_limit": 1000,
+          "max_message_length": 524288,
+          "max_subid_length": 71,
+          "max_subscriptions": 50,
+          "min_pow_difficulty": 0,
+          "payment_required": true,
+          "restricted_writes": true
+        },
+        "terminos": "https://nostr.wine/terms",
+        "pagos": true
+      },
+      "conexion": {
+        "A": {
+          "ok": true,
+          "ms": 263,
+          "sesionMs": 263,
+          "intentos": 1
+        },
+        "B": {
+          "ok": true,
+          "ms": 263,
+          "sesionMs": 264,
+          "intentos": 1
+        }
+      },
+      "activo": true,
+      "eoseMs": 63,
+      "vivo": {
+        "previstos": 300,
+        "enviados": 300,
+        "sinEnviar": 0,
+        "aceptados": 0,
+        "rechazados": 300,
+        "sinAck": 0,
+        "motivos": {
+          "restricted: sign up at https://nostr.wine to write events to this relay": 300
+        },
+        "ackMs": {
+          "n": 300,
+          "min": 170,
+          "p50": 216,
+          "p95": 316,
+          "max": 644
+        },
+        "recibidos": 0,
+        "perdidos": 300,
+        "perdidasPct": 100,
+        "perdidosTrasAceptar": 0,
+        "perdidasTrasAceptarPct": 0,
+        "duplicados": 0,
+        "latMs": {
+          "n": 0,
+          "min": null,
+          "p50": null,
+          "p95": null,
+          "max": null
+        }
+      },
+      "rafaga": {
+        "previstos": 20,
+        "enviados": 20,
+        "sinEnviar": 0,
+        "aceptados": 0,
+        "rechazados": 20,
+        "sinAck": 0,
+        "motivos": {
+          "restricted: sign up at https://nostr.wine to write events to this relay": 20
+        },
+        "ackMs": {
+          "n": 20,
+          "min": 357,
+          "p50": 564,
+          "p95": 1255,
+          "max": 1256
+        },
+        "recibidos": 0,
+        "perdidos": 20,
+        "perdidasPct": 100,
+        "perdidosTrasAceptar": 0,
+        "perdidasTrasAceptarPct": 0,
+        "duplicados": 0,
+        "latMs": {
+          "n": 0,
+          "min": null,
+          "p50": null,
+          "p95": null,
+          "max": null
+        }
+      },
+      "regulares": {
+        "previstos": 10,
+        "enviados": 10,
+        "sinEnviar": 0,
+        "aceptados": 0,
+        "rechazados": 10,
+        "sinAck": 0,
+        "motivos": {
+          "restricted: sign up at https://nostr.wine to write events to this relay": 10
+        },
+        "ackMs": {
+          "n": 10,
+          "min": 283,
+          "p50": 325,
+          "p95": 339,
+          "max": 339
+        },
+        "porTamano": {
+          "1024": {
+            "enviados": 4,
+            "aceptados": 0,
+            "motivos": {
+              "restricted: sign up at https://nostr.wine to write events to this relay": 4
+            }
+          },
+          "2048": {
+            "enviados": 3,
+            "aceptados": 0,
+            "motivos": {
+              "restricted: sign up at https://nostr.wine to write events to this relay": 3
+            }
+          },
+          "4096": {
+            "enviados": 3,
+            "aceptados": 0,
+            "motivos": {
+              "restricted: sign up at https://nostr.wine to write events to this relay": 3
+            }
+          }
+        },
+        "trasReconectar": {
+          "encontrados": 0,
+          "consultados": 10
+        }
+      },
+      "direccionables": {
+        "previstos": 10,
+        "enviados": 10,
+        "sinEnviar": 0,
+        "aceptados": 0,
+        "rechazados": 10,
+        "sinAck": 0,
+        "motivos": {
+          "restricted: sign up at https://nostr.wine to write events to this relay": 10
+        },
+        "ackMs": {
+          "n": 10,
+          "min": 385,
+          "p50": 433,
+          "p95": 443,
+          "max": 443
+        },
+        "porTamano": {
+          "1024": {
+            "enviados": 4,
+            "aceptados": 0,
+            "motivos": {
+              "restricted: sign up at https://nostr.wine to write events to this relay": 4
+            }
+          },
+          "2048": {
+            "enviados": 3,
+            "aceptados": 0,
+            "motivos": {
+              "restricted: sign up at https://nostr.wine to write events to this relay": 3
+            }
+          },
+          "4096": {
+            "enviados": 3,
+            "aceptados": 0,
+            "motivos": {
+              "restricted: sign up at https://nostr.wine to write events to this relay": 3
+            }
+          }
+        },
+        "trasReconectar": {
+          "encontrados": 0,
+          "consultados": 10
+        }
+      },
+      "verificacion": {
+        "ok": true,
+        "error": null,
+        "ms": 320,
+        "completo": true,
+        "cerrados": [],
+        "efimerosGuardados": 0
+      },
+      "cortes": {
+        "A": {
+          "n": 0,
+          "segundos": 0,
+          "detalles": []
+        },
+        "B": {
+          "n": 0,
+          "segundos": 0,
+          "detalles": []
+        }
+      },
+      "authPedida": false,
+      "avisos": [],
+      "cierres": [],
+      "errores": []
+    },
+    {
+      "protocolo": "mqtt",
+      "url": "wss://broker.hivemq.com:8884/mqtt",
+      "conexion": {
+        "A": {
+          "ok": false,
+          "error": "Received network error or non-101 status code.",
+          "intentos": 2
+        },
+        "B": {
+          "ok": false,
+          "error": "Received network error or non-101 status code.",
+          "intentos": 2
+        }
+      },
+      "activo": false
+    },
+    {
+      "protocolo": "mqtt",
+      "url": "wss://broker.emqx.io:8084/mqtt",
+      "conexion": {
+        "A": {
+          "ok": false,
+          "error": "Received network error or non-101 status code.",
+          "intentos": 2
+        },
+        "B": {
+          "ok": false,
+          "error": "Received network error or non-101 status code.",
+          "intentos": 2
+        }
+      },
+      "activo": false
+    },
+    {
+      "protocolo": "mqtt",
+      "url": "wss://test.mosquitto.org:8081",
+      "conexion": {
+        "A": {
+          "ok": true,
+          "ms": 333,
+          "sesionMs": 375,
+          "intentos": 1
+        },
+        "B": {
+          "ok": true,
+          "ms": 345,
+          "sesionMs": 387,
+          "intentos": 1
+        }
+      },
+      "activo": true,
+      "subMs": 39,
+      "vivo": {
+        "enviados": 300,
+        "recibidos": 300,
+        "perdidos": 0,
+        "perdidasPct": 0,
+        "duplicados": 0,
+        "latMs": {
+          "n": 300,
+          "min": 36,
+          "p50": 41,
+          "p95": 61,
+          "max": 182
+        }
+      },
+      "rafaga": {
+        "enviados": 20,
+        "recibidos": 20,
+        "perdidos": 0,
+        "perdidasPct": 0,
+        "duplicados": 0,
+        "latMs": {
+          "n": 20,
+          "min": 35,
+          "p50": 39,
+          "p95": 96,
+          "max": 183
+        }
+      },
+      "retained": {
+        "enviados": 10,
+        "aceptados": 10,
+        "rechazados": 0,
+        "motivos": {},
+        "ackMs": {
+          "n": 10,
+          "min": 39,
+          "p50": 41,
+          "p95": 136,
+          "max": 136
+        },
+        "porTamano": {
+          "1024": {
+            "enviados": 4,
+            "aceptados": 4,
+            "motivos": {}
+          },
+          "2048": {
+            "enviados": 3,
+            "aceptados": 3,
+            "motivos": {}
+          },
+          "4096": {
+            "enviados": 3,
+            "aceptados": 3,
+            "motivos": {}
+          }
+        },
+        "trasReconectar": {
+          "encontrados": 10,
+          "consultados": 10
+        }
+      },
+      "verificacion": {
+        "ok": true,
+        "error": null,
+        "ms": 139
+      },
+      "cortes": {
+        "A": {
+          "n": 0,
+          "segundos": 0,
+          "detalles": []
+        },
+        "B": {
+          "n": 0,
+          "segundos": 0,
+          "detalles": []
+        }
+      },
+      "errores": []
+    }
+  ]
+}
