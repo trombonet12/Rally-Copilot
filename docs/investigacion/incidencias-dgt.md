@@ -1,9 +1,9 @@
 # Radares e incidencias de tráfico en Mallorca (DGT / NAP / OSM)
 
-> Propósito: decidir de dónde salen radares (fijos, de tramo, móviles) e incidencias dinámicas (obras, cortes, retenciones, accidentes) y cómo consumirlos sin backend · Audiencia: agente principal y usuario · Actualizado: 2026-10-28 · Relacionado: docs/DECISIONES.md § Incidencias y radares, ROADMAP.md § H5
+> Propósito: decidir de dónde salen radares (fijos, de tramo, móviles) e incidencias dinámicas (obras, cortes, retenciones, accidentes) y cómo consumirlos sin backend · Audiencia: agente principal y usuario · Actualizado: 2026-12-02 · Relacionado: docs/DECISIONES.md § Incidencias y radares, ROADMAP.md § H5
 
 ## Contexto
-- Requisito (prompt §4.6): radares fijos/de tramo guardados offline con los mapas; incidencias refrescadas solo al abrir la app y al iniciar ruta; sin Waze ni Google; sin backend propio.
+- Requisito (prompt §4.6): radares fijos/de tramo guardados offline con los mapas; incidencias refrescadas al abrir la app y al iniciar ruta (desde v1.9, además cada 10 min mientras se conduce: DECISIONES § H33–H47); sin Waze ni Google; sin backend propio.
 - Los datos de esta sección con "(medido)" los he descargado y analizado el 2026-10-28 desde las URLs oficiales del NAP y del PDF de la DGT; el resto viene de las fichas del NAP.
 - Quién gestiona el tráfico en Mallorca: el feed de la DGT incluye vías `Ma-xx` de Mallorca (medido, ver abajo) y las infracciones de la Ma-10 las sanciona la DGT (prensa, no oficial). El Consell de Mallorca es titular de la mayoría de carreteras `Ma-` y planifica obras, pero **no he encontrado ningún portal de datos abiertos ni API del Consell con obras/cortes** (búsquedas 2026-10-28; sin resultados) → VERIFICAR preguntando al Consell si publica algo.
 
@@ -18,7 +18,7 @@
 | Feeds por eventos del NAP (conos de pruebas deportivas, JSON/GitHub wiki) | Útil para cortes de Mallorca 312 / pruebas deportivas | Cobertura nacional, ficha remite a una wiki de GitHub; no probado | CC BY 4.0 (ficha) | VERIFICAR; opcional |
 
 ## Recomendación
-1. **Incidencias**: descargar el XML DATEX II v3.7 del NAP con `Accept-Encoding: gzip` (~200 KB) al abrir la app y al iniciar ruta, filtrar en el móvil por bounding box de Mallorca (aprox. lat 39,2–40,1; lon 2,2–3,6) y por `lse:province = Illes Balears`, y mostrar solo lo vigente (`validityStatus=active`). Parser en streaming (StAX/XmlPullParser). Caché del último estado válido para uso offline con marca de antigüedad.
+1. **Incidencias**: descargar el XML DATEX II v3.7 del NAP con `Accept-Encoding: gzip` (~200 KB) al abrir la app, al iniciar ruta y (desde v1.9) cada 10 min mientras se conduce, filtrar en el móvil por bounding box de Mallorca (aprox. lat 39,2–40,1; lon 2,2–3,6) y por `lse:province = Illes Balears`, y mostrar solo lo vigente (`validityStatus=active`). Parser en streaming (StAX/XmlPullParser). Caché del último estado válido para uso offline con marca de antigüedad.
 2. **Radares fijos**: base = XML de radares de la DGT (13 puntos) fusionado con OSM (nodos y relaciones `enforcement`), deduplicando por distancia (~50 m) y carretera; el resultado se **precompila en tiempo de build/descarga de mapas** a un JSON pequeño (<50 KB) guardado con los mapas.
 3. **Radares móviles**: datos curados a mano desde el PDF de la DGT (24 tramos Mallorca) como "zona de radar móvil probable" por carretera y rango de PK; el PK→geometría requiere casar con OSM y es aproximado. Mostrarlos como aviso suave, no como radar confirmado.
 4. **Radares de tramo**: hoy sin datos oficiales para Mallorca; activar la función con OSM/NAP si aparecen (VERIFICAR contra prensa que cita tramos nuevos).

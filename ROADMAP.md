@@ -1104,10 +1104,16 @@ Tramos idénticos en todos los móviles, para poder comparar tiempos entre amigo
   - una huella de su geometría;
   - herencia de ese id entre versiones por geometría.
 - La app cronometra en local por celda.
+### Criterios de aceptación
+- [ ] Dos móviles con viajes distintos obtienen el mismo id de celda en la Ma-10.
+### Tests
+- Corte híbrido y herencia de ids por geometría (scripts del repo de datos, motor).
 ### Estado
 pendiente · ver [investigacion/colaborativo.md](docs/investigacion/colaborativo.md)
 
 ## H38 — Grupos y ranking interno
+### Objetivo
+Ranking interno de cada grupo de amigos, sin servidor.
 ### Alcance
 - Identidad con clave (Keystore) incluida en la copia de seguridad.
 - Varios grupos privados, con invitación por QR o enlace.
@@ -1115,25 +1121,43 @@ pendiente · ver [investigacion/colaborativo.md](docs/investigacion/colaborativo
 - El ranking se fusiona en Room.
 - Sincronización por archivo y por Wi-Fi local.
 - Pantalla única de normas.
+### Criterios de aceptación
+- [ ] Una pasada compartida no contiene coordenadas y una firma alterada se rechaza; la identidad sobrevive a restaurar la copia.
+### Tests
+- Formato y firma de pasada (motor, TDD); fusión en Room; migración.
 ### Estado
 pendiente
 
 ## H39 — Sincronización automática por relays públicos
+### Objetivo
+Sincronizar el grupo a distancia sin servidor propio.
 ### Alcance
 - Prueba real de relays (límites, latencia, cortes con datos móviles).
 - Nostr cifrado con la clave del grupo, publicando en 2–3 relays a la vez.
 - Lista de relays en `rally-copilot-data`.
+### Criterios de aceptación
+- [ ] Un récord llega al otro móvil por relays públicos con datos móviles; sin cobertura se entrega al recuperarla.
+### Tests
+- Prueba real de relays documentada; cifrado y reintentos (JVM).
 ### Estado
 pendiente
 
 ## H40 — Sesión en vivo: presencia
+### Objetivo
+Ver en el mapa a los coches del grupo durante una sesión.
 ### Alcance
 - De 2 a 4 coches del grupo en el mapa, con eventos efímeros cada 2–3 s.
 - Sin cobertura, la posición se estima sobre la carretera; a los ~60 s queda fija con «hace N s».
+### Criterios de aceptación
+- [ ] Con 60 s sin datos el otro coche queda fijo con «hace N s»; nada queda guardado fuera de los móviles.
+### Tests
+- Dos emuladores con gps-replay; estimación de posición (motor).
 ### Estado
 pendiente
 
 ## H41 — Tiempos compartidos y ruta con líder
+### Objetivo
+Tiempos de todos en vivo y ruta en fila con líder; estreno de la 2.0.
 ### Alcance
 - Tabla en vivo por celda.
 - Fila de coches cuyo orden solo se cambia parado, con el intervalo al de delante.
@@ -1141,56 +1165,96 @@ pendiente
 - La geometría de la ruta se comparte.
 - Ficha de Play y política de privacidad rehechas.
 - La v2.0.0 sale en GitHub y en Play a la vez.
+### Criterios de aceptación
+- [ ] El segundo sigue la geometría del líder y oye las mismas notas; avisos «líder parado» y «reagrupar».
+### Tests
+- Sesión simulada con dos emuladores; tabla en vivo (JVM).
 ### Estado
 pendiente
 
 ## H42 — Región como concepto
+### Objetivo
+Que la app deje de suponer Mallorca sin cambiar nada visible.
 ### Alcance
 - Manifest por regiones.
 - Constantes y archivos por región.
 - Plano local en `IndiceVias` y vías cargadas por proximidad.
 - Mallorca es la única región.
+### Criterios de aceptación
+- [ ] Con Mallorca como única región todo funciona igual y los ids llevan región.
+### Tests
+- Regresión completa; plano local de IndiceVias (motor).
 ### Estado
 pendiente · ver [investigacion/espana.md](docs/investigacion/espana.md)
 
 ## H43 — Pipeline por comunidades
+### Objetivo
+Generar los datos por comunidad autónoma.
 ### Alcance
 - Workflow en matriz por comunidad autónoma.
 - Baleares completa primero.
 - Cada componente troceado por debajo de 2 GiB.
+### Criterios de aceptación
+- [ ] La matriz genera Baleares completa con cada archivo < 2 GiB.
+### Tests
+- Scripts del repo de datos con su suite de tests.
 ### Estado
 pendiente
 
 ## H44 — Varias regiones en el móvil
+### Objetivo
+Usar varias regiones a la vez en el móvil.
 ### Alcance
 - Gestor de packs.
 - Mapa con varias fuentes.
 - Valhalla con un pack base y packs regionales.
 - Búsqueda y Vosk por pack.
+### Criterios de aceptación
+- [ ] Se calcula una ruta entre dos comunidades peninsulares con sus dos packs instalados.
+### Tests
+- Gestor de packs y carga por proximidad (JVM); emulador.
 ### Estado
 pendiente
 
 ## H45 — Península, Cataluña, País Vasco y Canarias
+### Objetivo
+Abrir toda España con incidencias completas.
 ### Alcance
 - Todas las comunidades.
 - Relieve opcional.
 - Ejes y PK generalizados.
 - Incidencias de la DGT, el SCT y Euskadi desde el primer día.
 - Zona horaria y MDT de Canarias.
+### Criterios de aceptación
+- [ ] Incidencias de DGT, SCT y Euskadi visibles en sus zonas; hora de Canarias correcta.
+### Tests
+- Lectores de feeds (TDD); muestras reales en fixtures.
 ### Estado
 pendiente
 
 ## H46 — Fantasma de un amigo
+### Objetivo
+Correr contra el fantasma de un amigo.
 ### Alcance
 - Un tercer fantasma a partir de la curva compartida de un miembro del grupo.
+### Criterios de aceptación
+- [ ] El fantasma del amigo aparece junto al récord y la media.
+### Tests
+- Referencia desde la curva compartida (motor).
 ### Estado
 pendiente
 
 ## H47 — Walkie
+### Objetivo
+Hablar con el grupo sin soltar el volante.
 ### Alcance
 - Notas de voz cortas en Opus por el canal del grupo.
 - Se activan con un botón o con la orden «Copiloto, radio».
 - La nota del copiloto siempre tiene prioridad.
+### Criterios de aceptación
+- [ ] La nota del copiloto nunca queda pisada por la radio.
+### Tests
+- Prioridades de audio (JVM); prueba con el intercom.
 ### Estado
 pendiente
 

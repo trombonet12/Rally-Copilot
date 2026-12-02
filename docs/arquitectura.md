@@ -1,6 +1,6 @@
 # Arquitectura
 
-> Propósito: mapa corto de módulos, capas, hilos, base de datos y del flujo GPS → notas → voz · Audiencia: agentes y quien revise o toque la arquitectura · Actualizado: 2026-11-07 · Relacionado: [DECISIONES.md](DECISIONES.md), [glosario.md](glosario.md), [../CLAUDE.md](../CLAUDE.md)
+> Propósito: mapa corto de módulos, capas, hilos, base de datos y del flujo GPS → notas → voz · Audiencia: agentes y quien revise o toque la arquitectura · Actualizado: 2026-12-02 · Relacionado: [DECISIONES.md](DECISIONES.md), [glosario.md](glosario.md), [../CLAUDE.md](../CLAUDE.md)
 
 ## Resumen
 Rally Copilot son dos módulos Gradle. `:motor` es Kotlin/JVM puro (geometría, notas, cronometraje, sectores, deltas, GPX/KML, frases de voz) y no toca Android, disco ni red. `:app` es la aplicación Android (Compose, Hilt, Room, MapLibre, Valhalla, sherpa-onnx, Vosk) organizada en tres capas con dependencias en un solo sentido. Las decisiones y las versiones viven en [DECISIONES.md](DECISIONES.md); este documento solo describe la forma del código y dónde está cada cosa. Si algo cambia en el código, manda el código.
@@ -39,10 +39,11 @@ flowchart LR
 - `@Binds` cuando una clase tiene `@Inject constructor` y solo hay que enlazarla a su interfaz; `@Provides` solo si la construcción tiene lógica (archivos, clientes HTTP, lambdas como el reloj).
 - `@Singleton` solo para lo que tiene estado o es caro de crear (base de datos, cachés, fuente de GPS, sesiones, cargadores de archivos). Los repositorios que solo envuelven un DAO sin estado (`RepositorioTramosRoom`, `RepositorioGuiadoPendienteRoom`, ediciones y marcas) no llevan ámbito.
 
-## Base de datos (Room v16)
-- `RallyDatabase` (`data/db/RallyDatabase.kt`): `version = 16`, `exportSchema = true` (esquemas en `app/schemas/`). Tablas de datos de mapas y ajustes, recorridos, guiado pendiente, tramos y pasadas, marcas y ediciones de notas.
+## Base de datos (Room v24)
+- `RallyDatabase` (`data/db/RallyDatabase.kt`): `version = 24` desde H33–H36 (v1.9; VERIFICAR en el código), `exportSchema = true` (esquemas en `app/schemas/`). Tablas de datos de mapas y ajustes, recorridos, guiado pendiente, tramos y pasadas, marcas y ediciones de notas.
 - Las migraciones son objetos `MIGRATION_n_m` en `data/db/Migrations.kt` y se registran con `addMigrations(...)` al construir la base (`di/DatosMapaModule.kt`). No hay migración destructiva: toda subida de versión lleva su migración y su test.
 - Últimas versiones: v13 filtros de indicaciones, v14 salida manual del cronómetro (H14b), v15 y v16 de H14 (el detalle por versión no está registrado en DECISIONES: VERIFICAR). H15 prevé v17 con lista única de migraciones y test de la cadena completa (lote L4).
+- v1.9 (H33–H36): v24 con la tabla `pasada_sector` para las pasadas de los trozos que se funden (la v23 no aparece en DECISIONES: VERIFICAR). Sale el detector automático de salida y el ajuste `salidaManual` (DECISIONES § H33–H47).
 - La copia de seguridad exportable (H14b, `data/copia/`) es un zip con `rally.db` y `manifest.json` (sin mapas, voces ni modelos); al importar se valida el zip y se inspecciona la base (`LectorZipCopia`, `InspectorBase`), y H15 (lote L7) endurece esa inspección.
 
 ## Flujo GPS → notas → voz
@@ -71,7 +72,7 @@ flowchart LR
 4. `CopilotoVoz` recibe notas vigentes, progreso, alertas y delta, y el planificador decide qué frase se dice, en qué orden y con qué prioridad según el modo del copiloto.
 5. El locutor sintetiza las frases por adelantado con sherpa-onnx (voces Piper), las cachea y las reproduce bajando el volumen de la música (ducking).
 
-La escucha de órdenes («Copiloto», Vosk con gramática cerrada) entra por `data/escucha/` e `InterpreteOrdenes` (`:motor`), y actúa sobre la misma sesión.
+La escucha de órdenes («Copiloto», Vosk con gramática cerrada) entra por `data/escucha/` e `InterpreteOrdenes` (`:motor`), y actúa sobre la misma sesión. Desde v1.9 hay órdenes «sin/con resalto», «topes», «rasante» y «saltos» (DECISIONES § H33–H47).
 
 ## Qué no cubre
 - Modelo de datos detallado de Room, testing y runbooks: no hay documento propio (VERIFICAR si se quieren; auditoría DOC-33).

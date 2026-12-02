@@ -1,6 +1,6 @@
 # Política de privacidad de Rally Copilot
 
-> Propósito: política de privacidad pública de la app (enlazada desde Google Play) · Audiencia: usuarios de la app · Actualizado: 2026-11-25
+> Propósito: política de privacidad pública de la app (enlazada desde Google Play) · Audiencia: usuarios de la app · Actualizado: 2026-12-02
 
 ## Resumen
 Rally Copilot no tiene cuentas, ni anuncios, ni analítica, ni servidores propios. Tu posición, tus recorridos y tus
@@ -37,7 +37,7 @@ incidencias de tráfico, y esas peticiones no llevan tu posición ni ningún dat
 La app funciona sin conexión. Solo se conecta en estos casos:
 - **Datos de mapas de Mallorca:** se descargan de GitHub, del repositorio público `rally-copilot-data` (mapas, vías,
   radares, índice de búsqueda, relieve).
-- **Incidencias de tráfico:** se consultan al Punto de Acceso Nacional (NAP) de la DGT.
+- **Incidencias de tráfico:** se consultan al Punto de Acceso Nacional (NAP) de la DGT al abrir la app, al iniciar una ruta y cada 10 minutos mientras conduces.
 - **Mapa de satélite:** cuando usas esa capa y no tienes la zona descargada, la app pide teselas de las ortofotos PNOA
   al servidor del Instituto Geográfico Nacional (IGN). El servidor ve qué zona del mapa se pide y tu dirección IP.
 - **Enlaces cortos de mapas:** si pegas un enlace corto, la app lo sigue por internet para obtener las coordenadas.

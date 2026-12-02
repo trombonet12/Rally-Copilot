@@ -1,6 +1,6 @@
 # Glosario de copiloto (notas de rally)
 
-> Propósito: fijar qué frases genera el motor de notas, cuándo salen y con qué umbral · Audiencia: agente principal, Joan y quien calibre o revise las notas (H3, H11) · Actualizado: 2026-11-07 · Relacionado: docs/DECISIONES.md § Notas de rally, docs/investigacion/notas-de-rally.md (histórica), docs/arquitectura.md
+> Propósito: fijar qué frases genera el motor de notas, cuándo salen y con qué umbral · Audiencia: agente principal, Joan y quien calibre o revise las notas (H3, H11) · Actualizado: 2026-12-02 · Relacionado: docs/DECISIONES.md § Notas de rally, § H33–H47, docs/investigacion/notas-de-rally.md (histórica), docs/arquitectura.md
 
 ## Resumen
 Este glosario describe lo que **de verdad** produce `motor/` (paquete `notas`) en v1.2.0, no un borrador: cada frase, su condición y un ejemplo real de los goldens `motor/src/test/resources/notas/ma-2141-hoja.txt` y `ma-10-hoja.txt`. Una nota tiene la forma `[cuidado,] [avisos unidos,] dirección grado [modificadores] [sobre puente] [, distancia]`, con dirección siempre primero. Desde H13 el grado sale **solo del giro total de la curva** (ángulo), y desde H14a las curvas se detectan **por rumbo**; el radio solo sirve para «cierra», «abre», la escuadra y el encadenado. Las decisiones y su motivo están en `docs/DECISIONES.md § Notas de rally` (2026-11-03 y 2026-11-06): aquí no se copian. Los umbrales son calibrables y los números de este documento son los valores por defecto del código; si cambian, manda el código.
@@ -180,6 +180,7 @@ Ej.: «derecha cuatro abre, cincuenta» → «derecha media abre, cincuenta»; �
 
 - **Notas que se cantan:** grado 1–3, horquilla y escuadra; **grado 4 con radio mínimo de 45 m o menos** (`Nota.radioMinM`, curva lenta aunque el ángulo sea moderado; sin radio, como en las notas dictadas o editadas, no cuenta); cualquier grado con «cuidado», con «cierra» o con un aviso unido de peligro.
 - **Avisos sueltos de peligro que se cantan:** resalto, badén, cuidado, stop, ceda, paso a nivel, estrecha, salto, **rasante, cambio de rasante, compresión, rotonda y semáforo**. No se cantan puente, túnel ni cruce.
+- **Interruptores de avisos (v1.9):** «Resaltos» y «Rasantes» (esta última: rasante, cambio de rasante y salto). Con uno apagado, sus avisos desaparecen a la vez de la voz, del carrete y del mapa, y también sus coletillas dentro de una curva. Dónde encajan «compresión» y «topes» no está decidido en DECISIONES: VERIFICAR (DECISIONES § H33–H47).
 - **Cadenas:** una nota que el modo quita corta la cadena «y». La nota cantada anterior no lleva «y» ni su distancia original: dice la distancia hasta la **siguiente nota que sí se canta** (redondeada como en § Distancias; nada si no hay o queda a menos de 10 m). Ej.: «izquierda cerrada, sesenta» y, aparte, «derecha media».
 
 ## Llamadas del copiloto
