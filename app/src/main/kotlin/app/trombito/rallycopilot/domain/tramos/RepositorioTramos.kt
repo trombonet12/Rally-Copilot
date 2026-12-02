@@ -100,6 +100,16 @@ data class SubtramoGuardado(
 )
 
 /**
+ * Pasada de un trozo de un tramo de vía que ha crecido (tabla `pasada_sector`): el trozo ocupa [desdeM]..[hastaM] metros
+ * sobre la traza del tramo y las marcas de [pasada] van en la distancia propia del trozo (0 es [desdeM]).
+ */
+data class PasadaDeSector(
+    val desdeM: Double,
+    val hastaM: Double,
+    val pasada: Pasada,
+)
+
+/**
  * Tramos cronometrables y sus pasadas. El [Tramo.id] es estable y lo da quien lo crea; las pasadas se identifican por
  * un número que da el almacén. La mejor pasada de un tramo es la de menor tiempo total (a igualdad, la primera).
  */
@@ -121,6 +131,13 @@ interface RepositorioTramos {
     suspend fun cronometrables(): List<TramoCronometrable>
 
     suspend fun mejorPasada(tramoId: String): Pasada?
+
+    /**
+     * Las pasadas de los trozos (sectores) de un tramo de vía que ha crecido, por trozo y tiempo (una pasada dañada se
+     * ignora). Nunca cuentan como pasada del tramo entero: de ellas sale el fantasma ideal mientras no haya una
+     * completa. Vacío si el tramo no ha crecido.
+     */
+    suspend fun pasadasDeSector(tramoId: String): List<PasadaDeSector> = emptyList()
 
     /**
      * Todas las pasadas guardadas por tramo (la de menor tiempo primero), en una sola lectura, para comparar los

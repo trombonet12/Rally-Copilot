@@ -75,6 +75,14 @@ private fun fantasmaDe(
  * en que se entró (el tramo-viaje sigue cronometrando y guardando su pasada). Los subtramos solo se cronometran sobre
  * tramos-viaje. Al [cerrar], tras crear el tramo del viaje, [trocear] lo trocea en tramos de vía en segundo plano
  * (sin esperarlo).
+ *
+ * En guiado ([fijarRuta]) los tramos de vía conocidos consecutivos de la ruta forman una sección ([SeccionViva]): un
+ * solo cronómetro, un solo panel y un solo «Fin de tramo» (al cruzar la meta de su último tramo), con el fantasma IDEAL
+ * (la mejor pasada de cada tramo encadenada) como referencia. Por debajo cada tramo de vía se sigue cronometrando y
+ * guardando por su cuenta al cruzar su meta (récords sueltos). No se guarda una pasada real de la sección entera: el
+ * modelo (`pasada` y `pasada_sector` cuelgan de un tramo) no tiene sitio sin migración, así que su récord es el ideal.
+ * Un tramo de vía que ha crecido y aún no tiene pasada completa usa como referencia el fantasma ideal de sus trozos
+ * ([RepositorioTramos.pasadasDeSector]).
  */
 @Suppress("TooManyFunctions", "LongParameterList") // un estado por conducción; colaboradores de guardado y cierre
 class SesionCrono(
@@ -118,9 +126,10 @@ class SesionCrono(
         var guardado: Job? = null
     }
 
+    /** Lo último que se cerró: un tramo suelto o, con [completada] null, una sección entera (sin pasada guardada). */
     private class Terminado(
         val completada: Completada?,
-        val tramo: Tramo,
+        val tramo: TramoCronometrado,
         val resultado: ResultadoCrono,
         val parciales: List<ParcialCrono>,
     )
@@ -143,9 +152,17 @@ class SesionCrono(
 
     /** Epoch en que se recibió la última fijación: referencia para fechar los inicios de los subtramos. */
     private var ultimoEpochMs = 0L
-    private var catalogo: Map<String, Tramo> = emptyMap()
+    @Volatile private var catalogo: Map<String, Tramo> = emptyMap()
     private var tipos: Map<String, TipoTramo> = emptyMap()
     private val mejores = HashMap<String, Pasada>()
+
+    /** Fantasma ideal (lo mejor de cada trozo) de los tramos crecidos que aún no tienen pasada completa. */
+    private val ideales = HashMap<String, Pasada>()
+
+    /** La ruta guiada (null en libre) y las secciones de ≥ 2 tramos conocidos que recorre. */
+    @Volatile private var rutaGuiada: List<PuntoGeo>? = null
+    private var planes: List<PlanSeccion> = emptyList()
+    private var seccionViva: SeccionViva? = null
 
     /** Todas las pasadas guardadas por tramo (más las de esta conducción): de ellas sale la media de cada tramo. */
     @Volatile private var pasadasPorTramo: Map<String, List<Pasada>> = emptyMap()
@@ -193,17 +210,52 @@ class SesionCrono(
                 catalogo = lista.associate { it.tramo.id to it.tramo }
                 tipos = lista.associate { it.tramo.id to it.tipo }
                 lista.forEach { c -> c.mejor?.let { mejores[c.tramo.id] = it } }
+                cargarIdeales(lista.filter { it.mejor == null }.map { it.tramo })
                 val pasadas = repositorio.pasadasParaSubtramos()
                 pasadasPorTramo = pasadas
                 detector = DetectorTramo(lista.map { it.tramo }, reloj = { ultimaFijacionMs })
                 val viajes = lista.filter { it.tipo == TipoTramo.VIAJE }.map { it.tramo }
                 detectorSubtramos = DetectorSubtramo(viajes, pasadas)
+                recalcularSecciones()
             } catch (e: SQLiteException) {
                 alFallar(e)
             } catch (e: IllegalArgumentException) {
                 alFallar(e)
             }
         }
+    }
+
+    /** La referencia de un tramo: su mejor pasada completa o, mientras no la tenga, su fantasma ideal por sectores. */
+    private fun referencia(tramoId: String): Pasada? = mejores[tramoId] ?: ideales[tramoId]
+
+    /** Tramos crecidos sin pasada completa: su referencia es lo mejor de cada trozo (`pasada_sector`) encadenado. */
+    private suspend fun cargarIdeales(sinPasada: List<Tramo>) {
+        for (tramo in sinPasada) {
+            ReferenciaIdealSectores.de(tramo, repositorio.pasadasDeSector(tramo.id))?.let { ideales[tramo.id] = it }
+        }
+    }
+
+    /**
+     * Fija la ruta de la conducción guiada (también al recalcularla): los tramos de vía conocidos consecutivos que
+     * recorre forman una sección que se cronometra como un solo tramo. Si aún no hay tramos cargados, las secciones
+     * se calculan al cargarlos.
+     */
+    fun fijarRuta(ruta: List<PuntoGeo>) {
+        rutaGuiada = ruta
+        recalcularSecciones()
+    }
+
+    private fun recalcularSecciones() {
+        val ruta = rutaGuiada ?: return
+        val deVia = catalogo.values.filter { tipos[it.id] == TipoTramo.VIA }
+        val nuevos =
+            try {
+                planesDeSecciones(deVia, ruta)
+            } catch (e: IllegalArgumentException) {
+                alFallar(e)
+                emptyList()
+            }
+        synchronized(cerrojo) { planes = nuevos }
     }
 
     /** Una fijación válida (en orden temporal). Devuelve las frases CRONO nuevas. */
@@ -216,6 +268,7 @@ class SesionCrono(
             // Antes de la salida no se cronometra: ni tramos ni subtramos (y por tanto ni fantasmas ni pasadas).
             if (salidaEpochMs != null) {
                 detector?.alFijar(f)?.forEach { procesar(it, f, frases) }
+                soltarSeccionCaducada(f)
                 detectorSubtramos?.alFijar(f)?.let { r ->
                     subtramoVivo = seguimientoSubtramo.actualizar(r.enCurso)
                     r.hechos.forEach { cerrarSubtramo(it, frases) }
@@ -284,6 +337,12 @@ class SesionCrono(
         return if (deVia.isEmpty()) vivos.values.lastOrNull() else deVia.minByOrNull { restanteM(it) }
     }
 
+    /** Una sección que lleva demasiado en un hueco sin entrar en su siguiente tramo se da por perdida. */
+    private fun soltarSeccionCaducada(f: Fijacion) {
+        val seccion = seccionViva ?: return
+        if (seccion.caducada(f.tiempoMs, vivos.keys.any(seccion::contiene))) seccionViva = null
+    }
+
     private fun restanteM(vivo: Vivo): Double =
         vivo.tramo.metaM - (detector?.cronometro(vivo.tramo.id)?.progresoM ?: 0.0)
 
@@ -296,8 +355,14 @@ class SesionCrono(
             is EventoTramo.Entrada -> entrar(evento, f)
             is EventoTramo.Corte -> cortar(evento, frases)
             is EventoTramo.Completado -> completar(evento, frases)
-            is EventoTramo.Abandono -> vivos.remove(evento.tramoId)
+            is EventoTramo.Abandono -> abandonar(evento.tramoId)
         }
+    }
+
+    /** Un tramo abandonado no tiene pasada; si era de la sección en marcha, esta ya no es continua y se descarta. */
+    private fun abandonar(tramoId: String) {
+        vivos.remove(tramoId)
+        if (seccionViva?.contiene(tramoId) == true) seccionViva = null
     }
 
     private fun entrar(
@@ -307,8 +372,35 @@ class SesionCrono(
         val tramo = catalogo[evento.tramoId] ?: return
         val inicioMs = ahoraMs() - (f.tiempoMs - evento.tInicioMs)
         vivos.remove(tramo.id)
-        vivos[tramo.id] = Vivo(tramo, evento.tInicioMs, inicioMs, mejores[tramo.id], mediaDe(tramo))
+        vivos[tramo.id] = Vivo(tramo, evento.tInicioMs, inicioMs, referencia(tramo.id), mediaDe(tramo))
         terminado = null
+        entrarEnSeccion(tramo.id, evento.tInicioMs)
+    }
+
+    /**
+     * Entrar en un tramo de una sección de la ruta: continúa la sección en marcha si es su siguiente tramo; si no,
+     * empieza una (con su propio cronómetro y su fantasma ideal).
+     */
+    private fun entrarEnSeccion(
+        tramoId: String,
+        tInicioMs: Long,
+    ) {
+        val plan = planes.firstOrNull { p -> p.seccion.tramos.any { it.tramoId == tramoId } }
+        val actual = seccionViva
+        seccionViva =
+            when {
+                plan == null -> {
+                    actual?.takeUnless { it.contiene(tramoId) }
+                }
+
+                actual != null && actual.id == plan.seccion.id && actual.indiceDe(tramoId) > actual.indice -> {
+                    actual.also { it.entrar(tramoId, tInicioMs) }
+                }
+
+                else -> {
+                    SeccionViva(plan, ::referencia, tramoId, tInicioMs)
+                }
+            }
     }
 
     /**
@@ -349,7 +441,9 @@ class SesionCrono(
             }
         vivo.parciales += parcial
         val delta = parcial.deltaAcumuladoMs
-        if (parcial.tipo == TipoCorte.SECTOR && delta != null && esReciente(vivo)) {
+        // Dentro de una sección los avisos de delta los da la sección (al cerrar cada tramo), no cada sector.
+        val enSeccion = seccionViva?.contiene(vivo.tramo.id) == true
+        if (parcial.tipo == TipoCorte.SECTOR && delta != null && esReciente(vivo) && !enSeccion) {
             frases += Delta.fraseSector(vivo.tramo.id, vivo.idPasada, parcial.numero, delta)
         }
     }
@@ -366,13 +460,10 @@ class SesionCrono(
             vivo.parciales += parcial(vivo, TipoCorte.SECTOR, tramo.sectores.size + 1, tramo.metaM, pasada.totalMs)
             vivo.parciales +=
                 parcial(vivo, TipoCorte.MICROSECTOR, tramo.microsectores.size + 1, tramo.metaM, pasada.totalMs)
-            val mejor = vivo.mejor
-            val delta = mejor?.let { pasada.totalMs - it.totalMs }
-            val nuevoMejor = mejor == null || pasada.totalMs < mejor.totalMs
-            if (delta != null && esReciente(vivo)) frases += Delta.fraseMeta(id, vivo.idPasada, delta)
-            val resultado = ResultadoCrono(pasada.totalMs, delta, nuevoMejor, mejor?.totalMs)
             val hecha = Completada(pasada, vivo.inicioMs, vivo.inicioFijacionMs)
-            terminado = Terminado(hecha, tramo, resultado, vivo.parciales.toList())
+            val seccion = seccionViva?.takeIf { it.contiene(id) }
+            // El tramo de una sección no muestra su «Fin de tramo»: lo cierra la sección al llegar al último tramo.
+            if (seccion != null) cerrarEnSeccion(seccion, vivo, pasada, frases) else cerrarSuelto(vivo, hecha, frases)
             vivos.remove(id)
             completadas += hecha
             guardarYa(hecha)
@@ -381,6 +472,48 @@ class SesionCrono(
         // Cuenta para la media de la próxima vez que se entre en el tramo.
         pasadasPorTramo = pasadasPorTramo + (id to pasadasPorTramo[id].orEmpty() + pasada)
         medias.remove(id)
+    }
+
+    /** Un tramo que no es de ninguna sección en marcha: su delta, su resultado y su tarjeta de meta. */
+    private fun cerrarSuelto(
+        vivo: Vivo,
+        hecha: Completada,
+        frases: MutableList<Frase>,
+    ) {
+        val id = vivo.tramo.id
+        val mejor = vivo.mejor
+        val delta = mejor?.let { hecha.pasada.totalMs - it.totalMs }
+        val nuevoMejor = mejor == null || hecha.pasada.totalMs < mejor.totalMs
+        if (delta != null && esReciente(vivo)) frases += Delta.fraseMeta(id, vivo.idPasada, delta)
+        val resultado = ResultadoCrono(hecha.pasada.totalMs, delta, nuevoMejor, mejor?.totalMs)
+        terminado = Terminado(hecha, descripcion(vivo.tramo), resultado, vivo.parciales.toList())
+    }
+
+    /**
+     * Un tramo de la sección en marcha cruza su meta: la sección anota su parcial (y dice el delta acumulado) y, si era
+     * el último, acaba con su tarjeta de meta. La pasada del tramo se guarda igualmente por su cuenta (récord suelto).
+     */
+    private fun cerrarEnSeccion(
+        seccion: SeccionViva,
+        vivo: Vivo,
+        pasada: Pasada,
+        frases: MutableList<Frase>,
+    ) {
+        val id = vivo.tramo.id
+        val parcial = seccion.cerrarTramo(id, vivo.inicioFijacionMs, pasada.totalMs, ultimaFijacionMs)
+        val ultimo = seccion.esUltimo(id)
+        parcial.deltaAcumuladoMs?.let { delta ->
+            frases +=
+                if (ultimo) {
+                    Delta.fraseMeta(seccion.id, seccion.idPasada, delta)
+                } else {
+                    Delta.fraseSector(seccion.id, seccion.idPasada, parcial.numero, delta)
+                }
+        }
+        if (ultimo) {
+            terminado = Terminado(null, seccion.descripcion, seccion.resultado(parcial), seccion.parciales.toList())
+            seccionViva = null
+        }
     }
 
     /** Guarda la pasada ya, sin bloquear las fijaciones, y republica el resultado con sus ids si sale bien. */
@@ -460,7 +593,12 @@ class SesionCrono(
         val ahora = ahoraMs()
         val activo = activo()
         val cerrado = terminado
+        val seccion = seccionViva
         return when {
+            seccion != null -> {
+                estadoSeccion(seccion, f, ahora)
+            }
+
             activo != null -> {
                 estadoVivo(activo, f, ahora)
             }
@@ -492,7 +630,7 @@ class SesionCrono(
         cerrado: Terminado,
         ahora: Long,
     ) = CronoEnCurso(
-        tramo = descripcion(cerrado.tramo),
+        tramo = cerrado.tramo,
         transcurridoMs = cerrado.resultado.totalMs,
         actualizadoEnMs = ahora,
         progresoM = cerrado.tramo.metaM,
@@ -529,6 +667,40 @@ class SesionCrono(
             hayMejorPasada = vivo.mejor != null,
             fantasmas = fantasmas,
             deltaMediaMs = deltaMedia,
+        )
+    }
+
+    /**
+     * El panel de una sección en marcha: un solo cronómetro desde la salida de su primer tramo, el progreso sobre la
+     * sección entera y el delta contra su fantasma ideal. En un hueco entre dos tramos, los del último cierre.
+     */
+    private fun estadoSeccion(
+        seccion: SeccionViva,
+        f: Fijacion,
+        ahora: Long,
+    ): CronoEnCurso {
+        val transcurrido = f.tiempoMs - seccion.inicioFijacionMs
+        val miembro = vivos.values.lastOrNull { seccion.contiene(it.tramo.id) }
+        val progreso =
+            if (miembro == null) {
+                seccion.progresoBaseM
+            } else {
+                seccion.inicioDe(miembro.tramo.id) + (detector?.cronometro(miembro.tramo.id)?.progresoM ?: 0.0)
+            }
+        val delta = if (miembro == null) seccion.deltaCongeladoMs else seccion.deltaEn(transcurrido, progreso)
+        return CronoEnCurso(
+            tramo = seccion.descripcion,
+            transcurridoMs = transcurrido,
+            actualizadoEnMs = ahora,
+            progresoM = progreso,
+            deltaMs = delta,
+            parciales = seccion.parciales.toList(),
+            ultimaMarca = seccion.parciales.lastOrNull(),
+            hayMejorPasada = seccion.ideal != null,
+            fantasmas =
+                listOfNotNull(
+                    seccion.posicionFantasma(transcurrido)?.let { FantasmaEnCurso(TipoFantasma.RECORD, it) },
+                ),
         )
     }
 

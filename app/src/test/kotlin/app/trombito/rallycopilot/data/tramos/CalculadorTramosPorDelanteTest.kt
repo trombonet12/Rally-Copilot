@@ -193,6 +193,34 @@ class CalculadorTramosPorDelanteTest {
     }
 
     @Test
+    fun `el fin de tramo es la meta de la seccion y no la de cada tramo`() {
+        val ruta = carretera(6_000.0)
+        // A y B seguidos forman una sección: la meta que cuenta es la de B (3.500 m), no la de A (2.000 m).
+        val seguidos = real(trozo("A", 500.0, 2_000.0), trozo("B", 2_000.0, 3_500.0)).calcular(notas(ruta, 1_000.0))
+        assertEquals(listOf("A", "B"), seguidos.tramos.map { it.tramoId })
+        assertEquals(2_500.0, seguidos.finDeTramoM!!, 30.0)
+        // Con un hueco largo entre ambos son dos secciones y vuelve a valer la meta más cercana.
+        val separados = real(trozo("A", 500.0, 2_000.0), trozo("B", 3_000.0, 4_500.0)).calcular(notas(ruta, 1_000.0))
+        assertEquals(1_000.0, separados.finDeTramoM!!, 30.0)
+    }
+
+    @Test
+    fun `al acabar la sesion de conduccion la capa se vacia`() {
+        val calculador = real(trozo("A", 500.0, 3_000.0))
+        val ruta = carretera(6_000.0)
+        assertEquals(1, calculador.calcular(notas(ruta, 1_000.0)).tramos.size)
+        // Sin notas pero con la sesión aún activa (null transitorio) se conserva...
+        assertEquals(1, calculador.calcular(null, sesionActiva = true).tramos.size)
+        // ...y al acabar la sesión se vacía, con o sin notas.
+        val fin = calculador.calcular(null, sesionActiva = false)
+        assertTrue(fin.tramos.isEmpty())
+        assertNull(fin.finDeTramoM)
+        assertTrue(calculador.calcular(notas(ruta, 1_000.0), sesionActiva = false).tramos.isEmpty())
+        // Una sesión nueva vuelve a buscar.
+        assertEquals(1, calculador.calcular(notas(ruta, 1_000.0)).tramos.size)
+    }
+
+    @Test
     fun `recortar da el trozo entre dos distancias con sus extremos exactos`() {
         val ruta = carretera(1_000.0)
         val corte = recortarTraza(ruta, 250.0, 620.0)

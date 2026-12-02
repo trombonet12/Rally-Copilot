@@ -257,6 +257,7 @@ class SesionNavegacion(
                 val pausaNotas = copiloto?.let { launch { it.notasEnPausa.collect { pausa -> alPausarNotas(pausa) } } }
                 val datosAlertas = alertas?.arrancar(this, guia?.ruta?.puntos)
                 val cargaTramos = cronometro?.arrancar(this, grabacion.id, cuentaAtrasAlEmpezar = guia != null)
+                if (guia != null) cronometro?.fijarRuta(guia.ruta.puntos)
                 val edicion =
                     if (guia != null && ordenes != null) {
                         launch { for (orden in ordenes) editar(guia, orden, this@coroutineScope) }
@@ -436,6 +437,7 @@ class SesionNavegacion(
                 guia.usar(resultado.ruta, paradas, destino, ultimaPosicion, reloj())
                 notas?.nuevaRuta(resultado.ruta.puntos)
                 alertas?.nuevaRuta(resultado.ruta.puntos)
+                cronometro?.fijarRuta(resultado.ruta.puntos)
             } else {
                 guia.reintentoMs = ultimaFijacionMs + REINTENTO_MS
                 // La ruta vigente sigue sin las paradas ni el destino pedidos: vuelven a ser los de esa ruta.

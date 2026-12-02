@@ -1,5 +1,6 @@
 package app.trombito.rallycopilot.data.tramos
 
+import app.trombito.rallycopilot.domain.navegacion.EstadoNavegacion
 import app.trombito.rallycopilot.domain.notas.NotasEnCurso
 import app.trombito.rallycopilot.domain.notas.OrigenNotas
 import app.trombito.rallycopilot.domain.notas.ProveedorNotas
@@ -12,6 +13,7 @@ import app.trombito.rallycopilot.motor.notas.HojaNotas
 import app.trombito.rallycopilot.motor.tramos.Tramo
 import app.trombito.rallycopilot.ui.comun.FalsoRepositorioTramos
 import app.trombito.rallycopilot.ui.comun.resumenFalso
+import app.trombito.rallycopilot.ui.navegacion.FalsoControlNavegacion
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -43,6 +45,9 @@ class TramosPorDelanteEnVivoTest {
         override val notas: StateFlow<NotasEnCurso?> = actual
     }
 
+    /** Navegación en libre: la sesión de conducción está activa (publica `Inactiva` para acabarla). */
+    private fun navegando() = FalsoControlNavegacion().also { it.publicar(EstadoNavegacion.Libre(0L, 0.0)) }
+
     private fun notasEn(
         traza: List<PuntoGeo>,
         posicionM: Double,
@@ -71,7 +76,7 @@ class TramosPorDelanteEnVivoTest {
         runTest {
             val notas = NotasFalsas()
             val repo = repositorio(tramo("A", 1_000.0, 3_000.0))
-            val proveedor = TramosPorDelanteEnVivo(repo, notas, UnconfinedTestDispatcher(testScheduler))
+            val proveedor = TramosPorDelanteEnVivo(repo, notas, navegando(), UnconfinedTestDispatcher(testScheduler))
             val recibidos = mutableListOf<TramosPorDelante>()
             backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { proveedor.porDelante.toList(recibidos) }
 
@@ -86,7 +91,7 @@ class TramosPorDelanteEnVivoTest {
     fun `sin tramos guardados o sin conduccion emite vacio`() =
         runTest {
             val notas = NotasFalsas()
-            val proveedor = TramosPorDelanteEnVivo(repositorio(), notas, UnconfinedTestDispatcher(testScheduler))
+            val proveedor = TramosPorDelanteEnVivo(repositorio(), notas, navegando(), UnconfinedTestDispatcher(testScheduler))
             val recibidos = mutableListOf<TramosPorDelante>()
             backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { proveedor.porDelante.toList(recibidos) }
 
@@ -104,7 +109,7 @@ class TramosPorDelanteEnVivoTest {
             val base = repositorio(a)
             val contado = Contado(base)
             val notas = NotasFalsas()
-            val proveedor = TramosPorDelanteEnVivo(contado, notas, UnconfinedTestDispatcher(testScheduler))
+            val proveedor = TramosPorDelanteEnVivo(contado, notas, navegando(), UnconfinedTestDispatcher(testScheduler))
             val recibidos = mutableListOf<TramosPorDelante>()
             backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { proveedor.porDelante.toList(recibidos) }
             notas.actual.value = notasEn(carretera(6_000.0), 0.0)
@@ -117,6 +122,28 @@ class TramosPorDelanteEnVivoTest {
             // Un tramo nuevo sí.
             base.resumenesMutable.value = listOf(resumenFalso("A"), resumenFalso("B"))
             assertEquals(2, contado.lecturas)
+        }
+
+    @Test
+    fun `al terminar la sesion de conduccion la capa se vacia pero un null transitorio no`() =
+        runTest {
+            val notas = NotasFalsas()
+            val navegacion = navegando()
+            val repo = repositorio(tramo("A", 1_000.0, 3_000.0))
+            val proveedor = TramosPorDelanteEnVivo(repo, notas, navegacion, UnconfinedTestDispatcher(testScheduler))
+            val recibidos = mutableListOf<TramosPorDelante>()
+            backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { proveedor.porDelante.toList(recibidos) }
+            notas.actual.value = notasEn(carretera(6_000.0), 0.0)
+            assertEquals(1, recibidos.last().tramos.size)
+
+            // Recálculo de ruta o salida de la predicción: las notas desaparecen un instante y la capa se queda.
+            notas.actual.value = null
+            assertEquals(1, recibidos.last().tramos.size)
+
+            // La sesión termina (la navegación ya no conduce): la capa se vacía aunque las notas sigan sin llegar.
+            navegacion.publicar(EstadoNavegacion.Inactiva)
+            assertTrue(recibidos.last().tramos.isEmpty())
+            assertEquals(null, recibidos.last().finDeTramoM)
         }
 
     private companion object {

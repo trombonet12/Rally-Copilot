@@ -5,6 +5,7 @@ import app.trombito.rallycopilot.domain.notas.OrigenNotas
 import app.trombito.rallycopilot.domain.tramos.TramosPorDelante
 import app.trombito.rallycopilot.motor.geo.PuntoGeo
 import app.trombito.rallycopilot.motor.tramos.TramoEnCamino
+import app.trombito.rallycopilot.motor.tramos.secciones
 
 /**
  * Qué tramos conocidos hay por delante en el camino de las notas en curso ([NotasEnCurso.traza] medida desde su inicio,
@@ -14,8 +15,10 @@ import app.trombito.rallycopilot.motor.tramos.TramoEnCamino
  * [RETROCESO_M]; en medio se reutiliza la misma lista y solo se actualiza la distancia a la meta. Se busca desde
  * [MARGEN_ATRAS_M] por detrás del coche para que el tramo que se recorre siga pintado (con su bandera de salida) hasta
  * salir de la pantalla. Si las notas desaparecen un instante (`null`: salida de la predicción, recálculo de ruta) se
- * conserva la última lista; solo se vacía al entrar en reconocimiento. Una instancia por recogida (tiene estado) y no es
- * concurrente.
+ * conserva la última lista; solo se vacía al entrar en reconocimiento o al acabar la sesión de conducción
+ * (`sesionActiva` false: la navegación ya no está en libre ni guiando). El fin de tramo es la meta de la sección: los
+ * tramos conocidos consecutivos (los de `secciones`) se cronometran como uno y solo cuenta la meta del último. Una
+ * instancia por recogida (tiene estado) y no es concurrente.
  */
 internal class CalculadorTramosPorDelante(
     private val sobre: (List<PuntoGeo>) -> List<TramoEnCamino>,
@@ -30,8 +33,11 @@ internal class CalculadorTramosPorDelante(
     var busquedas = 0
         private set
 
-    fun calcular(notas: NotasEnCurso?): TramosPorDelante {
-        if (notas?.tramoReconocimiento != null) {
+    fun calcular(
+        notas: NotasEnCurso?,
+        sesionActiva: Boolean = true,
+    ): TramosPorDelante {
+        if (!sesionActiva || notas?.tramoReconocimiento != null) {
             trazaCalculada = null
             resultado = emptyList()
             return TramosPorDelante()
@@ -61,9 +67,13 @@ internal class CalculadorTramosPorDelante(
         resultado = if (camino.size < 2) emptyList() else sobre(camino)
     }
 
-    /** Metros hasta la meta más cercana por delante entre los trozos que acaban en una meta real; null si no hay. */
+    /**
+     * Metros hasta la meta más cercana por delante entre las secciones que acaban en una meta real (la de su último
+     * tramo; un tramo suelto es una sección de uno); null si no hay.
+     */
     private fun finDeTramoM(posicionM: Double): Double? =
-        resultado
+        secciones(resultado)
+            .map { it.tramos.last() }
             .filter { it.acabaEnMeta }
             .map { origenCaminoM + it.hastaM - posicionM }
             .filter { it >= 0.0 }

@@ -13,6 +13,7 @@ import app.trombito.rallycopilot.domain.tramos.EstadisticasPerfil
 import app.trombito.rallycopilot.domain.tramos.FiltroTramos
 import app.trombito.rallycopilot.domain.tramos.NombreAutomatico
 import app.trombito.rallycopilot.domain.tramos.OrigenPasada
+import app.trombito.rallycopilot.domain.tramos.PasadaDeSector
 import app.trombito.rallycopilot.domain.tramos.PasadaDetallada
 import app.trombito.rallycopilot.domain.tramos.PuntoPasada
 import app.trombito.rallycopilot.domain.tramos.RepositorioTramos
@@ -86,6 +87,18 @@ class RepositorioTramosRoom
 
         override suspend fun mejorPasada(tramoId: String): Pasada? =
             withContext(dispatcher) { dao.mejorPasada(tramoId)?.let { leer(it) } }
+
+        override suspend fun pasadasDeSector(tramoId: String): List<PasadaDeSector> =
+            withContext(dispatcher) {
+                dao.pasadasSector(tramoId).mapNotNull { fila ->
+                    try {
+                        val marcas = CodecTramos.decodificarMarcas(fila.marcas)
+                        PasadaDeSector(fila.desdeM, fila.hastaM, Pasada(fila.tramoId, marcas, fila.totalMs))
+                    } catch (_: IllegalArgumentException) {
+                        null
+                    }
+                }
+            }
 
         override suspend fun pasadasParaSubtramos(): Map<String, List<Pasada>> =
             withContext(dispatcher) {
