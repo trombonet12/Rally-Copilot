@@ -34,7 +34,7 @@ class AccionesSalidaCrono(
     val onSalida: () -> Unit,
 )
 
-/** Acciones de la salida manual; null donde no hay conducción a la que dar la salida (sin botón «SALIDA»). */
+/** Acciones de la salida manual; null donde no hay conducción a la que dar la salida (sin botón de salida). */
 val LocalAccionesSalidaCrono = staticCompositionLocalOf<AccionesSalidaCrono?> { null }
 
 /**
@@ -69,8 +69,8 @@ fun CronoSuperior(
 
 /**
  * El cronómetro pequeño del panel inferior: solo sin tramo conocido y mientras no haya resultado de meta. Con la
- * salida manual pendiente añade el botón «SALIDA», que abre la [CuentaAtras] (si [LocalAccionesSalidaCrono] la
- * permite); la cuenta atrás se retira sola al acabar o al tocar fuera.
+ * salida manual pendiente añade el botón de icono de salida, que abre la [CuentaAtras] (si [LocalAccionesSalidaCrono]
+ * la permite); la cuenta atrás se retira sola al acabar o al tocar fuera.
  */
 @Composable
 fun CronoMiniEnPanel(

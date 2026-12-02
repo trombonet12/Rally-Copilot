@@ -35,7 +35,6 @@
     <string name="crono_listo_descripcion">Cronómetro de la conducción: listo, esperando la salida</string>
 
     <!-- Salida (siempre manual): botón junto a LISTO y cuenta atrás de cinco luces -->
-    <string name="crono_salida_boton">SALIDA</string>
     <string name="crono_salida_descripcion">Dar la salida. Empieza una cuenta atrás de cinco segundos</string>
     <string name="cuenta_atras_descripcion">Cuenta atrás: %1$d</string>
     <string name="cuenta_atras_ya_descripcion">¡Ya! Cronómetro en marcha</string>

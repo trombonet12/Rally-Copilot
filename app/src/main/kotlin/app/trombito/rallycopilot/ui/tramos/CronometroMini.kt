@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material3.Button
@@ -20,38 +21,38 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.trombito.rallycopilot.R
 import app.trombito.rallycopilot.domain.tramos.CronoEnCurso
 import app.trombito.rallycopilot.ui.comun.Iconos
-import app.trombito.rallycopilot.ui.navegacion.guiado.ColoresGuiado
 import app.trombito.rallycopilot.ui.theme.CifraMedia
+import app.trombito.rallycopilot.ui.theme.RojoAcento
 
 const val ETIQUETA_CRONO_MINI = "crono-mini"
 
-/** El botón «SALIDA» de la salida manual, junto al «LISTO». */
+/** El botón de salida (icono de semáforo) de la salida manual, junto al «LISTO». */
 const val ETIQUETA_CRONO_SALIDA = "crono-salida"
 
 /** Tamaño del cronómetro pequeño: el de siempre, el de 20 sp del guiado o el grande ámbar de la hoja libre. */
 enum class EscalaCronoMini { NORMAL, COMPACTO, GRANDE }
 
 private val ALTO_BOTON_SALIDA = 56.dp
-private val AMBAR_SALIDA = Color(0xFFFFC94A)
 
 /**
  * Cronómetro pequeño de la conducción, para tramos nuevos o sin tramo: icono y «mm:ss» (sin décimas, para no competir
  * con las notas). Va en el panel inferior, junto a la velocidad; usa los colores del tema del panel. Sin región viva:
  * TalkBack lo lee solo si se enfoca. Mientras la conducción está lista (sin salida aún, [CronoEnCurso.enMarcha] false)
  * muestra «LISTO» con un pulso suave de alfa en vez de 00:00. Si además la salida es manual
- * ([CronoEnCurso.esperaSalidaManual]) y hay [onSalida], a su lado va el botón grande ámbar «SALIDA» (56 dp de alto).
+ * ([CronoEnCurso.esperaSalidaManual]) y hay [onSalida], a su lado va el botón de icono rojo con el semáforo de
+ * salida (56 dp de alto).
  */
 @Composable
 fun CronometroMini(
@@ -78,7 +79,7 @@ fun CronometroMini(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         val conBoton = listo && crono.esperaSalidaManual && onSalida != null
-        // Con el botón, las cifras ceden (su «LISTO» se encoge) y «SALIDA» conserva siempre su ancho.
+        // Con el botón, las cifras ceden (su «LISTO» se encoge) y el botón conserva siempre su ancho.
         Cifras(
             listo,
             transcurrido,
@@ -159,27 +160,27 @@ private fun Cifras(
     }
 }
 
-/** Botón grande ámbar «SALIDA»: abre la cuenta atrás de la salida manual. */
+/** Botón de salida: el semáforo de rally en una cápsula roja WRC de 56 dp; abre la cuenta atrás de la salida manual. */
 @Composable
 private fun BotonSalida(onSalida: () -> Unit) {
     val descripcion = stringResource(R.string.crono_salida_descripcion)
     Button(
         onClick = onSalida,
-        shape = RoundedCornerShape(12.dp),
-        colors = ButtonDefaults.buttonColors(containerColor = AMBAR_SALIDA, contentColor = ColoresGuiado.Carbon),
-        contentPadding = PaddingValues(horizontal = 14.dp),
+        shape = RoundedCornerShape(percent = 50),
+        colors = ButtonDefaults.buttonColors(containerColor = RojoAcento, contentColor = Color.White),
+        contentPadding = PaddingValues(horizontal = 12.dp),
         modifier =
             Modifier
                 .heightIn(min = ALTO_BOTON_SALIDA)
+                .widthIn(min = ALTO_BOTON_SALIDA)
                 .testTag(ETIQUETA_CRONO_SALIDA)
                 .semantics { contentDescription = descripcion },
     ) {
-        Text(
-            text = stringResource(R.string.crono_salida_boton),
-            style = TextStyle(fontSize = 20.sp, fontWeight = FontWeight.Black, fontStyle = FontStyle.Italic),
-            maxLines = 1,
-            softWrap = false,
-            autoSize = TextAutoSize.StepBased(minFontSize = 14.sp, maxFontSize = 20.sp, stepSize = 1.sp),
+        Icon(
+            painter = painterResource(R.drawable.ic_salida),
+            contentDescription = null,
+            tint = Color.Unspecified,
+            modifier = Modifier.size(width = 40.dp, height = 24.dp),
         )
     }
 }

@@ -97,7 +97,7 @@ class CuentaAtrasTest {
             }
 
     @Test
-    fun `el boton SALIDA solo sale con salida manual pendiente, mide 56 dp y abre la cuenta atras`() {
+    fun `el boton de salida solo sale con salida manual pendiente, mide 56 dp y abre la cuenta atras`() {
         crono = cronoSinTramo(0L).copy(enMarcha = false, esperaSalidaManual = true)
         banco.poner {
             RallyCopilotTheme {
@@ -108,7 +108,8 @@ class CuentaAtrasTest {
         }
         assertTrue(banco.hay(ETIQUETA_CRONO_SALIDA))
         val boton = banco.conEtiqueta(ETIQUETA_CRONO_SALIDA)
-        assertEquals(listOf("SALIDA"), banco.textos(boton))
+        assertTrue(banco.descripcion(boton).orEmpty().startsWith("Dar la salida"))
+        assertTrue(banco.textos(boton).isEmpty())
         assertTrue("alto ${boton.size.height}", boton.size.height >= 56 * 3)
         assertEquals(listOf("LISTO"), banco.textos(banco.conEtiqueta(ETIQUETA_CRONO_MINI)))
         assertFalse(banco.hay(ETIQUETA_CUENTA_ATRAS))
@@ -124,7 +125,7 @@ class CuentaAtrasTest {
     }
 
     @Test
-    fun `sin salida manual o ya en marcha no hay boton SALIDA`() {
+    fun `sin salida manual o ya en marcha no hay boton de salida`() {
         crono = cronoSinTramo(0L).copy(enMarcha = false, esperaSalidaManual = false)
         banco.poner {
             RallyCopilotTheme {
