@@ -63,6 +63,25 @@ class CronoSuperiorTest {
     }
 
     @Test
+    fun `con media el HUD suma un delta pequeno contra la media sin tocar el principal`() {
+        poner(cronoConocido().copy(deltaMediaMs = -400L))
+        assertEquals(listOf("▲ +1,2"), textos(ETIQUETA_CRONO_DELTA))
+        assertEquals(listOf("Ø", "▼ −0,4"), textos(ETIQUETA_CRONO_DELTA_MEDIA))
+        val hud = checkNotNull(banco.descripcion(banco.nodos().first { hasDescripcionDeHud(it) }))
+        assertEquals(
+            "Cronómetro del tramo: 2 minutos 30,4 segundos. Respecto a tu mejor tiempo: más 1,2 segundos. " +
+                "Respecto a tu media: menos 0,4 segundos",
+            hud,
+        )
+    }
+
+    @Test
+    fun `sin media no hay delta secundario`() {
+        poner(cronoConocido())
+        assertFalse(banco.hay(ETIQUETA_CRONO_DELTA_MEDIA))
+    }
+
+    @Test
     fun `tramo sin mejor pasada solo tiene el cronometro pequeno`() {
         poner(cronoSinReferencia())
         assertFalse(banco.hay(ETIQUETA_CRONO_HUD))

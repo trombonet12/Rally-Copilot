@@ -13,6 +13,10 @@
     <string name="crono_delta_mas">más %1$s</string>
     <string name="crono_delta_menos">menos %1$s</string>
     <string name="crono_delta_igual">igual que tu mejor tiempo</string>
+    <!-- Delta secundario contra la media de todas las pasadas del tramo (símbolo visible: Ø) -->
+    <string name="crono_media_simbolo">Ø</string>
+    <string name="crono_delta_igual_media">igual que tu media</string>
+    <string name="crono_hud_descripcion_media">Respecto a tu media: %1$s</string>
 
     <string name="crono_hud_descripcion">Cronómetro del tramo: %1$s. Respecto a tu mejor tiempo: %2$s</string>
     <string name="crono_hud_descripcion_sin_delta">Cronómetro del tramo: %1$s</string>

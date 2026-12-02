@@ -62,6 +62,9 @@ import app.trombito.rallycopilot.ui.theme.LimitarEscalaHud
 const val ETIQUETA_CRONO_HUD = "crono-hud"
 const val ETIQUETA_CRONO_TIEMPO = "crono-tiempo"
 const val ETIQUETA_CRONO_DELTA = "crono-delta"
+
+/** Delta pequeño secundario contra la pasada media («Ø ▼ −0,4»); solo con media (dos o más pasadas). */
+const val ETIQUETA_CRONO_DELTA_MEDIA = "crono-delta-media"
 const val ETIQUETA_CRONO_BARRA = "crono-barra"
 
 /** Rótulo del trozo: «Subtramo · 2,4 km» o el nombre del tramo. */
@@ -92,10 +95,14 @@ private const val ESCALA_DESTACADO = 1.12f
 private const val PORCENTAJE = 100
 private val FONDO_PARCIAL = Color(0xFF22252A)
 
+/** Gris azulado de la media: el mismo que el del coche fantasma de la media en el mapa. */
+private val COLOR_MEDIA = Color(0xFF8FA6C4)
+
 /** Medidas del HUD en vertical y en horizontal compacto. */
 private class MedidasHud(
     val tiempo: TextUnit,
     val delta: TextUnit,
+    val deltaMedia: TextUnit,
     val parcial: TextUnit,
     val barra: Dp,
     val sesgo: Dp,
@@ -109,6 +116,7 @@ private val NORMAL =
     MedidasHud(
         tiempo = 40.sp,
         delta = 28.sp,
+        deltaMedia = 14.sp,
         parcial = 16.sp,
         barra = 10.dp,
         sesgo = 10.dp,
@@ -118,6 +126,7 @@ private val COMPACTO =
     MedidasHud(
         tiempo = 30.sp,
         delta = 22.sp,
+        deltaMedia = 12.sp,
         parcial = 14.sp,
         barra = 8.dp,
         sesgo = 6.dp,
@@ -202,6 +211,7 @@ private fun ContenidoHud(
             TiempoYDelta(
                 transcurrido,
                 segmento.deltaMs,
+                segmento.deltaMediaMs,
                 medidas,
                 if (compacto) Modifier else Modifier.weight(1f),
                 listo = listo,
@@ -224,6 +234,7 @@ private fun ContenidoHud(
 private fun TiempoYDelta(
     transcurridoMs: () -> Long,
     deltaMs: Long?,
+    deltaMediaMs: Long?,
     medidas: MedidasHud,
     modifier: Modifier,
     listo: Boolean = false,
@@ -235,13 +246,82 @@ private fun TiempoYDelta(
         modifier =
             modifier.clearAndSetSemantics {
                 contentDescription =
-                    descripcionCronometro(recursos, transcurridoMs(), deltaMs, listo, distanciaSubtramo)
+                    descripcionCronometro(recursos, transcurridoMs(), deltaMs, listo, distanciaSubtramo, deltaMediaMs)
             },
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = if (medidas.compacto) Arrangement.spacedBy(10.dp) else Arrangement.SpaceBetween,
     ) {
         TiempoVivo(transcurridoMs, listo, medidas.tiempo, Modifier.alpha(alfa).testTag(ETIQUETA_CRONO_TIEMPO))
+        DeltasHud(deltaMs, deltaMediaMs, medidas)
+    }
+}
+
+/**
+ * El delta principal (contra el récord) y, con media, el pequeño contra la media «Ø»: debajo del principal en vertical
+ * y a su izquierda en horizontal compacto (donde sobra ancho y falta alto).
+ */
+@Composable
+private fun DeltasHud(
+    deltaMs: Long?,
+    deltaMediaMs: Long?,
+    medidas: MedidasHud,
+) {
+    val principal: @Composable () -> Unit = {
         PildoraDelta(deltaMs, medidas.delta, medidas.anchoDelta, medidas.sesgo / 2)
+    }
+    if (deltaMediaMs == null) {
+        principal()
+        return
+    }
+    val media: @Composable () -> Unit = { PildoraDeltaMedia(deltaMediaMs, medidas.deltaMedia, medidas.sesgo / 2) }
+    if (medidas.compacto) {
+        Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+            media()
+            principal()
+        }
+    } else {
+        Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            principal()
+            media()
+        }
+    }
+}
+
+/**
+ * El delta contra la pasada media, pequeño: «Ø» en el gris azulado de la media y el valor con su flecha en verde o rojo
+ * (▼ más rápido que la media, ▲ más lento).
+ */
+@Composable
+internal fun PildoraDeltaMedia(
+    deltaMs: Long,
+    tamano: TextUnit,
+    sesgo: Dp,
+) {
+    val color = colorDelta(deltaMs)
+    val forma = ParalelogramoShape(sesgo)
+    Row(
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        modifier =
+            Modifier
+                .border(1.dp, COLOR_MEDIA.copy(OPACIDAD_BORDE), forma)
+                .padding(horizontal = 8.dp, vertical = 1.dp)
+                .testTag(ETIQUETA_CRONO_DELTA_MEDIA),
+    ) {
+        Text(
+            text = stringResource(R.string.crono_media_simbolo),
+            style = estiloCifras(tamano),
+            color = COLOR_MEDIA,
+            maxLines = 1,
+            softWrap = false,
+        )
+        Text(
+            text = "${flechaDelta(deltaMs)} ${formatearDelta(deltaMs)}".trim(),
+            style = estiloCifras(tamano),
+            color = color,
+            maxLines = 1,
+            softWrap = false,
+        )
     }
 }
 

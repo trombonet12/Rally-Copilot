@@ -26,8 +26,8 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import app.trombito.rallycopilot.R
 import app.trombito.rallycopilot.domain.ajustes.IconoPosicion
 import app.trombito.rallycopilot.domain.ajustes.Orientacion
+import app.trombito.rallycopilot.domain.tramos.FantasmaEnCurso
 import app.trombito.rallycopilot.motor.geo.PuntoGeo
-import app.trombito.rallycopilot.motor.tramos.PosicionFantasma
 import app.trombito.rallycopilot.motor.tramos.TramoEnCamino
 import app.trombito.rallycopilot.motor.velocidad.Fijacion
 import app.trombito.rallycopilot.ui.alertas.BocadilloMapa
@@ -135,8 +135,8 @@ data class PreferenciasVistaMapa(
      * [LocalZonaInferior].
      */
     val zonaInferiorPx: Int = 0,
-    /** Coche fantasma de la mejor pasada (translúcido, bajo el coche real); null = ninguno. */
-    val fantasma: PosicionFantasma? = null,
+    /** Coches fantasma del récord y de la media (translúcidos, bajo el coche real); vacío = ninguno. */
+    val fantasmas: List<FantasmaEnCurso> = emptyList(),
     /** Capa de calor de las carreteras conducidas (vías y modo); null = oculta (en marcha, guiando o apagada). */
     val calor: DatosCalor? = null,
     /** Tramos conocidos por delante en el camino (guiado o libre): línea ámbar y banderas; vacío = ninguno. */
@@ -525,8 +525,8 @@ private class ControladorMapa(
         if (nuevas.estela != previas.estela) capaEstela.actualizar(capas, nuevas.estela)
         if (nuevas.tramos != previas.tramos) CapaTramos.actualizar(capas, nuevas.tramos)
         if (nuevas.calor != previas.calor) capaCalor.actualizar(capas, nuevas.calor)
-        if (nuevas.fantasma != previas.fantasma || nuevas.icono != previas.icono) {
-            capaFantasma.actualizar(capas, vista.context, nuevas.icono, nuevas.fantasma)
+        if (nuevas.fantasmas != previas.fantasmas || nuevas.icono != previas.icono) {
+            capaFantasma.actualizar(capas, vista.context, nuevas.icono, nuevas.fantasmas)
         }
     }
 
@@ -552,7 +552,7 @@ private class ControladorMapa(
             CapaNotas.instalar(cargado, preferencias.notas)
             CapaNotasMapa.instalar(cargado, vista.context, preferencias.notasMapa)
             // El fantasma, antes de la ubicación y del bocadillo: queda por debajo del coche real.
-            capaFantasma.instalar(cargado, vista.context, preferencias.icono, preferencias.fantasma)
+            capaFantasma.instalar(cargado, vista.context, preferencias.icono, preferencias.fantasmas)
             CapaBocadillo.instalar(
                 cargado,
                 vista.context,

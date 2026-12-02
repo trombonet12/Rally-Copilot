@@ -1,14 +1,15 @@
 package app.trombito.rallycopilot.ui.mapa
 
 import app.trombito.rallycopilot.domain.tramos.CronoEnCurso
+import app.trombito.rallycopilot.domain.tramos.FantasmaEnCurso
 import app.trombito.rallycopilot.domain.tramos.ResultadoCrono
 import app.trombito.rallycopilot.domain.tramos.SubtramoVivo
+import app.trombito.rallycopilot.domain.tramos.TipoFantasma
 import app.trombito.rallycopilot.domain.tramos.TramoCronometrado
 import app.trombito.rallycopilot.motor.geo.PuntoGeo
 import app.trombito.rallycopilot.motor.tramos.PosicionFantasma
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
-import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.maplibre.geojson.Point
@@ -18,6 +19,7 @@ class CapaFantasmaTest {
 
     private fun crono(
         fantasma: PosicionFantasma? = this.fantasma,
+        media: PosicionFantasma? = null,
         tramo: Boolean = true,
         mejor: Boolean = true,
         resultado: ResultadoCrono? = null,
@@ -27,22 +29,64 @@ class CapaFantasmaTest {
         actualizadoEnMs = 1L,
         hayMejorPasada = mejor,
         resultado = resultado,
-        fantasma = fantasma,
+        fantasmas =
+            listOfNotNull(
+                fantasma?.let { FantasmaEnCurso(TipoFantasma.RECORD, it) },
+                media?.let { FantasmaEnCurso(TipoFantasma.MEDIA, it) },
+            ),
     )
 
     @Test
-    fun `sin fantasma la fuente esta vacia`() {
-        assertTrue(fantasmaGeoJson(null).features().orEmpty().isEmpty())
+    fun `sin fantasmas la fuente esta vacia`() {
+        assertTrue(fantasmasGeoJson(emptyList()).features().orEmpty().isEmpty())
     }
 
     @Test
-    fun `el fantasma es un punto con su rumbo`() {
-        val features = fantasmaGeoJson(fantasma).features().orEmpty()
+    fun `el fantasma es un punto con su rumbo y su tipo`() {
+        val features = fantasmasGeoJson(listOf(FantasmaEnCurso(TipoFantasma.RECORD, fantasma))).features().orEmpty()
         assertEquals(1, features.size)
         val punto = features.single().geometry() as Point
         assertEquals(2.9, punto.longitude(), 0.0)
         assertEquals(39.7, punto.latitude(), 0.0)
         assertEquals(135.0, features.single().getNumberProperty(PROPIEDAD_RUMBO_FANTASMA).toDouble(), 0.0)
+        assertEquals(VALOR_TIPO_RECORD, features.single().getStringProperty(PROPIEDAD_TIPO_FANTASMA))
+    }
+
+    @Test
+    fun `record y media son dos features con su tipo y el record se dibuja encima`() {
+        val media = PosicionFantasma(PuntoGeo(39.69, 2.89), 130.0, 1_100.0)
+        val features =
+            fantasmasGeoJson(
+                listOf(FantasmaEnCurso(TipoFantasma.RECORD, fantasma), FantasmaEnCurso(TipoFantasma.MEDIA, media)),
+            ).features().orEmpty()
+        assertEquals(2, features.size)
+        val (delRecord, delMedia) = features
+        assertEquals(VALOR_TIPO_RECORD, delRecord.getStringProperty(PROPIEDAD_TIPO_FANTASMA))
+        assertEquals(VALOR_TIPO_MEDIA, delMedia.getStringProperty(PROPIEDAD_TIPO_FANTASMA))
+        assertEquals(39.69, (delMedia.geometry() as Point).latitude(), 0.0)
+        assertEquals(130.0, delMedia.getNumberProperty(PROPIEDAD_RUMBO_FANTASMA).toDouble(), 0.0)
+        assertTrue(
+            delRecord.getNumberProperty(PROPIEDAD_ORDEN_FANTASMA).toInt() >
+                delMedia.getNumberProperty(PROPIEDAD_ORDEN_FANTASMA).toInt(),
+        )
+    }
+
+    @Test
+    fun `dos fantasmas se deslizan juntos solo si son los mismos tipos y no saltan`() {
+        val record = FantasmaEnCurso(TipoFantasma.RECORD, pos(39.700, 2.900, 90.0, 1_000.0))
+        val media = FantasmaEnCurso(TipoFantasma.MEDIA, pos(39.690, 2.890, 90.0, 900.0))
+        val recordDespues = FantasmaEnCurso(TipoFantasma.RECORD, pos(39.701, 2.900, 90.0, 1_010.0))
+        val mediaDespues = FantasmaEnCurso(TipoFantasma.MEDIA, pos(39.691, 2.890, 90.0, 910.0))
+        assertTrue(puedeAnimarFantasmas(listOf(record, media), listOf(recordDespues, mediaDespues)))
+        // Sin partida, con otro número de fantasmas o con un salto grande: de golpe.
+        assertFalse(puedeAnimarFantasmas(emptyList(), listOf(record)))
+        assertFalse(puedeAnimarFantasmas(listOf(record, media), listOf(recordDespues)))
+        val salto = FantasmaEnCurso(TipoFantasma.MEDIA, pos(39.700, 2.890, 90.0, 1_900.0))
+        assertFalse(puedeAnimarFantasmas(listOf(record, media), listOf(recordDespues, salto)))
+        val medio = interpolarFantasmas(listOf(record, media), listOf(recordDespues, mediaDespues), 0.5)
+        assertEquals(listOf(TipoFantasma.RECORD, TipoFantasma.MEDIA), medio.map { it.tipo })
+        assertEquals(39.7005, medio[0].posicion.punto.lat, 1e-9)
+        assertEquals(39.6905, medio[1].posicion.punto.lat, 1e-9)
     }
 
     private fun pos(
@@ -121,16 +165,24 @@ class CapaFantasmaTest {
 
     @Test
     fun `con tramo vivo y mejor pasada el mapa recibe el fantasma`() {
-        assertEquals(fantasma, fantasmaDelCrono(crono()))
+        assertEquals(listOf(FantasmaEnCurso(TipoFantasma.RECORD, fantasma)), fantasmasDelCrono(crono()))
+    }
+
+    @Test
+    fun `con media el mapa recibe record y media`() {
+        val media = PosicionFantasma(PuntoGeo(39.69, 2.89), 130.0, 1_100.0)
+        val recibidos = fantasmasDelCrono(crono(media = media))
+        assertEquals(listOf(TipoFantasma.RECORD, TipoFantasma.MEDIA), recibidos.map { it.tipo })
+        assertEquals(media, recibidos.last().posicion)
     }
 
     @Test
     fun `sin cronometro, sin tramo, sin mejor pasada o tras la meta no hay fantasma`() {
-        assertNull(fantasmaDelCrono(null))
-        assertNull(fantasmaDelCrono(crono(tramo = false)))
-        assertNull(fantasmaDelCrono(crono(mejor = false)))
-        assertNull(fantasmaDelCrono(crono(resultado = ResultadoCrono(150_000L, -800L, true, 150_800L))))
-        assertNull(fantasmaDelCrono(crono(fantasma = null)))
+        assertTrue(fantasmasDelCrono(null).isEmpty())
+        assertTrue(fantasmasDelCrono(crono(tramo = false)).isEmpty())
+        assertTrue(fantasmasDelCrono(crono(mejor = false)).isEmpty())
+        assertTrue(fantasmasDelCrono(crono(resultado = ResultadoCrono(150_000L, -800L, true, 150_800L))).isEmpty())
+        assertTrue(fantasmasDelCrono(crono(fantasma = null)).isEmpty())
     }
 
     private fun cronoConSubtramo(
@@ -147,20 +199,21 @@ class CapaFantasmaTest {
 
     @Test
     fun `con un subtramo vivo y referencia el mapa recibe el fantasma del subtramo`() {
-        assertEquals(fantasma, fantasmaDelCrono(cronoConSubtramo()))
+        assertEquals(listOf(FantasmaEnCurso(TipoFantasma.RECORD, fantasma)), fantasmasDelCrono(cronoConSubtramo()))
     }
 
     @Test
     fun `un subtramo sin referencia, sin fantasma o ya con resultado no lo tiene`() {
-        assertNull(fantasmaDelCrono(cronoConSubtramo(deltaMs = null)))
-        assertNull(fantasmaDelCrono(cronoConSubtramo(fantasma = null)))
-        assertNull(fantasmaDelCrono(cronoConSubtramo(resultado = ResultadoCrono(150_000L, -800L, true, 150_800L))))
+        assertTrue(fantasmasDelCrono(cronoConSubtramo(deltaMs = null)).isEmpty())
+        assertTrue(fantasmasDelCrono(cronoConSubtramo(fantasma = null)).isEmpty())
+        val meta = ResultadoCrono(150_000L, -800L, true, 150_800L)
+        assertTrue(fantasmasDelCrono(cronoConSubtramo(resultado = meta)).isEmpty())
     }
 
     @Test
     fun `con tramo y subtramo a la vez manda el fantasma del tramo`() {
         val delTramo = PosicionFantasma(PuntoGeo(39.8, 2.8), 10.0, 300.0)
         val ambos = crono(fantasma = delTramo).copy(subtramo = cronoConSubtramo().subtramo)
-        assertEquals(delTramo, fantasmaDelCrono(ambos))
+        assertEquals(listOf(FantasmaEnCurso(TipoFantasma.RECORD, delTramo)), fantasmasDelCrono(ambos))
     }
 }

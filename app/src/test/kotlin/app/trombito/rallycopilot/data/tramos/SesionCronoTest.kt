@@ -26,6 +26,7 @@ import app.trombito.rallycopilot.domain.tramos.RepositorioTramos
 import app.trombito.rallycopilot.domain.tramos.ResumenTramo
 import app.trombito.rallycopilot.domain.tramos.SubtramoGuardado
 import app.trombito.rallycopilot.domain.tramos.TipoCorte
+import app.trombito.rallycopilot.domain.tramos.TipoFantasma
 import app.trombito.rallycopilot.domain.tramos.TramoCronometrable
 import app.trombito.rallycopilot.domain.ubicacion.FuenteUbicacion
 import app.trombito.rallycopilot.domain.vias.ViaActual
@@ -614,6 +615,41 @@ class SesionCronoTest {
             assertEquals(distancias.sorted(), distancias)
             // Sin tramo vivo (antes de entrar o tras la meta) no hay fantasma.
             assertTrue(c.estados.filter { it.tramo == null || it.resultado != null }.all { it.fantasma == null })
+            // Con una sola pasada la media sería el propio récord: solo hay fantasma y delta del récord.
+            assertTrue(conFantasma.all { e -> e.fantasmas.map { it.tipo } == listOf(TipoFantasma.RECORD) })
+            assertTrue(vivos.all { it.deltaMediaMs == null })
+        }
+
+    @Test
+    fun `con tres pasadas se publican el fantasma del record y el de la media y sus dos deltas`() =
+        runTest {
+            conducir(conduccion(40.0))
+            conducir(conduccion(60.0, margenM = 100.0, base = 9_000_000L))
+            assertEquals(2, tramos.pasadas.size)
+
+            // 50 km/h constantes: más lento que el récord (60) pero más rápido que la media de 40 y 60 (~48).
+            val c = conducir(conduccion(50.0, margenM = 100.0, base = 9_000_000L))
+
+            assertEquals(3, tramos.pasadas.size)
+            val vivos = c.estados.filter { it.tramo != null && it.resultado == null }
+            val conDos = vivos.filter { it.fantasmas.size == 2 }
+            assertTrue(conDos.size > 50)
+            val tipos = listOf(TipoFantasma.RECORD, TipoFantasma.MEDIA)
+            assertTrue(conDos.all { e -> e.fantasmas.map { it.tipo } == tipos })
+            val ultimo = conDos.last()
+            val record = checkNotNull(ultimo.fantasmas.first { it.tipo == TipoFantasma.RECORD }).posicion
+            val media = checkNotNull(ultimo.fantasmas.first { it.tipo == TipoFantasma.MEDIA }).posicion
+            // Orden en el tramo: el récord va por delante, luego el coche (50 km/h) y detrás la media (~48 km/h).
+            assertTrue("record ${record.distanciaM}, coche ${ultimo.progresoM}", record.distanciaM > ultimo.progresoM)
+            assertTrue("coche ${ultimo.progresoM}, media ${media.distanciaM}", ultimo.progresoM > media.distanciaM)
+            // Delta principal contra el récord (más lento: positivo); el de la media (más rápido: negativo).
+            val conDeltas = vivos.filter { it.progresoM > 500.0 && it.deltaMs != null && it.deltaMediaMs != null }
+            assertTrue(conDeltas.size > 50)
+            assertTrue(conDeltas.all { checkNotNull(it.deltaMs) > 0L })
+            assertTrue(conDeltas.all { checkNotNull(it.deltaMediaMs) < 0L })
+            // Tras la meta no quedan fantasmas ni delta de media.
+            val tras = c.estados.filter { it.resultado != null }
+            assertTrue(tras.all { it.fantasmas.isEmpty() && it.deltaMediaMs == null })
         }
 
     @Test

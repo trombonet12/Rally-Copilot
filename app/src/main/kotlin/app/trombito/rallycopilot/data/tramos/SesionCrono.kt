@@ -4,6 +4,7 @@ import android.database.sqlite.SQLiteException
 import app.trombito.rallycopilot.data.recorridos.PuntoRecorrido
 import app.trombito.rallycopilot.data.recorridos.Recorrido
 import app.trombito.rallycopilot.domain.tramos.CronoEnCurso
+import app.trombito.rallycopilot.domain.tramos.FantasmaEnCurso
 import app.trombito.rallycopilot.domain.tramos.OrigenPasada
 import app.trombito.rallycopilot.domain.tramos.ParcialCrono
 import app.trombito.rallycopilot.domain.tramos.RepositorioTramos
@@ -11,6 +12,7 @@ import app.trombito.rallycopilot.domain.tramos.ResultadoCrono
 import app.trombito.rallycopilot.domain.tramos.SubtramoResultado
 import app.trombito.rallycopilot.domain.tramos.SubtramoVivo
 import app.trombito.rallycopilot.domain.tramos.TipoCorte
+import app.trombito.rallycopilot.domain.tramos.TipoFantasma
 import app.trombito.rallycopilot.domain.tramos.TipoTramo
 import app.trombito.rallycopilot.domain.tramos.TramoCronometrado
 import app.trombito.rallycopilot.motor.geo.PuntoGeo
@@ -23,6 +25,7 @@ import app.trombito.rallycopilot.motor.tramos.EventoCrono
 import app.trombito.rallycopilot.motor.tramos.EventoTramo
 import app.trombito.rallycopilot.motor.tramos.Fantasma
 import app.trombito.rallycopilot.motor.tramos.Pasada
+import app.trombito.rallycopilot.motor.tramos.PasadaMedia
 import app.trombito.rallycopilot.motor.tramos.SubtramoHecho
 import app.trombito.rallycopilot.motor.tramos.Tramo
 import app.trombito.rallycopilot.motor.tramos.TramoDesdeRecorrido
@@ -35,6 +38,12 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.launch
 import java.util.UUID
+
+/** El coche de la [pasada]; null sin ella o si sus marcas no sirven (no debe romper el cronómetro). */
+private fun fantasmaDe(
+    tramo: Tramo,
+    pasada: Pasada?,
+): Fantasma? = pasada?.takeIf { it.tramoId == tramo.id && it.tiempos.size >= 2 }?.let { Fantasma(tramo, it) }
 
 /**
  * El cronometraje de una conducción (libre o guiada). Al [arrancar] carga una vez los tramos guardados con su mejor
@@ -84,10 +93,14 @@ class SesionCrono(
         val inicioFijacionMs: Long,
         val inicioMs: Long,
         val mejor: Pasada?,
+        /** La pasada media de las del tramo; null con menos de dos pasadas completas (sería el propio récord). */
+        val media: Pasada? = null,
     ) {
         /** El coche de la mejor pasada; null sin ella o si sus marcas no sirven (no debe romper el cronómetro). */
-        val fantasma: Fantasma? =
-            mejor?.takeIf { it.tramoId == tramo.id && it.tiempos.size >= 2 }?.let { Fantasma(tramo, it) }
+        val fantasma: Fantasma? = fantasmaDe(tramo, mejor)
+
+        /** El coche de la pasada media; null sin ella o si sus marcas no sirven. */
+        val fantasmaMedia: Fantasma? = fantasmaDe(tramo, media)
         val parciales = ArrayList<ParcialCrono>()
         val idPasada: String get() = inicioFijacionMs.toString()
     }
@@ -133,6 +146,12 @@ class SesionCrono(
     private var catalogo: Map<String, Tramo> = emptyMap()
     private var tipos: Map<String, TipoTramo> = emptyMap()
     private val mejores = HashMap<String, Pasada>()
+
+    /** Todas las pasadas guardadas por tramo (más las de esta conducción): de ellas sale la media de cada tramo. */
+    @Volatile private var pasadasPorTramo: Map<String, List<Pasada>> = emptyMap()
+
+    /** Media ya calculada de cada tramo en que se ha entrado; se invalida al completar una pasada. */
+    private val medias = HashMap<String, Pasada?>()
     private val vivos = LinkedHashMap<String, Vivo>()
     private val completadas = ArrayList<Completada>()
     private val cerrojo = Any()
@@ -174,9 +193,11 @@ class SesionCrono(
                 catalogo = lista.associate { it.tramo.id to it.tramo }
                 tipos = lista.associate { it.tramo.id to it.tipo }
                 lista.forEach { c -> c.mejor?.let { mejores[c.tramo.id] = it } }
+                val pasadas = repositorio.pasadasParaSubtramos()
+                pasadasPorTramo = pasadas
                 detector = DetectorTramo(lista.map { it.tramo }, reloj = { ultimaFijacionMs })
                 val viajes = lista.filter { it.tipo == TipoTramo.VIAJE }.map { it.tramo }
-                detectorSubtramos = DetectorSubtramo(viajes, repositorio.pasadasParaSubtramos())
+                detectorSubtramos = DetectorSubtramo(viajes, pasadas)
             } catch (e: SQLiteException) {
                 alFallar(e)
             } catch (e: IllegalArgumentException) {
@@ -286,9 +307,25 @@ class SesionCrono(
         val tramo = catalogo[evento.tramoId] ?: return
         val inicioMs = ahoraMs() - (f.tiempoMs - evento.tInicioMs)
         vivos.remove(tramo.id)
-        vivos[tramo.id] = Vivo(tramo, evento.tInicioMs, inicioMs, mejores[tramo.id])
+        vivos[tramo.id] = Vivo(tramo, evento.tInicioMs, inicioMs, mejores[tramo.id], mediaDe(tramo))
         terminado = null
     }
+
+    /**
+     * La pasada media del [tramo] (la de [PasadaMedia]), calculada al entrar y guardada hasta que se complete otra
+     * pasada. Null con menos de dos pasadas completas: con una sola la media sería el propio récord y no se muestra.
+     */
+    private fun mediaDe(tramo: Tramo): Pasada? =
+        medias.getOrPut(tramo.id) {
+            val pasadas = pasadasPorTramo[tramo.id].orEmpty()
+            val completas = pasadas.count { it.tramoId == tramo.id && cubreTodoElTramo(it, tramo) }
+            if (completas >= 2) PasadaMedia.de(tramo, pasadas) else null
+        }
+
+    private fun cubreTodoElTramo(
+        pasada: Pasada,
+        tramo: Tramo,
+    ): Boolean = pasada.tiempoEn(0.0) != null && pasada.tiempoEn(tramo.metaM) != null
 
     private fun cortar(
         evento: EventoTramo.Corte,
@@ -341,6 +378,9 @@ class SesionCrono(
             guardarYa(hecha)
         }
         if (mejores[id].let { it == null || pasada.totalMs < it.totalMs }) mejores[id] = pasada
+        // Cuenta para la media de la próxima vez que se entre en el tramo.
+        pasadasPorTramo = pasadasPorTramo + (id to pasadasPorTramo[id].orEmpty() + pasada)
+        medias.remove(id)
     }
 
     /** Guarda la pasada ya, sin bloquear las fijaciones, y republica el resultado con sus ids si sale bien. */
@@ -472,6 +512,12 @@ class SesionCrono(
         val transcurrido = cronometro?.transcurridoMs() ?: (f.tiempoMs - vivo.inicioFijacionMs)
         val progreso = cronometro?.progresoM ?: 0.0
         val delta = vivo.mejor?.let { m -> tiempoEn(m, progreso)?.let { Math.round(transcurrido - it) } }
+        val deltaMedia = vivo.media?.let { m -> tiempoEn(m, progreso)?.let { Math.round(transcurrido - it) } }
+        val fantasmas =
+            listOfNotNull(
+                vivo.fantasma?.posicionEn(transcurrido)?.let { FantasmaEnCurso(TipoFantasma.RECORD, it) },
+                vivo.fantasmaMedia?.posicionEn(transcurrido)?.let { FantasmaEnCurso(TipoFantasma.MEDIA, it) },
+            )
         return CronoEnCurso(
             tramo = descripcion(vivo.tramo),
             transcurridoMs = transcurrido,
@@ -481,7 +527,8 @@ class SesionCrono(
             parciales = vivo.parciales.toList(),
             ultimaMarca = vivo.parciales.lastOrNull(),
             hayMejorPasada = vivo.mejor != null,
-            fantasma = vivo.fantasma?.posicionEn(transcurrido),
+            fantasmas = fantasmas,
+            deltaMediaMs = deltaMedia,
         )
     }
 

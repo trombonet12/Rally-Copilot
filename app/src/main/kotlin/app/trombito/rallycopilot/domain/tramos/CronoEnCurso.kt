@@ -13,6 +13,15 @@ data class TramoCronometrado(
     val microsectoresM: List<Double>,
 )
 
+/** Qué pasada recorre el coche fantasma: el RÉCORD (la mejor, dorado) o la MEDIA de todas (gris azulado). */
+enum class TipoFantasma { RECORD, MEDIA }
+
+/** Un coche fantasma del mapa: su [tipo] y dónde iba a este mismo instante del cronómetro. */
+data class FantasmaEnCurso(
+    val tipo: TipoFantasma,
+    val posicion: PosicionFantasma,
+)
+
 /** Tipo de corte de un tramo. */
 enum class TipoCorte { SECTOR, MICROSECTOR }
 
@@ -74,7 +83,8 @@ enum class TipoSegmento { TRAMO, SUBTRAMO }
 /**
  * Lo que el HUD pinta de un trozo en marcha, sea un tramo guardado o un subtramo: el mismo panel para los dos. [nombre]
  * es el del tramo si lo tiene; [longitudM] la distancia hasta la meta (0 si no se conoce: barra sin avance); [deltaMs],
- * [parciales] y [fantasma] solo existen con [hayReferencia] (mejor pasada con la que comparar).
+ * [parciales] y [fantasmas] solo existen con [hayReferencia] (mejor pasada con la que comparar). [deltaMediaMs] es el
+ * delta secundario contra la pasada media (null sin ella o en un subtramo).
  */
 @Suppress("LongParameterList") // los datos de un trozo vivo
 data class SegmentoVivo(
@@ -89,7 +99,8 @@ data class SegmentoVivo(
     val parciales: List<ParcialCrono>,
     val ultimaMarca: ParcialCrono?,
     val hayReferencia: Boolean,
-    val fantasma: PosicionFantasma?,
+    val fantasmas: List<FantasmaEnCurso> = emptyList(),
+    val deltaMediaMs: Long? = null,
 ) {
     /** Metros que faltan hasta la meta del trozo si se conoce ([longitudM] > 0); null si no (el HUD usa otra). */
     val restanteM: Double? get() = if (longitudM > 0.0) (longitudM - progresoM).coerceAtLeast(0.0) else null
@@ -124,8 +135,10 @@ data class SubtramoResultado(
  * [subtramo] es el subtramo en marcha; es null mientras haya un tramo completo vivo (manda el tramo). [ultimoSubtramo]
  * es el último subtramo cerrado en la conducción (la UI lo enseña unos segundos desde su `momentoMs`).
  *
- * [fantasma] es dónde iba el coche de la mejor pasada a este mismo instante del cronómetro (coche fantasma del mapa);
- * null sin tramo vivo, sin mejor pasada o antes de que el fantasma salga.
+ * [fantasmas] son los coches fantasma del mapa a este mismo instante del cronómetro: el del RÉCORD (la mejor pasada) y,
+ * si hay al menos dos pasadas distintas, el de la MEDIA de todas ([deltaMediaMs] es el delta secundario contra ella:
+ * negativo = más rápido que la media). Vacía sin tramo vivo, sin mejor pasada o antes de que el fantasma salga.
+ * [fantasma] es el del récord.
  *
  * [segmento] unifica tramo y subtramo para el HUD: el tramo si lo hay (manda) y, si no, el subtramo en marcha.
  */
@@ -143,9 +156,13 @@ data class CronoEnCurso(
     val esperaSalidaManual: Boolean = false,
     val subtramo: SubtramoVivo? = null,
     val ultimoSubtramo: SubtramoResultado? = null,
-    val fantasma: PosicionFantasma? = null,
+    val fantasmas: List<FantasmaEnCurso> = emptyList(),
+    val deltaMediaMs: Long? = null,
     val cuentaAtrasAlEmpezar: Boolean = false,
 ) {
+    /** Dónde iba el coche del récord; null si no hay. */
+    val fantasma: PosicionFantasma? get() = fantasmas.firstOrNull { it.tipo == TipoFantasma.RECORD }?.posicion
+
     /** El trozo vivo común para el HUD: el tramo (manda) o, sin él, el subtramo en marcha; null si no hay ninguno. */
     val segmento: SegmentoVivo?
         get() = tramo?.let(::segmentoDeTramo) ?: subtramo?.let(::segmentoDeSubtramo)
@@ -163,7 +180,8 @@ data class CronoEnCurso(
             parciales = parciales,
             ultimaMarca = ultimaMarca,
             hayReferencia = hayMejorPasada,
-            fantasma = fantasma,
+            fantasmas = fantasmas,
+            deltaMediaMs = deltaMediaMs,
         )
 
     private fun segmentoDeSubtramo(s: SubtramoVivo) =
@@ -179,7 +197,7 @@ data class CronoEnCurso(
             parciales = s.parciales,
             ultimaMarca = s.ultimaMarca,
             hayReferencia = s.deltaMs != null,
-            fantasma = s.fantasma,
+            fantasmas = listOfNotNull(s.fantasma?.let { FantasmaEnCurso(TipoFantasma.RECORD, it) }),
         )
 }
 

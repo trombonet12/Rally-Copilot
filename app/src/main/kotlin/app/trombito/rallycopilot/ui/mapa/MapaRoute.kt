@@ -24,8 +24,8 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.trombito.rallycopilot.R
 import app.trombito.rallycopilot.domain.navegacion.EstadoNavegacion
 import app.trombito.rallycopilot.domain.tramos.CronoEnCurso
+import app.trombito.rallycopilot.domain.tramos.FantasmaEnCurso
 import app.trombito.rallycopilot.motor.geo.PuntoGeo
-import app.trombito.rallycopilot.motor.tramos.PosicionFantasma
 import app.trombito.rallycopilot.ui.ajustes.EstadoVozDescarga
 import app.trombito.rallycopilot.ui.alertas.AlertasUiState
 import app.trombito.rallycopilot.ui.alertas.AlertasViewModel
@@ -161,7 +161,7 @@ fun MapaRoute(
                         preferenciasVista(estado, ruta, alertas, edicion.value.marcadores, estela.value)
                             .copy(
                                 reservaPuntoPx = reservaPuntoPx.intValue,
-                                fantasma = fantasmaDelCrono(crono),
+                                fantasmas = fantasmasDelCrono(crono),
                                 calor = datosCalor,
                                 notasMapa = notasMapa.value,
                                 // Con la capa de calor (mapa de reposo) los tramos no se pintan.
@@ -233,15 +233,17 @@ private fun preferenciasVista(
 )
 
 /**
- * El fantasma solo se ve con un tramo o un subtramo vivo (sin resultado de meta) y una pasada de referencia con la que
- * correr; el del subtramo es el de la mejor pasada por ese trozo.
+ * Los fantasmas solo se ven con un tramo o un subtramo vivo (sin resultado de meta) y una pasada de referencia con la
+ * que correr: el récord y, en un tramo con varias pasadas, también la media; el del subtramo es solo el de la mejor
+ * pasada por ese trozo.
  */
-internal fun fantasmaDelCrono(crono: CronoEnCurso?): PosicionFantasma? =
+internal fun fantasmasDelCrono(crono: CronoEnCurso?): List<FantasmaEnCurso> =
     crono
         ?.takeIf { it.resultado == null }
         ?.segmento
         ?.takeIf { it.hayReferencia }
-        ?.fantasma
+        ?.fantasmas
+        .orEmpty()
 
 /** La ruta del guiado o de la vista previa lista para pintar; conserva la instancia mientras no cambien los puntos. */
 @Composable

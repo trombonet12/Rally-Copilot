@@ -42,8 +42,36 @@ internal fun descripcionDelta(
         SignoDelta.PEOR -> recursos.getString(R.string.crono_delta_mas, descripcionDecimas(recursos, decimas(ms)))
     }
 
-/** Lo que TalkBack lee del cronómetro; con [distanciaSubtramo] dice que es un subtramo y de qué longitud. */
+/** Delta contra la media dicho en voz alta: «más 1,2 segundos», «menos 0,3 segundos» o «igual que tu media». */
+internal fun descripcionDeltaMedia(
+    recursos: Resources,
+    ms: Long,
+): String =
+    if (signoDelta(ms) == SignoDelta.IGUAL) {
+        recursos.getString(R.string.crono_delta_igual_media)
+    } else {
+        descripcionDelta(recursos, ms)
+    }
+
+/**
+ * Lo que TalkBack lee del cronómetro; con [distanciaSubtramo] dice que es un subtramo y de qué longitud y con
+ * [deltaMediaMs] añade el delta contra la media.
+ */
 internal fun descripcionCronometro(
+    recursos: Resources,
+    transcurridoMs: Long,
+    deltaMs: Long?,
+    listo: Boolean,
+    distanciaSubtramo: String?,
+    deltaMediaMs: Long? = null,
+): String {
+    val base = descripcionBase(recursos, transcurridoMs, deltaMs, listo, distanciaSubtramo)
+    if (listo || deltaMediaMs == null) return base
+    val media = descripcionDeltaMedia(recursos, deltaMediaMs)
+    return base + ". " + recursos.getString(R.string.crono_hud_descripcion_media, media)
+}
+
+private fun descripcionBase(
     recursos: Resources,
     transcurridoMs: Long,
     deltaMs: Long?,
