@@ -38,6 +38,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.launch
 import java.util.UUID
+import kotlin.math.abs
 
 /** El coche de la [pasada]; null sin ella o si sus marcas no sirven (no debe romper el cronómetro). */
 private fun fantasmaDe(
@@ -407,19 +408,26 @@ class SesionCrono(
 
     /**
      * La pasada media del [tramo] (la de [PasadaMedia]), calculada al entrar y guardada hasta que se complete otra
-     * pasada. Null con menos de dos pasadas completas: con una sola la media sería el propio récord y no se muestra.
+     * pasada. Null con menos de dos pasadas completas (con una sola la media sería el propio récord y no se muestra) o
+     * si la media coincide con el récord (todas las pasadas son iguales: un segundo fantasma encima del primero).
+     * Una pasada cuenta si cubre de la salida a la meta con la holgura de [PasadaMedia.cubreTodoElTramo]: leídas de la
+     * base, sus marcas se quedan a veces a un milímetro de la meta.
      */
     private fun mediaDe(tramo: Tramo): Pasada? =
         medias.getOrPut(tramo.id) {
             val pasadas = pasadasPorTramo[tramo.id].orEmpty()
-            val completas = pasadas.count { it.tramoId == tramo.id && cubreTodoElTramo(it, tramo) }
-            if (completas >= 2) PasadaMedia.de(tramo, pasadas) else null
+            val completas = pasadas.count { PasadaMedia.cubreTodoElTramo(tramo, it) }
+            val media = if (completas >= 2) PasadaMedia.de(tramo, pasadas) else null
+            media?.takeUnless { igualARecord(it, referencia(tramo.id)) }
         }
 
-    private fun cubreTodoElTramo(
-        pasada: Pasada,
-        tramo: Tramo,
-    ): Boolean = pasada.tiempoEn(0.0) != null && pasada.tiempoEn(tramo.metaM) != null
+    /** La [media] no se distingue del [record]: en cada una de sus marcas el récord marca el mismo tiempo (± 1 ms). */
+    private fun igualARecord(
+        media: Pasada,
+        record: Pasada?,
+    ): Boolean =
+        record != null &&
+            media.tiempos.all { m -> tiempoEn(record, m.distanciaM)?.let { abs(it - m.tMs) <= 1.0 } == true }
 
     private fun cortar(
         evento: EventoTramo.Corte,

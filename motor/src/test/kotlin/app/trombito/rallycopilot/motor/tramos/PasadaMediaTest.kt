@@ -120,6 +120,31 @@ class PasadaMediaTest {
     }
 
     @Test
+    fun `pasadas guardadas al milimetro que acaban un pelo antes de la meta o empiezan un pelo despues cuentan`() {
+        // Regresión: al leer de la base sin ajustar a la meta, la última marca queda en meta - 1 mm y la media se
+        // descartaba entera (solo salía el fantasma del récord).
+        val casiMeta = pasada(500.0, hastaM = tramo.metaM - 0.0004) { Math.round(it / 10.0 * 1000.0) }
+        val casiSalida =
+            Pasada(
+                tramo.id,
+                constante(20.0).tiempos.mapIndexed { i, m -> if (i == 0) MarcaTiempo(0.3, 0L) else m },
+                constante(20.0).totalMs,
+            )
+        val media = PasadaMedia.de(tramo, listOf(casiMeta, casiSalida, constante(20.0)))!!
+        assertEquals(tramo.metaM, media.tiempos.last().distanciaM, 0.0)
+        // Más rápida que la lenta (10 m/s) y más lenta que la rápida (20 m/s) en la meta.
+        assertTrue(media.totalMs in 200_000L..399_000L)
+        assertTrue(PasadaMedia.cubreTodoElTramo(tramo, casiMeta))
+        assertTrue(PasadaMedia.cubreTodoElTramo(tramo, casiSalida))
+    }
+
+    @Test
+    fun `una pasada que se queda a mas de la holgura de la meta no cubre el tramo`() {
+        val corta = pasada(500.0, hastaM = tramo.metaM - 8.0) { it.toLong() }
+        assertTrue(!PasadaMedia.cubreTodoElTramo(tramo, corta))
+    }
+
+    @Test
     fun `el fantasma de la media va a la distancia que marca el promedio de tiempos`() {
         val media = PasadaMedia.de(tramo, listOf(constante(10.0), constante(20.0)))!!
         val fantasma = Fantasma(tramo, media)

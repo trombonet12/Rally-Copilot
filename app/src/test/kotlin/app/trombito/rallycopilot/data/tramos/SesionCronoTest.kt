@@ -229,6 +229,9 @@ private class TramosEnMemoria : RepositorioTramos {
     val tramos = LinkedHashMap<String, TramoEntity>()
     val pasadas = ArrayList<PasadaEntity>()
 
+    /** Simula el redondeo al milímetro de Room hacia abajo en la meta de las pasadas de [pasadasParaSubtramos]. */
+    var marcasUnMilimetroCortas = false
+
     /** Cuántos guardados de pasada fallan aún (simula la base caída). */
     var fallosDeGuardado = 0
 
@@ -244,8 +247,20 @@ private class TramosEnMemoria : RepositorioTramos {
     override suspend fun pasadasParaSubtramos(): Map<String, List<Pasada>> =
         pasadas
             .sortedBy { it.totalMs }
-            .mapNotNull { fila -> tramos[fila.tramoId]?.aTramo()?.let { fila.aPasada(it.cortesExactosM()) } }
+            // Como Room (`todasLasMarcasDePasadas`): sin tramo a mano, las marcas no se ajustan a cortes ni meta.
+            .mapNotNull { fila -> fila.aPasada(emptyList())?.let(::redondeada) }
             .groupBy { it.tramoId }
+
+    /**
+     * Si [marcasUnMilimetroCortas], la última marca (la meta) queda 1 mm antes, como cuando el redondeo al milímetro de
+     * Room la deja por debajo de la meta (a veces cae por encima, según la longitud del tramo).
+     */
+    private fun redondeada(pasada: Pasada): Pasada {
+        if (!marcasUnMilimetroCortas) return pasada
+        val meta = pasada.tiempos.last()
+        val marcas = pasada.tiempos.dropLast(1) + meta.copy(distanciaM = meta.distanciaM - 0.001)
+        return pasada.copy(tiempos = marcas)
+    }
 
     override suspend fun guardarSubtramo(
         recorridoId: Long?,
@@ -650,6 +665,21 @@ class SesionCronoTest {
             // Tras la meta no quedan fantasmas ni delta de media.
             val tras = c.estados.filter { it.resultado != null }
             assertTrue(tras.all { it.fantasmas.isEmpty() && it.deltaMediaMs == null })
+        }
+
+    @Test
+    fun `la media sale aunque las pasadas leidas de la base acaben un milimetro antes de la meta`() =
+        runTest {
+            // Regresión (Ma-15 creciente): la media se descartaba y solo salía el fantasma del récord.
+            conducir(conduccion(40.0))
+            conducir(conduccion(60.0, margenM = 100.0, base = 9_000_000L))
+            tramos.marcasUnMilimetroCortas = true
+
+            val c = conducir(conduccion(50.0, margenM = 100.0, base = 9_000_000L))
+
+            val vivos = c.estados.filter { it.tramo != null && it.resultado == null }
+            assertTrue(vivos.count { it.fantasmas.size == 2 } > 50)
+            assertTrue(vivos.any { it.progresoM > 500.0 && it.deltaMediaMs != null })
         }
 
     @Test
