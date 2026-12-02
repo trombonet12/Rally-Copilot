@@ -29,7 +29,7 @@
  2820 m  izquierda seis, ciento cincuenta  [21° R180 m]
  3100 m  izquierda cinco y  [35° R76 m]
  3118 m  cambio de rasante
- 3185 m  cuidado, puente, horquilla derecha larga sobre rasante y  [265° R19 m]
+ 3185 m  cuidado, puente, horquilla derecha larga y  [265° R19 m]
  3335 m  izquierda cinco, treinta  [54° R55 m]
  3445 m  cuidado, derecha dos larga cierra y  [131° R84 m]
  3565 m  compresión, izquierda dos abre, treinta  [125° R22 m]

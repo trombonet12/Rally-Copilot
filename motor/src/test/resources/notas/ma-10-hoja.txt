@@ -124,7 +124,6 @@
 15125 m  izquierda cinco y  [51° R53 m]
 15210 m  derecha seis, ciento cincuenta  [17° R156 m]
 15440 m  izquierda cuatro, trescientos  [85° R33 m]
-15458 m  compresión
 15490 m  túnel
 15875 m  izquierda tres abre, veinte  [91° R36 m]
 15980 m  derecha seis, trescientos  [30° R92 m]
@@ -176,7 +175,6 @@
 23631 m  cruce
 23698 m  cruce
 23795 m  izquierda tres muy larga abre sobre puente y  [117° R209 m]
-23908 m  cambio de rasante
 24005 m  derecha cinco, ciento veinte  [43° R81 m]
 24033 m  cambio de rasante
 24210 m  cuidado, izquierda tres larga abre, ochenta  [118° R43 m]
