@@ -1,6 +1,5 @@
 package app.trombito.rallycopilot.data.comunidad.nostr
 
-import android.util.Log
 import app.trombito.rallycopilot.domain.comunidad.RepositorioComunidad
 import app.trombito.rallycopilot.domain.comunidad.ResultadoSync
 import app.trombito.rallycopilot.domain.diagnostico.RegistroDiagnostico
@@ -101,7 +100,7 @@ class SincroNostr(
                 } catch (e: CancellationException) {
                     throw e
                 } catch (e: Exception) {
-                    Log.w(ETIQUETA, "Sincronización por Nostr interrumpida: ${e.javaClass.simpleName}")
+                    registro.aviso(ETIQUETA, "Sincronización por Nostr interrumpida: ${e.javaClass.simpleName}")
                     ResultadoNostr(0, 0, 1)
                 }
             }
@@ -163,7 +162,7 @@ class SincroNostr(
             val resultado = salida.resultado.getOrNull()
             if (resultado == null) {
                 fallos++
-                Log.i(ETIQUETA, "Relay sin respuesta: ${salida.resultado.exceptionOrNull()?.javaClass?.simpleName}")
+                registro.info(ETIQUETA, "Relay sin respuesta: ${salida.resultado.exceptionOrNull()?.javaClass?.simpleName}")
                 continue
             }
             fallos += resultado.rechazados

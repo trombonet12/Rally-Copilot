@@ -3,12 +3,16 @@ package app.trombito.rallycopilot.data.comunidad.wifi
 import app.trombito.rallycopilot.domain.comunidad.ResultadoSync
 import app.trombito.rallycopilot.motor.comunidad.PaqueteGrupo
 import java.net.InetAddress
+import java.security.MessageDigest
 
-/** Grupo de prueba: id de 16 hex y una clave de 32 bytes que depende de [semilla]. */
+/**
+ * Grupo de prueba: id de 16 hex y una clave de 32 bytes que depende del [id] y de [semilla]. Como en la app (cada grupo
+ * tiene su clave aleatoria), dos grupos con id distinto nunca comparten clave: el protocolo reconoce por la clave.
+ */
 fun grupoDePrueba(
     id: String,
     semilla: Int = 1,
-) = ClaveGrupoWifi(id, ByteArray(32) { (it + semilla).toByte() })
+) = ClaveGrupoWifi(id, MessageDigest.getInstance("SHA-256").digest("$id/$semilla".toByteArray()))
 
 const val GRUPO_A = "00112233445566aa"
 const val GRUPO_B = "00112233445566bb"

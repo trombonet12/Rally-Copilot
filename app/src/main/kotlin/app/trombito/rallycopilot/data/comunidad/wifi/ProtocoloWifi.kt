@@ -343,7 +343,7 @@ internal class LectorLineas(
             val b = entrada.read()
             if (b < 0) throw ErrorProtocoloWifi("La conexión se cerró antes de tiempo")
             if (++total > maxTotal) throw ErrorProtocoloWifi("Sesión por encima del límite de tamaño")
-            if (b == '\n'.code) return buffer.toString(Charsets.UTF_8)
+            if (b == '\n'.code) return String(buffer.toByteArray(), Charsets.UTF_8)
             if (buffer.size() >= maxLinea) throw ErrorProtocoloWifi("Línea por encima del límite de tamaño")
             buffer.write(b)
         }
