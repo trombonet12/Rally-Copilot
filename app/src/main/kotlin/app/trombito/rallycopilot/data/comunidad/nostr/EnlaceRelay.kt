@@ -22,11 +22,3 @@ fun interface AbridorRelay {
     /** @throws IOException si no se puede conectar. */
     suspend fun abrir(url: String): EnlaceRelay
 }
-
-/**
- * Transporte vacío mientras no haya cliente WebSocket en la app (el JDK de Android no trae `java.net.http`): toda
- * conexión falla con [IOException] y la sincronización por Nostr queda inerte sin romper nada.
- */
-object AbridorRelayNoDisponible : AbridorRelay {
-    override suspend fun abrir(url: String): EnlaceRelay = throw IOException("Sin cliente WebSocket en esta versión")
-}

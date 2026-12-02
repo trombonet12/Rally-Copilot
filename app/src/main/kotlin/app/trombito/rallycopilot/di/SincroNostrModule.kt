@@ -2,7 +2,7 @@ package app.trombito.rallycopilot.di
 
 import android.content.Context
 import app.trombito.rallycopilot.data.comunidad.nostr.AbridorRelay
-import app.trombito.rallycopilot.data.comunidad.nostr.AbridorRelayNoDisponible
+import app.trombito.rallycopilot.data.comunidad.nostr.AbridorRelayOkHttp
 import app.trombito.rallycopilot.data.comunidad.nostr.AlmacenNostr
 import app.trombito.rallycopilot.data.comunidad.nostr.AlmacenNostrPreferencias
 import app.trombito.rallycopilot.data.comunidad.nostr.ClienteRelay
@@ -26,8 +26,8 @@ import javax.inject.Singleton
 
 /**
  * Sincronización de grupos por Nostr (H39), sin servidor propio: relays públicos, mensajes cifrados con la clave del
- * grupo. El transporte WebSocket ([AbridorRelay]) está sin enchufar hasta decidir la dependencia (ver ESTADO.md): con
- * [AbridorRelayNoDisponible] toda conexión falla y la sincronización queda inerte sin romper nada.
+ * grupo. El transporte WebSocket ([AbridorRelay]) es OkHttp con un único cliente compartido, que también usa la
+ * sesión en vivo (H40).
  */
 @Module
 @InstallIn(SingletonComponent::class)
@@ -41,7 +41,7 @@ abstract class SincroNostrModule {
     companion object {
         @Provides
         @Singleton
-        fun abridorRelay(): AbridorRelay = AbridorRelayNoDisponible
+        fun abridorRelay(): AbridorRelay = AbridorRelayOkHttp()
 
         @Provides
         @Singleton

@@ -1,0 +1,326 @@
+package app.trombito.rallycopilot.data.comunidad.vivo
+
+import app.trombito.rallycopilot.data.comunidad.nostr.FuenteRelays
+import app.trombito.rallycopilot.data.comunidad.nostr.RegistroEnMemoria
+import app.trombito.rallycopilot.domain.comunidad.AvisoSesion
+import app.trombito.rallycopilot.domain.comunidad.EstadoComunidad
+import app.trombito.rallycopilot.domain.comunidad.EstadoSesion
+import app.trombito.rallycopilot.domain.comunidad.Grupo
+import app.trombito.rallycopilot.domain.comunidad.Miembro
+import app.trombito.rallycopilot.domain.navegacion.EstadoNavegacion
+import app.trombito.rallycopilot.motor.comunidad.Invitacion
+import app.trombito.rallycopilot.motor.comunidad.nostr.NostrDeGrupo
+import app.trombito.rallycopilot.motor.geo.PuntoGeo
+import app.trombito.rallycopilot.motor.ruta.Polyline6
+import app.trombito.rallycopilot.ui.comunidad.EjemploComunidad
+import app.trombito.rallycopilot.ui.comunidad.FalsoRepositorioComunidad
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Assert.fail
+import org.junit.Test
+
+/** Sesiones en vivo de punta a punta: móviles de verdad (la clase real) y un relay efímero en memoria. */
+class SesionVivoNostrTest {
+    private val reloj = RelojFalso()
+    private val relay = RelayVivoFalso(reloj)
+    private val ambito = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+    private val tiempos =
+        TiemposVivo(
+            graciaNavegacionMs = 60_000,
+            refrescoMs = 20,
+            reconvocarMs = 100,
+            reconexionBaseMs = 20,
+            reconexionMaxMs = 50,
+            plazoEnvioMs = 1_000,
+        )
+    private val joan = EjemploComunidad.yo
+    private val ana = EjemploComunidad.ana
+    private val pepe = EjemploComunidad.pepe
+    private val grupo = EjemploComunidad.grupo()
+
+    @After
+    fun limpiar() {
+        ambito.cancel()
+    }
+
+    private inner class Movil(
+        val yo: Miembro,
+        grupos: List<Grupo> = listOf(grupo),
+        normas: Boolean = true,
+        tiemposMovil: TiemposVivo = tiempos,
+    ) {
+        val repositorio = FalsoRepositorioComunidad(EstadoComunidad(normas, yo), grupos)
+        val ubicacion = UbicacionFalsa()
+        val navegacion = MutableStateFlow<EstadoNavegacion>(EstadoNavegacion.Libre(0, 0.0))
+        val registro = RegistroEnMemoria()
+        val sesion =
+            SesionVivoNostr(
+                repositorio = repositorio,
+                ubicacion = ubicacion,
+                estadoNavegacion = { navegacion },
+                relays = FuenteRelays { listOf("wss://a", "wss://b", "wss://c") },
+                abridor = relay,
+                registro = registro,
+                ambito = ambito,
+                tiempos = tiemposMovil,
+                ahoraMs = { reloj.ms },
+                monotonicoMs = { reloj.ms },
+            )
+
+        /** Escucha las convocatorias, como hace la interfaz mientras la app está visible. */
+        fun oirConvocatorias() = ambito.launch { sesion.convocatorias.collect { } }
+
+        fun posicionar(
+            lat: Double,
+            lon: Double,
+            kmh: Double = 72.0,
+            haceMs: Long = 0,
+        ) = ubicacion.emitir(PuntoGeo(lat, lon), reloj.ms - haceMs, kmh, rumbo = 0.0)
+
+        val activa get() = sesion.estado.value as? EstadoSesion.Activa
+    }
+
+    private fun esperar(
+        paso: () -> Unit = {},
+        condicion: () -> Boolean,
+    ) = runBlocking {
+        withTimeout(ESPERA_MS) {
+            while (!condicion()) {
+                paso()
+                delay(PASO_MS)
+            }
+        }
+    }
+
+    /** Joan convoca, Ana se une y ambos se ven; deja las dos sesiones en marcha. */
+    private fun salidaDeDos(
+        ruta: String? = null,
+        alMover: (Movil, Movil) -> Unit = { a, b ->
+            a.posicionar(LAT, LON)
+            b.posicionar(LAT + DELTA, LON + DELTA)
+        },
+    ): Pair<Movil, Movil> {
+        val a = Movil(joan)
+        val b = Movil(ana)
+        val oyente = b.oirConvocatorias()
+        runBlocking { a.sesion.convocar(grupo.id, ruta) }
+        esperar { b.sesion.convocatorias.value.isNotEmpty() }
+        runBlocking { b.sesion.unirse(b.sesion.convocatorias.value.single()) }
+        oyente.cancel()
+        esperar(paso = {
+            alMover(a, b)
+            reloj.ms += AVANCE_MS
+        }) {
+            a.activa?.coches?.any { it.miembro.autor == ana.autor } == true &&
+                b.activa?.coches?.any { it.miembro.autor == joan.autor } == true
+        }
+        return a to b
+    }
+
+    @Test
+    fun `dos moviles en sesion se convocan, se unen y se ven`() {
+        val (a, b) = salidaDeDos()
+
+        val anaVistaPorJoan = checkNotNull(a.activa).coches.single()
+        assertEquals("Ana", anaVistaPorJoan.miembro.seudonimo)
+        assertEquals(LAT + DELTA, anaVistaPorJoan.posicion.lat, TOLERANCIA)
+        assertEquals(LON + DELTA, anaVistaPorJoan.posicion.lon, TOLERANCIA)
+        assertEquals(72f, anaVistaPorJoan.kmh, 0.5f)
+        assertFalse(anaVistaPorJoan.congelada)
+        assertFalse(anaVistaPorJoan.estimada)
+        val joanVistoPorAna = checkNotNull(b.activa).coches.single()
+        assertEquals("Joan", joanVistoPorAna.miembro.seudonimo)
+        assertEquals(joan, checkNotNull(b.activa).lider)
+        assertEquals(grupo.id, checkNotNull(a.activa).grupo.id)
+        assertFalse(checkNotNull(a.activa).sinConexion)
+        assertTrue("sin ruta no hay fila", anaVistaPorJoan.orden == null)
+    }
+
+    @Test
+    fun `los eventos son efimeros, cifrados y de la identidad del grupo con la hora de la fijacion`() {
+        val (a, _) = salidaDeDos()
+        val tema = NostrDeGrupo(grupo.invitacion.clave)
+        reloj.ms += PERIODO_MS // pasado el ritmo de envío, la siguiente posición se publica seguro
+        val fijacion = reloj.ms - HACE_MS
+        a.posicionar(LAT, LON, haceMs = HACE_MS)
+
+        esperar { relay.publicados.any { it.createdAt == fijacion / MS_POR_S } }
+
+        assertTrue(relay.publicados.isNotEmpty())
+        for (e in relay.publicados) {
+            assertEquals(NostrDeGrupo.KIND_VIVO, e.kind)
+            assertEquals(tema.clavePublica, e.pubkey)
+            assertEquals(listOf(listOf("t", tema.temaVivo)), e.tags)
+            assertTrue(e.valido())
+            assertFalse("el contenido va cifrado", e.content.contains("lat") || e.content.contains("\"k\""))
+        }
+    }
+
+    @Test
+    fun `un tercero de otro grupo no ve nada aunque el relay le entregue todo`() {
+        relay.ignoraFiltros = true
+        val otra = Invitacion("00112233445566bb", "Otros", ByteArray(Invitacion.LARGO_CLAVE) { (it + 9).toByte() })
+        val grupoOtro = Grupo(otra.grupo, "Otros", otra, listOf(pepe), 1L)
+        val c = Movil(pepe, listOf(grupoOtro))
+        val oyenteC = c.oirConvocatorias()
+
+        val (a, _) = salidaDeDos()
+        esperar(paso = { a.posicionar(LAT, LON); reloj.ms += AVANCE_MS }) { relay.publicados.size > MIN_EVENTOS }
+
+        assertTrue("Pepe no recibe ninguna convocatoria", c.sesion.convocatorias.value.isEmpty())
+        assertEquals(EstadoSesion.Inactiva, c.sesion.estado.value)
+        assertTrue(checkNotNull(a.activa).coches.none { it.miembro.autor == pepe.autor })
+        oyenteC.cancel()
+    }
+
+    @Test
+    fun `un coche sin datos pasa a estimado y a los 60 s se queda congelado con aviso`() {
+        val (a, _) = salidaDeDos()
+
+        reloj.ms += ESTIMADO_MS
+        esperar(paso = { a.posicionar(LAT, LON) }) { a.activa?.coches?.singleOrNull()?.estimada == true }
+        assertFalse(checkNotNull(a.activa).coches.single().congelada)
+
+        reloj.ms += CONGELADO_MS
+        esperar(paso = { a.posicionar(LAT, LON) }) { a.activa?.coches?.singleOrNull()?.congelada == true }
+        assertEquals(AvisoSesion.ALGUIEN_SIN_SENAL, checkNotNull(a.activa).aviso)
+        assertFalse(checkNotNull(a.activa).coches.single().estimada)
+    }
+
+    @Test
+    fun `con ruta la fila se ordena por progreso y hay intervalo con el de delante`() {
+        val ruta = Polyline6.codificar(listOf(PuntoGeo(39.60, 2.65), PuntoGeo(39.615, 2.65), PuntoGeo(39.63, 2.65)))
+        val (a, b) =
+            salidaDeDos(ruta) { joanMovil, anaMovil ->
+                joanMovil.posicionar(39.62, 2.65)
+                anaMovil.posicionar(39.605, 2.65)
+            }
+
+        esperar(paso = { a.posicionar(39.62, 2.65); b.posicionar(39.605, 2.65); reloj.ms += AVANCE_MS }) {
+            a.activa?.coches?.singleOrNull()?.orden == 2 && b.activa?.coches?.singleOrNull()?.orden == 1
+        }
+
+        assertNotNull(checkNotNull(a.activa).rutaPolyline)
+        assertNotNull(checkNotNull(b.activa).rutaPolyline)
+        val anaDetras = checkNotNull(a.activa).coches.single()
+        assertTrue("el intervalo con el de delante se calcula", (anaDetras.intervaloMs ?: 0L) > 0L)
+    }
+
+    @Test
+    fun `terminar el lider acaba la salida de todos y se cierran las conexiones`() {
+        val (a, b) = salidaDeDos()
+
+        runBlocking { a.sesion.terminar() }
+
+        assertEquals(EstadoSesion.Inactiva, a.sesion.estado.value)
+        esperar { b.sesion.estado.value == EstadoSesion.Inactiva }
+        esperar { relay.abiertas == 0 }
+        assertTrue(a.registro.lineas.any { it.startsWith("Diagnostico vivo enviados=") })
+        assertTrue(b.registro.lineas.any { it.startsWith("Diagnostico vivo enviados=") })
+    }
+
+    @Test
+    fun `si se va un seguidor el lider sigue y deja de verlo`() {
+        val (a, b) = salidaDeDos()
+
+        runBlocking { b.sesion.terminar() }
+
+        assertEquals(EstadoSesion.Inactiva, b.sesion.estado.value)
+        esperar { a.activa?.coches?.isEmpty() == true }
+        assertTrue(a.sesion.estado.value is EstadoSesion.Activa)
+    }
+
+    @Test
+    fun `reordenar la fila llega a los demas`() {
+        val (a, b) = salidaDeDos()
+
+        runBlocking { a.sesion.reordenar(listOf(ana.autor, joan.autor)) }
+
+        esperar(paso = { a.posicionar(LAT, LON); b.posicionar(LAT, LON); reloj.ms += AVANCE_MS }) {
+            a.activa?.coches?.singleOrNull()?.orden == 1 && b.activa?.coches?.singleOrNull()?.orden == 2
+        }
+    }
+
+    @Test
+    fun `al acabar la conduccion la salida termina sola`() {
+        val a = Movil(joan, tiemposMovil = tiempos.copy(graciaNavegacionMs = 50))
+        runBlocking { a.sesion.convocar(grupo.id, null) }
+        assertTrue(a.sesion.estado.value is EstadoSesion.Activa)
+
+        a.navegacion.value = EstadoNavegacion.Inactiva
+
+        esperar { a.sesion.estado.value == EstadoSesion.Inactiva }
+        esperar { relay.abiertas == 0 }
+    }
+
+    @Test
+    fun `sin normas no se puede salir juntos ni se abre ninguna conexion`() {
+        val a = Movil(joan, normas = false)
+        try {
+            runBlocking { a.sesion.convocar(grupo.id, null) }
+            fail("debía lanzar")
+        } catch (_: IllegalStateException) {
+            // esperado
+        }
+        runBlocking { delay(SIN_CONEXION_MS) }
+        assertEquals(0, relay.totalConexiones)
+        assertEquals(EstadoSesion.Inactiva, a.sesion.estado.value)
+    }
+
+    @Test
+    fun `sin salida ni quien recoja las convocatorias no hay conexion y con quien las recoge si`() {
+        val a = Movil(joan)
+        runBlocking { delay(SIN_CONEXION_MS) }
+        assertEquals(0, relay.totalConexiones)
+
+        val oyente = a.oirConvocatorias()
+        esperar { relay.abiertas > 0 }
+        oyente.cancel()
+        esperar { relay.abiertas == 0 }
+    }
+
+    @Test
+    fun `una convocatoria que el lider ya no repite caduca`() {
+        val a = Movil(joan)
+        val b = Movil(ana)
+        val oyente = b.oirConvocatorias()
+        runBlocking { a.sesion.convocar(grupo.id, null) }
+        esperar { b.sesion.convocatorias.value.isNotEmpty() }
+
+        runBlocking { a.sesion.terminar() }
+
+        esperar { b.sesion.convocatorias.value.isEmpty() }
+        assertNull(b.activa)
+        oyente.cancel()
+    }
+
+    private companion object {
+        const val LAT = 39.6
+        const val LON = 2.65
+        const val DELTA = 0.001
+        const val TOLERANCIA = 0.00002
+        const val ESPERA_MS = 15_000L
+        const val PASO_MS = 15L
+        const val AVANCE_MS = 1_600L
+        const val HACE_MS = 30_000L
+        const val PERIODO_MS = 3_000L
+        const val MS_POR_S = 1_000L
+        const val MIN_EVENTOS = 8
+        const val ESTIMADO_MS = 10_000L
+        const val CONGELADO_MS = 55_000L
+        const val SIN_CONEXION_MS = 150L
+    }
+}

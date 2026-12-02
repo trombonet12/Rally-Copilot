@@ -37,6 +37,9 @@ class NostrDeGrupo(
     /** Valor de la etiqueta `t`: 16 hex que identifican al grupo solo para quien tiene su clave. */
     val tema: String = Hex.codificar(hmac("tema".toByteArray(Charsets.UTF_8)).copyOf(TEMA_BYTES))
 
+    /** Valor de la etiqueta `t` de la sesión en vivo: 16 hex de `HMAC-SHA256(clave del grupo, "vivo")`. */
+    val temaVivo: String = Hex.codificar(hmac("vivo".toByteArray(Charsets.UTF_8)).copyOf(TEMA_BYTES))
+
     private fun hmac(datos: ByteArray): ByteArray =
         Mac
             .getInstance(HMAC)
@@ -83,6 +86,47 @@ class NostrDeGrupo(
         )
 
     /**
+     * Evento efímero (`kind` 21777: el relay lo reenvía a los suscritos y no lo guarda) de la sesión en vivo con
+     * [contenido] (un mensaje en vivo cifrado). Sin `d` ni `expiration`. [creadoEnS] debería ser la hora de la
+     * posición: strfry rechaza efímeros con más de 60 s de desfase.
+     */
+    fun eventoVivo(
+        contenido: String,
+        creadoEnS: Long,
+        aux: ByteArray = Azar.bytes(SchnorrBip340.LARGO_CLAVE),
+    ): EventoNostr =
+        EventoNostr.crear(claveSecreta, creadoEnS, KIND_VIVO, listOf(listOf("t", temaVivo)), contenido, aux)
+
+    /** Filtro para recibir los eventos de la sesión en vivo del grupo desde [desdeS] (s). */
+    fun filtroVivo(desdeS: Long? = null): FiltroNostr =
+        FiltroNostr(
+            authors = listOf(clavePublica),
+            kinds = listOf(KIND_VIVO),
+            etiquetas = mapOf("t" to listOf(temaVivo)),
+            since = desdeS,
+        )
+
+    /**
+     * El contenido de un evento en vivo recibido si es de este grupo (`kind`, clave pública y etiqueta `t`) y de
+     * tamaño razonable y base64url; null si no. La firma no se comprueba por defecto: el cifrado GCM del contenido
+     * ya prueba que lo escribió alguien con la clave del grupo y verificarla en cada posición es caro.
+     */
+    fun contenidoVivo(
+        evento: EventoNostr,
+        verificarFirma: Boolean = false,
+    ): String? {
+        val contenido = evento.content
+        val correcto =
+            evento.kind == KIND_VIVO &&
+                evento.pubkey == clavePublica &&
+                evento.etiqueta("t") == temaVivo &&
+                contenido.length in 1..MAX_CONTENIDO &&
+                CONTENIDO.matches(contenido) &&
+                (!verificarFirma || evento.valido())
+        return if (correcto) contenido else null
+    }
+
+    /**
      * El contenido de un [evento] recibido si es de este grupo y está íntegro; null si no. Exige: `kind` 30078, la
      * clave pública del grupo, la etiqueta `t` del grupo, `d` = HMAC del contenido, contenido base64url de tamaño
      * razonable, que no haya caducado a las [ahoraS] y, con [verificarFirma], el id y la firma BIP-340 correctos (es
@@ -110,6 +154,9 @@ class NostrDeGrupo(
     companion object {
         /** Evento direccionable de aplicación (NIP-78, rango 30000–39999 de NIP-01). */
         const val KIND = 30_078
+
+        /** Evento efímero de la sesión en vivo (rango 20000–29999 de NIP-01: no se guarda). */
+        const val KIND_VIVO = 21_777
 
         /** 30 días en segundos: lo que dura un evento en el relay (NIP-40). */
         const val VIDA_S = 30L * 24 * 3600
