@@ -1109,7 +1109,7 @@ Tramos idénticos en todos los móviles, para poder comparar tiempos entre amigo
 ### Tests
 - Corte híbrido y herencia de ids por geometría (scripts del repo de datos, motor).
 ### Estado
-pendiente · ver [investigacion/colaborativo.md](docs/investigacion/colaborativo.md)
+completado (2026-12-03, v2.0.0, H37–H47 juntos) · ver docs/ESTADO.md
 
 ## H38 — Grupos y ranking interno
 ### Objetivo
@@ -1126,7 +1126,7 @@ Ranking interno de cada grupo de amigos, sin servidor.
 ### Tests
 - Formato y firma de pasada (motor, TDD); fusión en Room; migración.
 ### Estado
-pendiente
+completado (2026-12-03, v2.0.0, H37–H47 juntos) · ver docs/ESTADO.md
 
 ## H39 — Sincronización automática por relays públicos
 ### Objetivo
@@ -1140,7 +1140,7 @@ Sincronizar el grupo a distancia sin servidor propio.
 ### Tests
 - Prueba real de relays documentada; cifrado y reintentos (JVM).
 ### Estado
-pendiente
+completado (2026-12-03, v2.0.0, H37–H47 juntos) · ver docs/ESTADO.md
 
 ## H40 — Sesión en vivo: presencia
 ### Objetivo
@@ -1153,7 +1153,7 @@ Ver en el mapa a los coches del grupo durante una sesión.
 ### Tests
 - Dos emuladores con gps-replay; estimación de posición (motor).
 ### Estado
-pendiente
+completado (2026-12-03, v2.0.0, H37–H47 juntos) · ver docs/ESTADO.md
 
 ## H41 — Tiempos compartidos y ruta con líder
 ### Objetivo
@@ -1169,7 +1169,7 @@ Tiempos de todos en vivo y ruta en fila con líder; estreno de la 2.0.
 ### Tests
 - Sesión simulada con dos emuladores; tabla en vivo (JVM).
 ### Estado
-pendiente
+completado (2026-12-03, v2.0.0, H37–H47 juntos) · ver docs/ESTADO.md
 
 ## H42 — Región como concepto
 ### Objetivo
@@ -1184,7 +1184,7 @@ Que la app deje de suponer Mallorca sin cambiar nada visible.
 ### Tests
 - Regresión completa; plano local de IndiceVias (motor).
 ### Estado
-pendiente · ver [investigacion/espana.md](docs/investigacion/espana.md)
+completado (2026-12-03, v2.0.0, H37–H47 juntos) · ver docs/ESTADO.md
 
 ## H43 — Pipeline por comunidades
 ### Objetivo
@@ -1198,7 +1198,7 @@ Generar los datos por comunidad autónoma.
 ### Tests
 - Scripts del repo de datos con su suite de tests.
 ### Estado
-pendiente
+completado (2026-12-03, v2.0.0, H37–H47 juntos) · ver docs/ESTADO.md
 
 ## H44 — Varias regiones en el móvil
 ### Objetivo
@@ -1209,11 +1209,11 @@ Usar varias regiones a la vez en el móvil.
 - Valhalla con un pack base y packs regionales.
 - Búsqueda y Vosk por pack.
 ### Criterios de aceptación
-- [ ] Se calcula una ruta entre dos comunidades peninsulares con sus dos packs instalados.
+- [ ] Se calcula una ruta entre dos comunidades peninsulares con sus dos packs instalados. **No cumplido en la v2.0**: Valhalla solo admite un `tile_extract`; hoy un enrutador por región y aviso claro (ver investigacion/enrutado-offline.md § Varias regiones).
 ### Tests
 - Gestor de packs y carga por proximidad (JVM); emulador.
 ### Estado
-pendiente
+completado (2026-12-03, v2.0.0, H37–H47 juntos) · ver docs/ESTADO.md
 
 ## H45 — Península, Cataluña, País Vasco y Canarias
 ### Objetivo
@@ -1229,7 +1229,7 @@ Abrir toda España con incidencias completas.
 ### Tests
 - Lectores de feeds (TDD); muestras reales en fixtures.
 ### Estado
-pendiente
+completado (2026-12-03, v2.0.0, H37–H47 juntos) · ver docs/ESTADO.md
 
 ## H46 — Fantasma de un amigo
 ### Objetivo
@@ -1241,7 +1241,7 @@ Correr contra el fantasma de un amigo.
 ### Tests
 - Referencia desde la curva compartida (motor).
 ### Estado
-pendiente
+completado (2026-12-03, v2.0.0, H37–H47 juntos) · ver docs/ESTADO.md
 
 ## H47 — Walkie
 > Todo el bloque H37–H47 sale junto en la **v2.0.0** (decisión de Joan, 2026-12-02).
@@ -1256,7 +1256,7 @@ Hablar con el grupo sin soltar el volante.
 ### Tests
 - Prioridades de audio (JVM); prueba con el intercom.
 ### Estado
-pendiente
+completado (2026-12-03, v2.0.0, H37–H47 juntos) · ver docs/ESTADO.md
 
 ## Más adelante
 - Retoques de H29b aplazados para no retrasar la v1.8.0: iconos por categoría en la búsqueda, Dibujar ruta con la plantilla «mapa con panel» y un solo snackbar en toda la app.
