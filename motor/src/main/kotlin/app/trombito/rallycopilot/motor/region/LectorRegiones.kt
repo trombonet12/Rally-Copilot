@@ -60,10 +60,12 @@ private data class RegionesDto(
 /**
  * Lee y valida `regiones.json` (contrato de regiones v1, `docs/investigacion/espana.md`):
  * `{"v":1,"base":{"archivos":[…]},"regiones":[{"id","nombre","bbox":[oeste,sur,este,norte],"contorno","archivos"}]}`.
+ * El `contorno` son los anillos (uno por isla o parte) como polilíneas 1e5 separadas por `;`.
  */
 object LectorRegiones {
     private const val VERSION_SOPORTADA = 1
     private const val CAMPOS_BBOX = 4
+    private const val SEPARADOR_ANILLOS = ";"
     private const val BBOX_OESTE = 0
     private const val BBOX_SUR = 1
     private const val BBOX_ESTE = 2
@@ -109,13 +111,16 @@ object LectorRegiones {
             } catch (e: IllegalArgumentException) {
                 throw RegionesInvalidas("bbox invertido en ${dto.id}", e)
             }
-        val contorno =
+        val anillos =
             try {
-                Polilinea.decodificar(dto.contorno)
+                dto.contorno
+                    .split(SEPARADOR_ANILLOS)
+                    .filter { it.isNotEmpty() }
+                    .map(Polilinea::decodificar)
             } catch (e: IllegalArgumentException) {
                 throw RegionesInvalidas("Contorno ilegible en ${dto.id}: ${e.message}", e)
             }
-        return Region(dto.id, dto.nombre, caja, contorno, archivos(dto.archivos, dto.id))
+        return Region(dto.id, dto.nombre, caja, anillos, archivos(dto.archivos, dto.id))
     }
 
     private fun archivos(

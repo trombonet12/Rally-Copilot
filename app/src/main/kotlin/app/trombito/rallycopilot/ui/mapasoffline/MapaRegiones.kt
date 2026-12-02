@@ -34,8 +34,8 @@ import org.maplibre.android.style.sources.GeoJsonSource
 import org.maplibre.geojson.Feature
 import org.maplibre.geojson.FeatureCollection
 import org.maplibre.geojson.LineString
+import org.maplibre.geojson.MultiPolygon
 import org.maplibre.geojson.Point
-import org.maplibre.geojson.Polygon
 
 private const val LAT_ESPANA = 38.5
 private const val LON_ESPANA = -5.5
@@ -167,7 +167,7 @@ private class ControladorMapaRegiones(
         nuevas: List<EstadoRegion>,
         nuevaElegida: String?,
     ) {
-        val cambioGeometria = nuevas.map { it.id to it.contorno.size } != regiones.map { it.id to it.contorno.size }
+        val cambioGeometria = nuevas.map(::huellaGeometria) != regiones.map(::huellaGeometria)
         regiones = nuevas
         elegida = nuevaElegida
         estilo?.let(::volcar)
@@ -236,12 +236,14 @@ private class ControladorMapaRegiones(
 
     private fun features(): List<Feature> =
         regiones.map { region ->
-            val anillo = GeometriaRegiones.anilloEnMapa(region).map(::punto)
-            Feature.fromGeometry(Polygon.fromLngLats(listOf(anillo))).also {
+            val poligonos = GeometriaRegiones.anillosEnMapa(region).map { anillo -> listOf(anillo.map(::punto)) }
+            Feature.fromGeometry(MultiPolygon.fromLngLats(poligonos)).also {
                 it.addStringProperty(PROPIEDAD_ESTADO, region.estadoVisual().clave)
                 it.addBooleanProperty(PROPIEDAD_ELEGIDA, region.id == elegida)
             }
         }
+
+    private fun huellaGeometria(region: EstadoRegion) = region.id to region.anillos.sumOf { it.size }
 
     private fun punto(p: PuntoGeo): Point = Point.fromLngLat(p.lon, p.lat)
 

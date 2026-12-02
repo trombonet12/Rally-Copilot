@@ -29,7 +29,7 @@ data class ArchivoRegion(
 
 /**
  * Una comunidad autónoma (id `es-<ISO 3166-2 en minúsculas>`: `es-ib`, `es-an`, `es-cn`...), con su recuadro
- * [bbox] (oeste, sur, este, norte), su [contorno] simplificado (vacío si no se conoce) y los [archivos] de datos que
+ * [bbox] (oeste, sur, este, norte), sus [anillos] de contorno simplificados (uno por isla o parte; vacío si no se conoce) y los [archivos] de datos que
  * publica. [capital] es el punto de origen de los PK sin hitos (por defecto el centro del recuadro).
  *
  * Todo lo que antes suponía Mallorca (escala del plano, filtro de incidencias, límite de teselas, zona horaria)
@@ -39,7 +39,7 @@ data class Region(
     val id: String,
     val nombre: String,
     val bbox: Rectangulo,
-    val contorno: List<PuntoGeo> = emptyList(),
+    val anillos: List<List<PuntoGeo>> = emptyList(),
     val archivos: List<ArchivoRegion> = emptyList(),
     val capital: PuntoGeo? = null,
 ) {
@@ -65,14 +65,21 @@ data class Region(
     fun archivo(idDato: String): ArchivoRegion? = archivos.firstOrNull { it.id == idDato }
 
     /**
-     * Si [punto] está dentro: primero el recuadro y, con contorno de al menos tres puntos, el polígono (par-impar).
+     * Si [punto] está dentro: primero el recuadro y, si hay algún anillo de al menos tres puntos, que caiga dentro de
+     * alguno de ellos (par-impar; una región de varias islas se compone de varios anillos). Sin anillos válidos
+     * vale el recuadro.
      */
     fun contiene(punto: PuntoGeo): Boolean {
         val enCaja = punto.lat in bbox.sur..bbox.norte && punto.lon in bbox.oeste..bbox.este
-        return enCaja && (contorno.size < MIN_PUNTOS_CONTORNO || dentroDelContorno(punto))
+        if (!enCaja) return false
+        val validos = anillos.filter { it.size >= MIN_PUNTOS_CONTORNO }
+        return validos.isEmpty() || validos.any { dentroDelAnillo(it, punto) }
     }
 
-    private fun dentroDelContorno(punto: PuntoGeo): Boolean {
+    private fun dentroDelAnillo(
+        contorno: List<PuntoGeo>,
+        punto: PuntoGeo,
+    ): Boolean {
         var dentro = false
         var j = contorno.size - 1
         for (i in contorno.indices) {

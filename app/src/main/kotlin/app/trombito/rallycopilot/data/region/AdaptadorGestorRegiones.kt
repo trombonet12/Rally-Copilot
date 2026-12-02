@@ -74,7 +74,7 @@ class AdaptadorGestorRegiones internal constructor(
                         id = disponible.id,
                         nombre = disponible.nombre,
                         bbox = region.bbox,
-                        contorno = region.contorno,
+                        anillos = region.anillos,
                         bytes = disponible.bytesObligatorios,
                         bytesRelieve = disponible.bytesOpcionales,
                         instalada = disponible.instalacion != null,

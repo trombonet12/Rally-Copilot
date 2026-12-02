@@ -34,15 +34,31 @@ class GeometriaRegionesTest {
 
     @Test
     fun `el anillo se cierra repitiendo el primer punto`() {
-        val anillo = GeometriaRegiones.anilloEnMapa(ib)
-        assertEquals(5, anillo.size)
-        assertEquals(anillo.first(), anillo.last())
+        val anillos = GeometriaRegiones.anillosEnMapa(ib)
+        assertEquals(1, anillos.size)
+        assertEquals(5, anillos[0].size)
+        assertEquals(anillos[0].first(), anillos[0].last())
+    }
+
+    @Test
+    fun `una region de varias islas se pinta con un anillo cerrado por isla`() {
+        val islas =
+            ib.copy(
+                anillos =
+                    listOf(
+                        listOf(PuntoGeo(39.0, 2.0), PuntoGeo(39.0, 3.0), PuntoGeo(40.0, 3.0)),
+                        listOf(PuntoGeo(39.0, 4.0), PuntoGeo(39.0, 4.5), PuntoGeo(39.5, 4.5)),
+                    ),
+            )
+        val anillos = GeometriaRegiones.anillosEnMapa(islas)
+        assertEquals(2, anillos.size)
+        assertTrue(anillos.all { it.size == 4 && it.first() == it.last() })
     }
 
     @Test
     fun `sin contorno se pinta el recuadro`() {
-        val sinContorno = ib.copy(contorno = emptyList())
-        val anillo = GeometriaRegiones.anilloEnMapa(sinContorno)
+        val sinContorno = ib.copy(anillos = emptyList())
+        val anillo = GeometriaRegiones.anillosEnMapa(sinContorno).single()
         assertEquals(5, anillo.size)
         assertTrue(anillo.all { it.lat in 39.0..41.0 && it.lon in 2.0..4.0 })
     }

@@ -48,9 +48,9 @@ fun regionCuadrada(
         id = id,
         nombre = nombre,
         bbox = Rectangulo(oeste = oeste, sur = sur, este = este, norte = norte),
-        contorno =
+        anillos =
             if (conContorno) {
-                listOf(PuntoGeo(sur, oeste), PuntoGeo(sur, este), PuntoGeo(norte, este), PuntoGeo(norte, oeste))
+                listOf(listOf(PuntoGeo(sur, oeste), PuntoGeo(sur, este), PuntoGeo(norte, este), PuntoGeo(norte, oeste)))
             } else {
                 emptyList()
             },

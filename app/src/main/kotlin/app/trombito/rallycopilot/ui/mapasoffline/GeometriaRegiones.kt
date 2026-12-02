@@ -32,7 +32,7 @@ fun EstadoRegion.porcentaje(): Int? = progreso?.let { (it.coerceIn(0f, 1f) * POR
 private const val PORCIENTO = 100
 
 /**
- * Geometría del mapa de comunidades, sin Android: el anillo de cada comunidad como se dibuja (Canarias en un recuadro
+ * Geometría del mapa de comunidades, sin Android: los anillos de cada comunidad como se dibuja (Canarias en un recuadro
  * aparte, como en los mapas oficiales) y el toque inverso, de un punto del mapa a la comunidad tocada.
  */
 internal object GeometriaRegiones {
@@ -65,24 +65,28 @@ internal object GeometriaRegiones {
     }
 
     /**
-     * El contorno cerrado (primer punto repetido al final, como pide GeoJSON) tal como se dibuja. Sin contorno
-     * conocido (menos de tres puntos) se pinta el recuadro.
+     * Los anillos del contorno, cada uno cerrado (primer punto repetido al final, como pide GeoJSON) tal como se
+     * dibujan (un MultiPolygon: una isla o parte por anillo). Sin contorno conocido (ningún anillo de tres puntos)
+     * se pinta el recuadro.
      */
-    fun anilloEnMapa(region: EstadoRegion): List<PuntoGeo> {
-        val base =
-            if (region.contorno.size >= MIN_PUNTOS) {
-                region.contorno
-            } else {
+    fun anillosEnMapa(region: EstadoRegion): List<List<PuntoGeo>> {
+        val validos = region.anillos.filter { it.size >= MIN_PUNTOS }
+        val bases =
+            validos.ifEmpty {
                 val b = region.bbox
                 listOf(
-                    PuntoGeo(b.sur, b.oeste),
-                    PuntoGeo(b.sur, b.este),
-                    PuntoGeo(b.norte, b.este),
-                    PuntoGeo(b.norte, b.oeste),
+                    listOf(
+                        PuntoGeo(b.sur, b.oeste),
+                        PuntoGeo(b.sur, b.este),
+                        PuntoGeo(b.norte, b.este),
+                        PuntoGeo(b.norte, b.oeste),
+                    ),
                 )
             }
-        val puntos = base.map { desplazar(it, region) }
-        return if (puntos.first() == puntos.last()) puntos else puntos + puntos.first()
+        return bases.map { base ->
+            val puntos = base.map { desplazar(it, region) }
+            if (puntos.first() == puntos.last()) puntos else puntos + puntos.first()
+        }
     }
 
     /** El marco punteado que rodea a Canarias desplazada; null si no hay Canarias entre [regiones]. */
@@ -104,7 +108,7 @@ internal object GeometriaRegiones {
 
     /** Todos los puntos que se dibujan (para encuadrar la cámara). */
     fun puntosDelMapa(regiones: List<EstadoRegion>): List<PuntoGeo> =
-        regiones.flatMap(::anilloEnMapa) + recuadroCanarias(regiones).orEmpty()
+        regiones.flatMap { anillosEnMapa(it).flatten() } + recuadroCanarias(regiones).orEmpty()
 
     private fun superficie(caja: Rectangulo) = (caja.este - caja.oeste) * (caja.norte - caja.sur)
 
@@ -131,9 +135,8 @@ internal object GeometriaRegiones {
     }
 
     private fun forma(region: EstadoRegion): Region {
-        val contorno =
-            if (region.contorno.size >= MIN_PUNTOS) region.contorno.map { desplazar(it, region) } else emptyList()
-        return Region(id = region.id, nombre = region.nombre, bbox = cajaEnMapa(region), contorno = contorno)
+        val anillos = region.anillos.map { anillo -> anillo.map { desplazar(it, region) } }
+        return Region(id = region.id, nombre = region.nombre, bbox = cajaEnMapa(region), anillos = anillos)
     }
 
     private fun distanciaAlCentro(

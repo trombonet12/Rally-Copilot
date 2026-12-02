@@ -202,14 +202,20 @@ class EnrutadorPorRegionesTest {
                     "es-aa",
                     "Oeste",
                     caja,
-                    contorno = listOf(PuntoGeo(0.0, 0.0), PuntoGeo(0.0, 1.0), PuntoGeo(1.0, 1.0), PuntoGeo(1.0, 0.0)),
+                    anillos =
+                        listOf(
+                            listOf(PuntoGeo(0.0, 0.0), PuntoGeo(0.0, 1.0), PuntoGeo(1.0, 1.0), PuntoGeo(1.0, 0.0)),
+                        ),
                 )
             val este =
                 Region(
                     "es-bb",
                     "Este",
                     caja,
-                    contorno = listOf(PuntoGeo(0.0, 1.0), PuntoGeo(0.0, 2.0), PuntoGeo(1.0, 2.0), PuntoGeo(1.0, 1.0)),
+                    anillos =
+                        listOf(
+                            listOf(PuntoGeo(0.0, 1.0), PuntoGeo(0.0, 2.0), PuntoGeo(1.0, 2.0), PuntoGeo(1.0, 1.0)),
+                        ),
                 )
             val fabrica = FabricaFalsa(json(palma, soller))
             val e =

@@ -20,7 +20,8 @@ import org.robolectric.RobolectricTestRunner
 @OptIn(ExperimentalCoroutinesApi::class)
 @RunWith(RobolectricTestRunner::class)
 class AdaptadorGestorRegionesTest {
-    private val contorno = listOf(PuntoGeo(38.6, 1.1), PuntoGeo(40.1, 1.1), PuntoGeo(40.1, 4.4), PuntoGeo(38.6, 4.4))
+    private val contorno =
+        listOf(listOf(PuntoGeo(38.6, 1.1), PuntoGeo(40.1, 1.1), PuntoGeo(40.1, 4.4), PuntoGeo(38.6, 4.4)))
     private val ib =
         Region("es-ib", "Illes Balears", Rectangulo(oeste = 1.1, sur = 38.6, este = 4.4, norte = 40.1), contorno)
     private val an = Region("es-an", "Andalucía", Rectangulo(oeste = -7.6, sur = 36.0, este = -1.6, norte = 38.7))
@@ -46,7 +47,7 @@ class AdaptadorGestorRegionesTest {
 
         val baleares = checkNotNull(estado.porId("es-ib"))
         assertEquals(ib.bbox, baleares.bbox)
-        assertEquals(contorno, baleares.contorno)
+        assertEquals(contorno, baleares.anillos)
         assertEquals(1_000L, baleares.bytes)
         assertEquals(300L, baleares.bytesRelieve)
         assertTrue(baleares.instalada)

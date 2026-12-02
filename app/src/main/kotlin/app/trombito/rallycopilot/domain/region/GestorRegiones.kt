@@ -8,7 +8,7 @@ import kotlinx.coroutines.flow.StateFlow
 
 /**
  * Una comunidad autónoma tal como la ve la pantalla de Mapas offline: lo que dice `regiones.json` ([id], [nombre],
- * [bbox], [contorno]) y su estado de descarga en este móvil.
+ * [bbox], [anillos]) y su estado de descarga en este móvil.
  *
  * [bytes] son los datos obligatorios de la región y [bytesRelieve] el relieve opcional (0 = no publica). [progreso] es
  * la fracción 0..1 de la descarga en curso, o null si no se está descargando.
@@ -17,7 +17,7 @@ data class EstadoRegion(
     val id: String,
     val nombre: String,
     val bbox: Rectangulo,
-    val contorno: List<PuntoGeo> = emptyList(),
+    val anillos: List<List<PuntoGeo>> = emptyList(),
     val bytes: Long = 0L,
     val bytesRelieve: Long = 0L,
     val instalada: Boolean = false,
@@ -27,7 +27,7 @@ data class EstadoRegion(
     val descargando: Boolean get() = progreso != null
 
     /** La región del motor (recuadro y contorno), para saber si un punto cae dentro. */
-    fun region(): Region = Region(id = id, nombre = nombre, bbox = bbox, contorno = contorno)
+    fun region(): Region = Region(id = id, nombre = nombre, bbox = bbox, anillos = anillos)
 }
 
 /** Todas las regiones que publica la release de datos; vacío mientras no hay `regiones.json`. */

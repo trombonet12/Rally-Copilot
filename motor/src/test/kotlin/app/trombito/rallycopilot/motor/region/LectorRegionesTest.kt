@@ -41,7 +41,7 @@ class LectorRegionesTest {
         assertEquals(38.6, ib.bbox.sur, 0.0)
         assertEquals(4.4, ib.bbox.este, 0.0)
         assertEquals(40.1, ib.bbox.norte, 0.0)
-        assertEquals(3, ib.contorno.size)
+        assertEquals(3, ib.anillos.single().size)
         assertEquals("vias-es-ib.tsv.gz", ib.archivo("vias")?.nombre)
         assertFalse(ib.archivo("vias")!!.opcional)
         assertTrue(ib.archivo("relieve")!!.opcional)
@@ -75,7 +75,7 @@ class LectorRegionesTest {
         val indice = LectorRegiones.leer(texto)
         assertTrue(indice.base.isEmpty())
         assertNotNull(indice.region("es-an"))
-        assertTrue(indice.region("es-an")!!.contorno.isEmpty())
+        assertTrue(indice.region("es-an")!!.anillos.isEmpty())
     }
 
     @Test

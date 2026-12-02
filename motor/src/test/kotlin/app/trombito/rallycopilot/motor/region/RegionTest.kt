@@ -15,12 +15,14 @@ class RegionTest {
             "es-xx",
             "Cuadrada",
             Rectangulo(oeste = -2.0, sur = 42.0, este = 0.0, norte = 44.0),
-            contorno =
+            anillos =
                 listOf(
-                    PuntoGeo(42.0, -2.0),
-                    PuntoGeo(42.0, 0.0),
-                    PuntoGeo(44.0, 0.0),
-                    PuntoGeo(44.0, -2.0),
+                    listOf(
+                        PuntoGeo(42.0, -2.0),
+                        PuntoGeo(42.0, 0.0),
+                        PuntoGeo(44.0, 0.0),
+                        PuntoGeo(44.0, -2.0),
+                    ),
                 ),
         )
 
@@ -62,12 +64,27 @@ class RegionTest {
         assertTrue(cuadrado.contiene(PuntoGeo(43.0, -1.0)))
         assertFalse(cuadrado.contiene(PuntoGeo(45.0, -1.0)))
         val triangulo =
-            cuadrado.copy(contorno = listOf(PuntoGeo(42.0, -2.0), PuntoGeo(42.0, 0.0), PuntoGeo(44.0, -2.0)))
+            cuadrado.copy(anillos = listOf(listOf(PuntoGeo(42.0, -2.0), PuntoGeo(42.0, 0.0), PuntoGeo(44.0, -2.0))))
         assertTrue(triangulo.contiene(PuntoGeo(42.5, -1.5)))
         // Dentro del recuadro pero fuera del triangulo.
         assertFalse(triangulo.contiene(PuntoGeo(43.5, -0.2)))
-        val sinContorno = cuadrado.copy(contorno = emptyList())
+        val sinContorno = cuadrado.copy(anillos = emptyList())
         assertTrue(sinContorno.contiene(PuntoGeo(43.5, -0.2)))
+    }
+
+    @Test
+    fun `una region de varios anillos contiene lo que cae en cualquiera de ellos`() {
+        val islas =
+            cuadrado.copy(
+                anillos =
+                    listOf(
+                        listOf(PuntoGeo(42.0, -2.0), PuntoGeo(42.0, -1.5), PuntoGeo(42.5, -1.5), PuntoGeo(42.5, -2.0)),
+                        listOf(PuntoGeo(43.5, -0.5), PuntoGeo(43.5, 0.0), PuntoGeo(44.0, 0.0), PuntoGeo(44.0, -0.5)),
+                    ),
+            )
+        assertTrue(islas.contiene(PuntoGeo(42.2, -1.8)))
+        assertTrue(islas.contiene(PuntoGeo(43.8, -0.2)))
+        assertFalse(islas.contiene(PuntoGeo(43.0, -1.0)))
     }
 
     @Test
