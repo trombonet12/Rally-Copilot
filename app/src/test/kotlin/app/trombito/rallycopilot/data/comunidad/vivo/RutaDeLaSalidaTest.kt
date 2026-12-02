@@ -50,9 +50,9 @@ class RutaDeLaSalidaTest {
 
         assertEquals(0, progreso.progreso(PuntoGeo(39.60, 2.65)))
         val mitad = checkNotNull(progreso.progreso(PuntoGeo(39.615, 2.65)))
-        assertEquals(1_668, mitad.toDouble(), 5.0)
+        assertEquals(1_668.0, mitad.toDouble(), 5.0)
         val final = checkNotNull(progreso.progreso(PuntoGeo(39.63, 2.65)))
-        assertEquals(3_336, final.toDouble(), 10.0)
+        assertEquals(3_336.0, final.toDouble(), 10.0)
         assertTrue(final > mitad)
     }
 
@@ -73,7 +73,7 @@ class RutaDeLaSalidaTest {
         val progreso = checkNotNull(ProgresoEnRuta.desde(Polyline6.codificar(ida + vuelta)))
 
         val enLaIda = checkNotNull(progreso.progreso(PuntoGeo(39.61, 2.65)))
-        assertEquals(1_112, enLaIda.toDouble(), 10.0)
+        assertEquals(1_112.0, enLaIda.toDouble(), 10.0)
         progreso.progreso(PuntoGeo(39.619, 2.65))
         val enLaVuelta = checkNotNull(progreso.progreso(PuntoGeo(39.62, 2.6501)))
         assertTrue("avanza por la vuelta, no salta atrás", enLaVuelta > enLaIda)
