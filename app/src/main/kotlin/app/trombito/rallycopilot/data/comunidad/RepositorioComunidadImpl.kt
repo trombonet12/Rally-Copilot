@@ -2,6 +2,7 @@ package app.trombito.rallycopilot.data.comunidad
 
 import android.util.Log
 import androidx.room.withTransaction
+import app.trombito.rallycopilot.data.comunidad.nostr.SincroNostr
 import app.trombito.rallycopilot.data.db.GrupoEntity
 import app.trombito.rallycopilot.data.db.MensajeGrupoEntity
 import app.trombito.rallycopilot.data.db.MiembroEntity
@@ -10,6 +11,7 @@ import app.trombito.rallycopilot.data.db.PasadaGrupoEntity
 import app.trombito.rallycopilot.data.db.RallyDatabase
 import app.trombito.rallycopilot.data.rejilla.FuenteRejilla
 import app.trombito.rallycopilot.data.tramos.CodecTramos
+import app.trombito.rallycopilot.di.ApplicationScope
 import app.trombito.rallycopilot.di.DispatcherIo
 import app.trombito.rallycopilot.domain.comunidad.ClasificacionCelda
 import app.trombito.rallycopilot.domain.comunidad.EstadoComunidad
@@ -35,6 +37,7 @@ import app.trombito.rallycopilot.motor.rejilla.CeldaRejilla
 import app.trombito.rallycopilot.motor.tramos.Pasada
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.combine
@@ -42,12 +45,14 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import java.time.Instant
 import java.time.ZoneId
 import javax.inject.Inject
+import javax.inject.Provider
 import javax.inject.Singleton
 
 /**
@@ -66,6 +71,8 @@ class RepositorioComunidadImpl internal constructor(
     private val dispatcher: CoroutineDispatcher,
     private val ahora: () -> Long,
     private val zona: () -> ZoneId,
+    /** Se avisa tras cambiar algo que conviene sincronizar fuera (grupo nuevo, identidad, récords); no bloquea. */
+    private val alCambiar: () -> Unit = {},
 ) : RepositorioComunidad {
     @Inject
     constructor(
@@ -74,7 +81,19 @@ class RepositorioComunidadImpl internal constructor(
         identidades: GestorIdentidad,
         ajustes: AjustesComunidad,
         @DispatcherIo dispatcher: CoroutineDispatcher,
-    ) : this(base, rejilla, identidades, ajustes, dispatcher, System::currentTimeMillis, ZoneId::systemDefault)
+        @ApplicationScope ambito: CoroutineScope,
+        sincro: Provider<SincroNostr>,
+    ) : this(
+        base,
+        rejilla,
+        identidades,
+        ajustes,
+        dispatcher,
+        System::currentTimeMillis,
+        ZoneId::systemDefault,
+        // Provider (no la instancia): SincroNostr depende de este repositorio y así se rompe el ciclo.
+        { ambito.launch { sincro.get().sincronizar() } },
+    )
 
     private val dao get() = base.comunidadDao()
     private val cerrojoPublicar = Mutex()
@@ -113,6 +132,7 @@ class RepositorioComunidadImpl internal constructor(
             val identidad = identidades.cambiar(seudonimo, color)
             cambiosEstado.update { it + 1 }
             presentarEnTodos(identidad)
+            alCambiar()
             identidad.comoMiembro()
         }
 
@@ -124,6 +144,7 @@ class RepositorioComunidadImpl internal constructor(
             dao.insertarGrupo(grupo)
             presentarEn(grupo, identidad)
             publicarEn(grupo, identidad)
+            alCambiar()
             checkNotNull(grupoDe(grupo.id)) { "El grupo recién creado no se encuentra" }
         }
 
@@ -135,6 +156,7 @@ class RepositorioComunidadImpl internal constructor(
                 dao.insertarGrupo(grupo)
                 presentarEn(grupo, identidad)
                 publicarEn(grupo, identidad)
+                alCambiar()
             }
             checkNotNull(grupoDe(invitacion.grupo)) { "El grupo no se encuentra tras unirse" }
         }
@@ -196,7 +218,7 @@ class RepositorioComunidadImpl internal constructor(
     @Suppress("TooGenericExceptionCaught") // accesorio del cierre del viaje y del arranque: nunca debe romperlos
     override suspend fun publicarRecords(): Int =
         try {
-            cerrojoPublicar.withLock { withContext(dispatcher) { publicarTodo() } }
+            cerrojoPublicar.withLock { withContext(dispatcher) { publicarTodo() } }.also { alCambiar() }
         } catch (e: CancellationException) {
             throw e
         } catch (e: RuntimeException) {
