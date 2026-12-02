@@ -2,9 +2,11 @@
 // Sube a GitHub Actions el secreto PLAY_SERVICE_ACCOUNT_JSON (job `play` de android.yml, docs/play.md) desde la clave
 // JSON de la cuenta de servicio guardada en %USERPROFILE%/.rallycopilot/. Comprueba la forma del JSON y lo manda por stdin
 // a `gh secret set`; solo imprime comprobaciones (sí/no) y el resultado, nunca valores.
-// Uso: node scripts/subir-secreto-play.mjs [ruta.json]   (sin ruta: el único *.json de ~/.rallycopilot)
+// Uso: node scripts/subir-secreto-play.mjs [ruta.json | carpeta] [--entorno release]
+//   Sin ruta: el único *.json de ~/.rallycopilot; con una carpeta (p. ej. ~/.souschef, la misma cuenta de servicio de
+//   Sous Chef), su único *.json. --entorno lo guarda en ese Environment de GitHub (el job `play` lee el de `release`).
 
-import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
 import { gh } from './gh.mjs';
@@ -13,14 +15,19 @@ const REPO = 'trombonet12/Rally-Copilot';
 const NOMBRE = 'PLAY_SERVICE_ACCOUNT_JSON';
 const dir = join(homedir(), '.rallycopilot');
 
-let archivo = process.argv[2];
-if (!archivo) {
-  const jsons = existsSync(dir) ? readdirSync(dir).filter((f) => f.endsWith('.json')) : [];
+const args = process.argv.slice(2);
+const iEntorno = args.indexOf('--entorno');
+const entorno = iEntorno >= 0 ? args[iEntorno + 1] : null;
+if (iEntorno >= 0) args.splice(iEntorno, 2);
+let archivo = args[0];
+const carpeta = !archivo ? dir : existsSync(archivo) && statSync(archivo).isDirectory() ? archivo : null;
+if (carpeta) {
+  const jsons = existsSync(carpeta) ? readdirSync(carpeta).filter((f) => f.endsWith('.json')) : [];
   if (jsons.length !== 1) {
-    console.error(`subir-secreto-play: en .rallycopilot hay ${jsons.length} archivos .json; pasa la ruta como argumento`);
+    console.error(`subir-secreto-play: en la carpeta hay ${jsons.length} archivos .json; pasa la ruta del archivo`);
     process.exit(1);
   }
-  archivo = join(dir, jsons[0]);
+  archivo = join(carpeta, jsons[0]);
 }
 
 let clave;
@@ -48,7 +55,8 @@ if (mal) {
   process.exit(1);
 }
 
-const r = gh(['secret', 'set', NOMBRE, '-R', REPO], { input: JSON.stringify(clave) });
-console.log(`${NOMBRE}: ${r.status === 0 ? 'ok' : 'fallo'}`);
+const destino = entorno ? ['--env', entorno] : [];
+const r = gh(['secret', 'set', NOMBRE, '-R', REPO, ...destino], { input: JSON.stringify(clave) });
+console.log(`${NOMBRE}${entorno ? ` (entorno ${entorno})` : ''}: ${r.status === 0 ? 'ok' : 'fallo'}`);
 if (r.status !== 0) console.log(`  ${(r.stderr ?? '').trim()}`);
 process.exit(r.status === 0 ? 0 : 1);
