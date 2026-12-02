@@ -4,11 +4,13 @@
 
 | Campo | Valor |
 |---|---|
-| Hito | **H33–H36 · v1.9.0** (2026-12-02): salida con luces, dos fantasmas que vacilan, tramos que crecen, secciones en ruta, mapa limpio · siguiente: **H37 Rejilla de tramos** (bloque colaborativo 2.x) |
-| Estado | v1.9.0 publicada con gate y scripts en verde y capturas en [capturas/h33-h36/](capturas/h33-h36/). Falta ver en coche los dos fantasmas a la vez y una sección en ruta guiada (cubiertos por tests; en el emulador no se pudo reproducir la traza completa) |
+| Hito | **H37–H47 · v2.0.0** (2026-12-02/03, noche desatendida): grupos serverless, sesión en vivo, walkie, España por regiones · antes: v1.9.0 (H33–H36) y Play activado (1.9.2 en interna y alpha) |
+| Estado | Todo H37–H47 implementado y commiteado en local (sin push). Gate de la v2.0 en curso: motor en verde; app pendiente de ktlint/detekt y pasada completa de tests. Faltan emulador, capturas, versionMajor=2 y push |
 | Último commit | ver `git log -1`. Push a `main` con todo en verde |
 
 ## Próxima acción
+0. **Cerrar la v2.0.0 (si el PC se apagó a mitad)**: `git status` y `git log`; pasar el gate completo (`-Pkotlin.incremental=false`; si el build/ está corrupto, `./gradlew clean`); arreglar lo rojo; prueba en emulador (grupos, sesión en vivo con dos emuladores si hay RAM, regiones, fantasmas); capturas sin datos cerca de casa; `versionMajor=2`, `versionMinor=0`; push → release GitHub + Play.
+   - Pendientes conocidos de la v2.0: rutas entre comunidades no calculables (Valhalla un solo `tile_extract`, ver investigacion/enrutado-offline.md § Varias regiones); incidencias SCT/Trafikoa sin coordenadas se descartan; relieve por trozos para regiones grandes sin cablear; retención de relays a días por medir (`node scripts/prueba-relays.mjs --verificar build/relays/estado-2d8b1657bf303285.json`); la release de datos por regiones (`datos.yml` con es-ib + es-base) estaba en curso en GitHub.
 1. **Joan prueba la v1.9.0 en el coche.** Qué mirar:
    - salida con el semáforo y cuenta atrás (en ruta sale sola);
    - dos fantasmas (dorado récord, gris media), sus bocadillos faltones y el delta «Ø»;
