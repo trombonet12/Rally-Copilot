@@ -71,6 +71,11 @@ object FrasesOrdenes {
             Orden.Avisar(Indicacion.CRUCES, true) to listOf("con cruces", "con los cruces"),
             Orden.Avisar(Indicacion.PUENTES, false) to listOf("sin puentes", "sin los puentes"),
             Orden.Avisar(Indicacion.PUENTES, true) to listOf("con puentes", "con los puentes"),
+            // «resaltos» y «rasantes» (plural) no están en el vocabulario del reconocedor: se dice en singular.
+            Orden.Avisar(Indicacion.RESALTOS, false) to listOf("sin resalto", "sin topes"),
+            Orden.Avisar(Indicacion.RESALTOS, true) to listOf("con resalto", "con topes"),
+            Orden.Avisar(Indicacion.RASANTES, false) to listOf("sin rasante", "sin saltos"),
+            Orden.Avisar(Indicacion.RASANTES, true) to listOf("con rasante", "con saltos"),
             Orden.Avisar(Indicacion.ROTONDAS, false) to listOf("sin rotondas", "sin glorieta"),
             Orden.Avisar(Indicacion.ROTONDAS, true) to listOf("con rotondas", "con glorieta"),
             Orden.Avisar(Indicacion.SALIDAS, false) to listOf("sin salidas", "sin salidas de autopista"),

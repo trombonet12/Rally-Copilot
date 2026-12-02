@@ -257,6 +257,31 @@ class EjecutorOrdenesNuevasTest {
             )
         }
 
+    @Test
+    fun `los filtros de resaltos y rasantes se apagan y se encienden y lo confirma`() =
+        runBlocking {
+            assertTrue(banco.ajustes.mutable.value.avisarResaltos)
+            assertTrue(banco.ajustes.mutable.value.avisarRasantes)
+
+            banco.decir(Orden.Avisar(Indicacion.RESALTOS, false))
+            banco.decir(Orden.Avisar(Indicacion.RASANTES, false))
+            val apagados = banco.ajustes.mutable.value
+            assertFalse(apagados.avisarResaltos)
+            assertFalse(apagados.avisarRasantes)
+
+            banco.decir(Orden.Avisar(Indicacion.RASANTES, true))
+            assertFalse(banco.ajustes.mutable.value.avisarResaltos)
+            assertTrue(banco.ajustes.mutable.value.avisarRasantes)
+
+            banco.decir(Orden.Avisar(Indicacion.RESALTOS, true))
+            assertTrue(banco.ajustes.mutable.value.avisarResaltos)
+
+            assertEquals(
+                listOf("sin resaltos", "sin rasantes", "con rasantes", "con resaltos"),
+                banco.locutor.dichas.toList(),
+            )
+        }
+
     // --- Mapa y cronómetro ----------------------------------------------------------------------------------------
 
     @Test

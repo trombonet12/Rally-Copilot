@@ -131,7 +131,7 @@ class AyudaAjustesTest {
         banco.poner { RallyCopilotTheme { AyudaVozScreen(onVolver = {}) } }
 
         fun nodo(texto: String) = banco.nodos().first { n -> texto in banco.textos(n) && banco.textos(n).size == 1 }
-        listOf("cruces", "puentes", "rotondas", "salidas").forEach {
+        listOf("cruces", "puentes", "resalto", "rasante", "rotondas", "salidas").forEach {
             val sin = nodo("«Sin $it»").boundsInRoot
             val con = nodo("«Con $it»").boundsInRoot
             assertEquals("«Sin $it» y «Con $it» no están en la misma fila", sin.top, con.top, 1f)

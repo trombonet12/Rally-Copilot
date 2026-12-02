@@ -161,6 +161,8 @@ private fun dibujoDeIndicacion(indicacion: Indicacion): Int =
     when (indicacion) {
         Indicacion.CRUCES -> R.drawable.ic_nota_cruce
         Indicacion.PUENTES -> R.drawable.ic_nota_puente
+        Indicacion.RESALTOS -> R.drawable.ic_nota_bache
+        Indicacion.RASANTES -> R.drawable.ic_nota_rasante
         Indicacion.ROTONDAS -> R.drawable.ic_nota_rotonda
         Indicacion.SALIDAS -> R.drawable.ic_nota_salida_autopista
     }

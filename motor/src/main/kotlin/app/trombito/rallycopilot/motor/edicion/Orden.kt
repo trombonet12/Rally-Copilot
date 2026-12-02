@@ -85,7 +85,7 @@ sealed interface Orden {
         val activar: Boolean,
     ) : Ajuste
 
-    /** Decir (activar) o no decir [indicacion] («con cruces», «sin rotondas»). */
+    /** Decir (activar) o no decir [indicacion] («con cruces», «sin rotondas», «sin resalto», «con rasante»). */
     data class Avisar(
         val indicacion: Indicacion,
         val activar: Boolean,
@@ -189,7 +189,7 @@ enum class TipoLugar(
 }
 
 /** Indicaciones que se pueden quitar o poner por voz (los filtros de `FiltroIndicaciones`). */
-enum class Indicacion { CRUCES, PUENTES, ROTONDAS, SALIDAS }
+enum class Indicacion { CRUCES, PUENTES, RESALTOS, RASANTES, ROTONDAS, SALIDAS }
 
 /**
  * Marca dejada con «marca aquí» o «avisa radar aquí»: [posicionM] sobre la traza del tramo (si hay), [tiempoMs] del

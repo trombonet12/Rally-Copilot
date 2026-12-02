@@ -74,6 +74,8 @@ class GramaticaOrdenesTest {
                 "notas sencillas",
                 "notas completas",
                 "sin cruces",
+                "sin resalto",
+                "con rasante",
                 "con rotondas",
                 "sin salidas",
                 "satélite",
