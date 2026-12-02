@@ -1,0 +1,71 @@
+# Grupos de amigos sin servidor
+
+> Propósito: preparar el bloque colaborativo 2.x (grupos, sesión en vivo y walkie) sin servidor propio · Audiencia: agente principal y usuario · Actualizado: 2026-12-02 · Relacionado: [DECISIONES.md § H33–H47](../DECISIONES.md#h33h47-tras-usar-la-v180-y-plan-colaborativo-con-fable-2026-12-02), ROADMAP.md § H37–H41, H46 y H47
+
+Análisis de Fable 5.2 (2026-12-02), resumido. Los límites de relays y brokers públicos van de memoria: `VERIFICAR` con la prueba real de H39.
+
+## Contexto
+Joan quiere:
+- tiempos compartidos con amigos;
+- una sesión en vivo donde los coches se ven entre sí y comparten tiempos de tramo;
+- ruta con líder;
+- walkie.
+
+Todo sin servidor propio, ni cuentas, ni ranking global. La app sigue offline por defecto, es GPL-3.0 y no usa Google Play Services.
+
+Lo que choca con decisiones anteriores:
+- «Sin backend, cuentas ni funciones comunitarias» (2026-10-28). Se sustituye.
+- La regla de H32 «nada premia la velocidad en carretera abierta». Se revierte solo dentro de los grupos.
+- `docs/privacidad.md` y `docs/play.md`, que hay que rehacer: la posición sale del móvil (cifrada) y hay interacción entre usuarios.
+
+**Lo que es imposible sin ningún servidor.** Dos móviles con datos móviles no se encuentran solos: las operadoras usan CGNAT. Sin servidor nuestro, la distancia se cubre con relays públicos de terceros. Una llamada de voz continua exigiría TURN o un servidor de medios.
+
+## Modelo
+- **Grupo**: un id más una clave secreta compartida por invitación (QR o enlace). Quien tiene la clave es miembro. Todo lo que sale del móvil va cifrado con ella.
+- **Pasada compartible**:
+  - celda de la rejilla, versión y huella de su geometría;
+  - tiempo total y curva distancia-tiempo (las `marcas` de `CodecTramos`), sin coordenadas;
+  - día, autor (clave pública) y firma.
+- **Ranking del grupo**: la unión de las pasadas recibidas, calculada en Room. Fusionar es unir conjuntos: da igual el orden y el canal.
+- **Identidad**: par de claves por instalación (ECDSA P-256 en Keystore, porque `minSdk` es 26). Viaja en la copia de seguridad.
+- **Sesión en vivo**: un grupo «en directo». Sus tiempos son las mismas pasadas, entregadas al momento.
+- **Pasada de una versión de datos distinta**: si la huella de la celda no coincide, queda en espera hasta que se actualicen los datos.
+
+## Alternativas
+| Transporte | Para | Pros | Contras |
+|---|---|---|---|
+| Archivo por el menú de compartir | Sincronizar el grupo | Sin infraestructura; Quick Share o Bluetooth del sistema; la app ya comparte GPX | Manual |
+| QR | Invitar | Lleva la clave del grupo | ~1–2 KB; lector sin Play Services y permiso de cámara |
+| Wi-Fi local (punto de acceso + descubrimiento en red) | Juntos y sin internet | Automático y sin Play Services | Código y pruebas solo para ese caso |
+| Nostr (relays públicos) | Sincronizar a distancia | Eventos firmados y guardados; varios relays a la vez | Sin garantía de retención; los móviles republican lo que falte |
+| Nostr, eventos efímeros | Sesión en vivo | No guarda nada | Límites de ritmo: un mensaje cada 2–3 s más estimación entre medias |
+| MQTT público | Sesión en vivo | Ideal para telemetría | Brokers «de prueba», sin garantía |
+| WebRTC | Voz o datos | Calidad | TURN con CGNAT; ~10 MB por ABI |
+| Bluetooth propio / Wi-Fi Direct | Juntos | Sin red | Permisos nuevos; irregular entre fabricantes |
+
+## Recomendación (aceptada por Joan)
+- **Invitar**: QR o enlace.
+- **Juntos**: archivo y Wi-Fi local.
+- **A distancia**: Nostr cifrado, publicando en 2–3 relays a la vez. La lista de relays va en `rally-copilot-data` como archivo estático; un relay propio sería solo una URL más.
+- **Sesión en vivo**: de 2 a 4 coches. Sin cobertura, la posición se estima sobre la carretera (`PosicionEstimada`) y a los ~60 s queda fija con «hace N s».
+- **Walkie**: notas de voz cortas en Opus (~20 KB por cada 10 s), enviadas al soltar. Se usa con un botón o con «Copiloto, radio». La nota del copiloto siempre tiene prioridad sobre la radio.
+
+## Consecuencias
+- **Positivas**:
+  - No hay base de datos central: Joan no custodia datos de nadie.
+  - Sin anti-trampas ni moderación de seudónimos.
+  - El RGPD queda mínimo: grupos privados y contenido cifrado.
+- **Negativas**:
+  - Las sesiones dependen de infraestructura ajena sin garantías.
+  - Lo enviado no se puede borrar de los móviles de otros.
+  - Dependencias nuevas, cada una con la skill dependency-add: WebSocket, firma secp256k1, lector de QR y libopus.
+- **Seguimiento**:
+  - H39 empieza con una prueba real de relays: límites, latencia y cortes con datos móviles en la Serra.
+  - Comprobar cómo trata Play los datos cifrados de extremo a extremo en «Seguridad de los datos».
+
+## ¿Afecta al producto?
+Sí. Joan lo respondió en el chat el 2026-12-02 y quedó en DECISIONES.md.
+
+## Fuentes
+- Informe de Fable 5.2 en la sesión del 2026-12-02, a partir del código (`CodecTramos`, `EmparejadorTramosVia`, `ServicioNavegacion`) y de los docs del repo.
+- Pendiente (`VERIFICAR`): políticas de los relays Nostr y de los brokers MQTT públicos, y la sección «Seguridad de los datos» de Play Console.
