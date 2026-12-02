@@ -31,6 +31,8 @@ import app.trombito.rallycopilot.motor.geo.PuntoGeo
 import app.trombito.rallycopilot.ui.ajustes.EstadoVozDescarga
 import app.trombito.rallycopilot.ui.alertas.AlertasUiState
 import app.trombito.rallycopilot.ui.alertas.AlertasViewModel
+import app.trombito.rallycopilot.ui.comunidad.AccionesRadio
+import app.trombito.rallycopilot.ui.comunidad.RadioViewModel
 import app.trombito.rallycopilot.ui.comunidad.SesionViewModel
 import app.trombito.rallycopilot.ui.copiloto.AccionesCopiloto
 import app.trombito.rallycopilot.ui.copiloto.CopilotoEnMapa
@@ -55,6 +57,8 @@ import app.trombito.rallycopilot.ui.tramos.CuentaAtrasPorVoz
 import app.trombito.rallycopilot.ui.tramos.LocalAbrirAnalisis
 import app.trombito.rallycopilot.ui.tramos.LocalAccionesSalidaCrono
 import app.trombito.rallycopilot.ui.tramos.LocalFinDeTramoM
+import app.trombito.rallycopilot.ui.tramos.LocalPuestoProvisional
+import app.trombito.rallycopilot.ui.tramos.PuestoProvisionalViewModel
 import kotlin.math.floor
 
 /**
@@ -84,6 +88,8 @@ fun MapaRoute(
     tramosViewModel: TramosMapaViewModel = hiltViewModel(),
     charlaViewModel: CharlaFantasmasViewModel = hiltViewModel(),
     sesionViewModel: SesionViewModel = hiltViewModel(),
+    radioViewModel: RadioViewModel = hiltViewModel(),
+    puestoViewModel: PuestoProvisionalViewModel = hiltViewModel(),
 ) {
     val estadoBase by viewModel.uiState.collectAsStateWithLifecycle()
     val calor by calorViewModel.estado.collectAsStateWithLifecycle()
@@ -107,9 +113,13 @@ fun MapaRoute(
     // Sin `by`: los coches del grupo cambian cada pocos segundos y solo el mapa y su panel los leen.
     val sesionActiva = sesionViewModel.activa.collectAsStateWithLifecycle()
     val sesionGlobal = sesionViewModel.global.collectAsStateWithLifecycle()
+    // Sin `by`: solo el panel de la salida lee la radio del grupo (quién habla, grabando…).
+    val radio = radioViewModel.estado.collectAsStateWithLifecycle()
     // Sin `by`: solo el HUD lo lee (con el estado, no el valor) y la raíz no se recompone cada 10 m.
     val finDeTramoM = tramosViewModel.finDeTramoM.collectAsStateWithLifecycle()
     val banderas = tramosViewModel.banderas.collectAsStateWithLifecycle()
+    // Sin `by`: solo el HUD lo lee (con el estado, no el valor) y cambia con cada fijación.
+    val puestoProvisional = puestoViewModel.puesto.collectAsStateWithLifecycle()
     // El bocadillo de una curva, un aviso o una bandera tocados lo monta el ViewModel de alertas con lo pintado.
     LaunchedEffect(alertasViewModel, notasMapa, banderas) {
         snapshotFlow { notasMapa.value to banderas.value }
@@ -145,12 +155,14 @@ fun MapaRoute(
         }
     val accionesSesion =
         remember(sesionViewModel) { AccionesPanelSesion(sesionViewModel::onTerminar, sesionViewModel::onReordenar) }
+    val accionesRadio = remember(radioViewModel) { AccionesRadio(radioViewModel::onPulsar, radioViewModel::onSoltar) }
     val accionNotaMal = remember(notasViewModel) { AccionNotaMal(notasViewModel::anotarNotaMal) }
     CompositionLocalProvider(
         LocalAbrirAnalisis provides onVerAnalisis,
         LocalAccionesSalidaCrono provides salida,
         LocalAccionNotaMal provides accionNotaMal,
         LocalFinDeTramoM provides finDeTramoM,
+        LocalPuestoProvisional provides puestoProvisional,
     ) {
         MapaScreen(
             estado = estado,
@@ -196,12 +208,23 @@ fun MapaRoute(
                     edicionViewModel,
                     copilotoViewModel,
                 )
+                // La ruta pasa por comunidades sin mapas: aviso con «Descargar» (parado), entre las tarjetas y la hoja.
+                AvisoRegionRuta(
+                    ruta = navegacion.rutaEnMapa?.puntos,
+                    visible = !enMarcha,
+                    modifier =
+                        Modifier
+                            .align(Alignment.Center)
+                            .padding(start = MARGEN_AVISO_REGION_INICIO, end = MARGEN_AVISO_REGION_FIN),
+                )
                 // Con la salida en marcha, su panel; el orden de la fila solo se cambia parado.
                 PanelSesionDelMapa(
                     activa = sesionActiva.value,
                     parado = !enMarcha,
                     fallo = sesionGlobal.value.fallo,
                     acciones = accionesSesion,
+                    radio = radio.value,
+                    accionesRadio = accionesRadio,
                 )
             },
         )
@@ -302,4 +325,6 @@ internal fun recorridoDeLaRuta(control: EstadoNavegacion): Double {
     }
 }
 
+private val MARGEN_AVISO_REGION_INICIO = 16.dp
+private val MARGEN_AVISO_REGION_FIN = 84.dp
 private const val ESCALON_RECORRIDO_M = 20.0

@@ -5,6 +5,7 @@ import app.trombito.rallycopilot.domain.datos.DatosInstalados
 import app.trombito.rallycopilot.domain.datos.EstadoDatosMapa
 import app.trombito.rallycopilot.domain.datos.EstadoDetalle
 import app.trombito.rallycopilot.domain.datos.ProgresoDescarga
+import app.trombito.rallycopilot.domain.region.EstadoRegiones
 import app.trombito.rallycopilot.motor.datos.Complemento
 
 /** Lo que muestra la pantalla de Mapas offline, deducido de [EstadoDatosMapa]. */
@@ -32,6 +33,8 @@ data class MapasOfflineUiState(
     val detalle: EstadoDetalle = EstadoDetalle(),
     /** Lo que falta por bajar de los complementos que esperan WiFi, según el manifest (para «Descargar ahora»). */
     val bytesComplementos: Map<Complemento, Long> = emptyMap(),
+    /** Comunidades autónomas con su estado de descarga; vacío mientras no hay `regiones.json`. */
+    val regiones: EstadoRegiones = EstadoRegiones(),
 ) {
     val fase: FaseMapas
         get() =

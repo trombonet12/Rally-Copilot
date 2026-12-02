@@ -57,6 +57,8 @@ data class AccionesMapasOffline(
     val onCancelarDetalle: () -> Unit = {},
     val onDescargarComplemento: (Complemento) -> Unit = {},
     val onBorrarComplemento: (Complemento) -> Unit = {},
+    val onDescargarRegion: (String) -> Unit = {},
+    val onBorrarRegion: (String) -> Unit = {},
 )
 
 @StringRes
@@ -74,8 +76,10 @@ internal fun textoError(motivo: MotivoError): Int =
 private enum class Borrado { SATELITE, DETALLE }
 
 /**
- * Mapas offline sobre [PantallaWrc]: cabecera con lo instalado (barra de uso y capas con marca), la descarga
- * (progreso, error o el botón de descargar), el detalle z18-19, los datos al usarlos y los ajustes de descarga.
+ * Mapas offline sobre [PantallaWrc]: cabecera con lo instalado (barra de uso y capas con marca), las regiones (mapa
+ * de comunidades que se tocan para descargarlas; [mapaRegiones] lo pinta y es un slot para probar sin MapLibre),
+ * la descarga (progreso, error o el botón de descargar), el detalle z18-19, los datos al usarlos y los ajustes de
+ * descarga.
  * Solo hay un botón principal por estado; el resto va con contorno. Los borrados llevan papelera y piden
  * confirmación.
  */
@@ -84,6 +88,7 @@ fun MapasOfflineScreen(
     estado: MapasOfflineUiState,
     acciones: AccionesMapasOffline,
     modifier: Modifier = Modifier,
+    mapaRegiones: ContenidoMapaRegiones = MapaRegionesReal,
 ) {
     var confirmar by rememberSaveable { mutableStateOf<Borrado?>(null) }
     PantallaWrc(
@@ -110,7 +115,12 @@ fun MapasOfflineScreen(
                 }
 
                 else -> {
-                    ContenidoMapas(estado, acciones, onBorrarSatelite = { confirmar = Borrado.SATELITE }) {
+                    ContenidoMapas(
+                        estado,
+                        acciones,
+                        mapaRegiones,
+                        onBorrarSatelite = { confirmar = Borrado.SATELITE },
+                    ) {
                         confirmar = Borrado.DETALLE
                     }
                 }
@@ -134,10 +144,12 @@ fun MapasOfflineScreen(
 private fun ContenidoMapas(
     estado: MapasOfflineUiState,
     acciones: AccionesMapasOffline,
+    mapaRegiones: ContenidoMapaRegiones,
     onBorrarSatelite: () -> Unit,
     onBorrarDetalle: () -> Unit,
 ) {
     TarjetaUso(estado)
+    SeccionRegiones(estado.regiones.regiones, acciones, mapaRegiones)
     TarjetaDescarga(estado, acciones)
     if (estado.datos.instalados != null && estado.fase != FaseMapas.DESCARGANDO) {
         SeccionDetalle(estado.detalle, acciones, !estado.descargaTraePrincipal, onBorrarDetalle)

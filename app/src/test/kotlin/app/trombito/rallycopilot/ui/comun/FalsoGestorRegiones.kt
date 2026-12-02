@@ -1,0 +1,62 @@
+package app.trombito.rallycopilot.ui.comun
+
+import app.trombito.rallycopilot.domain.region.EstadoRegion
+import app.trombito.rallycopilot.domain.region.EstadoRegiones
+import app.trombito.rallycopilot.domain.region.GestorRegiones
+import app.trombito.rallycopilot.motor.geo.PuntoGeo
+import app.trombito.rallycopilot.motor.precarga.Rectangulo
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+
+/** Gestor de regiones de pruebas: el estado se cambia a mano y recuerda lo que se le pidió. */
+class FalsoGestorRegiones(
+    inicial: List<EstadoRegion> = emptyList(),
+) : GestorRegiones {
+    val estadoMutable = MutableStateFlow(EstadoRegiones(inicial))
+    override val estado: StateFlow<EstadoRegiones> = estadoMutable
+
+    val descargadas = mutableListOf<String>()
+    val borradas = mutableListOf<String>()
+
+    override fun descargar(id: String) {
+        descargadas += id
+    }
+
+    override fun borrar(id: String) {
+        borradas += id
+    }
+}
+
+/** Un cuadrado de [lado] grados con la esquina sur-oeste en ([sur], [oeste]) como región de pruebas. */
+fun regionCuadrada(
+    id: String,
+    nombre: String,
+    sur: Double,
+    oeste: Double,
+    lado: Double = 2.0,
+    conContorno: Boolean = true,
+    bytes: Long = 100_000_000L,
+    bytesRelieve: Long = 0L,
+    instalada: Boolean = false,
+    actualizable: Boolean = false,
+    progreso: Float? = null,
+): EstadoRegion {
+    val norte = sur + lado
+    val este = oeste + lado
+    return EstadoRegion(
+        id = id,
+        nombre = nombre,
+        bbox = Rectangulo(oeste = oeste, sur = sur, este = este, norte = norte),
+        contorno =
+            if (conContorno) {
+                listOf(PuntoGeo(sur, oeste), PuntoGeo(sur, este), PuntoGeo(norte, este), PuntoGeo(norte, oeste))
+            } else {
+                emptyList()
+            },
+        bytes = bytes,
+        bytesRelieve = bytesRelieve,
+        instalada = instalada,
+        actualizable = actualizable,
+        progreso = progreso,
+    )
+}

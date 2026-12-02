@@ -8,7 +8,9 @@ import app.trombito.rallycopilot.domain.datos.MotivoError
 import app.trombito.rallycopilot.domain.datos.ProgresoDescarga
 import app.trombito.rallycopilot.motor.datos.Complemento
 import app.trombito.rallycopilot.motor.datos.LIMITE_POR_DEFECTO
+import app.trombito.rallycopilot.ui.comun.FalsoGestorRegiones
 import app.trombito.rallycopilot.ui.comun.FalsoRepositorioDatosMapa
+import app.trombito.rallycopilot.ui.comun.regionCuadrada
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.launch
@@ -224,6 +226,41 @@ class MapasOfflineViewModelTest {
             val vm = MapasOfflineViewModel(repositorio)
             vm.onDescargarComplemento(Complemento.RELIEVE)
             assertEquals(listOf(Complemento.RELIEVE), repositorio.complementosDescargados)
+        }
+
+    @Test
+    fun `las regiones del gestor llegan al estado y lo siguen`() =
+        runTest {
+            val gestor = FalsoGestorRegiones(listOf(regionCuadrada("es-ib", "Illes Balears", 39.0, 2.0)))
+            val vm = MapasOfflineViewModel(repositorio, gestorRegiones = gestor)
+            backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { vm.uiState.collect {} }
+            assertEquals(listOf("es-ib"), vm.uiState.value.regiones.regiones.map { it.id })
+            assertFalse(vm.uiState.value.regiones.regiones.single().instalada)
+
+            gestor.estadoMutable.value =
+                gestor.estadoMutable.value.copy(
+                    regiones = listOf(regionCuadrada("es-ib", "Illes Balears", 39.0, 2.0, instalada = true)),
+                )
+            assertTrue(vm.uiState.value.regiones.regiones.single().instalada)
+        }
+
+    @Test
+    fun `sin gestor no hay regiones y la seccion no sale`() =
+        runTest {
+            val vm = MapasOfflineViewModel(repositorio)
+            backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { vm.uiState.collect {} }
+            assertTrue(vm.uiState.value.regiones.regiones.isEmpty())
+        }
+
+    @Test
+    fun `descargar y borrar una region llegan al gestor con su id`() =
+        runTest {
+            val gestor = FalsoGestorRegiones()
+            val vm = MapasOfflineViewModel(repositorio, gestorRegiones = gestor)
+            vm.onDescargarRegion("es-ar")
+            vm.onBorrarRegion("es-ib")
+            assertEquals(listOf("es-ar"), gestor.descargadas)
+            assertEquals(listOf("es-ib"), gestor.borradas)
         }
 
     @Test

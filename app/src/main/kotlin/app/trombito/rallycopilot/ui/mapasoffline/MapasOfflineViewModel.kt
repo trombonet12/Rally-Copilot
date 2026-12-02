@@ -6,6 +6,7 @@ import app.trombito.rallycopilot.domain.datos.AjustesMapas
 import app.trombito.rallycopilot.domain.datos.PrecargaDetalle
 import app.trombito.rallycopilot.domain.datos.ProgresoDescarga
 import app.trombito.rallycopilot.domain.datos.RepositorioDatosMapa
+import app.trombito.rallycopilot.domain.region.GestorRegiones
 import app.trombito.rallycopilot.motor.datos.Complemento
 import app.trombito.rallycopilot.ui.comun.PARADA_MS
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -29,6 +30,7 @@ class MapasOfflineViewModel
     constructor(
         private val repositorio: RepositorioDatosMapa,
         private val precarga: PrecargaDetalle = PrecargaDetalle.Ninguna,
+        private val gestorRegiones: GestorRegiones = GestorRegiones.Ninguno,
     ) : ViewModel() {
         // Solo lo toca el combine (secuencial). Se olvida al terminar la descarga.
         private var ultimoProgreso: ProgresoDescarga? = null
@@ -82,11 +84,18 @@ class MapasOfflineViewModel
                     detalle = detalle,
                     bytesComplementos = tamanosComplementos,
                 )
-            }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(PARADA_MS), MapasOfflineUiState())
+            }.combine(gestorRegiones.estado) { estado, regiones -> estado.copy(regiones = regiones) }
+                .stateIn(viewModelScope, SharingStarted.WhileSubscribed(PARADA_MS), MapasOfflineUiState())
 
         fun onDescargar() = repositorio.descargar()
 
         fun onCancelar() = repositorio.cancelar()
+
+        /** Descarga o actualiza la comunidad [id] (tocada en el mapa de regiones). */
+        fun onDescargarRegion(id: String) = gestorRegiones.descargar(id)
+
+        /** Borra la comunidad [id] y libera su espacio. */
+        fun onBorrarRegion(id: String) = gestorRegiones.borrar(id)
 
         /**
          * Relieve o voz Sharvard: se bajan con la red que haya (el usuario ve el tamaño en la tarjeta). Si ya esperaba

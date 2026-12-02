@@ -26,28 +26,62 @@ import app.trombito.rallycopilot.R
 /** Etiqueta de prueba de cada placa. */
 const val ETIQUETA_PLACA = "placa-carretera"
 
-/** Clase de placa según el `ref` de la vía (color de la señal real de Mallorca). */
-enum class TipoPlaca { NARANJA, AMARILLA, AZUL, NEUTRA }
+/** Clase de placa según el `ref` de la vía (color de la señal de las redes de carreteras de España). */
+enum class TipoPlaca { NARANJA, AMARILLA, AZUL, ROJA, NEUTRA }
 
 // Colores de la señal real, no del tema.
 internal val NaranjaPlaca = Color(0xFFF8931D)
 internal val AmarilloPlaca = Color(0xFFFFDD00)
 internal val AzulPlaca = Color(0xFF024DA1)
+internal val RojoPlaca = Color(0xFFC1121F)
 internal val GrisPlaca = Color(0xFF545B63)
 
-private val RegexMallorca = Regex("""^MA-?(\d{1,4})[A-Z]?$""")
-private val RegexAutovia = Regex("""^(?:AP|A)-?\d{1,4}[A-Z]?$""")
+/** Prefijo, guion opcional, 1-4 cifras y letra opcional: «Ma-19», «A-7», «CV-35», «GIV-5001», «N-340a». */
+private val RegexRed = Regex("""^([A-Z]{1,3})-?(\d{1,4})[A-Z]?$""")
+
+/** Las nacionales radiales llevan numeración romana: «N-II», «N-VI». */
+private val RegexNacionalRomana = Regex("""^N-?[IVX]{1,5}[A-Z]?$""")
+
+/** Autopistas y autovías (estatales A-, AP- y R-; las autopistas autonómicas gallegas AG-): azul. */
+private val PrefijosAzules = setOf("A", "AP", "R", "AG")
 
 /**
- * Tipo de placa de un `ref`, sin distinguir mayúsculas ni espacios: Ma- con 1-2 cifras = naranja, con 3-4 = amarilla;
- * AP- y A- = azul; cualquier otro (o sin cifras) = neutra.
+ * Prefijos de las redes autonómicas, provinciales y de las islas, por comunidades (Baleares: Ma- de Mallorca, Me- de
+ * Menorca, Ei- de Ibiza; Andalucía, Aragón, Castilla y León, Castilla-La Mancha, Cataluña, Valencia, Extremadura,
+ * Galicia, País Vasco, Canarias...). Solo estos se pintan con placa: un prefijo desconocido (PM-1 de Palma, una calle)
+ * se queda neutro. La lista no es exhaustiva. El `ref` no distingue las autovías con prefijo autonómico (M-30, C-32,
+ * TF-1): salen naranja o amarilla como el resto de su red.
+ */
+private val PrefijosAutonomicos: Set<String> =
+    """
+    MA ME EI
+    AL CA CO GR H J SE
+    HU TE Z AS RM NA LR M
+    CL AV BU LE P SA SG SO VA ZA
+    CM AB CR CU GU TO
+    C B BV T TV L LV GI GIV
+    CV CS V
+    EX BA CC
+    AC LU OU PO EP
+    BI VI
+    TF GC LZ FV LP
+    """.trimIndent().split(Regex("""\s+""")).toSet()
+
+/**
+ * Tipo de placa de un `ref`, sin distinguir mayúsculas ni espacios (con varias referencias, «A-7;AP-7» o «A-7 / N-340»,
+ * manda la primera): A-, AP-, R- y AG- = azul (autopistas y autovías); N- (también «N-II») = roja; las autonómicas y
+ * provinciales con 1-2 cifras (Ma-19) = naranja y con 3-4 (Ma-2141) = amarilla; cualquier otro prefijo, o sin cifras
+ * = neutra.
  */
 internal fun tipoPlaca(ref: String): TipoPlaca {
-    val limpio = ref.filterNot { it.isWhitespace() }.uppercase()
-    val cifras = RegexMallorca.matchEntire(limpio)?.groupValues?.get(1)
+    val limpio = ref.substringBefore(';').substringBefore('/').filterNot { it.isWhitespace() }.uppercase()
+    if (RegexNacionalRomana.matches(limpio)) return TipoPlaca.ROJA
+    val partes = RegexRed.matchEntire(limpio)?.groupValues ?: return TipoPlaca.NEUTRA
+    val prefijo = partes[1]
     return when {
-        cifras != null -> if (cifras.length <= 2) TipoPlaca.NARANJA else TipoPlaca.AMARILLA
-        RegexAutovia.matches(limpio) -> TipoPlaca.AZUL
+        prefijo == "N" -> TipoPlaca.ROJA
+        prefijo in PrefijosAzules -> TipoPlaca.AZUL
+        prefijo in PrefijosAutonomicos -> if (partes[2].length <= 2) TipoPlaca.NARANJA else TipoPlaca.AMARILLA
         else -> TipoPlaca.NEUTRA
     }
 }
@@ -64,6 +98,7 @@ internal fun TipoPlaca.colores(): ColoresPlaca =
         TipoPlaca.NARANJA -> ColoresPlaca(NaranjaPlaca, Color.Black, Color.Black)
         TipoPlaca.AMARILLA -> ColoresPlaca(AmarilloPlaca, Color.Black, Color.Black)
         TipoPlaca.AZUL -> ColoresPlaca(AzulPlaca, Color.White, Color.White)
+        TipoPlaca.ROJA -> ColoresPlaca(RojoPlaca, Color.White, Color.White)
         TipoPlaca.NEUTRA -> ColoresPlaca(GrisPlaca, Color.White, Color.White)
     }
 
