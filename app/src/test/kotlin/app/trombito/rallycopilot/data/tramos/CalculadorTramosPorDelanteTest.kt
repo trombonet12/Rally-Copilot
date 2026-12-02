@@ -121,12 +121,49 @@ class CalculadorTramosPorDelanteTest {
     }
 
     @Test
-    fun `el trozo que se esta recorriendo se recorta al punto actual`() {
+    fun `el trozo que se esta recorriendo conserva lo recorrido hasta 2 km por detras con su salida`() {
+        val ruta = carretera(8_000.0)
+        val calculador = real(trozo("A", 1_000.0, 5_000.0))
+        val cerca = calculador.calcular(notas(ruta, 2_500.0)).tramos.single()
+        assertTrue(cerca.empiezaEnSalida)
+        assertTrue(cerca.acabaEnMeta)
+        assertEquals(4_000.0, cerca.longitudM, 30.0)
+        // Pasados 2 km de la salida, la parte de atrás ya se recorta (fuera de pantalla).
+        val lejos = real(trozo("A", 1_000.0, 5_000.0)).calcular(notas(ruta, 3_500.0)).tramos.single()
+        assertTrue(!lejos.empiezaEnSalida)
+        assertEquals(3_500.0, lejos.longitudM, 30.0)
+    }
+
+    @Test
+    fun `el fin de tramo sigue midiendose hacia delante con el margen por detras`() {
+        val r = real(trozo("A", 1_000.0, 5_000.0)).calcular(notas(carretera(8_000.0), 2_500.0))
+        assertEquals(2_500.0, r.finDeTramoM!!, 30.0)
+    }
+
+    @Test
+    fun `un null transitorio de las notas no vacia la capa`() {
+        val calculador = real(trozo("A", 500.0, 3_000.0))
         val ruta = carretera(6_000.0)
-        val r = real(trozo("A", 0.0, 4_000.0)).calcular(notas(ruta, 1_000.0)).tramos.single()
-        assertEquals(3_000.0, r.longitudM, 30.0)
-        assertTrue(!r.empiezaEnSalida)
-        assertTrue(r.acabaEnMeta)
+        val antes = calculador.calcular(notas(ruta, 1_000.0))
+        assertEquals(1, antes.tramos.size)
+        val durante = calculador.calcular(null)
+        assertSame(antes.tramos, durante.tramos)
+        assertEquals(1, calculador.busquedas)
+        val despues = calculador.calcular(notas(ruta, 1_020.0))
+        assertSame(antes.tramos, despues.tramos)
+    }
+
+    @Test
+    fun `sin notas desde el principio la capa esta vacia`() {
+        assertTrue(real(trozo("A", 500.0, 3_000.0)).calcular(null).tramos.isEmpty())
+    }
+
+    @Test
+    fun `entrar en reconocimiento si vacia la capa`() {
+        val calculador = real(trozo("A", 500.0, 3_000.0))
+        val ruta = carretera(6_000.0)
+        assertEquals(1, calculador.calcular(notas(ruta, 1_000.0)).tramos.size)
+        assertTrue(calculador.calcular(notas(ruta, 1_000.0, reconocimiento = "T")).tramos.isEmpty())
     }
 
     @Test

@@ -11,14 +11,19 @@ import app.trombito.rallycopilot.motor.tramos.TramoEnCamino
  * con el coche en [NotasEnCurso.posicionM]): en guiado la ruta restante (hasta [VENTANA_GUIADO_M]) y en libre los
  * próximos [VENTANA_LIBRE_M] de la carretera prevista. [sobre] es la búsqueda (con `TramosEnCamino` en producción);
  * solo se vuelve a llamar al avanzar [PASO_RECALCULO_M] sobre lo calculado, al cambiar el camino o al retroceder más de
- * [RETROCESO_M]; en medio se reutiliza la misma lista y solo se actualiza la distancia a la meta. Una instancia por
- * recogida (tiene estado) y no es concurrente.
+ * [RETROCESO_M]; en medio se reutiliza la misma lista y solo se actualiza la distancia a la meta. Se busca desde
+ * [MARGEN_ATRAS_M] por detrás del coche para que el tramo que se recorre siga pintado (con su bandera de salida) hasta
+ * salir de la pantalla. Si las notas desaparecen un instante (`null`: salida de la predicción, recálculo de ruta) se
+ * conserva la última lista; solo se vacía al entrar en reconocimiento. Una instancia por recogida (tiene estado) y no es
+ * concurrente.
  */
 internal class CalculadorTramosPorDelante(
     private val sobre: (List<PuntoGeo>) -> List<TramoEnCamino>,
 ) {
     private var trazaCalculada: List<PuntoGeo>? = null
     private var origenM = 0.0
+    private var origenCaminoM = 0.0
+    private var ultimaPosicionM = 0.0
     private var resultado: List<TramoEnCamino> = emptyList()
 
     /** Cuántas veces se ha buscado de verdad (para comprobar que no se recalcula con cada fijación). */
@@ -26,13 +31,16 @@ internal class CalculadorTramosPorDelante(
         private set
 
     fun calcular(notas: NotasEnCurso?): TramosPorDelante {
-        val traza = notas?.takeIf { it.tramoReconocimiento == null }?.traza?.takeIf { it.size >= 2 }
-        if (notas == null || traza == null) {
+        if (notas?.tramoReconocimiento != null) {
             trazaCalculada = null
             resultado = emptyList()
             return TramosPorDelante()
         }
+        val traza = notas?.traza?.takeIf { it.size >= 2 }
+        // Sin notas (o sin camino) un instante: se conserva lo último en vez de vaciar la capa de golpe.
+        if (notas == null || traza == null) return TramosPorDelante(resultado, finDeTramoM(ultimaPosicionM))
         val posicionM = notas.posicionM.coerceAtLeast(0.0)
+        ultimaPosicionM = posicionM
         val hecho = posicionM - origenM
         if (traza !== trazaCalculada || hecho >= PASO_RECALCULO_M || hecho < -RETROCESO_M) {
             recalcular(traza, posicionM, if (notas.origen == OrigenNotas.LIBRE) VENTANA_LIBRE_M else VENTANA_GUIADO_M)
@@ -48,7 +56,8 @@ internal class CalculadorTramosPorDelante(
         busquedas++
         trazaCalculada = traza
         origenM = posicionM
-        val camino = recortarTraza(traza, posicionM, posicionM + ventanaM)
+        origenCaminoM = (posicionM - MARGEN_ATRAS_M).coerceAtLeast(0.0)
+        val camino = recortarTraza(traza, origenCaminoM, posicionM + ventanaM)
         resultado = if (camino.size < 2) emptyList() else sobre(camino)
     }
 
@@ -56,7 +65,7 @@ internal class CalculadorTramosPorDelante(
     private fun finDeTramoM(posicionM: Double): Double? =
         resultado
             .filter { it.acabaEnMeta }
-            .map { origenM + it.hastaM - posicionM }
+            .map { origenCaminoM + it.hastaM - posicionM }
             .filter { it >= 0.0 }
             .minOrNull()
 
@@ -66,6 +75,9 @@ internal class CalculadorTramosPorDelante(
 
         /** Retroceso (m) sobre el origen calculado a partir del cual se vuelve a buscar. */
         const val RETROCESO_M = 30.0
+
+        /** Lo recorrido que se sigue incluyendo por detrás del coche (más que la pantalla en z15+). */
+        const val MARGEN_ATRAS_M = 2_000.0
 
         /** En libre se mira hasta aquí por delante (la carretera prevista llega a unos 2 km). */
         const val VENTANA_LIBRE_M = 3_000.0
