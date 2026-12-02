@@ -196,7 +196,7 @@ class RepositorioTramosRoomTest {
         }
 
     @Test
-    fun `los tramos viaje son solo historial: no se cronometran pero siguen en la lista`() =
+    fun `los tramos viaje son solo historial, no se cronometran pero siguen en la lista`() =
         runBlocking {
             val viaje = tramo("viaje")
             val via = tramo("via")
