@@ -1,6 +1,9 @@
 package app.trombito.rallycopilot.ui
 
 import android.widget.Toast
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
@@ -9,6 +12,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -31,12 +35,15 @@ import app.trombito.rallycopilot.ui.ajustes.AyudaVozScreen
 import app.trombito.rallycopilot.ui.analisis.AnalisisRoute
 import app.trombito.rallycopilot.ui.comun.TransicionesWrc
 import app.trombito.rallycopilot.ui.comun.rememberReducirMovimiento
+import app.trombito.rallycopilot.ui.comunidad.AccionesConvocatoria
 import app.trombito.rallycopilot.ui.comunidad.AccionesUnirse
 import app.trombito.rallycopilot.ui.comunidad.DialogosUnirse
 import app.trombito.rallycopilot.ui.comunidad.EscanearRoute
 import app.trombito.rallycopilot.ui.comunidad.GrupoRoute
 import app.trombito.rallycopilot.ui.comunidad.GruposRoute
 import app.trombito.rallycopilot.ui.comunidad.NormasRoute
+import app.trombito.rallycopilot.ui.comunidad.SesionEnPantalla
+import app.trombito.rallycopilot.ui.comunidad.SesionViewModel
 import app.trombito.rallycopilot.ui.comunidad.UnirseViewModel
 import app.trombito.rallycopilot.ui.mapa.MapaRoute
 import app.trombito.rallycopilot.ui.mapa.MapaViewModel
@@ -144,6 +151,7 @@ fun AppNavHost(
     atajos: AtajosViewModel = hiltViewModel(),
     resumenes: ResumenPendienteViewModel = hiltViewModel(),
     unirse: UnirseViewModel = hiltViewModel(),
+    sesion: SesionViewModel = hiltViewModel(),
 ) {
     val nav = rememberNavController()
     NavegarAlImportarDeFuera(importacion, nav)
@@ -157,16 +165,22 @@ fun AppNavHost(
     val arranque: Any = if (tutorial.bienvenidaVista) RutaInicio else RutaBienvenida
     CompositionLocalProvider(LocalPistas provides pistas) {
         val reducir = rememberReducirMovimiento()
-        NavHost(
-            navController = nav,
-            startDestination = arranque,
-            enterTransition = { TransicionesWrc.entrada(reducir) },
-            exitTransition = { TransicionesWrc.salida(reducir) },
-            popEnterTransition = { TransicionesWrc.entradaAtras(reducir) },
-            popExitTransition = { TransicionesWrc.salidaAtras(reducir) },
-        ) {
-            destinos(nav, importacion, tutorial, atajos, atajoPendiente, resumenes, reducir) { atajoPendiente = null }
-            destinosComunidad(nav, unirse)
+        Box(Modifier.fillMaxSize()) {
+            NavHost(
+                navController = nav,
+                modifier = Modifier.fillMaxSize(),
+                startDestination = arranque,
+                enterTransition = { TransicionesWrc.entrada(reducir) },
+                exitTransition = { TransicionesWrc.salida(reducir) },
+                popEnterTransition = { TransicionesWrc.entradaAtras(reducir) },
+                popExitTransition = { TransicionesWrc.salidaAtras(reducir) },
+            ) {
+                destinos(nav, importacion, tutorial, atajos, atajoPendiente, resumenes, reducir) {
+                    atajoPendiente = null
+                }
+                destinosComunidad(nav, unirse)
+            }
+            SesionSobrePantalla(sesion, nav)
         }
         DialogosDeUnirse(unirse)
     }
@@ -250,8 +264,30 @@ private fun NavGraphBuilder.destinosComunidad(
             onAbrirGrupo = { nav.navigate(RutaGrupo(it)) },
         )
     }
-    composable<RutaGrupo> { GrupoRoute(onVolver = { nav.popBackStack() }, onSalido = { nav.popBackStack() }) }
+    composable<RutaGrupo> {
+        GrupoRoute(
+            onVolver = { nav.popBackStack() },
+            onSalido = { nav.popBackStack() },
+            onAbrirMapa = { nav.navigate(RutaMapa) { popUpTo<RutaInicio>() } },
+        )
+    }
     composable<RutaEscanearInvitacion> { EscanearRoute(unirse, onVolver = { nav.popBackStack() }) }
+}
+
+/**
+ * Lo de la salida en vivo que se ve en cualquier pantalla: la convocatoria de un amigo («Unirme») y, fuera del mapa
+ * (donde lo lleva su panel), el indicador «Compartiendo posición con <grupo>».
+ */
+@Composable
+private fun BoxScope.SesionSobrePantalla(
+    sesion: SesionViewModel,
+    nav: NavHostController,
+) {
+    val estado by sesion.global.collectAsStateWithLifecycle()
+    val entrada by nav.currentBackStackEntryAsState()
+    val enMapa = entrada?.destination?.hasRoute<RutaMapa>() == true
+    val acciones = remember(sesion) { AccionesConvocatoria(onUnirme = sesion::onUnirse, onAhoraNo = sesion::onAhoraNo) }
+    SesionEnPantalla(estado, enMapa, acciones)
 }
 
 /** La confirmación «Unirte a <nombre>» (o el aviso de invitación no válida), encima de la pantalla en que estés. */

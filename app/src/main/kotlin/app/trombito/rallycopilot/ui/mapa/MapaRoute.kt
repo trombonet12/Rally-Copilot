@@ -17,11 +17,13 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.trombito.rallycopilot.R
+import app.trombito.rallycopilot.domain.comunidad.EstadoSesion
 import app.trombito.rallycopilot.domain.navegacion.EstadoNavegacion
 import app.trombito.rallycopilot.domain.tramos.CronoEnCurso
 import app.trombito.rallycopilot.domain.tramos.FantasmaEnCurso
@@ -29,6 +31,7 @@ import app.trombito.rallycopilot.motor.geo.PuntoGeo
 import app.trombito.rallycopilot.ui.ajustes.EstadoVozDescarga
 import app.trombito.rallycopilot.ui.alertas.AlertasUiState
 import app.trombito.rallycopilot.ui.alertas.AlertasViewModel
+import app.trombito.rallycopilot.ui.comunidad.SesionViewModel
 import app.trombito.rallycopilot.ui.copiloto.AccionesCopiloto
 import app.trombito.rallycopilot.ui.copiloto.CopilotoEnMapa
 import app.trombito.rallycopilot.ui.copiloto.CopilotoViewModel
@@ -80,6 +83,7 @@ fun MapaRoute(
     notasMapaViewModel: NotasMapaViewModel = hiltViewModel(),
     tramosViewModel: TramosMapaViewModel = hiltViewModel(),
     charlaViewModel: CharlaFantasmasViewModel = hiltViewModel(),
+    sesionViewModel: SesionViewModel = hiltViewModel(),
 ) {
     val estadoBase by viewModel.uiState.collectAsStateWithLifecycle()
     val calor by calorViewModel.estado.collectAsStateWithLifecycle()
@@ -100,6 +104,9 @@ fun MapaRoute(
     val estela = viewModel.estela.collectAsStateWithLifecycle()
     val notasMapa = notasMapaViewModel.notasMapa.collectAsStateWithLifecycle()
     val tramosCamino = tramosViewModel.tramos.collectAsStateWithLifecycle()
+    // Sin `by`: los coches del grupo cambian cada pocos segundos y solo el mapa y su panel los leen.
+    val sesionActiva = sesionViewModel.activa.collectAsStateWithLifecycle()
+    val sesionGlobal = sesionViewModel.global.collectAsStateWithLifecycle()
     // Sin `by`: solo el HUD lo lee (con el estado, no el valor) y la raíz no se recompone cada 10 m.
     val finDeTramoM = tramosViewModel.finDeTramoM.collectAsStateWithLifecycle()
     val banderas = tramosViewModel.banderas.collectAsStateWithLifecycle()
@@ -136,6 +143,8 @@ fun MapaRoute(
         remember(copiloto, accionesCop, estado.datos) {
             CopilotoEnMapa(copiloto, accionesCop, EstadoVozDescarga.de(estado.datos))
         }
+    val accionesSesion =
+        remember(sesionViewModel) { AccionesPanelSesion(sesionViewModel::onTerminar, sesionViewModel::onReordenar) }
     val accionNotaMal = remember(notasViewModel) { AccionNotaMal(notasViewModel::anotarNotaMal) }
     CompositionLocalProvider(
         LocalAbrirAnalisis provides onVerAnalisis,
@@ -170,6 +179,7 @@ fun MapaRoute(
                                 notasMapa = notasMapa.value,
                                 // Con la capa de calor (mapa de reposo) los tramos no se pintan.
                                 tramos = if (datosCalor == null) tramosCamino.value else emptyList(),
+                                cochesGrupo = rememberCochesGrupo(sesionActiva.value),
                             ),
                     modifier = modificador,
                 )
@@ -186,9 +196,23 @@ fun MapaRoute(
                     edicionViewModel,
                     copilotoViewModel,
                 )
+                // Con la salida en marcha, su panel; el orden de la fila solo se cambia parado.
+                PanelSesionDelMapa(
+                    activa = sesionActiva.value,
+                    parado = !enMarcha,
+                    fallo = sesionGlobal.value.fallo,
+                    acciones = accionesSesion,
+                )
             },
         )
     }
+}
+
+/** Los otros coches de la salida en vivo listos para el mapa; se recalculan solo si cambia la sesión. */
+@Composable
+private fun rememberCochesGrupo(activa: EstadoSesion.Activa?): List<CocheGrupoMapa> {
+    val recursos = LocalContext.current.resources
+    return remember(activa, recursos) { cochesParaMapa(activa, recursos) }
 }
 
 @Composable

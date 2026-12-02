@@ -74,6 +74,8 @@ const val ETIQUETA_GRUPO_WIFI = "comunidad-grupo-wifi"
 const val ETIQUETA_GRUPO_WIFI_ESTADO = "comunidad-grupo-wifi-estado"
 const val ETIQUETA_GRUPO_SALIR_JUNTOS = "comunidad-grupo-salir-juntos"
 const val ETIQUETA_GRUPO_SALIR = "comunidad-grupo-salir"
+const val ETIQUETA_GRUPO_JUNTOS_CON_RUTA = "comunidad-grupo-juntos-con-ruta"
+const val ETIQUETA_GRUPO_JUNTOS_SIN_RUTA = "comunidad-grupo-juntos-sin-ruta"
 const val ETIQUETA_GRUPO_SALIR_CONFIRMAR = "comunidad-grupo-salir-confirmar"
 const val ETIQUETA_GRUPO_LIDERES_VACIO = "comunidad-grupo-lideres-vacio"
 const val ETIQUETA_GRUPO_LIDER_PREFIJO = "comunidad-grupo-lider-"
@@ -91,12 +93,15 @@ class AccionesGrupo(
     val onImportar: () -> Unit = {},
     val onAlternarWifi: () -> Unit = {},
     val onSalir: () -> Unit = {},
+    /** «Salir juntos»; el booleano es «con mi ruta guiada» (solo se ofrece si hay una). */
+    val onSalirJuntos: (conRuta: Boolean) -> Unit = {},
+    val onTerminarSesion: () -> Unit = {},
     val onAvisoVisto: () -> Unit = {},
 )
 
 /**
  * Un grupo: arriba, cuatro acciones con icono (invitar con QR o enlace, enviar el archivo del grupo, recibir uno y
- * «Salir juntos», que llega más adelante); debajo, los miembros con su flecha de color, el líder de cada tramo, los
+ * «Salir juntos», que con una salida en marcha pasa a «Terminar»); debajo, los miembros con su flecha de color, el líder de cada tramo, los
  * últimos récords y «Salir del grupo». Los avisos (importación, fallos) salen en una barra que TalkBack anuncia.
  */
 @Composable
@@ -173,6 +178,7 @@ private fun textoAviso(aviso: AvisoGrupo): String =
         AvisoGrupo.FalloLeer -> stringResource(R.string.comunidad_sync_fallo_leer)
         AvisoGrupo.FalloExportar -> stringResource(R.string.comunidad_sync_fallo_exportar)
         AvisoGrupo.FalloSalir -> stringResource(R.string.comunidad_fallo_salir)
+        AvisoGrupo.FalloSalirJuntos -> stringResource(R.string.comunidad_fallo_salir_juntos)
     }
 
 @Composable
@@ -183,6 +189,8 @@ private fun ContenidoGrupo(
 ) {
     var invitando by rememberSaveable { mutableStateOf(false) }
     var saliendo by rememberSaveable { mutableStateOf(false) }
+    var eligiendoRuta by rememberSaveable { mutableStateOf(false) }
+    var terminandoSesion by rememberSaveable { mutableStateOf(false) }
     Column(Modifier.fillMaxSize()) {
         if (estado.ocupado) LinearProgressIndicator(Modifier.fillMaxWidth().testTag(ETIQUETA_GRUPO_OCUPADO))
         LazyColumn(
@@ -195,6 +203,14 @@ private fun ContenidoGrupo(
                 AccionesDelGrupo(
                     ocupado = estado.ocupado,
                     wifiActivo = estado.wifiActivo,
+                    sesionActiva = estado.sesionActiva,
+                    onJuntos = {
+                        when {
+                            estado.sesionActiva -> terminandoSesion = true
+                            estado.rutaGuiada -> eligiendoRuta = true
+                            else -> acciones.onSalirJuntos(false)
+                        }
+                    },
                     onInvitar = { invitando = true },
                     onEnviar = acciones.onCompartirArchivo,
                     onRecibir = acciones.onImportar,
@@ -227,6 +243,25 @@ private fun ContenidoGrupo(
             enlace = resumen.grupo.invitacion.enlace(),
             onCompartir = { acciones.onCompartirEnlace(resumen.grupo.nombre, resumen.grupo.invitacion.enlace()) },
             onCerrar = { invitando = false },
+        )
+    }
+    if (eligiendoRuta) {
+        DialogoSalirJuntos(
+            nombre = resumen.grupo.nombre,
+            onElegir = { conRuta ->
+                eligiendoRuta = false
+                acciones.onSalirJuntos(conRuta)
+            },
+            onCancelar = { eligiendoRuta = false },
+        )
+    }
+    if (terminandoSesion) {
+        DialogoTerminarSesion(
+            onConfirmar = {
+                terminandoSesion = false
+                acciones.onTerminarSesion()
+            },
+            onCancelar = { terminandoSesion = false },
         )
     }
     if (saliendo) {
@@ -273,12 +308,52 @@ private fun Cabecera(resumen: ResumenGrupo) {
     }
 }
 
+/**
+ * «Salir juntos» con una ruta guiada en curso: ofrece compartirla (serás el líder) o salir sin ruta. Tocar fuera cancela.
+ */
+@Composable
+private fun DialogoSalirJuntos(
+    nombre: String,
+    onElegir: (conRuta: Boolean) -> Unit,
+    onCancelar: () -> Unit,
+) {
+    AlertDialog(
+        onDismissRequest = onCancelar,
+        title = { Text(stringResource(R.string.comunidad_salir_juntos_titulo, nombre)) },
+        text = {
+            Text(
+                text =
+                    stringResource(R.string.comunidad_salir_juntos_ruta_texto) +
+                        " " + stringResource(R.string.comunidad_salir_juntos_texto),
+                style = MaterialTheme.typography.bodyMedium,
+            )
+        },
+        confirmButton = {
+            Column(horizontalAlignment = Alignment.End) {
+                TextButton(
+                    onClick = { onElegir(true) },
+                    modifier = Modifier.heightIn(min = 48.dp).testTag(ETIQUETA_GRUPO_JUNTOS_CON_RUTA),
+                ) { Text(stringResource(R.string.comunidad_salir_juntos_con_ruta)) }
+                TextButton(
+                    onClick = { onElegir(false) },
+                    modifier = Modifier.heightIn(min = 48.dp).testTag(ETIQUETA_GRUPO_JUNTOS_SIN_RUTA),
+                ) { Text(stringResource(R.string.comunidad_salir_juntos_sin_ruta)) }
+                TextButton(onClick = onCancelar, modifier = Modifier.heightIn(min = 48.dp)) {
+                    Text(stringResource(R.string.comunidad_cancelar))
+                }
+            }
+        },
+    )
+}
+
 /** Las cuatro acciones del grupo: icono de 48 dp con una palabra debajo; TalkBack lee la descripción larga. */
 @Composable
 @Suppress("LongParameterList") // una acción por botón más el estado de ocupado y de Wi-Fi
 private fun AccionesDelGrupo(
     ocupado: Boolean,
     wifiActivo: Boolean,
+    sesionActiva: Boolean,
+    onJuntos: () -> Unit,
     onInvitar: () -> Unit,
     onEnviar: () -> Unit,
     onRecibir: () -> Unit,
@@ -320,11 +395,17 @@ private fun AccionesDelGrupo(
         )
         AccionIcono(
             Iconos.Semaforo,
-            R.string.comunidad_salir_juntos_descripcion,
-            R.string.comunidad_salir_juntos_pronto,
+            if (sesionActiva) {
+                R.string.comunidad_terminar_sesion_descripcion
+            } else {
+                R.string.comunidad_salir_juntos_descripcion
+            },
+            if (sesionActiva) R.string.comunidad_corto_terminar_sesion else R.string.comunidad_corto_salir_juntos,
             ETIQUETA_GRUPO_SALIR_JUNTOS,
-            habilitada = false,
-            onClick = {},
+            habilitada = !ocupado,
+            seleccionada = sesionActiva,
+            estadoHablado = R.string.comunidad_sesion_en_marcha,
+            onClick = onJuntos,
         )
     }
 }
@@ -339,6 +420,7 @@ private fun AccionIcono(
     habilitada: Boolean,
     onClick: () -> Unit,
     seleccionada: Boolean = false,
+    estadoHablado: Int = R.string.comunidad_wifi_activado,
 ) {
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -352,7 +434,7 @@ private fun AccionIcono(
                 EstadoBotonIcono(
                     seleccionado = seleccionada,
                     habilitado = habilitada,
-                    descripcionEstado = if (seleccionada) stringResource(R.string.comunidad_wifi_activado) else null,
+                    descripcionEstado = if (seleccionada) stringResource(estadoHablado) else null,
                 ),
         ) {
             Icon(icono, contentDescription = null, modifier = Modifier.size(ICONO_ACCION))

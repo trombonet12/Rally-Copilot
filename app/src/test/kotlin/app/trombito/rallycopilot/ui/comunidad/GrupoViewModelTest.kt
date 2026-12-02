@@ -4,6 +4,12 @@ import androidx.lifecycle.SavedStateHandle
 import app.trombito.rallycopilot.data.comunidad.wifi.EstadoSincroWifi
 import app.trombito.rallycopilot.domain.comunidad.EstadoComunidad
 import app.trombito.rallycopilot.domain.comunidad.ResumenGrupo
+import app.trombito.rallycopilot.domain.navegacion.Destino
+import app.trombito.rallycopilot.domain.ruta.PerfilRuta
+import app.trombito.rallycopilot.motor.geo.PuntoGeo
+import app.trombito.rallycopilot.motor.ruta.Polyline6
+import app.trombito.rallycopilot.ui.navegacion.FalsoControlNavegacion
+import app.trombito.rallycopilot.ui.navegacion.rutaDePrueba
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.first
@@ -41,9 +47,11 @@ class GrupoViewModelTest {
     }
 
     private val sincro = FalsoSincroWifi()
+    private val sesion = FalsoSesionVivo()
+    private val navegacion = FalsoControlNavegacion()
 
     private fun TestScope.vm(repositorio: FalsoRepositorioComunidad): GrupoViewModel {
-        val vm = GrupoViewModel(SavedStateHandle(mapOf("grupoId" to grupo.id)), repositorio, sincro)
+        val vm = GrupoViewModel(SavedStateHandle(mapOf("grupoId" to grupo.id)), repositorio, sincro, sesion, navegacion)
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { vm.uiState.collect {} }
         return vm
     }
@@ -182,6 +190,58 @@ class GrupoViewModelTest {
             // Pulsar de nuevo lo apaga (estaba encendido, aunque con error).
             vm.onAlternarWifi()
             assertFalse(vm.uiState.value.wifiActivo)
+        }
+
+    @Test
+    fun `salir juntos sin ruta guiada convoca en libre y abre el mapa`() =
+        runTest {
+            val vm = vm(repositorio())
+            assertFalse(vm.uiState.value.rutaGuiada)
+            vm.onSalirJuntos(conRuta = true)
+            assertEquals(listOf(grupo.id to null), sesion.convocadas)
+            assertEquals(EventoGrupo.SesionIniciada, vm.eventos.first())
+            assertFalse(vm.uiState.value.ocupado)
+        }
+
+    @Test
+    fun `con ruta guiada se ofrece compartirla y la polilinea viaja solo si se elige`() =
+        runTest {
+            val ruta = rutaDePrueba()
+            navegacion.empezar(Destino("Soller", PuntoGeo(39.77, 2.71)), PerfilRuta.MAS_RAPIDA, ruta)
+            val vm = vm(repositorio())
+            assertTrue(vm.uiState.value.rutaGuiada)
+            vm.onSalirJuntos(conRuta = true)
+            vm.onSalirJuntos(conRuta = false)
+            assertEquals(
+                listOf(grupo.id to Polyline6.codificar(ruta.puntos), grupo.id to null),
+                sesion.convocadas,
+            )
+        }
+
+    @Test
+    fun `con una salida en marcha el boton lo refleja y no se convoca otra`() =
+        runTest {
+            val vm = vm(repositorio())
+            assertFalse(vm.uiState.value.sesionActiva)
+            sesion.estadoMutable.value = EjemploSesion.activa()
+            assertTrue(vm.uiState.value.sesionActiva)
+            vm.onSalirJuntos(conRuta = false)
+            assertTrue(sesion.convocadas.isEmpty())
+            vm.onTerminarSesion()
+            assertEquals(1, sesion.terminadas)
+        }
+
+    @Test
+    fun `si convocar o terminar fallan avisa y no abre el mapa`() =
+        runTest {
+            val vm = vm(repositorio())
+            sesion.fallarConRed()
+            vm.onSalirJuntos(conRuta = false)
+            assertEquals(AvisoGrupo.FalloSalirJuntos, vm.uiState.value.aviso)
+            assertFalse(vm.uiState.value.ocupado)
+            vm.onAvisoVisto()
+            vm.onTerminarSesion()
+            assertEquals(AvisoGrupo.FalloSalirJuntos, vm.uiState.value.aviso)
         }
 
     @Test

@@ -143,6 +143,8 @@ data class PreferenciasVistaMapa(
     val calor: DatosCalor? = null,
     /** Tramos conocidos por delante en el camino (guiado o libre): línea ámbar y banderas; vacío = ninguno. */
     val tramos: List<TramoEnCamino> = emptyList(),
+    /** Los otros coches de la salida en vivo («Salir juntos»): flecha de su color con su nombre; vacío = ninguno. */
+    val cochesGrupo: List<CocheGrupoMapa> = emptyList(),
 )
 
 /**
@@ -329,6 +331,7 @@ private class ControladorMapa(
     private val capaCalor = CapaCalor()
     private val capaEstela = CapaEstela()
     private val capaFantasma = CapaFantasma()
+    private val capaCochesGrupo = CapaCochesGrupo()
     private var estiloPedido: String? = null
     private var estiloAplicado: String? = null
     private var posicion: Fijacion? = null
@@ -352,7 +355,10 @@ private class ControladorMapa(
     }
 
     /** Al salir de la composición: corta el deslizamiento del fantasma antes de que se destruya la vista. */
-    fun detenerAnimaciones() = capaFantasma.detener()
+    fun detenerAnimaciones() {
+        capaFantasma.detener()
+        capaCochesGrupo.detener()
+    }
 
     fun iniciar() {
         vista.getMapAsync { m ->
@@ -530,6 +536,9 @@ private class ControladorMapa(
         if (nuevas.fantasmas != previas.fantasmas || nuevas.charlaFantasma != previas.charlaFantasma) {
             capaFantasma.actualizar(capas, vista.context, nuevas.fantasmas, nuevas.charlaFantasma)
         }
+        if (nuevas.cochesGrupo != previas.cochesGrupo) {
+            capaCochesGrupo.actualizar(capas, vista.context, nuevas.cochesGrupo)
+        }
     }
 
     private fun aplicarEstilo(json: String) {
@@ -538,6 +547,7 @@ private class ControladorMapa(
         estiloAplicado = json
         estilo = null
         capaFantasma.detener()
+        capaCochesGrupo.detener()
         ubicacionActivada = false
         m.setStyle(Style.Builder().fromJson(json)) { cargado ->
             estilo = cargado
@@ -555,6 +565,8 @@ private class ControladorMapa(
             CapaNotasMapa.instalar(cargado, vista.context, preferencias.notasMapa)
             // El fantasma, antes de la ubicación y del bocadillo: queda por debajo del coche real.
             capaFantasma.instalar(cargado, vista.context, preferencias.fantasmas, preferencias.charlaFantasma)
+            // Los otros coches de la salida, sobre los fantasmas y también bajo el coche propio.
+            capaCochesGrupo.instalar(cargado, vista.context, preferencias.cochesGrupo)
             CapaBocadillo.instalar(
                 cargado,
                 vista.context,

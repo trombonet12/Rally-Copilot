@@ -107,8 +107,18 @@
         <item quantity="one">Sincronizado con %d amigo</item>
         <item quantity="other">Sincronizado con %d amigos</item>
     </plurals>
-    <string name="comunidad_salir_juntos_pronto">Pronto</string>
-    <string name="comunidad_salir_juntos_descripcion">Salir juntos, disponible pronto</string>
+    <string name="comunidad_corto_salir_juntos">Salir juntos</string>
+    <string name="comunidad_salir_juntos_descripcion">Salir juntos: ver en el mapa a los coches del grupo</string>
+    <string name="comunidad_corto_terminar_sesion">Terminar</string>
+    <string name="comunidad_terminar_sesion_descripcion">Terminar la salida y dejar de compartir tu posición</string>
+    <string name="comunidad_sesion_en_marcha">En marcha</string>
+    <string name="comunidad_salir_juntos_titulo">Salir juntos con %1$s</string>
+    <string name="comunidad_salir_juntos_texto">Tus amigos con la app abierta podrán unirse con un toque y os veréis en el mapa mientras dure la salida.</string>
+    <string name="comunidad_salir_juntos_ruta_texto">Llevas una ruta guiada. Si la compartes serás el líder y el grupo irá detrás de ti.</string>
+    <string name="comunidad_salir_juntos_con_ruta">Con mi ruta</string>
+    <string name="comunidad_salir_juntos_sin_ruta">Sin ruta</string>
+    <string name="comunidad_salir_juntos_empezar">Empezar</string>
+    <string name="comunidad_fallo_salir_juntos">No se ha podido empezar la salida. Inténtalo otra vez.</string>
     <string name="comunidad_miembros_titulo">Miembros</string>
     <string name="comunidad_miembro_yo">%1$s (tú)</string>
     <string name="comunidad_lideres_titulo">Líderes por tramo</string>
@@ -151,5 +161,39 @@
     <string name="comunidad_resumen_titulo">Tu puesto en el grupo</string>
     <string name="comunidad_resumen_total">Líder en %1$d de %2$d tramos</string>
     <string name="comunidad_resumen_descripcion">Grupo %1$s. %2$s</string>
+
+    <!-- Sesión en vivo (Salir juntos): convocatoria, indicador, panel del mapa y coches del grupo. -->
+    <string name="sesion_convocatoria_titulo">%1$s sale con %2$s</string>
+    <string name="sesion_convocatoria_texto">Si te unes, compartirás tu posición con el grupo mientras dure la salida.</string>
+    <string name="sesion_convocatoria_con_ruta">Va con ruta guiada y será el líder.</string>
+    <string name="sesion_convocatoria_unirme">Unirme</string>
+    <string name="sesion_convocatoria_ahora_no">Ahora no</string>
+    <string name="sesion_convocatoria_descripcion">%1$s quiere salir con %2$s. Puedes unirte o dejarlo para luego.</string>
+    <string name="sesion_fallo">No se ha podido completar. Inténtalo otra vez.</string>
+    <string name="sesion_compartiendo">Compartiendo posición con %1$s</string>
+    <string name="sesion_panel_abierto">Lista abierta</string>
+    <string name="sesion_panel_cerrado">Lista cerrada</string>
+    <string name="sesion_panel_accion">Ver u ocultar a los miembros de la salida</string>
+    <string name="sesion_sin_conexion">Sin conexión con el grupo</string>
+    <string name="sesion_aviso_lider_parado">Líder parado</string>
+    <string name="sesion_aviso_reagrupar">Reagrupad</string>
+    <string name="sesion_aviso_sin_senal">Alguien sin señal</string>
+    <string name="sesion_terminar">Terminar</string>
+    <string name="sesion_terminar_titulo">¿Terminar la salida?</string>
+    <string name="sesion_terminar_texto">Dejarás de compartir tu posición con el grupo.</string>
+    <string name="sesion_terminar_confirmar">Terminar</string>
+    <string name="sesion_cancelar">Cancelar</string>
+    <string name="sesion_subir">Subir un puesto a %1$s</string>
+    <string name="sesion_bajar">Bajar un puesto a %1$s</string>
+    <string name="sesion_orden_parado">Para cambiar el orden, párate.</string>
+    <string name="sesion_fila_con_puesto">Puesto %1$d, %2$s%3$s</string>
+    <string name="sesion_fila_sin_puesto">%1$s%2$s</string>
+    <string name="sesion_fila_detalle">, %1$s</string>
+    <string name="sesion_lider">Líder</string>
+    <string name="sesion_intervalo">a %1$s s del anterior</string>
+    <string name="sesion_estimada">posición estimada</string>
+    <string name="sesion_hace_s">hace %1$d s</string>
+    <string name="sesion_hace_min">hace %1$d min</string>
+    <string name="sesion_coche_etiqueta">%1$s\n%2$s</string>
 
 </resources>

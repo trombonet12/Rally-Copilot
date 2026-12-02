@@ -8,8 +8,13 @@ import androidx.lifecycle.viewModelScope
 import androidx.navigation.toRoute
 import app.trombito.rallycopilot.data.comunidad.wifi.EstadoSincroWifi
 import app.trombito.rallycopilot.data.comunidad.wifi.SincroWifi
+import app.trombito.rallycopilot.domain.comunidad.EstadoSesion
 import app.trombito.rallycopilot.domain.comunidad.RepositorioComunidad
 import app.trombito.rallycopilot.domain.comunidad.ResumenGrupo
+import app.trombito.rallycopilot.domain.comunidad.SesionVivo
+import app.trombito.rallycopilot.domain.navegacion.ControlNavegacion
+import app.trombito.rallycopilot.domain.navegacion.EstadoNavegacion
+import app.trombito.rallycopilot.motor.ruta.Polyline6
 import app.trombito.rallycopilot.ui.RutaGrupo
 import app.trombito.rallycopilot.ui.comun.PARADA_MS
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -43,6 +48,9 @@ sealed interface AvisoGrupo {
     data object FalloExportar : AvisoGrupo
 
     data object FalloSalir : AvisoGrupo
+
+    /** No se pudo empezar o terminar la salida en vivo («Salir juntos»). */
+    data object FalloSalirJuntos : AvisoGrupo
 }
 
 /** Cosas de una sola vez de la pantalla del grupo: el archivo ya preparado para compartir y la salida del grupo. */
@@ -55,6 +63,9 @@ sealed interface EventoGrupo {
 
     /** Ya se salió del grupo: la pantalla se cierra. */
     data object Salido : EventoGrupo
+
+    /** La salida en vivo ya está en marcha: se abre el mapa para ver al grupo. */
+    data object SesionIniciada : EventoGrupo
 }
 
 /** Estado de la pantalla de un grupo. Con [cargando] y [resumen] nulo, el grupo ya no existe ([noExiste]). */
@@ -67,6 +78,10 @@ data class GrupoUiState(
     val ocupado: Boolean = false,
     val aviso: AvisoGrupo? = null,
     val wifi: EstadoSincroWifi = EstadoSincroWifi.Inactivo,
+    /** Hay una ruta guiada en curso: «Salir juntos» ofrece compartirla (y quien convoca es el líder). */
+    val rutaGuiada: Boolean = false,
+    /** Hay una salida en vivo en marcha: «Salir juntos» pasa a «Terminar». */
+    val sesionActiva: Boolean = false,
 ) {
     /** La sincronización por Wi-Fi local está encendida (buscando, sincronizada o con error). */
     val wifiActivo: Boolean get() = wifi != EstadoSincroWifi.Inactivo
@@ -91,6 +106,11 @@ fun nombreArchivoGrupo(nombre: String): String {
 
 private const val MAX_NOMBRE_ARCHIVO = 40
 
+private data class ExtrasGrupo(
+    val rutaGuiada: Boolean = false,
+    val sesionActiva: Boolean = false,
+)
+
 private data class LocalGrupo(
     val ocupado: Boolean = false,
     val aviso: AvisoGrupo? = null,
@@ -108,9 +128,16 @@ class GrupoViewModel
         guardado: SavedStateHandle,
         private val repositorio: RepositorioComunidad,
         private val sincro: SincroWifi,
+        private val sesion: SesionVivo,
+        private val navegacion: ControlNavegacion,
     ) : ViewModel() {
         private val grupoId = guardado.toRoute<RutaGrupo>().grupoId
         private val local = MutableStateFlow(LocalGrupo())
+
+        private val extras =
+            combine(navegacion.estado, sesion.estado) { nav, ses ->
+                ExtrasGrupo(nav is EstadoNavegacion.Guiando, ses is EstadoSesion.Activa)
+            }
 
         val uiState: StateFlow<GrupoUiState> =
             combine(
@@ -118,7 +145,8 @@ class GrupoViewModel
                 repositorio.estado.map { it.yo?.autor },
                 local,
                 sincro.estado,
-            ) { resumen, yo, actual, wifi ->
+                extras,
+            ) { resumen, yo, actual, wifi, extra ->
                 GrupoUiState(
                     cargando = false,
                     resumen = resumen,
@@ -126,6 +154,8 @@ class GrupoViewModel
                     ocupado = actual.ocupado,
                     aviso = actual.aviso,
                     wifi = wifi,
+                    rutaGuiada = extra.rutaGuiada,
+                    sesionActiva = extra.sesionActiva,
                 )
             }.catch { fallo ->
                 if (fallo is SQLiteException || fallo is IOException || fallo is IllegalStateException) {
@@ -188,6 +218,34 @@ class GrupoViewModel
                     }.onFailure {
                         local.update { LocalGrupo(aviso = AvisoGrupo.FalloSalir) }
                     }
+            }
+        }
+
+        /**
+         * «Salir juntos»: convoca al grupo. Con [conRuta] y una ruta guiada en curso la comparte y quien convoca es el
+         * líder; sin ruta guiada, [conRuta] no tiene efecto. Al empezar abre el mapa.
+         */
+        fun onSalirJuntos(conRuta: Boolean) {
+            if (local.value.ocupado || uiState.value.sesionActiva) return
+            local.update { LocalGrupo(ocupado = true) }
+            viewModelScope.launch {
+                val guiado = navegacion.estado.value as? EstadoNavegacion.Guiando
+                val polilinea = guiado?.takeIf { conRuta }?.let { Polyline6.codificar(it.ruta.puntos) }
+                intentarComunidad { sesion.convocar(grupoId, polilinea) }
+                    .onSuccess {
+                        local.update { LocalGrupo() }
+                        sucesos.send(EventoGrupo.SesionIniciada)
+                    }.onFailure {
+                        local.update { LocalGrupo(aviso = AvisoGrupo.FalloSalirJuntos) }
+                    }
+            }
+        }
+
+        /** Termina la salida en vivo en marcha y deja de compartir la posición. */
+        fun onTerminarSesion() {
+            viewModelScope.launch {
+                intentarComunidad { sesion.terminar() }
+                    .onFailure { local.update { LocalGrupo(aviso = AvisoGrupo.FalloSalirJuntos) } }
             }
         }
 

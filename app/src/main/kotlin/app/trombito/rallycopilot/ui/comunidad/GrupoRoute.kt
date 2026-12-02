@@ -38,13 +38,15 @@ private fun abrir(
 /**
  * Conecta un grupo con su ViewModel y con el sistema: comparte el enlace (texto) o el archivo `.rcgrupo` por el menú
  * de Android (el archivo se escribe fuera del hilo principal) e importa uno elegido con el selector de documentos
- * (leído también fuera del hilo principal). Al salir del grupo vuelve a la lista ([onSalido]).
+ * (leído también fuera del hilo principal). Al salir del grupo vuelve a la lista ([onSalido]); al empezar una salida
+ * en vivo abre el mapa ([onAbrirMapa]).
  */
 @Composable
 fun GrupoRoute(
     onVolver: () -> Unit,
     onSalido: () -> Unit,
     modifier: Modifier = Modifier,
+    onAbrirMapa: () -> Unit = {},
     viewModel: GrupoViewModel = hiltViewModel(),
 ) {
     val estado by viewModel.uiState.collectAsStateWithLifecycle()
@@ -66,6 +68,8 @@ fun GrupoRoute(
                 }
 
                 EventoGrupo.Salido -> onSalido()
+
+                EventoGrupo.SesionIniciada -> onAbrirMapa()
             }
         }
     }
@@ -90,6 +94,8 @@ fun GrupoRoute(
                 onCompartirArchivo = viewModel::onCompartirArchivo,
                 onImportar = { elegirArchivo.launch(TIPOS_RCGRUPO) },
                 onSalir = viewModel::onSalir,
+                onSalirJuntos = viewModel::onSalirJuntos,
+                onTerminarSesion = viewModel::onTerminarSesion,
                 onAlternarWifi = viewModel::onAlternarWifi,
                 onAvisoVisto = viewModel::onAvisoVisto,
             ),

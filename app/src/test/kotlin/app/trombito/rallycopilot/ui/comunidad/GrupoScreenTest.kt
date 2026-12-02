@@ -86,7 +86,7 @@ class GrupoScreenTest {
     }
 
     @Test
-    fun `las acciones llaman a sus callbacks y salir juntos esta apagado`() {
+    fun `las acciones llaman a sus callbacks`() {
         var enviar = 0
         var recibir = 0
         poner(estado, AccionesGrupo(onCompartirArchivo = { enviar++ }, onImportar = { recibir++ }))
@@ -94,10 +94,52 @@ class GrupoScreenTest {
         banco.pulsar(banco.conEtiqueta(ETIQUETA_GRUPO_RECIBIR))
         assertEquals(1, enviar)
         assertEquals(1, recibir)
+    }
+
+    @Test
+    fun `salir juntos esta activo, se lee completo y sin ruta guiada convoca directo`() {
+        val convocados = mutableListOf<Boolean>()
+        poner(estado, AccionesGrupo(onSalirJuntos = { convocados += it }))
         val juntos = banco.conEtiqueta(ETIQUETA_GRUPO_SALIR_JUNTOS)
-        assertFalse(banco.estaHabilitado(juntos))
-        assertEquals("Salir juntos, disponible pronto", banco.descripcion(juntos))
-        assertTrue(banco.todosLosTextos().contains("Pronto"))
+        assertTrue(banco.estaHabilitado(juntos))
+        assertEquals("Salir juntos: ver en el mapa a los coches del grupo", banco.descripcion(juntos))
+        assertTrue(banco.todosLosTextos().contains("Salir juntos"))
+        assertFalse(banco.todosLosTextos().contains("Pronto"))
+        banco.pulsar(juntos)
+        assertEquals(listOf(false), convocados)
+    }
+
+    @Test
+    fun `con ruta guiada ofrece compartirla o salir sin ruta`() {
+        val convocados = mutableListOf<Boolean>()
+        poner(estado.copy(rutaGuiada = true), AccionesGrupo(onSalirJuntos = { convocados += it }))
+        banco.pulsar(banco.conEtiqueta(ETIQUETA_GRUPO_SALIR_JUNTOS))
+        assertTrue(convocados.isEmpty())
+        assertTrue(banco.todosLosTextos().contains("Salir juntos con Amigos"))
+        banco.pulsar(banco.conEtiqueta(ETIQUETA_GRUPO_JUNTOS_CON_RUTA))
+        assertEquals(listOf(true), convocados)
+        banco.pulsar(banco.conEtiqueta(ETIQUETA_GRUPO_SALIR_JUNTOS))
+        banco.pulsar(banco.conEtiqueta(ETIQUETA_GRUPO_JUNTOS_SIN_RUTA))
+        assertEquals(listOf(true, false), convocados)
+    }
+
+    @Test
+    fun `con una salida en marcha el boton es terminar y pide confirmacion`() {
+        var terminadas = 0
+        poner(estado.copy(sesionActiva = true), AccionesGrupo(onTerminarSesion = { terminadas++ }))
+        val boton = banco.conEtiqueta(ETIQUETA_GRUPO_SALIR_JUNTOS)
+        assertEquals("Terminar la salida y dejar de compartir tu posición", banco.descripcion(boton))
+        assertEquals("En marcha", banco.descripcionEstado(ETIQUETA_GRUPO_SALIR_JUNTOS))
+        banco.pulsar(boton)
+        assertEquals(0, terminadas)
+        banco.pulsar(banco.conEtiqueta(ETIQUETA_SESION_TERMINAR_CONFIRMAR))
+        assertEquals(1, terminadas)
+    }
+
+    @Test
+    fun `ocupado deshabilita salir juntos`() {
+        poner(estado.copy(ocupado = true))
+        assertFalse(banco.estaHabilitado(banco.conEtiqueta(ETIQUETA_GRUPO_SALIR_JUNTOS)))
     }
 
     @Test
