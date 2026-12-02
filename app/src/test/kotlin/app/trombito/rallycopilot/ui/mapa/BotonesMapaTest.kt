@@ -133,7 +133,7 @@ class BotonesMapaTest {
 
     private val secundarios = listOf(ETIQUETA_CAPAS_BOTON)
     private val deConduccion = listOf(ETIQUETA_MICROFONO_BOTON, ETIQUETA_MODO_BOTON, ETIQUETA_SILENCIO_BOTON)
-    private val fijos = deConduccion + ETIQUETA_ORIENTACION
+    private val fijos = deConduccion + ETIQUETA_ORIENTACION + ETIQUETA_NOTAS_GRANDES_BOTON
 
     private fun arriba(etiqueta: String) = banco.conEtiqueta(etiqueta).boundsInRoot.top
 
@@ -146,10 +146,10 @@ class BotonesMapaTest {
     }
 
     @Test
-    fun `por encima de 20 km h se esconden capas y notas grandes y los de conduccion siguen`() {
+    fun `por encima de 20 km h se esconden las capas y los de conduccion y las notas grandes siguen navegando`() {
         poner(velocidadKmh = 21)
         secundarios.forEach { assertFalse("$it se esconde deprisa", banco.hay(it)) }
-        assertFalse("notas grandes también", banco.hay(ETIQUETA_NOTAS_GRANDES_BOTON))
+        assertTrue("notas grandes siempre a mano navegando", banco.hay(ETIQUETA_NOTAS_GRANDES_BOTON))
         fijos.forEach { assertTrue("$it es fijo", banco.hay(it)) }
         // Tocar el mapa no los devuelve: hay que parar.
         val mapa = banco.conEtiqueta(ETIQUETA_MAPA_FALSO).boundsInRoot
@@ -213,7 +213,7 @@ class BotonesMapaTest {
     }
 
     @Test
-    fun `el orden de abajo arriba es recentrar, silencio, modo, micro y capas`() {
+    fun `el orden de abajo arriba es recentrar, silencio, modo, micro, notas grandes y capas`() {
         poner(velocidadKmh = 0)
         val orden =
             listOf(
@@ -221,6 +221,7 @@ class BotonesMapaTest {
                 ETIQUETA_SILENCIO_BOTON,
                 ETIQUETA_MODO_BOTON,
                 ETIQUETA_MICROFONO_BOTON,
+                ETIQUETA_NOTAS_GRANDES_BOTON,
                 ETIQUETA_CAPAS_BOTON,
             )
         orden.zipWithNext().forEach { (abajo, encima) ->
@@ -229,7 +230,7 @@ class BotonesMapaTest {
     }
 
     @Test
-    fun `al esconderse capas y notas grandes los fijos no se mueven`() {
+    fun `al esconderse las capas los fijos no se mueven`() {
         poner(velocidadKmh = 0)
         val parado = fijos.associateWith { arriba(it) }
         conVelocidad(60)

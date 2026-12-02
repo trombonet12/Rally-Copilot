@@ -59,6 +59,9 @@ abstract class NotasGrandesBase {
     protected var copiloto by mutableStateOf(CopilotoUiState(cargado = true, notasGrandes = true))
     protected val pedidas = mutableListOf<Boolean>()
 
+    /** Se va deprisa (más de 20 km/h): esconde los botones táctiles. */
+    protected var marcha by mutableStateOf(false)
+
     private val datos = EstadoDatosMapa(instalados = DatosInstalados("2026.10.1", 1_000_000, conSatelite = false))
     protected val notas =
         NotasUiState(
@@ -104,6 +107,7 @@ abstract class NotasGrandesBase {
                     ),
                 alertas = alertas,
                 crono = crono,
+                enMarcha = marcha,
             )
         }
     }
@@ -210,6 +214,45 @@ class NotasGrandesVerticalTest : NotasGrandesBase() {
         assertEquals(listOf(true), pedidas)
         assertTrue(banco.hay(ETIQUETA_ROADBOOK))
         assertFalse(banco.hay(ETIQUETA_MAPA_FALSO))
+    }
+
+    @Test
+    fun `navegando y en marcha rapida el boton de notas grandes sigue ahi, alterna y las capas se esconden`() {
+        copiloto = copiloto.copy(notasGrandes = false)
+        marcha = true
+        poner(navegacion = guiando)
+        assertTrue(banco.hay(ETIQUETA_NOTAS_GRANDES_BOTON))
+        assertFalse("las capas siguen escondidas en marcha", banco.hay(ETIQUETA_CAPAS_BOTON))
+        banco.pulsar(banco.conEtiqueta(ETIQUETA_NOTAS_GRANDES_BOTON))
+        assertEquals(listOf(true), pedidas)
+        assertTrue(banco.hay(ETIQUETA_ROADBOOK))
+        banco.pulsar(banco.conEtiqueta(ETIQUETA_NOTAS_GRANDES_BOTON))
+        assertEquals(listOf(true, false), pedidas)
+        assertTrue(banco.hay(ETIQUETA_MAPA_FALSO))
+    }
+
+    @Test
+    fun `en libre y en marcha rapida el boton de notas grandes tambien esta y no se mueve al aparecer las capas`() {
+        copiloto = copiloto.copy(notasGrandes = false)
+        marcha = true
+        poner()
+        assertTrue(banco.hay(ETIQUETA_NOTAS_GRANDES_BOTON))
+        val deprisa = bounds(ETIQUETA_NOTAS_GRANDES_BOTON)
+        marcha = false
+        banco.reposo()
+        assertTrue(banco.hay(ETIQUETA_CAPAS_BOTON))
+        assertEquals(deprisa, bounds(ETIQUETA_NOTAS_GRANDES_BOTON))
+    }
+
+    @Test
+    fun `sin navegacion el boton de notas grandes se esconde en marcha rapida como antes`() {
+        copiloto = copiloto.copy(notasGrandes = false)
+        marcha = true
+        poner(navegacion = NavegacionUiState())
+        assertFalse(banco.hay(ETIQUETA_NOTAS_GRANDES_BOTON))
+        marcha = false
+        banco.reposo()
+        assertTrue(banco.hay(ETIQUETA_NOTAS_GRANDES_BOTON))
     }
 
     @Test

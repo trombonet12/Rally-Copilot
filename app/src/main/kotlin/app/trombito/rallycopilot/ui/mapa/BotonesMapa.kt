@@ -41,17 +41,21 @@ const val ETIQUETA_COLUMNA_BOTONES = "mapa-columna-botones"
  * fijos ocupan siempre el mismo hueco (uno por botón, `null` = hueco reservado vacío) para que ninguno se desplace.
  */
 internal class BotonesMapa(
-    /** Capas y notas grandes: se esconden al ir deprisa (más de 20 km/h) y vuelven al parar. */
+    /** Capas (y notas grandes fuera de navegación): se esconden al ir deprisa (más de 20 km/h) y vuelven al parar. */
     val tactiles: List<@Composable () -> Unit> = emptyList(),
-    /** Micrófono, modo del copiloto, silencio y brújula (o recentrar), con `null` donde falta el botón. */
+    /**
+     * Notas grandes (solo navegando), micrófono, modo del copiloto, silencio y brújula (o recentrar), con `null` donde
+     * falta el botón.
+     */
     val fijos: List<(@Composable () -> Unit)?> = emptyList(),
 )
 
 /**
  * Los botones de la columna derecha, todos de 56 dp. De abajo arriba y siempre en su hueco: brújula (o «mi ubicación»
  * si el mapa se movió; se ve también en marcha), silenciar (alterna Silencio y el modo anterior), modo del copiloto y
- * micrófono (solo guiando o en libre; sin él su hueco queda reservado). Encima, solo parado: capas y notas grandes, que
- * al esconderse no mueven a los demás. Sin mapa (modo de notas grandes) no hay capas ni brújula, pero su hueco se
+ * micrófono (solo guiando o en libre; sin él su hueco queda reservado) y, encima, las notas grandes (también solo
+ * navegando, siempre a mano). Encima, solo parado: capas (y notas grandes si no se navega), que al esconderse no mueven
+ * a los demás. Sin mapa (modo de notas grandes) no hay capas ni brújula, pero su hueco se
  * respeta. [modoAnterior] es el último modo del copiloto con voz.
  */
 @Suppress("LongParameterList") // estado, vista, acciones, navegación, copiloto y menú son los bloques de la pantalla
@@ -69,43 +73,50 @@ internal fun botonesDeLaColumna(
     val hablar = control is EstadoNavegacion.Guiando || control is EstadoNavegacion.Libre
     val modo = copiloto.estado.modo
     val sigueAlCoche = vista.siguiendo || estado.posicion == null
+    val notasGrandes: @Composable () -> Unit = {
+        BotonNotasGrandes(grandes, { copiloto.acciones.onNotasGrandes(!grandes) })
+    }
+    // Navegando (guiando o en libre) las notas grandes se activan y se quitan en cualquier momento, también en marcha:
+    // pasan a ser un botón fijo, el de más arriba de los fijos. Fuera de navegación son táctiles, como las capas.
     val tactiles: List<(@Composable () -> Unit)?> =
         listOf(
             if (grandes) null else ({ BotonCapas(menu.actual == MenuMapa.CAPAS, { menu.alternar(MenuMapa.CAPAS) }) }),
-            { BotonNotasGrandes(grandes, { copiloto.acciones.onNotasGrandes(!grandes) }) },
+            if (hablar) null else notasGrandes,
         )
+    // Sin navegación no hay hueco reservado para las notas grandes (van entre los táctiles).
     val fijos: List<(@Composable () -> Unit)?> =
-        listOf(
-            if (hablar) {
-                { BotonMicrofono(copiloto.estado.escuchando, copiloto.acciones.onEscuchar) }
-            } else {
-                null
-            },
-            {
-                ConPista(Pista.MAPA, stringResource(R.string.pista_mapa)) {
-                    BotonModoCopiloto(modo, menu.actual == MenuMapa.COPILOTO, { menu.alternar(MenuMapa.COPILOTO) })
-                }
-            },
-            {
-                BotonSilencio(
-                    silenciado = modo == ModoCopiloto.SILENCIO,
-                    onClick = { copiloto.acciones.onModo(modoAlAlternarSilencio(modo, modoAnterior)) },
-                )
-            },
-            // Brújula (siguiendo al coche) o recentrar (mapa movido): siempre a la vista, también en marcha.
-            if (grandes) {
-                null
-            } else {
+        (if (hablar) listOf(notasGrandes) else emptyList()) +
+            listOf(
+                if (hablar) {
+                    { BotonMicrofono(copiloto.estado.escuchando, copiloto.acciones.onEscuchar) }
+                } else {
+                    null
+                },
                 {
-                    BotonOrientacion(
-                        estado.orientacion,
-                        acciones.onOrientacion,
-                        siguiendo = sigueAlCoche,
-                        onRecentrar = acciones.onRecentrar,
+                    ConPista(Pista.MAPA, stringResource(R.string.pista_mapa)) {
+                        BotonModoCopiloto(modo, menu.actual == MenuMapa.COPILOTO, { menu.alternar(MenuMapa.COPILOTO) })
+                    }
+                },
+                {
+                    BotonSilencio(
+                        silenciado = modo == ModoCopiloto.SILENCIO,
+                        onClick = { copiloto.acciones.onModo(modoAlAlternarSilencio(modo, modoAnterior)) },
                     )
-                }
-            },
-        )
+                },
+                // Brújula (siguiendo al coche) o recentrar (mapa movido): siempre a la vista, también en marcha.
+                if (grandes) {
+                    null
+                } else {
+                    {
+                        BotonOrientacion(
+                            estado.orientacion,
+                            acciones.onOrientacion,
+                            siguiendo = sigueAlCoche,
+                            onRecentrar = acciones.onRecentrar,
+                        )
+                    }
+                },
+            )
     return BotonesMapa(tactiles.filterNotNull(), fijos)
 }
 
