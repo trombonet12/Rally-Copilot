@@ -50,21 +50,35 @@ class CeldasCubiertasRejilla internal constructor(
     private val porTramo = HashMap<String, Guardado>()
 
     override suspend fun deTramo(tramoId: String): List<String>? {
-        val datos = rejilla.datos() ?: return null
-        val tramo = tramoDe(tramoId) ?: return emptyList()
-        return mutex.withLock {
-            if (versionRejilla != datos.version) {
-                versionRejilla = datos.version
-                buscador = null
-                porTramo.clear()
+        val datos = rejilla.datos()
+        val tramo = if (datos == null) null else tramoDe(tramoId)
+        return when {
+            datos == null -> {
+                null
             }
-            val guardado = porTramo[tramoId]
-            if (guardado != null && guardado.longitudM == tramo.longitudM && guardado.puntos == tramo.traza.size) {
-                guardado.celdas
-            } else {
-                val celdas = withContext(dispatcher) { calcular(datos, tramo) }
-                porTramo[tramoId] = Guardado(tramo.longitudM, tramo.traza.size, celdas)
-                celdas
+
+            tramo == null -> {
+                emptyList()
+            }
+
+            else -> {
+                mutex.withLock {
+                    if (versionRejilla != datos.version) {
+                        versionRejilla = datos.version
+                        buscador = null
+                        porTramo.clear()
+                    }
+                    val guardado = porTramo[tramoId]
+                    if (guardado != null && guardado.longitudM == tramo.longitudM &&
+                        guardado.puntos == tramo.traza.size
+                    ) {
+                        guardado.celdas
+                    } else {
+                        val celdas = withContext(dispatcher) { calcular(datos, tramo) }
+                        porTramo[tramoId] = Guardado(tramo.longitudM, tramo.traza.size, celdas)
+                        celdas
+                    }
+                }
             }
         }
     }

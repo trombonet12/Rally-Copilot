@@ -91,7 +91,10 @@ class CharlaFantasmasViewModel(
             return
         }
         if (previa?.clave != situacion.clave) olvidarDeCrono()
-        crono.segmento?.fantasmas.orEmpty().forEach { ultimas[it.tipo] = it.posicion.punto }
+        crono.segmento
+            ?.fantasmas
+            .orEmpty()
+            .forEach { ultimas[it.tipo] = it.posicion.punto }
         val dicha = motor.decidir(previa, situacion)
         previa = situacion
         if (dicha != null) mostrar(dicha) else anclarPendiente()
@@ -125,8 +128,8 @@ class CharlaFantasmasViewModel(
     }
 
     /**
-     * El amigo de la celda en curso: cada cambio es una situación del motor del amigo. Al desaparecer la celda tras haber
-     * llegado casi al final se da por cruzada la meta (el amigo habla desde donde se le vio por última vez).
+     * El amigo de la celda en curso: cada cambio es una situación del motor del amigo. Al desaparecer la celda tras
+     * haber llegado casi al final se da por cruzada la meta (el amigo habla desde donde se le vio por última vez).
      */
     private fun alCambiarAmigo(amigo: AmigoEnCelda?) {
         val anterior = ultimoAmigo
@@ -136,10 +139,12 @@ class CharlaFantasmasViewModel(
                 ultimas[TipoFantasma.AMIGO] = amigo.fantasma.posicion.punto
                 hablaAmigo(amigo, meta = false)
             }
+
             anterior != null && anterior.distanciaM >= anterior.longitudM - METROS_META -> {
                 hablaAmigo(anterior, meta = true)
                 ultimas.remove(TipoFantasma.AMIGO)
             }
+
             else -> {
                 previaAmigo = null
                 ultimas.remove(TipoFantasma.AMIGO)
@@ -164,7 +169,10 @@ class CharlaFantasmasViewModel(
         // Un solo bocadillo a la vez: el amigo no pisa a otro, salvo en la meta.
         val calla = dicha == null || (_charla.value != null && dicha.motivo != MotivoCharla.META)
         if (dicha != null && !calla) {
-            val nombre = amigo.fantasma.amigo?.nombre.orEmpty()
+            val nombre =
+                amigo.fantasma.amigo
+                    ?.nombre
+                    .orEmpty()
             val texto = if (nombre.isBlank()) dicha.texto else "${dicha.texto} —$nombre"
             mostrar(TipoFantasma.AMIGO, texto, dicha.duracionMs, amigo.fantasma.amigo?.color)
         }

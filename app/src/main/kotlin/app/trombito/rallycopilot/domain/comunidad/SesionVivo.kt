@@ -3,12 +3,10 @@ package app.trombito.rallycopilot.domain.comunidad
 import app.trombito.rallycopilot.motor.geo.PuntoGeo
 import kotlinx.coroutines.flow.StateFlow
 
-/**
- * Sesión en vivo de un grupo (H40–H41, DECISIONES § v2.0): de 2 a 4 coches que se ven en el mapa mientras conducen.
- * Viaja por relays públicos de Nostr (eventos efímeros cifrados con la clave del grupo, cada 2–3 s); nada se guarda
- * fuera de los móviles. Se empieza desde la pantalla del grupo con «Salir juntos»: quien convoca es el líder si hay
- * ruta. Solo comparte posición entre «Salir juntos»/«Unirse» y «Terminar» (o al acabar la conducción).
- */
+// Sesión en vivo de un grupo (H40–H41, DECISIONES § v2.0): de 2 a 4 coches que se ven en el mapa mientras conducen.
+// Viaja por relays públicos de Nostr (eventos efímeros cifrados con la clave del grupo, cada 2–3 s); nada se guarda
+// fuera de los móviles. Se empieza desde la pantalla del grupo con «Salir juntos»: quien convoca es el líder si hay
+// ruta. Solo comparte posición entre «Salir juntos»/«Unirse» y «Terminar» (o al acabar la conducción).
 
 /** Convocatoria recibida de alguien del grupo que ha pulsado «Salir juntos» (se ofrece unirse con un toque). */
 data class Convocatoria(

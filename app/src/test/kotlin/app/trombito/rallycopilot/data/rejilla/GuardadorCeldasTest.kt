@@ -32,9 +32,10 @@ class GuardadorCeldasTest {
     private lateinit var base: RallyDatabase
     private var datos: DatosRejilla? = null
 
-    private val fuente = object : FuenteRejilla {
-        override suspend fun datos(): DatosRejilla? = datos
-    }
+    private val fuente =
+        object : FuenteRejilla {
+            override suspend fun datos(): DatosRejilla? = datos
+        }
 
     private val metrosPorGrado = Math.toRadians(PuntoGeo.RADIO_TIERRA_M)
     private val inicioEpoch = 1_700_000_000_000L

@@ -178,10 +178,13 @@ class EjecutorOrdenes(
 
     /** Graba y envía la nota (la escucha de «Copiloto» ya soltó el micrófono); `null` si va bien o no hay radio. */
     private suspend fun radioPorVoz(): String? {
-        val grupo = radio ?: return null
-        if (!grupo.estado.value.disponible) return SIN_SALIDA_EN_GRUPO
-        grupo.grabarPorVoz()
-        return null
+        val grupo = radio
+        return if (grupo != null && !grupo.estado.value.disponible) {
+            SIN_SALIDA_EN_GRUPO
+        } else {
+            grupo?.grabarPorVoz()
+            null
+        }
     }
 
     /** Anula la pregunta de sí o no pendiente (la escucha de la respuesta ya pasó). */

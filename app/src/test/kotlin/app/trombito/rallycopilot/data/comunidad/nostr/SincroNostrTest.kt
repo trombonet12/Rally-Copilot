@@ -131,12 +131,24 @@ class SincroNostrTest {
         val b = movil(grupo())
         a.sincronizar()
         b.sincronizar()
-        assertNull("la primera lectura pide todo", relayA.filtrosRecibidos.last().single().since)
+        assertNull(
+            "la primera lectura pide todo",
+            relayA.filtrosRecibidos
+                .last()
+                .single()
+                .since,
+        )
 
         reloj.segundos += 100
         b.sincronizar()
 
-        assertEquals(AHORA_INICIAL - MARGEN_LECTURA_S, relayA.filtrosRecibidos.last().single().since)
+        assertEquals(
+            AHORA_INICIAL - MARGEN_LECTURA_S,
+            relayA.filtrosRecibidos
+                .last()
+                .single()
+                .since,
+        )
     }
 
     @Test

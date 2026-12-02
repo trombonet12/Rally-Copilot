@@ -2,13 +2,11 @@ package app.trombito.rallycopilot.domain.comunidad
 
 import kotlinx.coroutines.flow.StateFlow
 
-/**
- * La radio del grupo (H47, DECISIONES § v2.0): notas de voz cortas dentro de una salida en vivo. Se graba mientras se
- * mantiene pulsado el botón del mapa (o con «Copiloto, radio», que graba hasta 10 s o hasta que uno se calla) y se
- * envía al soltar; las notas de los demás suenan solas en cuanto calla el copiloto, sin pisarlo nunca: la voz del
- * copiloto siempre tiene prioridad (si empieza a hablar con una nota sonando, la nota se corta y se repite después).
- * Solo existe con una salida activa; sin ella no se graba, no se envía y no se escucha nada.
- */
+// La radio del grupo (H47, DECISIONES § v2.0): notas de voz cortas dentro de una salida en vivo. Se graba mientras se
+// mantiene pulsado el botón del mapa (o con «Copiloto, radio», que graba hasta 10 s o hasta que uno se calla) y se
+// envía al soltar; las notas de los demás suenan solas en cuanto calla el copiloto, sin pisarlo nunca: la voz del
+// copiloto siempre tiene prioridad (si empieza a hablar con una nota sonando, la nota se corta y se repite después).
+// Solo existe con una salida activa; sin ella no se graba, no se envía y no se escucha nada.
 
 /** Por qué no se pudo grabar o enviar una nota. */
 enum class FalloRadio {

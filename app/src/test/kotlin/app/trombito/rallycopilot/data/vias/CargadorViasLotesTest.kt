@@ -131,7 +131,13 @@ class CargadorViasLotesTest {
             assertEquals(ids.sorted(), ids) // en el orden del archivo
             assertEquals(1, c.lecturasDeLotes)
             // Y la consulta cercana funciona con el subconjunto.
-            assertEquals(1L, cerca.indice.cercana(PuntoGeo(39.55001, 2.653), null)?.via?.id)
+            assertEquals(
+                1L,
+                cerca.indice
+                    .cercana(PuntoGeo(39.55001, 2.653), null)
+                    ?.via
+                    ?.id,
+            )
             assertNull(cerca.indice.cercana(PuntoGeo(39.75, 2.65), null))
         }
 
@@ -223,7 +229,13 @@ class CargadorViasLotesTest {
 
             assertEquals(mallorca.size, datos.vias.size)
             assertEquals(1, c.lecturas)
-            assertEquals(1L, datos.indice.cercana(PuntoGeo(39.55001, 2.653), null)?.via?.id)
+            assertEquals(
+                1L,
+                datos.indice
+                    .cercana(PuntoGeo(39.55001, 2.653), null)
+                    ?.via
+                    ?.id,
+            )
         }
 
     private companion object {

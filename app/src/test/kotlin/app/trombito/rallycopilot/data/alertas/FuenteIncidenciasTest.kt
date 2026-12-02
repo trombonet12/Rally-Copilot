@@ -48,8 +48,20 @@ class FuenteIncidenciasTest {
     @Test
     fun `los ids y las copias de las fuentes no chocan y la DGT conserva el suyo`() {
         assertEquals("", FuenteIncidencias.DGT.prefijoId)
-        assertEquals(FuenteIncidencias.entries.size, FuenteIncidencias.entries.map { it.prefijoId }.toSet().size)
-        assertEquals(FuenteIncidencias.entries.size, FuenteIncidencias.entries.map { it.clave }.toSet().size)
+        assertEquals(
+            FuenteIncidencias.entries.size,
+            FuenteIncidencias.entries
+                .map { it.prefijoId }
+                .toSet()
+                .size,
+        )
+        assertEquals(
+            FuenteIncidencias.entries.size,
+            FuenteIncidencias.entries
+                .map { it.clave }
+                .toSet()
+                .size,
+        )
     }
 
     @Test

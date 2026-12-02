@@ -99,14 +99,24 @@ class ClienteRelay(
             var abierta = true
             while (abierta) {
                 when (val m = siguiente(enlace) ?: throw IOException("El relay cerró la conexión")) {
-                    is MensajeRelay.Evento ->
+                    is MensajeRelay.Evento -> {
                         if (m.suscripcion == SUSCRIPCION && recibidos.size < MAX_RECIBIDOS) recibidos += m.evento
-                    is MensajeRelay.FinAlmacenados -> if (m.suscripcion == SUSCRIPCION) {
-                        completo = true
-                        abierta = false
                     }
-                    is MensajeRelay.Cerrada -> if (m.suscripcion == SUSCRIPCION) abierta = false
-                    else -> Unit
+
+                    is MensajeRelay.FinAlmacenados -> {
+                        if (m.suscripcion == SUSCRIPCION) {
+                            completo = true
+                            abierta = false
+                        }
+                    }
+
+                    is MensajeRelay.Cerrada -> {
+                        if (m.suscripcion == SUSCRIPCION) abierta = false
+                    }
+
+                    else -> {
+                        Unit
+                    }
                 }
             }
         }

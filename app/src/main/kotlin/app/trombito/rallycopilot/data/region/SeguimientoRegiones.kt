@@ -35,6 +35,7 @@ data class AvisoRegion(
  * una región). Sin Android; los estados son seguros entre hilos.
  */
 @Singleton
+@Suppress("TooManyFunctions") // un evento y una consulta por función sobre un solo estado
 class SeguimientoRegiones
     @Inject
     constructor(

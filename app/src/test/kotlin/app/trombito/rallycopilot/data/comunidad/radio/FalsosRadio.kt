@@ -41,14 +41,20 @@ class RelayEnVivoFalso : AbridorRelay {
         override suspend fun enviar(texto: String) {
             if (salida.isClosedForSend) throw IOException("Conexión cerrada")
             when (val mensaje = MensajeCliente.leer(texto)) {
-                is MensajeCliente.Publicar -> publicar(mensaje.evento)
+                is MensajeCliente.Publicar -> {
+                    publicar(mensaje.evento)
+                }
+
                 is MensajeCliente.Suscribir -> {
                     suscripcion = mensaje.suscripcion
                     filtros = mensaje.filtros
                     filtrosRecibidos += mensaje.filtros
                     salida.trySend(MensajeRelay.FinAlmacenados(mensaje.suscripcion).json())
                 }
-                is MensajeCliente.Cerrar -> suscripcion = null
+
+                is MensajeCliente.Cerrar -> {
+                    suscripcion = null
+                }
             }
         }
 

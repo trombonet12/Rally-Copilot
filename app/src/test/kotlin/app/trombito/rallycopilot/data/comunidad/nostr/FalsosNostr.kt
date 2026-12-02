@@ -68,7 +68,10 @@ class RelayFalso(
         responder: (MensajeRelay) -> Unit,
     ) {
         when (mensaje) {
-            is MensajeCliente.Publicar -> publicar(mensaje.evento, responder)
+            is MensajeCliente.Publicar -> {
+                publicar(mensaje.evento, responder)
+            }
+
             is MensajeCliente.Suscribir -> {
                 filtrosRecibidos += mensaje.filtros
                 val limite = mensaje.filtros.mapNotNull { it.limit }.minOrNull() ?: Int.MAX_VALUE
@@ -79,7 +82,10 @@ class RelayFalso(
                     .forEach { responder(MensajeRelay.Evento(mensaje.suscripcion, it)) }
                 responder(MensajeRelay.FinAlmacenados(mensaje.suscripcion))
             }
-            is MensajeCliente.Cerrar -> Unit
+
+            is MensajeCliente.Cerrar -> {
+                Unit
+            }
         }
     }
 
@@ -91,11 +97,21 @@ class RelayFalso(
         if (silencioso) return
         val caduca = evento.etiqueta("expiration")?.toLongOrNull()
         when {
-            rechazaTodo -> responder(MensajeRelay.Respuesta(evento.id, false, "blocked: no admitimos escrituras"))
-            !evento.valido() -> responder(MensajeRelay.Respuesta(evento.id, false, "invalid: firma o id"))
-            caduca != null && caduca <= ahoraS() ->
+            rechazaTodo -> {
+                responder(MensajeRelay.Respuesta(evento.id, false, "blocked: no admitimos escrituras"))
+            }
+
+            !evento.valido() -> {
+                responder(MensajeRelay.Respuesta(evento.id, false, "invalid: firma o id"))
+            }
+
+            caduca != null && caduca <= ahoraS() -> {
                 responder(MensajeRelay.Respuesta(evento.id, false, "invalid: caducado"))
-            else -> responder(guardar(evento))
+            }
+
+            else -> {
+                responder(guardar(evento))
+            }
         }
     }
 
@@ -104,9 +120,14 @@ class RelayFalso(
         val clave = if (direccionable) "${evento.pubkey}|${evento.kind}|${evento.etiqueta("d")}" else evento.id
         val previo = almacen[clave]
         return when {
-            previo?.id == evento.id -> MensajeRelay.Respuesta(evento.id, true, "duplicate: ya lo tengo")
-            previo != null && previo.createdAt >= evento.createdAt ->
+            previo?.id == evento.id -> {
+                MensajeRelay.Respuesta(evento.id, true, "duplicate: ya lo tengo")
+            }
+
+            previo != null && previo.createdAt >= evento.createdAt -> {
                 MensajeRelay.Respuesta(evento.id, false, "replaced: tengo uno más nuevo")
+            }
+
             else -> {
                 almacen[clave] = evento
                 MensajeRelay.Respuesta(evento.id, true, "")

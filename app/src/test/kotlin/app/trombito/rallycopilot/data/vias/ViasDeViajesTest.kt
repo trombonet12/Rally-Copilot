@@ -91,7 +91,13 @@ class ViasDeViajesTest {
 
             assertTrue(fuente.pedidasAlCompleto.isEmpty())
             assertEquals(PuntosDeViajes.PASO_M, fuente.rutas.single().second, 0.0)
-            assertEquals(lineaEste(0, 900).last(), fuente.rutas.single().first.last())
+            assertEquals(
+                lineaEste(0, 900).last(),
+                fuente.rutas
+                    .single()
+                    .first
+                    .last(),
+            )
         }
 
     @Test
@@ -106,7 +112,17 @@ class ViasDeViajesTest {
 
             assertTrue(fuente.pedidasAlCompleto.isEmpty())
             assertTrue(resultado.hayVias)
-            assertEquals(1, resultado.resumen.vias.single().pasadas)
-            assertEquals(1, otra.resumen.vias.single().pasadas)
+            assertEquals(
+                1,
+                resultado.resumen.vias
+                    .single()
+                    .pasadas,
+            )
+            assertEquals(
+                1,
+                otra.resumen.vias
+                    .single()
+                    .pasadas,
+            )
         }
 }

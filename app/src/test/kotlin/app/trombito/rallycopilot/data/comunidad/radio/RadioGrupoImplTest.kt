@@ -80,7 +80,10 @@ private class Movil(
                 ahoraMs = { RELOJ_BASE_MS + escena.currentTime },
             )
         escena.backgroundScope.launch {
-            radio.estado.map { it.fallo }.distinctUntilChanged().collect { f -> if (f != null) fallos += f }
+            radio.estado
+                .map { it.fallo }
+                .distinctUntilChanged()
+                .collect { f -> if (f != null) fallos += f }
         }
     }
 
@@ -199,7 +202,11 @@ class RadioGrupoImplTest {
             assertTrue(joan.salida.notas.isEmpty())
             // Todo queda liberado: micrófono devuelto y sin fallos.
             assertEquals(0, joan.microfono.abiertas)
-            assertTrue(joan.grabador.grabaciones.single().cancelada)
+            assertTrue(
+                joan.grabador.grabaciones
+                    .single()
+                    .cancelada,
+            )
             assertTrue(joan.fallos.isEmpty())
             assertFalse(joan.estado.grabando)
             assertFalse(joan.estado.enviando)
@@ -269,8 +276,16 @@ class RadioGrupoImplTest {
             assertTrue(resultado.await())
             assertEquals("el tic de inicio suena una vez", 1, joan.senales)
             assertEquals(1, a.publicados.size)
-            assertEquals("Joan", ana.salida.notas.single().miembro.seudonimo)
-            val duracion = ana.salida.notas.single().duracionMs
+            assertEquals(
+                "Joan",
+                ana.salida.notas
+                    .single()
+                    .miembro.seudonimo,
+            )
+            val duracion =
+                ana.salida.notas
+                    .single()
+                    .duracionMs
             assertTrue("hasta 1,5 s de silencio: $duracion", duracion in 2_000..2_700)
         }
 
@@ -295,7 +310,11 @@ class RadioGrupoImplTest {
             val resultado = async { joan.radio.grabarPorVoz() }
             asentar()
             assertTrue(resultado.await())
-            assertTrue(ana.salida.notas.single().duracionMs in 9_900..10_200)
+            assertTrue(
+                ana.salida.notas
+                    .single()
+                    .duracionMs in 9_900..10_200,
+            )
         }
 
     @Test
@@ -306,7 +325,11 @@ class RadioGrupoImplTest {
             advanceTimeBy(15_000)
             runCurrent()
             asentar()
-            assertTrue(ana.salida.notas.single().duracionMs in 9_900..10_200)
+            assertTrue(
+                ana.salida.notas
+                    .single()
+                    .duracionMs in 9_900..10_200,
+            )
         }
 
     @Test

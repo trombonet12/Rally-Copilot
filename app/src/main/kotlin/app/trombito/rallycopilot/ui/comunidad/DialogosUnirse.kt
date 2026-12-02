@@ -49,49 +49,7 @@ fun DialogosUnirse(
 ) {
     estado.aviso?.let { DialogoAviso(it, acciones.onAvisoVisto) }
     val invitacion = estado.invitacion
-    if (estado.confirmando && invitacion != null) {
-        AlertDialog(
-            onDismissRequest = { if (!estado.uniendo) acciones.onDescartar() },
-            modifier = Modifier.testTag(ETIQUETA_UNIRSE_DIALOGO),
-            title = { Text(stringResource(R.string.comunidad_confirmar_titulo, invitacion.nombre)) },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(Espacio.s)) {
-                    Text(
-                        text = stringResource(R.string.comunidad_confirmar_texto),
-                        style = MaterialTheme.typography.bodyMedium,
-                    )
-                    if (estado.uniendo) {
-                        Uniendo()
-                    }
-                    if (estado.falloAlUnirse) {
-                        Text(
-                            text = stringResource(R.string.comunidad_confirmar_fallo),
-                            style = Ayuda,
-                            color = MaterialTheme.colorScheme.error,
-                            modifier =
-                                Modifier
-                                    .testTag(ETIQUETA_UNIRSE_FALLO)
-                                    .semantics { liveRegion = LiveRegionMode.Polite },
-                        )
-                    }
-                }
-            },
-            confirmButton = {
-                TextButton(
-                    onClick = acciones.onConfirmar,
-                    enabled = !estado.uniendo,
-                    modifier = Modifier.testTag(ETIQUETA_UNIRSE_CONFIRMAR),
-                ) { Text(stringResource(R.string.comunidad_confirmar_boton)) }
-            },
-            dismissButton = {
-                TextButton(
-                    onClick = acciones.onDescartar,
-                    enabled = !estado.uniendo,
-                    modifier = Modifier.testTag(ETIQUETA_UNIRSE_CANCELAR),
-                ) { Text(stringResource(R.string.comunidad_cancelar)) }
-            },
-        )
-    }
+    if (estado.confirmando && invitacion != null) DialogoConfirmarUnirse(invitacion.nombre, estado, acciones)
     val invalida = estado.mensajeInvalida
     if (invalida != null && invitacion == null) {
         val texto = invalida.ifBlank { stringResource(R.string.comunidad_invitacion_invalida_texto) }
@@ -105,6 +63,55 @@ fun DialogosUnirse(
             },
         )
     }
+}
+
+@Composable
+private fun DialogoConfirmarUnirse(
+    nombre: String,
+    estado: UnirseUiState,
+    acciones: AccionesUnirse,
+) {
+    AlertDialog(
+        onDismissRequest = { if (!estado.uniendo) acciones.onDescartar() },
+        modifier = Modifier.testTag(ETIQUETA_UNIRSE_DIALOGO),
+        title = { Text(stringResource(R.string.comunidad_confirmar_titulo, nombre)) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(Espacio.s)) {
+                Text(
+                    text = stringResource(R.string.comunidad_confirmar_texto),
+                    style = MaterialTheme.typography.bodyMedium,
+                )
+                if (estado.uniendo) {
+                    Uniendo()
+                }
+                if (estado.falloAlUnirse) {
+                    Text(
+                        text = stringResource(R.string.comunidad_confirmar_fallo),
+                        style = Ayuda,
+                        color = MaterialTheme.colorScheme.error,
+                        modifier =
+                            Modifier
+                                .testTag(ETIQUETA_UNIRSE_FALLO)
+                                .semantics { liveRegion = LiveRegionMode.Polite },
+                    )
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(
+                onClick = acciones.onConfirmar,
+                enabled = !estado.uniendo,
+                modifier = Modifier.testTag(ETIQUETA_UNIRSE_CONFIRMAR),
+            ) { Text(stringResource(R.string.comunidad_confirmar_boton)) }
+        },
+        dismissButton = {
+            TextButton(
+                onClick = acciones.onDescartar,
+                enabled = !estado.uniendo,
+                modifier = Modifier.testTag(ETIQUETA_UNIRSE_CANCELAR),
+            ) { Text(stringResource(R.string.comunidad_cancelar)) }
+        },
+    )
 }
 
 @Composable

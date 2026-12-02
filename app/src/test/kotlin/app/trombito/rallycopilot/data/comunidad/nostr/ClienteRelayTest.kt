@@ -114,6 +114,7 @@ class ClienteRelayTest {
     fun `ignora la basura del relay y respeta el cierre de la suscripcion`() =
         runBlocking {
             val guion = Channel<String>(Channel.UNLIMITED)
+
             fun abridor(vararg mensajes: String) =
                 AbridorRelay {
                     mensajes.forEach { guion.trySend(it) }

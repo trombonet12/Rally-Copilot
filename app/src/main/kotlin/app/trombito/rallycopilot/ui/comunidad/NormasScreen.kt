@@ -217,23 +217,7 @@ private fun PasoDeIdentidad(
                 style = Ayuda,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
-            OutlinedTextField(
-                value = estado.seudonimo,
-                onValueChange = acciones.onSeudonimo,
-                singleLine = true,
-                label = { Text(stringResource(R.string.comunidad_identidad_campo)) },
-                supportingText = {
-                    Text(
-                        stringResource(
-                            R.string.comunidad_identidad_contador,
-                            estado.seudonimo.codePointCount(0, estado.seudonimo.length),
-                            Identidad.MAX_SEUDONIMO,
-                        ),
-                    )
-                },
-                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
-                modifier = Modifier.fillMaxWidth().testTag(ETIQUETA_IDENTIDAD_CAMPO),
-            )
+            CampoSeudonimo(estado.seudonimo, acciones.onSeudonimo)
             Text(
                 text = stringResource(R.string.comunidad_identidad_color),
                 style = Cuerpo.copy(fontWeight = FontWeight.SemiBold),
@@ -261,6 +245,30 @@ private fun PasoDeIdentidad(
             habilitado = estado.puedeEmpezar,
         )
     }
+}
+
+@Composable
+private fun CampoSeudonimo(
+    seudonimo: String,
+    onCambio: (String) -> Unit,
+) {
+    OutlinedTextField(
+        value = seudonimo,
+        onValueChange = onCambio,
+        singleLine = true,
+        label = { Text(stringResource(R.string.comunidad_identidad_campo)) },
+        supportingText = {
+            Text(
+                stringResource(
+                    R.string.comunidad_identidad_contador,
+                    seudonimo.codePointCount(0, seudonimo.length),
+                    Identidad.MAX_SEUDONIMO,
+                ),
+            )
+        },
+        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+        modifier = Modifier.fillMaxWidth().testTag(ETIQUETA_IDENTIDAD_CAMPO),
+    )
 }
 
 /** Cómo saldrás en el grupo: tu flecha del color elegido y el seudónimo (o «Piloto» mientras esté vacío). */

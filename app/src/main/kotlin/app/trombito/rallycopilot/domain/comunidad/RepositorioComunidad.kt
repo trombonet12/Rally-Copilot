@@ -5,10 +5,8 @@ import app.trombito.rallycopilot.motor.comunidad.PasadaCompartida
 import app.trombito.rallycopilot.motor.tramos.Pasada
 import kotlinx.coroutines.flow.Flow
 
-/**
- * Funciones de grupo (H38–H41, contrato v1 en docs/investigacion/colaborativo.md). Todo vive en el móvil: no hay
- * servidor. Con la comunidad desactivada (o sin aceptar las normas) no sale nada del móvil.
- */
+// Funciones de grupo (H38–H41, contrato v1 en docs/investigacion/colaborativo.md). Todo vive en el móvil: no hay
+// servidor. Con la comunidad desactivada (o sin aceptar las normas) no sale nada del móvil.
 
 /** Estado de la comunidad en este móvil: si ya se aceptaron las normas y la identidad propia (null si aún no hay). */
 data class EstadoComunidad(

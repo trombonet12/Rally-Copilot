@@ -123,8 +123,16 @@ class SesionVivoNostrTest {
         val b = Movil(ana)
         val oyente = b.oirConvocatorias()
         runBlocking { a.sesion.convocar(grupo.id, ruta) }
-        esperar { b.sesion.convocatorias.value.isNotEmpty() }
-        runBlocking { b.sesion.unirse(b.sesion.convocatorias.value.single()) }
+        esperar {
+            b.sesion.convocatorias.value
+                .isNotEmpty()
+        }
+        runBlocking {
+            b.sesion.unirse(
+                b.sesion.convocatorias.value
+                    .single(),
+            )
+        }
         oyente.cancel()
         esperar(paso = {
             alMover(a, b)
@@ -189,12 +197,18 @@ class SesionVivoNostrTest {
                 .filterIsInstance<PosicionCompartida>()
                 .filter { it.autor == joan.autor }
 
-        esperar(paso = { a.posicionar(LAT, LON); reloj.ms += AVANCE_MS }) {
+        esperar(paso = {
+            a.posicionar(LAT, LON)
+            reloj.ms += AVANCE_MS
+        }) {
             posicionesDeJoan().any { it.celdaActual == CeldaParcial("es.07.ma-10.c.001", 4_200L) }
         }
         celda = null
         val antes = posicionesDeJoan().size
-        esperar(paso = { a.posicionar(LAT, LON); reloj.ms += AVANCE_MS }) { posicionesDeJoan().size > antes }
+        esperar(paso = {
+            a.posicionar(LAT, LON)
+            reloj.ms += AVANCE_MS
+        }) { posicionesDeJoan().size > antes }
         assertNull(posicionesDeJoan().last().celdaActual)
     }
 
@@ -207,9 +221,16 @@ class SesionVivoNostrTest {
         val oyenteC = c.oirConvocatorias()
 
         val (a, _) = salidaDeDos()
-        esperar(paso = { a.posicionar(LAT, LON); reloj.ms += AVANCE_MS }) { relay.publicados.size > MIN_EVENTOS }
+        esperar(paso = {
+            a.posicionar(LAT, LON)
+            reloj.ms += AVANCE_MS
+        }) { relay.publicados.size > MIN_EVENTOS }
 
-        assertTrue("Pepe no recibe ninguna convocatoria", c.sesion.convocatorias.value.isEmpty())
+        assertTrue(
+            "Pepe no recibe ninguna convocatoria",
+            c.sesion.convocatorias.value
+                .isEmpty(),
+        )
         assertEquals(EstadoSesion.Inactiva, c.sesion.estado.value)
         assertTrue(checkNotNull(a.activa).coches.none { it.miembro.autor == pepe.autor })
         oyenteC.cancel()
@@ -220,11 +241,21 @@ class SesionVivoNostrTest {
         val (a, _) = salidaDeDos()
 
         reloj.ms += ESTIMADO_MS
-        esperar(paso = { a.posicionar(LAT, LON) }) { a.activa?.coches?.singleOrNull()?.estimada == true }
+        esperar(paso = { a.posicionar(LAT, LON) }) {
+            a.activa
+                ?.coches
+                ?.singleOrNull()
+                ?.estimada == true
+        }
         assertFalse(checkNotNull(a.activa).coches.single().congelada)
 
         reloj.ms += CONGELADO_MS
-        esperar(paso = { a.posicionar(LAT, LON) }) { a.activa?.coches?.singleOrNull()?.congelada == true }
+        esperar(paso = { a.posicionar(LAT, LON) }) {
+            a.activa
+                ?.coches
+                ?.singleOrNull()
+                ?.congelada == true
+        }
         assertEquals(AvisoSesion.ALGUIEN_SIN_SENAL, checkNotNull(a.activa).aviso)
         assertFalse(checkNotNull(a.activa).coches.single().estimada)
     }
@@ -238,8 +269,18 @@ class SesionVivoNostrTest {
                 anaMovil.posicionar(39.605, 2.65)
             }
 
-        esperar(paso = { a.posicionar(39.62, 2.65); b.posicionar(39.605, 2.65); reloj.ms += AVANCE_MS }) {
-            a.activa?.coches?.singleOrNull()?.orden == 2 && b.activa?.coches?.singleOrNull()?.orden == 1
+        esperar(paso = {
+            a.posicionar(39.62, 2.65)
+            b.posicionar(39.605, 2.65)
+            reloj.ms += AVANCE_MS
+        }) {
+            a.activa
+                ?.coches
+                ?.singleOrNull()
+                ?.orden == 2 && b.activa
+                ?.coches
+                ?.singleOrNull()
+                ?.orden == 1
         }
 
         assertNotNull(checkNotNull(a.activa).rutaPolyline)
@@ -278,8 +319,18 @@ class SesionVivoNostrTest {
 
         runBlocking { a.sesion.reordenar(listOf(ana.autor, joan.autor)) }
 
-        esperar(paso = { a.posicionar(LAT, LON); b.posicionar(LAT, LON); reloj.ms += AVANCE_MS }) {
-            a.activa?.coches?.singleOrNull()?.orden == 1 && b.activa?.coches?.singleOrNull()?.orden == 2
+        esperar(paso = {
+            a.posicionar(LAT, LON)
+            b.posicionar(LAT, LON)
+            reloj.ms += AVANCE_MS
+        }) {
+            a.activa
+                ?.coches
+                ?.singleOrNull()
+                ?.orden == 1 && b.activa
+                ?.coches
+                ?.singleOrNull()
+                ?.orden == 2
         }
     }
 
@@ -327,11 +378,17 @@ class SesionVivoNostrTest {
         val b = Movil(ana)
         val oyente = b.oirConvocatorias()
         runBlocking { a.sesion.convocar(grupo.id, null) }
-        esperar { b.sesion.convocatorias.value.isNotEmpty() }
+        esperar {
+            b.sesion.convocatorias.value
+                .isNotEmpty()
+        }
 
         runBlocking { a.sesion.terminar() }
 
-        esperar { b.sesion.convocatorias.value.isEmpty() }
+        esperar {
+            b.sesion.convocatorias.value
+                .isEmpty()
+        }
         assertNull(b.activa)
         oyente.cancel()
     }

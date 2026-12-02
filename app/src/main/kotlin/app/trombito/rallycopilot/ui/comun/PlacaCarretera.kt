@@ -74,14 +74,19 @@ private val PrefijosAutonomicos: Set<String> =
  * = neutra.
  */
 internal fun tipoPlaca(ref: String): TipoPlaca {
-    val limpio = ref.substringBefore(';').substringBefore('/').filterNot { it.isWhitespace() }.uppercase()
-    if (RegexNacionalRomana.matches(limpio)) return TipoPlaca.ROJA
-    val partes = RegexRed.matchEntire(limpio)?.groupValues ?: return TipoPlaca.NEUTRA
-    val prefijo = partes[1]
+    val limpio =
+        ref
+            .substringBefore(';')
+            .substringBefore('/')
+            .filterNot { it.isWhitespace() }
+            .uppercase()
+    val partes = RegexRed.matchEntire(limpio)?.groupValues
     return when {
-        prefijo == "N" -> TipoPlaca.ROJA
-        prefijo in PrefijosAzules -> TipoPlaca.AZUL
-        prefijo in PrefijosAutonomicos -> if (partes[2].length <= 2) TipoPlaca.NARANJA else TipoPlaca.AMARILLA
+        RegexNacionalRomana.matches(limpio) -> TipoPlaca.ROJA
+        partes == null -> TipoPlaca.NEUTRA
+        partes[1] == "N" -> TipoPlaca.ROJA
+        partes[1] in PrefijosAzules -> TipoPlaca.AZUL
+        partes[1] in PrefijosAutonomicos -> if (partes[2].length <= 2) TipoPlaca.NARANJA else TipoPlaca.AMARILLA
         else -> TipoPlaca.NEUTRA
     }
 }

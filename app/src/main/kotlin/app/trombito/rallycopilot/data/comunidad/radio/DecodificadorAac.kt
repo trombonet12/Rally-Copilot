@@ -49,10 +49,11 @@ class DecodificadorAac : DecodificadorNota {
         val pista =
             (0 until extractor.trackCount).firstOrNull {
                 extractor.getTrackFormat(it).getString(MediaFormat.KEY_MIME)?.startsWith("audio/") == true
-            } ?: return null
+            }
+        val formato = pista?.let { extractor.getTrackFormat(it) }
+        val mime = formato?.getString(MediaFormat.KEY_MIME)
+        if (pista == null || formato == null || mime == null) return null
         extractor.selectTrack(pista)
-        val formato = extractor.getTrackFormat(pista)
-        val mime = formato.getString(MediaFormat.KEY_MIME) ?: return null
         val codec = MediaCodec.createDecoderByType(mime)
         return try {
             codec.configure(formato, null, null, 0)
@@ -84,6 +85,7 @@ class DecodificadorAac : DecodificadorNota {
                     frecuencia = nuevo.enteroONulo(MediaFormat.KEY_SAMPLE_RATE) ?: frecuencia
                     canales = nuevo.enteroONulo(MediaFormat.KEY_CHANNEL_COUNT) ?: canales
                 }
+
                 indice >= 0 -> {
                     codec.getOutputBuffer(indice)?.let { buffer ->
                         buffer.position(info.offset)
@@ -107,16 +109,17 @@ class DecodificadorAac : DecodificadorNota {
         codec: MediaCodec,
     ): Boolean {
         val indice = codec.dequeueInputBuffer(ESPERA_US)
-        if (indice < 0) return false
-        val buffer = codec.getInputBuffer(indice) ?: return false
+        val buffer = if (indice < 0) null else codec.getInputBuffer(indice)
+        if (buffer == null) return false
         val leidos = extractor.readSampleData(buffer, 0)
-        if (leidos < 0) {
+        val fin = leidos < 0
+        if (fin) {
             codec.queueInputBuffer(indice, 0, 0, 0, MediaCodec.BUFFER_FLAG_END_OF_STREAM)
-            return true
+        } else {
+            codec.queueInputBuffer(indice, 0, leidos, extractor.sampleTime, 0)
+            extractor.advance()
         }
-        codec.queueInputBuffer(indice, 0, leidos, extractor.sampleTime, 0)
-        extractor.advance()
-        return false
+        return fin
     }
 
     private fun MediaFormat.enteroONulo(clave: String): Int? = if (containsKey(clave)) getInteger(clave) else null

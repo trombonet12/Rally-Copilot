@@ -39,7 +39,11 @@ private data class RegistroDto(
 /** Versión corta de un conjunto de SHA-256 (independiente del orden). */
 internal fun versionDe(sha256: List<String>): String {
     val resumen = sha256.sorted().joinToString("")
-    return resumen.hashCode().toUInt().toString(HEX).padStart(LARGO_VERSION, '0')
+    return resumen
+        .hashCode()
+        .toUInt()
+        .toString(HEX)
+        .padStart(LARGO_VERSION, '0')
 }
 
 private const val HEX = 16
@@ -62,17 +66,20 @@ class RegistroRegiones(
     @Volatile
     private var cache: Cache? = null
 
-    fun leer(): Map<String, RegionRegistrada> {
-        if (!archivo.isFile) {
+    fun leer(): Map<String, RegionRegistrada> =
+        if (archivo.isFile) {
+            leerEnCache()
+        } else {
             cache = null
-            return emptyMap()
+            emptyMap()
         }
+
+    /** El registro leído, sin releer mientras el archivo no cambie de fecha ni de tamaño. */
+    private fun leerEnCache(): Map<String, RegionRegistrada> {
         val modificado = archivo.lastModified()
         val tamano = archivo.length()
-        cache?.takeIf { it.modificado == modificado && it.tamano == tamano }?.let { return it.regiones }
-        val regiones = descodificar()
-        cache = Cache(modificado, tamano, regiones)
-        return regiones
+        val vigente = cache?.takeIf { it.modificado == modificado && it.tamano == tamano }
+        return vigente?.regiones ?: descodificar().also { cache = Cache(modificado, tamano, it) }
     }
 
     /** Escribe [regiones] de forma atómica (temporal + renombrado). */

@@ -185,19 +185,26 @@ class NotasSesion internal constructor(
             val actual = ruta
             val proyeccion = actual?.proyectar(fijacion.punto)
             if (proyeccion != null) posicionM = proyeccion.posicionM
-            val fuera =
+            val dentro =
                 actual != null && proyeccion != null &&
-                    ReglasPrediccion.fuera(actual, proyeccion, cortadaEnCruceDudoso)
-            val dentro = actual != null && !fuera
-            if (coincidencia != null && fijacion.rumboGrados != null) {
-                val toca =
-                    actual == null || proyeccion == null || regenerarYa ||
-                        ReglasPrediccion.debeRegenerar(actual, proyeccion, cortadaEnCruceDudoso)
-                if (toca) intentarPrediccion(coincidencia, fijacion.tiempoMs)
+                    !ReglasPrediccion.fuera(actual, proyeccion, cortadaEnCruceDudoso)
+            if (coincidencia != null && fijacion.rumboGrados != null && tocaRegenerar(actual, proyeccion)) {
+                intentarPrediccion(coincidencia, fijacion.tiempoMs)
             }
             if (dentro) publicar() else emitir(null)
         }
     }
+
+    /** Sin hoja todavía, con una regeneración pedida o con la posición fuera de lo predicho. Con el candado. */
+    private fun tocaRegenerar(
+        actual: RutaMedida?,
+        proyeccion: RutaMedida.Proyeccion?,
+    ): Boolean =
+        if (actual == null || proyeccion == null) {
+            true
+        } else {
+            regenerarYa || ReglasPrediccion.debeRegenerar(actual, proyeccion, cortadaEnCruceDudoso)
+        }
 
     /** Reconocimiento del tramo [tramoId]: la hoja sale de su [traza] y es la que se sigue durante toda la pasada. */
     fun iniciarReconocimiento(

@@ -60,18 +60,22 @@ object RelaysNostr {
             try {
                 URI(texto.trim())
             } catch (_: java.net.URISyntaxException) {
-                return null
+                null
             }
-        val host = uri.host?.lowercase()
+        val host = uri?.host?.lowercase()
         val valida =
-            uri.scheme.equals("wss", ignoreCase = true) &&
+            uri != null &&
+                uri.scheme.equals("wss", ignoreCase = true) &&
                 !host.isNullOrEmpty() &&
                 uri.userInfo == null &&
                 uri.query == null &&
                 uri.fragment == null
-        if (!valida) return null
-        val puerto = if (uri.port == -1) "" else ":${uri.port}"
-        return "wss://$host$puerto${uri.rawPath.orEmpty().trimEnd('/')}"
+        return if (uri == null || !valida) {
+            null
+        } else {
+            val puerto = if (uri.port == -1) "" else ":${uri.port}"
+            "wss://$host$puerto${uri.rawPath.orEmpty().trimEnd('/')}"
+        }
     }
 }
 
@@ -86,8 +90,7 @@ class FuenteRelaysArchivo internal constructor(
         @DispatcherIo dispatcher: CoroutineDispatcher,
     ) : this(File(contexto.filesDir, RUTA_RELATIVA), dispatcher)
 
-    override suspend fun urls(): List<String> =
-        withContext(dispatcher) { leerArchivo() ?: RelaysNostr.POR_DEFECTO }
+    override suspend fun urls(): List<String> = withContext(dispatcher) { leerArchivo() ?: RelaysNostr.POR_DEFECTO }
 
     private fun leerArchivo(): List<String>? =
         try {

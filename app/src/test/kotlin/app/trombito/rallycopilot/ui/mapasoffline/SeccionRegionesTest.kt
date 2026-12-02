@@ -85,6 +85,7 @@ class SeccionRegionesTest {
         val cataluna =
             regionCuadrada("es-ct", "Cataluña", 41.0, 1.0, bytes = 150 * MB, instalada = true, actualizable = true)
         poner(listOf(baleares, aragon, andalucia.copy(progreso = 0.42f), cataluna))
+
         fun fila(id: String) = banco.textos(banco.conEtiqueta(ETIQUETA_REGION_PREFIJO + id))
         assertTrue("Instalada · 200 MB" in fila("es-ib"))
         assertTrue("Sin descargar · 300 MB" in fila("es-ar"))

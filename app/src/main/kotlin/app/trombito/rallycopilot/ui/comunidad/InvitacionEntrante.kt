@@ -11,9 +11,8 @@ import app.trombito.rallycopilot.motor.comunidad.Invitacion
  * fragmento da texto vacío, para que se avise de que no es válido en vez de ignorarlo.
  */
 fun Intent.textoDeEnlaceWeb(): String? {
-    if (action != Intent.ACTION_VIEW) return null
-    val uri = data ?: return null
-    return if (esEnlaceWeb(uri)) uri.fragment.orEmpty() else null
+    val uri = data.takeIf { action == Intent.ACTION_VIEW }
+    return if (uri != null && esEnlaceWeb(uri)) uri.fragment.orEmpty() else null
 }
 
 private fun esEnlaceWeb(uri: Uri): Boolean {

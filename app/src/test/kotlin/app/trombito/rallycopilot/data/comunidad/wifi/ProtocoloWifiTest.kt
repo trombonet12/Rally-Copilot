@@ -214,7 +214,8 @@ class ProtocoloWifiTest {
         val otraVersion = ByteArrayInputStream(holaNuevo.toByteArray())
 
         val roto = runCatching { runBlocking { protocolo(fuente).comoServidor(rotos, ByteArrayOutputStream()) } }
-        val version = runCatching { runBlocking { protocolo(fuente).comoCliente(otraVersion, ByteArrayOutputStream()) } }
+        val version =
+            runCatching { runBlocking { protocolo(fuente).comoCliente(otraVersion, ByteArrayOutputStream()) } }
 
         assertTrue(roto.exceptionOrNull() is ErrorProtocoloWifi)
         assertTrue(version.exceptionOrNull() is ErrorProtocoloWifi)

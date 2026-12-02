@@ -30,6 +30,7 @@ import androidx.room.RoomDatabase
     version = RallyDatabase.VERSION,
     exportSchema = true,
 )
+@Suppress("TooManyFunctions") // un acceso abstracto por DAO de Room
 abstract class RallyDatabase : RoomDatabase() {
     abstract fun datosMapaDao(): DatosMapaDao
 

@@ -90,6 +90,7 @@ object LimitesWifi {
  *    el [PaqueteGrupo] con el id de su propio grupo (el id nunca viaja) y lo importa.
  * 5. Se cierra. Líneas de más de [maxLinea] bytes o sesiones de más de [maxTotal] se rechazan.
  */
+@Suppress("TooManyFunctions") // un paso del protocolo por función: mensajes, pruebas, paquetes y troceado
 class ProtocoloWifi(
     private val fuente: FuenteGruposWifi,
     private val miId: String = "",
@@ -339,13 +340,19 @@ internal class LectorLineas(
 
     private fun leerLinea(): String {
         val buffer = ByteArrayOutputStream()
-        while (true) {
-            val b = entrada.read()
-            if (b < 0) throw ErrorProtocoloWifi("La conexión se cerró antes de tiempo")
-            if (++total > maxTotal) throw ErrorProtocoloWifi("Sesión por encima del límite de tamaño")
-            if (b == '\n'.code) return String(buffer.toByteArray(), Charsets.UTF_8)
+        var b = leerByte()
+        while (b != '\n'.code) {
             if (buffer.size() >= maxLinea) throw ErrorProtocoloWifi("Línea por encima del límite de tamaño")
             buffer.write(b)
+            b = leerByte()
         }
+        return String(buffer.toByteArray(), Charsets.UTF_8)
+    }
+
+    private fun leerByte(): Int {
+        val b = entrada.read()
+        if (b < 0) throw ErrorProtocoloWifi("La conexión se cerró antes de tiempo")
+        if (++total > maxTotal) throw ErrorProtocoloWifi("Sesión por encima del límite de tamaño")
+        return b
     }
 }

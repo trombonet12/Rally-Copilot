@@ -1,3 +1,5 @@
+@file:Suppress("TooManyFunctions") // el panel de la salida agrupa su cabecera, lista, filas y líneas de estado
+
 package app.trombito.rallycopilot.ui.mapa
 
 import androidx.compose.foundation.clickable
@@ -97,6 +99,7 @@ class AccionesPanelSesion(
  * píldora de velocidad de abajo), respetando los márgenes del sistema. Solo existe con una salida activa.
  */
 @Composable
+@Suppress("LongParameterList") // estado de la salida, los dos grupos de callbacks y el estado de la radio
 internal fun BoxScope.PanelSesionDelMapa(
     activa: EstadoSesion.Activa?,
     parado: Boolean,
@@ -128,6 +131,7 @@ internal fun BoxScope.PanelSesionDelMapa(
  * de terminar. El orden solo se cambia parado (flechas de 48 dp) y con una salida con ruta.
  */
 @Composable
+@Suppress("LongParameterList") // estado de la salida, callbacks, estado de la radio y modificador
 internal fun PanelSesion(
     activa: EstadoSesion.Activa,
     parado: Boolean,
@@ -148,59 +152,10 @@ internal fun PanelSesion(
         TarjetaWrc(variante = VarianteTarjeta.MAPA, relleno = Espacio.s, acentoRojo = activa.aviso != null) {
             Cabecera(activa.grupo.nombre, abierto) { abierto = !abierto }
             if (abierto) {
-                Column(Modifier.heightIn(max = ALTO_MAX_LISTA).verticalScroll(rememberScrollState())) {
-                    fila.forEach { p ->
-                        FilaDeSesion(
-                            participante = p,
-                            reordenable = reordenable && parado,
-                            puedeSubir = filaMovida(fila, p.miembro.autor, -1) != null,
-                            puedeBajar = filaMovida(fila, p.miembro.autor, 1) != null,
-                            onMover = { delta -> filaMovida(fila, p.miembro.autor, delta)?.let(acciones.onReordenar) },
-                        )
-                    }
-                }
-                if (reordenable && !parado) {
-                    Text(
-                        text = stringResource(R.string.sesion_orden_parado),
-                        style = Ayuda,
-                        color = TextoSecundarioSobreCarbon,
-                        modifier = Modifier.testTag(ETIQUETA_PANEL_SESION_ORDEN_PARADO),
-                    )
-                }
-                OutlinedButton(
-                    onClick = { confirmando = true },
-                    modifier =
-                        Modifier
-                            .fillMaxWidth()
-                            .defaultMinSize(minHeight = Medidas.zonaTactil)
-                            .testTag(ETIQUETA_PANEL_SESION_TERMINAR),
-                ) {
-                    Icon(Iconos.Cerrar, contentDescription = null, modifier = Modifier.size(ICONO_PANEL))
-                    Text(
-                        text = stringResource(R.string.sesion_terminar),
-                        modifier = Modifier.padding(start = Espacio.s),
-                        color = TextoSobreCarbon,
-                    )
-                }
+                ListaAbierta(fila, reordenable && parado, parado, acciones.onReordenar) { confirmando = true }
             }
         }
-        if (activa.sinConexion) {
-            LineaDeEstado(
-                texto = stringResource(R.string.sesion_sin_conexion),
-                color = RojoAcento,
-                etiqueta = ETIQUETA_PANEL_SESION_SIN_CONEXION,
-            )
-        }
-        activa.aviso?.let {
-            LineaDeEstado(texto = textoAviso(it), color = AmbarSobreCarbon, etiqueta = ETIQUETA_PANEL_SESION_AVISO)
-        }
-        if (fallo) {
-            LineaDeEstado(
-                texto = stringResource(R.string.sesion_fallo),
-                color = RojoAcento,
-                etiqueta = ETIQUETA_PANEL_SESION_FALLO,
-            )
-        }
+        EstadosDeSesion(activa, fallo)
         RadioDelPanel(radio, accionesRadio)
     }
     if (confirmando) {
@@ -210,6 +165,76 @@ internal fun PanelSesion(
                 acciones.onTerminar()
             },
             onCancelar = { confirmando = false },
+        )
+    }
+}
+
+/** La lista de participantes con el aviso de «solo parado» y el botón de terminar la salida. */
+@Composable
+private fun ListaAbierta(
+    fila: List<ParticipanteSesion>,
+    ordenable: Boolean,
+    parado: Boolean,
+    onReordenar: (List<String>) -> Unit,
+    onTerminar: () -> Unit,
+) {
+    Column(Modifier.heightIn(max = ALTO_MAX_LISTA).verticalScroll(rememberScrollState())) {
+        fila.forEach { p ->
+            FilaDeSesion(
+                participante = p,
+                reordenable = ordenable,
+                puedeSubir = filaMovida(fila, p.miembro.autor, -1) != null,
+                puedeBajar = filaMovida(fila, p.miembro.autor, 1) != null,
+                onMover = { delta -> filaMovida(fila, p.miembro.autor, delta)?.let(onReordenar) },
+            )
+        }
+    }
+    if (fila.any { it.orden != null } && !parado) {
+        Text(
+            text = stringResource(R.string.sesion_orden_parado),
+            style = Ayuda,
+            color = TextoSecundarioSobreCarbon,
+            modifier = Modifier.testTag(ETIQUETA_PANEL_SESION_ORDEN_PARADO),
+        )
+    }
+    OutlinedButton(
+        onClick = onTerminar,
+        modifier =
+            Modifier
+                .fillMaxWidth()
+                .defaultMinSize(minHeight = Medidas.zonaTactil)
+                .testTag(ETIQUETA_PANEL_SESION_TERMINAR),
+    ) {
+        Icon(Iconos.Cerrar, contentDescription = null, modifier = Modifier.size(ICONO_PANEL))
+        Text(
+            text = stringResource(R.string.sesion_terminar),
+            modifier = Modifier.padding(start = Espacio.s),
+            color = TextoSobreCarbon,
+        )
+    }
+}
+
+/** Las líneas de estado bajo la tarjeta: sin conexión, el aviso de la fila y el fallo al terminar. */
+@Composable
+private fun EstadosDeSesion(
+    activa: EstadoSesion.Activa,
+    fallo: Boolean,
+) {
+    if (activa.sinConexion) {
+        LineaDeEstado(
+            texto = stringResource(R.string.sesion_sin_conexion),
+            color = RojoAcento,
+            etiqueta = ETIQUETA_PANEL_SESION_SIN_CONEXION,
+        )
+    }
+    activa.aviso?.let {
+        LineaDeEstado(texto = textoAviso(it), color = AmbarSobreCarbon, etiqueta = ETIQUETA_PANEL_SESION_AVISO)
+    }
+    if (fallo) {
+        LineaDeEstado(
+            texto = stringResource(R.string.sesion_fallo),
+            color = RojoAcento,
+            etiqueta = ETIQUETA_PANEL_SESION_FALLO,
         )
     }
 }
@@ -328,6 +353,46 @@ private fun textoHace(segundos: Int): String =
 
 private const val SEGUNDOS_MINUTO = 60
 
+/** El puesto, la flecha de color, el nombre y el detalle de un participante, leídos por TalkBack como [descripcion]. */
+@Composable
+private fun DatosDeParticipante(
+    p: ParticipanteSesion,
+    nombre: String,
+    detalle: String,
+    descripcion: String,
+    modifier: Modifier,
+) {
+    Row(
+        modifier =
+            modifier
+                .testTag(ETIQUETA_PANEL_SESION_FILA + p.miembro.seudonimo)
+                .semantics(mergeDescendants = true) { contentDescription = descripcion },
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(Espacio.s),
+    ) {
+        p.orden?.let {
+            Text(
+                text = it.toString(),
+                style = Ayuda.copy(fontWeight = FontWeight.Bold, fontFeatureSettings = "tnum"),
+                color = AmbarSobreCarbon,
+            )
+        }
+        FlechaMiembro(p.miembro.color)
+        Column(Modifier.weight(1f)) {
+            Text(
+                text = nombre,
+                style = Ayuda.copy(fontWeight = if (p.esYo) FontWeight.Bold else FontWeight.Normal),
+                color = TextoSobreCarbon,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            if (detalle.isNotEmpty()) {
+                Text(text = detalle, style = Ayuda, color = TextoSecundarioSobreCarbon, maxLines = 2)
+            }
+        }
+    }
+}
+
 @Composable
 @Suppress("LongParameterList") // un participante, su estado de movimiento y los dos botones de orden
 private fun FilaDeSesion(
@@ -353,36 +418,7 @@ private fun FilaDeSesion(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(Espacio.s),
     ) {
-        Row(
-            modifier =
-                Modifier
-                    .weight(1f)
-                    .testTag(ETIQUETA_PANEL_SESION_FILA + p.miembro.seudonimo)
-                    .semantics(mergeDescendants = true) { contentDescription = descripcion },
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(Espacio.s),
-        ) {
-            p.orden?.let {
-                Text(
-                    text = it.toString(),
-                    style = Ayuda.copy(fontWeight = FontWeight.Bold, fontFeatureSettings = "tnum"),
-                    color = AmbarSobreCarbon,
-                )
-            }
-            FlechaMiembro(p.miembro.color)
-            Column(Modifier.weight(1f)) {
-                Text(
-                    text = nombre,
-                    style = Ayuda.copy(fontWeight = if (p.esYo) FontWeight.Bold else FontWeight.Normal),
-                    color = TextoSobreCarbon,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                if (detalle.isNotEmpty()) {
-                    Text(text = detalle, style = Ayuda, color = TextoSecundarioSobreCarbon, maxLines = 2)
-                }
-            }
-        }
+        DatosDeParticipante(p, nombre, detalle, descripcion, Modifier.weight(1f))
         if (reordenable) {
             BotonMover(
                 descripcion = stringResource(R.string.sesion_subir, p.miembro.seudonimo),

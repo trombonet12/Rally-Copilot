@@ -80,8 +80,14 @@ class RelayVivoFalso(
                     filtros = mensaje.filtros
                     suscripcion = mensaje.suscripcion
                 }
-                is MensajeCliente.Publicar -> publicado(this, mensaje.evento)
-                is MensajeCliente.Cerrar -> suscripcion = null
+
+                is MensajeCliente.Publicar -> {
+                    publicado(this, mensaje.evento)
+                }
+
+                is MensajeCliente.Cerrar -> {
+                    suscripcion = null
+                }
             }
         }
 

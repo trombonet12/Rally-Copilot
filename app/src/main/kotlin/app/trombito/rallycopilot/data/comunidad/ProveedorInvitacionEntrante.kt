@@ -22,6 +22,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import java.io.ByteArrayOutputStream
 import java.io.IOException
+import java.io.InputStream
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -84,6 +85,7 @@ class ProveedorInvitacionEntrante internal constructor(
                 recibirInvitacion(datos.toString())
                 true
             }
+
             else -> {
                 val archivo = uriDeArchivo(intent)
                 if (archivo != null) importarArchivo(archivo)
@@ -134,8 +136,14 @@ class ProveedorInvitacionEntrante internal constructor(
                 try {
                     val bytes = lector.leer(uri)
                     when {
-                        bytes == null -> "No se pudo leer el archivo del grupo."
-                        bytes.size > MAX_ARCHIVO -> "El archivo del grupo es demasiado grande."
+                        bytes == null -> {
+                            "No se pudo leer el archivo del grupo."
+                        }
+
+                        bytes.size > MAX_ARCHIVO -> {
+                            "El archivo del grupo es demasiado grande."
+                        }
+
                         else -> {
                             val r = repositorio.get().importar(bytes.toString(Charsets.UTF_8))
                             "Grupo actualizado: ${r.nuevos} nuevos, ${r.rechazados} rechazados."
@@ -153,7 +161,9 @@ class ProveedorInvitacionEntrante internal constructor(
     }
 
     companion object {
-        /** Tipo MIME propio para compartir un `.rcgrupo` (ver [app.trombito.rallycopilot.domain.comunidad.MIME_GRUPO]). */
+        /**
+         * Tipo MIME propio para compartir un `.rcgrupo` (ver [app.trombito.rallycopilot.domain.comunidad.MIME_GRUPO]).
+         */
         const val MIME_GRUPO = app.trombito.rallycopilot.domain.comunidad.MIME_GRUPO
         const val EXTENSION = ".rcgrupo"
         const val MAX_ARCHIVO = 16 * 1024 * 1024
@@ -178,43 +188,45 @@ class ProveedorInvitacionEntrante internal constructor(
 private class LectorContentResolver(
     private val contexto: Context,
 ) : LectorUriEntrante {
-    override fun leer(uri: Uri): ByteArray? =
-        try {
-            contexto.contentResolver.openInputStream(uri)?.use { entrada ->
-                val salida = ByteArrayOutputStream()
-                val bloque = ByteArray(TAMANO_BLOQUE)
-                while (salida.size() <= ProveedorInvitacionEntrante.MAX_ARCHIVO) {
-                    val n = entrada.read(bloque)
-                    if (n < 0) break
-                    salida.write(bloque, 0, n)
-                }
-                salida.toByteArray()
-            }
-        } catch (e: IOException) {
-            Log.w("InvitacionEntrante", "Archivo de grupo ilegible: ${e.javaClass.simpleName}")
-            null
-        } catch (e: SecurityException) {
-            Log.w("InvitacionEntrante", "Archivo de grupo sin permiso: ${e.javaClass.simpleName}")
-            null
-        }
+    override fun leer(uri: Uri): ByteArray? = abrir(uri, "Archivo de grupo", ::leerHastaElTope)
 
-    override fun cabecera(uri: Uri): ByteArray? =
+    override fun cabecera(uri: Uri): ByteArray? = abrir(uri, "Cabecera", ::leerCabecera)
+
+    private fun leerHastaElTope(entrada: InputStream): ByteArray {
+        val salida = ByteArrayOutputStream()
+        val bloque = ByteArray(TAMANO_BLOQUE)
+        var n = 0
+        while (n >= 0 && salida.size() <= ProveedorInvitacionEntrante.MAX_ARCHIVO) {
+            n = entrada.read(bloque)
+            if (n >= 0) salida.write(bloque, 0, n)
+        }
+        return salida.toByteArray()
+    }
+
+    private fun leerCabecera(entrada: InputStream): ByteArray {
+        val cabecera = ByteArray(LectorUriEntrante.TAMANO_CABECERA)
+        var total = 0
+        var n = 0
+        while (total < cabecera.size && n >= 0) {
+            n = entrada.read(cabecera, total, cabecera.size - total)
+            if (n > 0) total += n
+        }
+        return cabecera.copyOf(total)
+    }
+
+    /** Abre [uri] y aplica [lectura]; un archivo ilegible o sin permiso es null (se registra solo el tipo de fallo). */
+    private fun abrir(
+        uri: Uri,
+        que: String,
+        lectura: (InputStream) -> ByteArray,
+    ): ByteArray? =
         try {
-            contexto.contentResolver.openInputStream(uri)?.use { entrada ->
-                val cabecera = ByteArray(LectorUriEntrante.TAMANO_CABECERA)
-                var total = 0
-                while (total < cabecera.size) {
-                    val n = entrada.read(cabecera, total, cabecera.size - total)
-                    if (n < 0) break
-                    total += n
-                }
-                cabecera.copyOf(total)
-            }
+            contexto.contentResolver.openInputStream(uri)?.use(lectura)
         } catch (e: IOException) {
-            Log.w("InvitacionEntrante", "Cabecera ilegible: ${e.javaClass.simpleName}")
+            Log.w("InvitacionEntrante", "$que ilegible: ${e.javaClass.simpleName}")
             null
         } catch (e: SecurityException) {
-            Log.w("InvitacionEntrante", "Cabecera sin permiso: ${e.javaClass.simpleName}")
+            Log.w("InvitacionEntrante", "$que sin permiso: ${e.javaClass.simpleName}")
             null
         }
 

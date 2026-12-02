@@ -153,8 +153,8 @@ sealed interface ContenidoBocadillo {
 
     /**
      * Incidencia de la ruta o tocada en el mapa. Con [completo] (la tocada) lleva toda la línea de detalle, el
-     * comentario de la fuente y, si se sabe, cuánto hace que se descargaron sus datos ([antiguedadMs], al minuto, de la [fuente]); sin él
-     * (la que se acerca) solo «carretera km».
+     * comentario de la fuente y, si se sabe, cuánto hace que se descargaron sus datos ([antiguedadMs], al minuto, de
+     * la [fuente]); sin él (la que se acerca) solo «carretera km».
      */
     data class Incidencia(
         val tipo: TipoIncidencia,

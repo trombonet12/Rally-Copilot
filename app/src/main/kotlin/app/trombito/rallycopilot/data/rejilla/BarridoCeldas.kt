@@ -35,6 +35,7 @@ data class ResumenBarridoCeldas(
  * viajes=N pasadas=M» al acabar, sin datos personales.
  */
 @Singleton
+@Suppress("LongParameterList") // colaboradores del barrido, inyectables para las pruebas
 class BarridoCeldas internal constructor(
     private val rejilla: FuenteRejilla,
     private val guardador: GuardadorCeldas,
@@ -63,7 +64,12 @@ class BarridoCeldas internal constructor(
         marca,
         registro,
         dispatcher,
-        { control.get().estado.value.let { it is EstadoNavegacion.Libre || it is EstadoNavegacion.Guiando } },
+        {
+            control
+                .get()
+                .estado.value
+                .let { it is EstadoNavegacion.Libre || it is EstadoNavegacion.Guiando }
+        },
         ESPERA_MS,
         TAMANO_LOTE,
     )

@@ -25,17 +25,20 @@ class ManifestRegiones(
     private var cache: Cache? = null
 
     /** El índice de regiones instalado; null si falta o es ilegible. */
-    fun indice(): IndiceRegiones? {
-        if (!archivo.isFile) {
+    fun indice(): IndiceRegiones? =
+        if (archivo.isFile) {
+            indiceEnCache()
+        } else {
             cache = null
-            return null
+            null
         }
+
+    /** El índice leído, sin releer mientras el archivo no cambie de fecha ni de tamaño. */
+    private fun indiceEnCache(): IndiceRegiones? {
         val modificado = archivo.lastModified()
         val tamano = archivo.length()
-        cache?.takeIf { it.modificado == modificado && it.tamano == tamano }?.let { return it.indice }
-        val indice = leer()
-        cache = Cache(modificado, tamano, indice)
-        return indice
+        val vigente = cache?.takeIf { it.modificado == modificado && it.tamano == tamano }
+        return if (vigente != null) vigente.indice else leer().also { cache = Cache(modificado, tamano, it) }
     }
 
     private fun leer(): IndiceRegiones? =

@@ -138,7 +138,8 @@ internal fun imagenCharla(
 /**
  * El mini Trombito de un fantasma: la mascota con casco (`mascota_rally`) pasada a grises y teñida del dorado del
  * RÉCORD, del gris azulado de la MEDIA o del color del miembro ([colorAmigo]) del AMIGO, con contorno carbón y un halo
- * claro fino fuera (se lee sobre mapa claro, oscuro y satélite). Solo se recorta a la parte con dibujo; mide [ANCHO_TROMBITO_DP] dp de ancho.
+ * claro fino fuera (se lee sobre mapa claro, oscuro y satélite). Solo se recorta a la parte con dibujo; mide
+ * [ANCHO_TROMBITO_DP] dp de ancho.
  */
 internal fun trombitoFantasma(
     contexto: Context,
@@ -199,14 +200,22 @@ private fun filtroTinte(
     return ColorMatrixColorFilter(ColorMatrix(matriz))
 }
 
-/** Factores (R, G, B) por los que se multiplica la luminancia: fijos para el récord y la media, del miembro en el amigo. */
+/**
+ * Factores (R, G, B) por los que se multiplica la luminancia: fijos para el récord y la media, del miembro en el amigo.
+ */
 internal fun tinteDe(
     tipo: TipoFantasma,
     colorAmigo: Int?,
 ): List<Float> =
     when (tipo) {
-        TipoFantasma.RECORD -> listOf(1.25f, 1.0f, 0.35f)
-        TipoFantasma.MEDIA -> listOf(0.9f, 1.0f, 1.12f)
+        TipoFantasma.RECORD -> {
+            listOf(1.25f, 1.0f, 0.35f)
+        }
+
+        TipoFantasma.MEDIA -> {
+            listOf(0.9f, 1.0f, 1.12f)
+        }
+
         TipoFantasma.AMIGO -> {
             val color = colorAmigo ?: COLOR_FANTASMA_AMIGO_SUPLENTE
             listOf(color shr 16 and 0xFF, color shr 8 and 0xFF, color and 0xFF)

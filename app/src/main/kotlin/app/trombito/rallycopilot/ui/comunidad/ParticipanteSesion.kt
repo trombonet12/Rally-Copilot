@@ -58,13 +58,15 @@ fun filaDeSesion(activa: EstadoSesion.Activa): List<ParticipanteSesion> {
 
 /** Mi puesto en la fila, o null si la salida va sin ruta o los puestos de los otros no son 1..n sin repetir. */
 private fun miPuesto(activa: EstadoSesion.Activa): Int? {
-    if (activa.rutaPolyline == null) return null
     val ordenes = activa.coches.map { it.orden }
-    if (ordenes.any { it == null }) return null
     val usados = ordenes.filterNotNull()
     val total = usados.size + 1
-    if (usados.distinct().size != usados.size || usados.any { it !in 1..total }) return null
-    return (1..total).first { it !in usados }
+    val validos =
+        activa.rutaPolyline != null &&
+            usados.size == ordenes.size &&
+            usados.distinct().size == usados.size &&
+            usados.all { it in 1..total }
+    return if (validos) (1..total).first { it !in usados } else null
 }
 
 /**

@@ -20,9 +20,9 @@ class RegionesDelMapa(
 }
 
 /**
- * Qué regiones monta el estilo del mapa ([EstiloRegiones]). Cada región añade sus fuentes y repite las capas, y MapLibre
- * se resiente por encima de unas 300 capas: con más de [MAX_REGIONES] instaladas solo entran las más cercanas a la
- * última posición (las demás quedan fuera del estilo hasta que se vuelva a pedir). Sin posición, las primeras.
+ * Qué regiones monta el estilo del mapa ([EstiloRegiones]). Cada región añade sus fuentes y repite las capas, y
+ * MapLibre se resiente por encima de unas 300 capas: con más de [MAX_REGIONES] instaladas solo entran las más cercanas
+ * a la última posición (las demás quedan fuera del estilo hasta que se vuelva a pedir). Sin posición, las primeras.
  */
 @Singleton
 class FuenteRegionesDelMapa
@@ -48,8 +48,14 @@ class FuenteRegionesDelMapa
                 maximo: Int = MAX_REGIONES,
             ): List<Region> =
                 when {
-                    instaladas.size <= maximo -> instaladas
-                    posicion == null -> instaladas.take(maximo)
+                    instaladas.size <= maximo -> {
+                        instaladas
+                    }
+
+                    posicion == null -> {
+                        instaladas.take(maximo)
+                    }
+
                     else -> {
                         val cercanas = instaladas.sortedBy { distancia(it, posicion) }.take(maximo).toSet()
                         instaladas.filter { it in cercanas }

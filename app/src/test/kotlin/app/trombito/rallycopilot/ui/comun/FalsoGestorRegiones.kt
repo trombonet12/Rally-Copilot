@@ -28,6 +28,7 @@ class FalsoGestorRegiones(
 }
 
 /** Un cuadrado de [lado] grados con la esquina sur-oeste en ([sur], [oeste]) como región de pruebas. */
+@Suppress("LongParameterList") // fixture de prueba: cada parámetro tiene su valor por defecto
 fun regionCuadrada(
     id: String,
     nombre: String,

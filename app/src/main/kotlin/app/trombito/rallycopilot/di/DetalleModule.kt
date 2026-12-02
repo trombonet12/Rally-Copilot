@@ -51,6 +51,7 @@ object DetalleModule {
 
     @Provides
     @Singleton
+    @Suppress("LongParameterList") // un @Provides recibe cada colaborador que Hilt le da
     fun precargaDetalle(
         workManager: WorkManager,
         config: ConfigDatosMapa,

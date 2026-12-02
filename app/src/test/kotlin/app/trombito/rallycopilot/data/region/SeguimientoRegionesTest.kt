@@ -26,6 +26,7 @@ class SeguimientoRegionesTest {
     private val barcelona = PuntoGeo(41.38, 2.17)
     private val sevilla = PuntoGeo(37.40, -5.99)
 
+    @Suppress("LongParameterList") // fixture de prueba: cada parámetro tiene su valor por defecto
     private fun region(
         id: String,
         nombre: String,
@@ -103,7 +104,13 @@ class SeguimientoRegionesTest {
         seguimiento.alPosicion(barcelona)
         assertEquals("es-ct", seguimiento.regionActiva.value?.id)
         seguimiento.alPosicion(sevilla)
-        assertEquals("es-an", seguimiento.aviso.value?.regiones?.single()?.id)
+        assertEquals(
+            "es-an",
+            seguimiento.aviso.value
+                ?.regiones
+                ?.single()
+                ?.id,
+        )
     }
 
     @Test
@@ -119,7 +126,13 @@ class SeguimientoRegionesTest {
 
         seguimiento.refrescar()
         assertNull(seguimiento.regionActiva.value)
-        assertEquals("es-ib", seguimiento.aviso.value?.regiones?.single()?.id)
+        assertEquals(
+            "es-ib",
+            seguimiento.aviso.value
+                ?.regiones
+                ?.single()
+                ?.id,
+        )
     }
 
     @Test
@@ -144,7 +157,14 @@ class SeguimientoRegionesTest {
         assertNull(seguimiento.aviso.value)
 
         seguimiento.alRuta(ruta(palma, sevilla))
-        assertEquals("una ruta nueva vuelve a avisar", "es-an", seguimiento.aviso.value?.regiones?.single()?.id)
+        assertEquals(
+            "una ruta nueva vuelve a avisar",
+            "es-an",
+            seguimiento.aviso.value
+                ?.regiones
+                ?.single()
+                ?.id,
+        )
 
         seguimiento.sinRuta()
         assertNull(seguimiento.aviso.value)

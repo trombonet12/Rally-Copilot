@@ -20,14 +20,9 @@ object RutaConvocatoria {
 
     /** null si [polyline] no se puede decodificar o tiene menos de dos puntos. */
     fun comprimir(polyline: String): String? {
-        val puntos =
-            try {
-                Polyline6.decodificar(polyline)
-            } catch (_: IllegalArgumentException) {
-                return null
-            }
-        if (puntos.size < 2) return null
+        val puntos = decodificarONulo(polyline)
         var ultima = polyline
+        if (puntos == null || puntos.size < 2) return null
         for (tolerancia in TOLERANCIAS_M) {
             ultima = Polyline6.codificar(puntos.simplificar(tolerancia))
             if (ultima.length <= MAX_CARACTERES) break
@@ -35,6 +30,13 @@ object RutaConvocatoria {
         return ultima
     }
 }
+
+private fun decodificarONulo(polyline: String): List<PuntoGeo>? =
+    try {
+        Polyline6.decodificar(polyline)
+    } catch (_: IllegalArgumentException) {
+        null
+    }
 
 /**
  * Metros recorridos sobre la ruta del líder por un punto (proyección plana local sobre el segmento más cercano).
@@ -103,15 +105,12 @@ class ProgresoEnRuta private constructor(
 
         /** null si no hay ruta, no se puede decodificar o no tiene longitud. */
         fun desde(polyline: String?): ProgresoEnRuta? {
-            if (polyline.isNullOrEmpty()) return null
-            val puntos =
-                try {
-                    Polyline6.decodificar(polyline)
-                } catch (_: IllegalArgumentException) {
-                    return null
-                }
-            if (puntos.size < 2) return null
-            return ProgresoEnRuta(puntos).takeIf { it.acumulada.last() > 0.0 }
+            val puntos = if (polyline.isNullOrEmpty()) null else decodificarONulo(polyline)
+            return if (puntos == null || puntos.size < 2) {
+                null
+            } else {
+                ProgresoEnRuta(puntos).takeIf { it.acumulada.last() > 0.0 }
+            }
         }
     }
 }

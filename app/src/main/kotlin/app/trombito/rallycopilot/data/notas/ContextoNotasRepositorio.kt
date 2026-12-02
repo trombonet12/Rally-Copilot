@@ -224,8 +224,8 @@ class ContextoNotasRepositorio internal constructor(
         const val ETIQUETA = "ContextoNotas"
 
         /**
-         * Los `vias-notas` de las regiones instaladas: con una sola (o ninguna) el de siempre, sin recuadro; con varias,
-         * uno por región con su recuadro para abrir solo los que tocan la zona.
+         * Los `vias-notas` de las regiones instaladas: con una sola (o ninguna) el de siempre, sin recuadro; con
+         * varias, uno por región con su recuadro para abrir solo los que tocan la zona.
          */
         fun notasInstaladas(region: RegionActiva): List<ViasDeRegion> {
             val instaladas = region.instaladas()

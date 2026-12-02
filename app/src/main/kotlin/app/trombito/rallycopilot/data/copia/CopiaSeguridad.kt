@@ -35,6 +35,7 @@ data class InfoApp(
  * Si hay [identidad] (comunidad, H38), el par de claves del móvil viaja en la tabla `identidad_respaldo` del zip, en
  * claro (la copia no está cifrada; ver [TablaIdentidadCopia]) y al importar se vuelca al Keystore del móvil nuevo.
  */
+@Suppress("LongParameterList", "TooManyFunctions") // colaboradores inyectables; un paso por función
 class CopiaSeguridad(
     private val base: RallyDatabase,
     private val archivoBase: File,

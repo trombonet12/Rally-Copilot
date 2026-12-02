@@ -212,6 +212,7 @@ private class ControladorMapaRegiones(
         )
     }
 
+    @Suppress("SpreadOperator") // `Expression.match` solo admite las paradas como vararg (una por estado: son pocas)
     private fun colorPorEstado(): Expression =
         Expression.match(
             Expression.get(PROPIEDAD_ESTADO),
@@ -246,10 +247,14 @@ private class ControladorMapaRegiones(
 
     private fun encuadrarSiToca() {
         val m = mapa
-        if (m == null || encuadrado || estilo == null || vista.width <= 0 || vista.height <= 0) return
-        val limites = limitesDe(GeometriaRegiones.puntosDelMapa(regiones)) ?: return
-        encuadrado = true
-        val margen = (ENCUADRE_MARGEN_DP * vista.resources.displayMetrics.density).toInt()
-        m.moveCamera(CameraUpdateFactory.newLatLngBounds(limites, margen, margen, margen, margen))
+        val limites = if (m != null && puedeEncuadrar()) limitesDe(GeometriaRegiones.puntosDelMapa(regiones)) else null
+        if (m != null && limites != null) {
+            encuadrado = true
+            val margen = (ENCUADRE_MARGEN_DP * vista.resources.displayMetrics.density).toInt()
+            m.moveCamera(CameraUpdateFactory.newLatLngBounds(limites, margen, margen, margen, margen))
+        }
     }
+
+    /** Aún sin encuadrar, con el estilo cargado y la vista ya medida. */
+    private fun puedeEncuadrar(): Boolean = !encuadrado && estilo != null && vista.width > 0 && vista.height > 0
 }

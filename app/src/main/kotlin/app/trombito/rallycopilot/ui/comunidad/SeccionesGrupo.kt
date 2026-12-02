@@ -4,8 +4,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
@@ -37,11 +37,11 @@ const val ETIQUETA_RIVAL_PREFIJO = "comunidad-rival-"
 private const val MAX_FILAS_RESUMEN = 5
 
 /**
- * La pestaña «Grupo» de la ficha de un tramo, como sección de su lista: por cada uno de mis grupos, la clasificación de
- * cada celda que cubre el tramo (los tres primeros y mi puesto aunque esté más abajo). Si la rejilla no está
- * descargada, solo un aviso; si no hay grupos ni tiempos, no añade nada. Con [alCorrerContra], cada miembro que no soy yo
- * y tiene curva en la celda ofrece «Correr contra él» (su fantasma en el mapa en lugar del líder) o, si ya es el rival
- * fijado, «Quitar».
+ * La pestaña «Grupo» de la ficha de un tramo, como sección de su lista: por cada uno de mis grupos, la clasificación
+ * de cada celda que cubre el tramo (los tres primeros y mi puesto aunque esté más abajo). Si la rejilla no está
+ * descargada, solo un aviso; si no hay grupos ni tiempos, no añade nada. Con [alCorrerContra], cada miembro que no soy
+ * yo y tiene curva en la celda ofrece «Correr contra él» (su fantasma en el mapa en lugar del líder) o, si ya es el
+ * rival fijado, «Quitar».
  */
 fun LazyListScope.seccionGrupoTramo(
     estado: ClasificacionUiState,
@@ -91,7 +91,8 @@ fun LazyListScope.seccionGrupoTramo(
                         val esYo = it.miembro.autor == estado.yoAutor
                         FilaPuesto(it, esYo = esYo)
                         if (alCorrerContra != null && !esYo && it.curva != null) {
-                            val fijado = estado.rivales[claveRival(celda.celdaId, conjunto.grupo.id)] == it.miembro.autor
+                            val fijado =
+                                estado.rivales[claveRival(celda.celdaId, conjunto.grupo.id)] == it.miembro.autor
                             BotonRival(celda.celdaId, it, fijado) { autor ->
                                 alCorrerContra(celda.celdaId, conjunto.grupo.id, autor)
                             }
@@ -150,8 +151,8 @@ private fun TarjetaPuestoViaje(puesto: PuestoEnViaje) {
 }
 
 /**
- * «Correr contra él» bajo la fila de [puesto]: fija a ese miembro como rival de la celda; si ya lo es, «Quitar» vuelve al
- * líder. [alElegir] recibe el autor a fijar o null para quitarlo.
+ * «Correr contra él» bajo la fila de [puesto]: fija a ese miembro como rival de la celda; si ya lo es, «Quitar» vuelve
+ * al líder. [alElegir] recibe el autor a fijar o null para quitarlo.
  */
 @Composable
 private fun BotonRival(

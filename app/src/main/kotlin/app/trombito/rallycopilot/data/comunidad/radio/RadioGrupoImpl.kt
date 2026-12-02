@@ -159,20 +159,33 @@ class RadioGrupoImpl(
         ctx: ContextoSesion,
         evento: EventoNostr,
     ) {
-        val contenido = ctx.nostr.contenido(evento) ?: return
+        val nota = descifrarReciente(ctx, evento)
+        val identidad = nota?.miembro?.identidad
+        if (nota != null && identidad != null && nota.sesionId == ctx.sesionId) {
+            if (identidad.autor != ctx.yo.autor) {
+                val quien = Miembro(identidad.autor, identidad.seudonimo, identidad.color)
+                cola.encolar(NotaRecibida(evento.id, quien, nota.audio, nota.duracionMs, ahoraMs()))
+            }
+        }
+    }
+
+    /** La nota de un evento reciente y aún no visto del grupo; null si es vieja, repetida o no descifra. */
+    private fun descifrarReciente(
+        ctx: ContextoSesion,
+        evento: EventoNostr,
+    ): NotaRadio? {
+        val contenido = ctx.nostr.contenido(evento)
         val desfaseS = abs(ahoraMs() / MS_POR_S - evento.createdAt)
-        if (desfaseS > VENTANA_S || cola.conocida(evento.id)) return
-        val nota =
+        return if (contenido == null || desfaseS > VENTANA_S || cola.conocida(evento.id)) {
+            null
+        } else {
             try {
                 ctx.cifrado.descifrar(contenido)
             } catch (e: NotaRadioInvalida) {
                 registro.info(ETIQUETA, "radio nota descartada: ${e.javaClass.simpleName}")
-                return
+                null
             }
-        val identidad = nota.miembro.identidad
-        if (nota.sesionId != ctx.sesionId || identidad.autor == ctx.yo.autor) return
-        val quien = Miembro(identidad.autor, identidad.seudonimo, identidad.color)
-        cola.encolar(NotaRecibida(evento.id, quien, nota.audio, nota.duracionMs, ahoraMs()))
+        }
     }
 
     override fun empezarAGrabar() {
@@ -202,17 +215,25 @@ class RadioGrupoImpl(
 
     override suspend fun grabarPorVoz(): Boolean {
         val ctx = contexto
-        if (ctx == null) {
-            fallar(FalloRadio.SIN_SESION)
-            return false
-        }
         val fin = CompletableDeferred<Boolean>()
-        if (!finActual.compareAndSet(null, fin)) return false
-        return try {
-            senalInicio()
-            grabarYEnviar(ctx, fin, DetectorFinDeNota())
-        } finally {
-            finActual.compareAndSet(fin, null)
+        return when {
+            ctx == null -> {
+                fallar(FalloRadio.SIN_SESION)
+                false
+            }
+
+            !finActual.compareAndSet(null, fin) -> {
+                false
+            }
+
+            else -> {
+                try {
+                    senalInicio()
+                    grabarYEnviar(ctx, fin, DetectorFinDeNota())
+                } finally {
+                    finActual.compareAndSet(fin, null)
+                }
+            }
         }
     }
 
@@ -263,17 +284,37 @@ class RadioGrupoImpl(
         detector: DetectorFinDeNota?,
     ): Boolean {
         val inicio = ahoraMs()
-        while (true) {
-            withTimeoutOrNull(PASO_MS) { fin.await() }?.let { return it }
-            val transcurrido = ahoraMs() - inicio
-            val decision = detector?.medir(grabacion.amplitud(), transcurrido)
-            when {
-                decision == FinDeNota.SIN_VOZ -> {
-                    fallar(FalloRadio.SIN_AUDIO)
-                    return false
-                }
-                decision == FinDeNota.SILENCIO || decision == FinDeNota.MAXIMO -> return true
-                transcurrido >= LimitesRadio.MAX_DURACION_MS -> return true
+        var resultado: Boolean? = null
+        while (resultado == null) {
+            resultado =
+                withTimeoutOrNull(PASO_MS) { fin.await() } ?: decidirFin(grabacion, detector, ahoraMs() - inicio)
+        }
+        return resultado
+    }
+
+    /** `true` envía, `false` descarta (sin voz) y null sigue grabando. */
+    private fun decidirFin(
+        grabacion: GrabacionEnCurso,
+        detector: DetectorFinDeNota?,
+        transcurrido: Long,
+    ): Boolean? {
+        val decision = detector?.medir(grabacion.amplitud(), transcurrido)
+        return when {
+            decision == FinDeNota.SIN_VOZ -> {
+                fallar(FalloRadio.SIN_AUDIO)
+                false
+            }
+
+            decision == FinDeNota.SILENCIO || decision == FinDeNota.MAXIMO -> {
+                true
+            }
+
+            transcurrido >= LimitesRadio.MAX_DURACION_MS -> {
+                true
+            }
+
+            else -> {
+                null
             }
         }
     }
@@ -285,25 +326,47 @@ class RadioGrupoImpl(
         _estado.update { it.copy(enviando = true) }
         try {
             val firmado = miembro.firmado()
-            if (firmado == null) {
-                fallar(FalloRadio.SIN_SESION)
-                return false
-            }
-            val texto =
-                try {
-                    ctx.cifrado.cifrar(NotaRadio(ctx.sesionId, firmado, audio.duracionMs, audio.bytes))
-                } catch (e: IllegalArgumentException) {
-                    registro.info(ETIQUETA, "radio nota no válida para enviar: ${e.message}")
-                    fallar(FalloRadio.SIN_AUDIO)
-                    return false
+            val texto = firmado?.let { cifrarONulo(ctx, NotaRadio(ctx.sesionId, it, audio.duracionMs, audio.bytes)) }
+            return when {
+                firmado == null -> {
+                    fallar(FalloRadio.SIN_SESION)
+                    false
                 }
-            val aceptada = ctx.red.publicar(ctx.nostr.evento(texto, ahoraMs() / MS_POR_S))
-            registro.info(ETIQUETA, "radio enviada ms=${audio.duracionMs} bytes=${texto.length} aceptada=$aceptada")
-            if (!aceptada) fallar(FalloRadio.SIN_CONEXION)
-            return aceptada
+
+                texto == null -> {
+                    false
+                }
+
+                else -> {
+                    publicar(ctx, audio, texto)
+                }
+            }
         } finally {
             _estado.update { it.copy(enviando = false) }
         }
+    }
+
+    private fun cifrarONulo(
+        ctx: ContextoSesion,
+        nota: NotaRadio,
+    ): String? =
+        try {
+            ctx.cifrado.cifrar(nota)
+        } catch (e: IllegalArgumentException) {
+            registro.info(ETIQUETA, "radio nota no válida para enviar: ${e.message}")
+            fallar(FalloRadio.SIN_AUDIO)
+            null
+        }
+
+    private suspend fun publicar(
+        ctx: ContextoSesion,
+        audio: AudioGrabado,
+        texto: String,
+    ): Boolean {
+        val aceptada = ctx.red.publicar(ctx.nostr.evento(texto, ahoraMs() / MS_POR_S))
+        registro.info(ETIQUETA, "radio enviada ms=${audio.duracionMs} bytes=${texto.length} aceptada=$aceptada")
+        if (!aceptada) fallar(FalloRadio.SIN_CONEXION)
+        return aceptada
     }
 
     /** Deja [fallo] en el estado unos segundos (el aviso de la interfaz) y lo borra si nadie lo ha cambiado. */

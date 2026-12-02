@@ -326,7 +326,7 @@ class RepositorioIncidenciasFuenteTest {
     }
 
     /** Un DATEX II v1.0 mínimo como el del SCT: una retención lineal en Barcelona y otra sin coordenadas. */
-    private fun datexSct() =
+    private val datexSct =
         """<?xml version="1.0" encoding="UTF-8"?>
         <d2LogicalModel xmlns="http://datex2.eu/schema/1_0/1_0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
         <payloadPublication xsi:type="_0:SituationPublication" xmlns:_0="http://datex2.eu/schema/1_0/1_0">
@@ -367,7 +367,7 @@ class RepositorioIncidenciasFuenteTest {
         runTest {
             entorno.servidor.servir(
                 URL(FuenteIncidencias.SCT.url).path,
-                ServidorFalso.Recurso(datexSct().toByteArray()),
+                ServidorFalso.Recurso(datexSct.toByteArray()),
             )
             val repo = repositorio(fuente = FuenteIncidencias.SCT, zonas = { listOf(cataluna) })
 
@@ -390,7 +390,12 @@ class RepositorioIncidenciasFuenteTest {
             repo.refrescar()
 
             assertEquals(listOf("77"), ids(repo))
-            assertEquals("DGT", repo.incidencias.value.incidencias.single().fuente)
+            assertEquals(
+                "DGT",
+                repo.incidencias.value.incidencias
+                    .single()
+                    .fuente,
+            )
         }
 
     private companion object {

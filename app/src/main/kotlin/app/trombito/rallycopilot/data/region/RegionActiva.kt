@@ -20,6 +20,7 @@ import javax.inject.Singleton
  * (`vias-mallorca.tsv.gz`). Así los datos de Mallorca ya descargados siguen valiendo sin redescargar nada.
  */
 @Singleton
+@Suppress("TooManyFunctions") // consultas de la región activa y de las instaladas, sobre un solo registro
 class RegionActiva internal constructor(
     private val directorioMapa: File,
 ) {
@@ -121,15 +122,12 @@ internal fun regionesQueCruza(
     var ultimo: PuntoGeo? = null
     for ((i, punto) in puntos.withIndex()) {
         val previo = ultimo
-        if (previo != null && i != puntos.lastIndex && previo.distanciaA(punto) < PASO_CRUCE_M) continue
-        ultimo = punto
-        val iterador = pendientes.iterator()
-        while (iterador.hasNext()) {
-            val region = iterador.next()
-            if (region.contiene(punto)) {
-                cruzadas += region
-                iterador.remove()
-            }
+        val demasiadoCerca = previo != null && i != puntos.lastIndex && previo.distanciaA(punto) < PASO_CRUCE_M
+        if (!demasiadoCerca) {
+            ultimo = punto
+            val tocadas = pendientes.filter { it.contiene(punto) }
+            cruzadas += tocadas
+            pendientes.removeAll(tocadas)
         }
         if (pendientes.isEmpty()) break
     }

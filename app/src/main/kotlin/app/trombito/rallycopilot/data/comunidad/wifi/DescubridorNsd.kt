@@ -34,7 +34,7 @@ class DescubridorNsd(
     ) {
         val manager =
             contexto.getSystemService(NsdManager::class.java)
-                ?: throw IllegalStateException("Este móvil no tiene descubrimiento en red local")
+                ?: error("Este móvil no tiene descubrimiento en red local")
         synchronized(cerrojo) {
             detenerLocked()
             this.nsd = manager
@@ -141,11 +141,17 @@ class DescubridorNsd(
         }
 
     /** Lanza la siguiente resolución si no hay otra en marcha. Con [cerrojo] tomado. */
-    @Suppress("DEPRECATION") // resolveService(info, listener) es la única opción con minSdk 26
     private fun siguienteLocked() {
-        val manager = nsd ?: return
-        if (resolviendo) return
-        val info = pendientes.removeFirstOrNull() ?: return
+        val manager = nsd
+        val info = if (manager != null && !resolviendo) pendientes.removeFirstOrNull() else null
+        if (manager != null && info != null) resolver(manager, info)
+    }
+
+    @Suppress("DEPRECATION") // resolveService(info, listener) es la única opción con minSdk 26
+    private fun resolver(
+        manager: NsdManager,
+        info: NsdServiceInfo,
+    ) {
         resolviendo = true
         try {
             manager.resolveService(
@@ -176,22 +182,22 @@ class DescubridorNsd(
         if (id != null && host != null && resuelto.port > 0) destino.encontrado(ParWifi(id, host, resuelto.port))
     }
 
-    /** IPv4 si la hay (la IPv6 de enlace local necesitaría ámbito); desde Android 14 hay lista de direcciones. */
-    @Suppress("DEPRECATION") // getHost() para Android 8–13
-    private fun direccionDe(info: NsdServiceInfo): InetAddress? =
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
-            info.hostAddresses.let { lista -> lista.firstOrNull { it is Inet4Address } ?: lista.firstOrNull() }
-        } else {
-            info.host
-        }
-
-    private fun idDe(nombre: String): String? =
-        nombre.takeIf { it.startsWith(NOMBRE) }?.removePrefix(NOMBRE)?.takeIf { ID.matches(it) }
-
     private companion object {
         const val TIPO = "_rallycopilot._tcp."
         const val NOMBRE = "rc-"
         const val BLOQUEO = "rallycopilot-grupo"
         val ID = Regex("^[0-9a-f]{16}$")
+
+        /** IPv4 si la hay (la IPv6 de enlace local necesitaría ámbito); desde Android 14 hay lista de direcciones. */
+        @Suppress("DEPRECATION") // getHost() para Android 8–13
+        fun direccionDe(info: NsdServiceInfo): InetAddress? =
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+                info.hostAddresses.let { lista -> lista.firstOrNull { it is Inet4Address } ?: lista.firstOrNull() }
+            } else {
+                info.host
+            }
+
+        fun idDe(nombre: String): String? =
+            nombre.takeIf { it.startsWith(NOMBRE) }?.removePrefix(NOMBRE)?.takeIf { ID.matches(it) }
     }
 }

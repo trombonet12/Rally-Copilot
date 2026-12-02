@@ -7,6 +7,7 @@ import androidx.camera.lifecycle.ProcessCameraProvider
 import androidx.camera.view.PreviewView
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -118,21 +119,27 @@ fun EscanearScreen(
             else -> {
                 Box(Modifier.weight(1f).fillMaxWidth()) {
                     camara(Modifier.fillMaxSize(), onLeido) { fallo = true }
-                    Visor(Modifier.align(Alignment.Center))
-                    Text(
-                        text = stringResource(R.string.comunidad_escanear_ayuda),
-                        style = Ayuda,
-                        color = MaterialTheme.colorScheme.onSurface,
-                        modifier =
-                            Modifier
-                                .align(Alignment.BottomCenter)
-                                .padding(Espacio.xl)
-                                .testTag(ETIQUETA_ESCANEAR_AYUDA),
-                    )
+                    VisorConAyuda()
                 }
             }
         }
     }
+}
+
+/** El visor centrado y la frase de ayuda abajo, sobre la cámara. */
+@Composable
+private fun BoxScope.VisorConAyuda() {
+    Visor(Modifier.align(Alignment.Center))
+    Text(
+        text = stringResource(R.string.comunidad_escanear_ayuda),
+        style = Ayuda,
+        color = MaterialTheme.colorScheme.onSurface,
+        modifier =
+            Modifier
+                .align(Alignment.BottomCenter)
+                .padding(Espacio.xl)
+                .testTag(ETIQUETA_ESCANEAR_AYUDA),
+    )
 }
 
 /** Esquinas del visor sobre la cámara: guía visual, sin significado para TalkBack. */

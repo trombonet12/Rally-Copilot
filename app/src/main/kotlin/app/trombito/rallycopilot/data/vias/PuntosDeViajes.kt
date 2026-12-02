@@ -6,8 +6,8 @@ import java.util.concurrent.ConcurrentHashMap
 
 /**
  * Puntos que bastan para saber qué zonas recorren unos viajes: cada viaje aligerado a un punto cada [pasoM] metros (y
- * el último). Con un margen de al menos [pasoM] metros cubren las mismas teselas de vías que la traza entera. Se guardan
- * por id mientras el viaje siga en la lista, para no releer sus puntos de la base de datos en cada cálculo.
+ * el último). Con un margen de al menos [pasoM] metros cubren las mismas teselas de vías que la traza entera. Se
+ * guardan por id mientras el viaje siga en la lista, para no releer sus puntos de la base de datos en cada cálculo.
  */
 internal class PuntosDeViajes(
     private val recorridos: RepositorioRecorridos,

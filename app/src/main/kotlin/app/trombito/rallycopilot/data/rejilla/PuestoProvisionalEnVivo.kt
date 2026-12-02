@@ -88,14 +88,18 @@ private fun puestoEnGrupo(
         clasificacion.puestos
             .filter { it.miembro.autor != yo.autor }
             .mapNotNull { p -> p.curva?.let { CurvaRival(p.miembro.autor, it) } }
-    val parcial = PuestoProvisionalCelda.calcular(celda.distanciaM, celda.parcialMs, rivales) ?: return null
-    val lider = clasificacion.puestos.firstOrNull { it.miembro.autor == parcial.liderAutor }?.miembro ?: return null
-    return PuestoProvisional(
-        celda.celdaId,
-        grupo.nombre,
-        parcial.puesto,
-        parcial.participantes,
-        parcial.diferenciaLiderMs,
-        lider,
-    )
+    val parcial = PuestoProvisionalCelda.calcular(celda.distanciaM, celda.parcialMs, rivales)
+    val lider = parcial?.let { p -> clasificacion.puestos.firstOrNull { it.miembro.autor == p.liderAutor }?.miembro }
+    return if (parcial == null || lider == null) {
+        null
+    } else {
+        PuestoProvisional(
+            celda.celdaId,
+            grupo.nombre,
+            parcial.puesto,
+            parcial.participantes,
+            parcial.diferenciaLiderMs,
+            lider,
+        )
+    }
 }

@@ -130,7 +130,13 @@ class ClasificacionEstadoTest {
             assertFalse(estado.cargando)
             assertFalse(estado.sinRejilla)
             assertEquals(yo.autor, estado.yoAutor)
-            assertEquals(listOf(celdaA, celdaB), estado.grupos.single().celdas.map { it.celdaId })
+            assertEquals(
+                listOf(celdaA, celdaB),
+                estado.grupos
+                    .single()
+                    .celdas
+                    .map { it.celdaId },
+            )
             assertTrue(estado.visible)
         }
 
@@ -139,14 +145,20 @@ class ClasificacionEstadoTest {
         runTest {
             val rivales = FalsoRivalesFijados()
             val vm = conTramo(repositorio(), CeldasFalsas(deTramo = listOf(celdaA)), rivales)
-            assertTrue(vm.uiState.value.rivales.isEmpty())
+            assertTrue(
+                vm.uiState.value.rivales
+                    .isEmpty(),
+            )
 
             vm.onCorrerContra(celdaA, grupo.id, ana.autor)
             assertEquals(ana.autor, vm.uiState.value.rivales[claveRival(celdaA, grupo.id)])
             assertEquals(ana.autor, rivales.fijados.value[claveRival(celdaA, grupo.id)])
 
             vm.onCorrerContra(celdaA, grupo.id, null)
-            assertTrue(vm.uiState.value.rivales.isEmpty())
+            assertTrue(
+                vm.uiState.value.rivales
+                    .isEmpty(),
+            )
         }
 
     @Test
@@ -155,7 +167,10 @@ class ClasificacionEstadoTest {
             val vm = conTramo(repositorio(), CeldasFalsas(deTramo = null))
             assertTrue(vm.uiState.value.sinRejilla)
             assertTrue(vm.uiState.value.visible)
-            assertTrue(vm.uiState.value.grupos.isEmpty())
+            assertTrue(
+                vm.uiState.value.grupos
+                    .isEmpty(),
+            )
         }
 
     @Test
@@ -186,7 +201,13 @@ class ClasificacionEstadoTest {
             val puestos = puestosEnViaje(vm.uiState.value.grupos, vm.uiState.value.yoAutor)
             assertEquals(1, puestos.single().filas.size)
             assertEquals(1, puestos.single().lidero)
-            assertNull(vm.uiState.value.grupos.single().celdas.single().nombre)
+            assertNull(
+                vm.uiState.value.grupos
+                    .single()
+                    .celdas
+                    .single()
+                    .nombre,
+            )
         }
 
     @Test

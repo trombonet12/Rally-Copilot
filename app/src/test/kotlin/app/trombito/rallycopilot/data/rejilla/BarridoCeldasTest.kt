@@ -32,37 +32,40 @@ class BarridoCeldasTest {
     private lateinit var base: RallyDatabase
     private var datos: DatosRejilla? = null
 
-    private val fuente = object : FuenteRejilla {
-        override suspend fun datos(): DatosRejilla? = datos
-    }
-
-    private val marca = object : MarcaBarridoCeldas {
-        var version: String? = null
-
-        override fun leer(): String? = version
-
-        override fun guardar(version: String) {
-            this.version = version
+    private val fuente =
+        object : FuenteRejilla {
+            override suspend fun datos(): DatosRejilla? = datos
         }
-    }
+
+    private val marca =
+        object : MarcaBarridoCeldas {
+            var version: String? = null
+
+            override fun leer(): String? = version
+
+            override fun guardar(version: String) {
+                this.version = version
+            }
+        }
 
     private val lineas = mutableListOf<String>()
 
-    private val registro = object : RegistroDiagnostico {
-        override fun registrar(
-            nivel: NivelRegistro,
-            etiqueta: String,
-            mensaje: String,
-        ) {
-            lineas += mensaje
-        }
+    private val registro =
+        object : RegistroDiagnostico {
+            override fun registrar(
+                nivel: NivelRegistro,
+                etiqueta: String,
+                mensaje: String,
+            ) {
+                lineas += mensaje
+            }
 
-        override fun registrarSincrono(
-            nivel: NivelRegistro,
-            etiqueta: String,
-            mensaje: String,
-        ) = registrar(nivel, etiqueta, mensaje)
-    }
+            override fun registrarSincrono(
+                nivel: NivelRegistro,
+                etiqueta: String,
+                mensaje: String,
+            ) = registrar(nivel, etiqueta, mensaje)
+        }
 
     private val metrosPorGrado = Math.toRadians(PuntoGeo.RADIO_TIERRA_M)
     private val inicioEpoch = 1_700_000_000_000L

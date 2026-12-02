@@ -118,15 +118,18 @@ class CeldasEnVivoTest {
     private fun curva(totalMs: Long) =
         Pasada(celda.id, listOf(MarcaTiempo(0.0, 0), MarcaTiempo(celda.longitudM, totalMs)), totalMs)
 
-    private fun puestoCon(
-        vararg rivales: Pair<Miembro, Long>,
-    ) = EjemploComunidad.clasificacion(
-        celda.id,
-        celda.nombre,
-        *rivales
-            .mapIndexed { i, (miembro, total) -> PuestoCelda(i + 1, miembro, total, 0L, "2026-11-20", curva(total)) }
-            .toTypedArray(),
-    )
+    private fun puestoCon(vararg rivales: Pair<Miembro, Long>) =
+        EjemploComunidad.clasificacion(
+            celda.id,
+            celda.nombre,
+            *rivales
+                .mapIndexed {
+                    i,
+                    (miembro, total),
+                    ->
+                    PuestoCelda(i + 1, miembro, total, 0L, "2026-11-20", curva(total))
+                }.toTypedArray(),
+        )
 
     private val enCurso = CeldaEnCurso(celda.id, celda.nombre, celda.longitudM / 2, celda.longitudM, 30_000)
 

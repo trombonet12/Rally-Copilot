@@ -46,7 +46,7 @@ import javax.inject.Singleton
  * [ordenes].
  */
 @Singleton
-@Suppress("TooManyFunctions") // control de sesión + guiado pendiente + órdenes de paradas, todo con un cerrojo
+@Suppress("TooManyFunctions", "LongParameterList") // sesión + guiado + paradas con un cerrojo; piezas inyectadas
 class ControlNavegacionImpl
     internal constructor(
         @ApplicationContext private val contexto: Context,

@@ -8,6 +8,7 @@ import app.trombito.rallycopilot.data.comunidad.nostr.FuenteRelays
 import app.trombito.rallycopilot.domain.comunidad.AvisoSesion
 import app.trombito.rallycopilot.domain.comunidad.CocheVivo
 import app.trombito.rallycopilot.domain.comunidad.Convocatoria
+import app.trombito.rallycopilot.domain.comunidad.EstadoComunidad
 import app.trombito.rallycopilot.domain.comunidad.EstadoSesion
 import app.trombito.rallycopilot.domain.comunidad.Grupo
 import app.trombito.rallycopilot.domain.comunidad.Miembro
@@ -93,9 +94,9 @@ data class TiemposVivo(
  * - **Conexión**: persistente, con reconexión y backoff, solo mientras hay una salida en marcha o alguien recoge
  *   [convocatorias] (la interfaz lo hace mientras la app está visible); si no, no hay ninguna conexión abierta.
  * - **Posición propia**: del flujo de ubicación compartido, publicada con el [RitmoEnvio]; con ruta, el progreso se
- *   mide sobre la ruta del líder ([ProgresoEnRuta]); con una celda de la rejilla en curso ([celdaEnCurso]), su id y
- *   el tiempo parcial (los demás lo usan para su puesto en vivo). La salida termina al terminar quien la convocó, con [terminar] o
- *   al acabar la conducción de este móvil.
+ * mide sobre la ruta del líder ([ProgresoEnRuta]); con una celda de la rejilla en curso ([celdaEnCurso]), su id y el
+ * tiempo parcial (los demás lo usan para su puesto en vivo). La salida termina al terminar quien la convocó, con
+ * [terminar] o al acabar la conducción de este móvil.
  * - Solo con las normas aceptadas. Los mensajes en vivo no se guardan en ningún sitio y el registro de diagnóstico
  *   solo lleva contadores.
  *
@@ -187,11 +188,7 @@ class SesionVivoNostr(
             repositorio.estado.onEach { yoActual = it.yo },
             repositorio.grupos.catch { emit(emptyList()) }.onEach { gruposActuales = it },
         ) { activa, oyendo, comunidad, grupos ->
-            if ((activa || oyendo) && comunidad.normasAceptadas && grupos.isNotEmpty()) {
-                grupos.map { it.id }.toSet()
-            } else {
-                null
-            }
+            idsAEscuchar(activa || oyendo, comunidad, grupos)
         }.distinctUntilChanged().collectLatest { ids ->
             val actual = salida
             if (actual != null && (ids == null || actual.grupo.grupo.id !in ids)) finalizar(actual)
@@ -434,6 +431,14 @@ class SesionVivoNostr(
         }
     }
 
+    /** Los grupos a escuchar (sus ids) o null si no toca: sin salida ni quien oiga, sin normas o sin grupos. */
+    private fun idsAEscuchar(
+        hayInteres: Boolean,
+        comunidad: EstadoComunidad,
+        grupos: List<Grupo>,
+    ): Set<String>? =
+        if (hayInteres && comunidad.normasAceptadas && grupos.isNotEmpty()) grupos.map { it.id }.toSet() else null
+
     private suspend fun mantener(
         url: String,
         grupos: List<GrupoVivo>,
@@ -441,24 +446,33 @@ class SesionVivoNostr(
         var intento = 0
         while (true) {
             try {
-                val enlace = abridor.abrir(url)
-                try {
-                    conexiones[url] = enlace
-                    conectados.value = conexiones.size
-                    enlace.enviar(MensajeCliente.Suscribir(SUSCRIPCION, listOf(filtro(grupos))).json())
-                    intento = 0
-                    while (true) alRecibirTexto(enlace.recibir() ?: break)
-                } finally {
-                    conexiones.remove(url, enlace)
-                    conectados.value = conexiones.size
-                    enlace.cerrar()
-                }
+                escuchar(url, grupos) { intento = 0 }
             } catch (e: IOException) {
                 Log.i(ETIQUETA, "Relay del vivo sin conexión: ${e.javaClass.simpleName}")
             }
             reconexiones.incrementAndGet()
             delay(minOf(tiempos.reconexionMaxMs, tiempos.reconexionBaseMs shl minOf(intento, MAX_DESPLAZAMIENTO)))
             intento++
+        }
+    }
+
+    /** Una conexión: abre, suscribe ([alSuscribir] avisa de que ya hay sesión) y lee hasta que el relay cierre. */
+    private suspend fun escuchar(
+        url: String,
+        grupos: List<GrupoVivo>,
+        alSuscribir: () -> Unit,
+    ) {
+        val enlace = abridor.abrir(url)
+        try {
+            conexiones[url] = enlace
+            conectados.value = conexiones.size
+            enlace.enviar(MensajeCliente.Suscribir(SUSCRIPCION, listOf(filtro(grupos))).json())
+            alSuscribir()
+            while (true) alRecibirTexto(enlace.recibir() ?: break)
+        } finally {
+            conexiones.remove(url, enlace)
+            conectados.value = conexiones.size
+            enlace.cerrar()
         }
     }
 
@@ -488,23 +502,35 @@ class SesionVivoNostr(
     }
 
     private suspend fun alRecibirEvento(evento: EventoNostr) {
-        if (abs(ahoraMs() / MS_POR_S - evento.createdAt) > FRESCURA_MAX_S) return
-        val grupo = porClave[evento.pubkey] ?: return
-        val contenido = grupo.nostr.contenidoVivo(evento) ?: return
-        val mensaje =
-            try {
-                grupo.cifrado.descifrar(contenido)
-            } catch (_: MensajeVivoInvalido) {
-                return
-            }
+        val recibido = descifrar(evento) ?: return
         val terminada =
             cerrojo.withLock {
-                if (!vistos.add(evento.id)) return
-                if (vistos.size > MAX_VISTOS) vistos.remove(vistos.first())
-                aplicar(grupo, mensaje)
+                if (vistos.add(evento.id)) {
+                    if (vistos.size > MAX_VISTOS) vistos.remove(vistos.first())
+                    aplicar(recibido.first, recibido.second)
+                } else {
+                    null
+                }
             }
         if (terminada != null) finalizar(terminada)
     }
+
+    /** El grupo y el mensaje de un evento reciente de un grupo mío que descifra bien; null si no sirve. */
+    private fun descifrar(evento: EventoNostr): Pair<GrupoVivo, MensajeVivo>? {
+        val grupo = porClave[evento.pubkey]?.takeIf { abs(ahoraMs() / MS_POR_S - evento.createdAt) <= FRESCURA_MAX_S }
+        val contenido = grupo?.nostr?.contenidoVivo(evento)
+        return if (grupo == null || contenido == null) null else descifrarONulo(grupo, contenido)
+    }
+
+    private fun descifrarONulo(
+        grupo: GrupoVivo,
+        contenido: String,
+    ): Pair<GrupoVivo, MensajeVivo>? =
+        try {
+            grupo to grupo.cifrado.descifrar(contenido)
+        } catch (_: MensajeVivoInvalido) {
+            null
+        }
 
     /** Con el cerrojo tomado. Devuelve la salida a terminar si el líder la ha terminado. */
     private fun aplicar(
@@ -514,19 +540,29 @@ class SesionVivoNostr(
         val actual = salida?.takeIf { it.grupo.grupo.id == grupo.grupo.id }
         val yo = yoActual?.autor
         when (mensaje) {
-            is ConvocatoriaVivo ->
-                if (mensaje.grupoId == grupo.grupo.id && mensaje.lider != yo && salida?.id != mensaje.sesionId &&
-                    mensaje.sesionId !in terminadas
-                ) {
+            is ConvocatoriaVivo -> {
+                if (mensaje.grupoId == grupo.grupo.id && mensaje.lider != yo && !yaConocida(mensaje.sesionId)) {
                     registrarConvocatoria(grupo, mensaje)
                 }
-            is PosicionCompartida ->
+            }
+
+            is PosicionCompartida -> {
                 if (actual != null && mensaje.autor != yo && actual.coches.recibir(mensaje, ahoraMs())) {
                     recibidos.incrementAndGet()
                 }
-            is Orden -> if (actual?.id == mensaje.sesionId) actual.coches.fijarOrden(mensaje.autores)
-            is Fin -> return terminarSiLider(actual, mensaje)
-            is Union -> Unit
+            }
+
+            is Orden -> {
+                if (actual?.id == mensaje.sesionId) actual.coches.fijarOrden(mensaje.autores)
+            }
+
+            is Fin -> {
+                return terminarSiLider(actual, mensaje)
+            }
+
+            is Union -> {
+                Unit
+            }
         }
         return null
     }
@@ -539,11 +575,13 @@ class SesionVivoNostr(
         terminadas.add(fin.sesionId)
         if (terminadas.size > MAX_VISTOS) terminadas.remove(terminadas.first())
         _convocatorias.value = convocadas.values.map { it.convocatoria }
-        if (actual?.id != fin.sesionId) return null
-        if (fin.autor == actual.lider.autor) return actual
-        actual.coches.quitar(fin.autor)
-        return null
+        val propia = actual?.takeIf { it.id == fin.sesionId }
+        if (propia != null && fin.autor != propia.lider.autor) propia.coches.quitar(fin.autor)
+        return propia?.takeIf { fin.autor == it.lider.autor }
     }
+
+    /** La salida en curso es esa o ya se terminó: su convocatoria no se ofrece. */
+    private fun yaConocida(sesionId: String): Boolean = salida?.id == sesionId || sesionId in terminadas
 
     private fun registrarConvocatoria(
         grupo: GrupoVivo,

@@ -125,6 +125,7 @@ private data class LocalGrupo(
  * necesita pasar por aquí: la invitación ya viene en el resumen.
  */
 @HiltViewModel
+@Suppress("TooManyFunctions") // una función por acción de la pantalla del grupo
 class GrupoViewModel
     @Inject
     constructor(
@@ -255,7 +256,9 @@ class GrupoViewModel
 
         fun onAvisoVisto() = local.update { it.copy(aviso = null) }
 
-        /** Ejecuta [bloque] (leer o escribir un archivo del grupo) fuera del hilo principal, en el dispatcher de E/S. */
+        /**
+         * Ejecuta [bloque] (leer o escribir un archivo del grupo) fuera del hilo principal, en el dispatcher de E/S.
+         */
         suspend fun <T> enSegundoPlano(bloque: () -> T): T = withContext(io) { bloque() }
 
         /** Enciende o apaga la sincronización por Wi-Fi local (apagada por defecto: nada sale sin pedirlo). */

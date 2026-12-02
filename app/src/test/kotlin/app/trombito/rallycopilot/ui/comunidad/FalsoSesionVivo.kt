@@ -14,6 +14,7 @@ import java.io.IOException
 
 /** Datos de ejemplo de la salida en vivo para las pruebas de interfaz. */
 object EjemploSesion {
+    @Suppress("LongParameterList") // fixture de prueba: cada parámetro tiene su valor por defecto
     fun coche(
         miembro: Miembro,
         orden: Int? = 2,
@@ -25,6 +26,7 @@ object EjemploSesion {
         rumbo: Float = 90f,
     ) = CocheVivo(miembro, posicion, rumbo, kmh = 50f, edadMs, estimada, congelada, orden, intervaloMs)
 
+    @Suppress("LongParameterList") // fixture de prueba: cada parámetro tiene su valor por defecto
     fun activa(
         coches: List<CocheVivo> = listOf(coche(EjemploComunidad.ana)),
         lider: Miembro = EjemploComunidad.yo,

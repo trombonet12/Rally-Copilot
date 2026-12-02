@@ -72,7 +72,12 @@ class ReproductorRadioTest {
             assertTrue("aún dentro del margen", salida.iniciadas.isEmpty())
             pasar(2)
             assertEquals(listOf("a"), salida.iniciadas)
-            assertEquals("Ana", r.sonando.value?.miembro?.seudonimo)
+            assertEquals(
+                "Ana",
+                r.sonando.value
+                    ?.miembro
+                    ?.seudonimo,
+            )
             assertEquals(0, r.pendientes.value)
             pasar(1_000)
             assertEquals(listOf("a"), salida.completas)
@@ -185,11 +190,21 @@ class ReproductorRadioTest {
             r.encolar(notaFalsa("a", duracionMs = 1_000, quien = ANA))
             r.encolar(notaFalsa("b", duracionMs = 1_000, quien = BEL))
             pasar(ReproductorRadio.MARGEN_MS + 1)
-            assertEquals("Ana", r.sonando.value?.miembro?.seudonimo)
+            assertEquals(
+                "Ana",
+                r.sonando.value
+                    ?.miembro
+                    ?.seudonimo,
+            )
             assertEquals(1, r.pendientes.value)
             pasar(1_000)
             pasar(ReproductorRadio.MARGEN_MS + 1)
-            assertEquals("Bel", r.sonando.value?.miembro?.seudonimo)
+            assertEquals(
+                "Bel",
+                r.sonando.value
+                    ?.miembro
+                    ?.seudonimo,
+            )
             pasar(1_000)
             assertEquals(listOf("a", "b"), salida.completas)
             assertEquals(0, r.pendientes.value)

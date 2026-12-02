@@ -11,6 +11,7 @@ import javax.inject.Singleton
 
 /** Crea la [SesionCrono] de cada conducción; el cronómetro se publica en [CronoEnVivoImpl]. */
 @Singleton
+@Suppress("LongParameterList") // colaboradores del cronómetro de sesión, inyectables
 class FabricaCronoSesion
     @Inject
     constructor(

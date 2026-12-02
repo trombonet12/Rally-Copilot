@@ -30,9 +30,9 @@ data class ConvocatoriaUi(
 )
 
 /**
- * Lo que toda la app necesita saber de la salida en vivo, sin las posiciones (que cambian cada pocos segundos y no deben
- * recomponer la raíz): con qué grupo se comparte posición ([grupoNombre], null sin salida), la convocatoria que se
- * ofrece y si se está uniendo o ha fallado algo.
+ * Lo que toda la app necesita saber de la salida en vivo, sin las posiciones (que cambian cada pocos segundos y no
+ * deben recomponer la raíz): con qué grupo se comparte posición ([grupoNombre], null sin salida), la convocatoria que
+ * se ofrece y si se está uniendo o ha fallado algo.
  */
 @Immutable
 data class SesionGlobalUi(

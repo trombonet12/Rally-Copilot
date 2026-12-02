@@ -30,9 +30,10 @@ class CeldasCubiertasRejillaTest {
     private var datos: DatosRejilla? = null
     private val tramos = HashMap<String, Tramo>()
 
-    private val fuente = object : FuenteRejilla {
-        override suspend fun datos(): DatosRejilla? = datos
-    }
+    private val fuente =
+        object : FuenteRejilla {
+            override suspend fun datos(): DatosRejilla? = datos
+        }
 
     private val metrosPorGrado = Math.toRadians(PuntoGeo.RADIO_TIERRA_M)
 

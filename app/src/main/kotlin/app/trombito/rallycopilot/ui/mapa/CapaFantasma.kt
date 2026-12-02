@@ -65,14 +65,14 @@ private const val SEPARACION_TEXTO_AMIGO_EM = 1.5f
 private val FUENTE_TEXTO_AMIGO = arrayOf("Noto Sans Medium")
 
 /**
- * Fantasmas: dónde iban a este mismo instante del tramo el RÉCORD (mini Trombito dorado) y la MEDIA (mini Trombito gris
- * azulado) y, en la celda de la rejilla en curso, un AMIGO (mini Trombito del color de su miembro con su nombre corto
- * debajo). Un punto por fantasma en una `SymbolLayer` con la mascota (con contorno carbón y halo claro, al 75 %),
- * siempre de pie y con un leve balanceo; el icono se elige por la propiedad `icono` y el amigo se dibuja sobre el
- * récord y este sobre la media (`symbol-sort-key`). Cuando un fantasma «habla» (ver [CharlaEnMapa]) su punto lleva
- * además el nombre de la imagen de su bocadillo, que dibuja otra capa justo encima, anclada al punto: se desliza con él.
- * Se instala justo antes de activar la ubicación, así queda por debajo del coche real. Sin fantasmas (sin tramo vivo o
- * sin mejor pasada) la fuente queda vacía y no se ve nada. Una instancia por mapa: recuerda lo dibujado.
+ * Fantasmas: dónde iban a este mismo instante del tramo el RÉCORD (mini Trombito dorado) y la MEDIA (mini Trombito
+ * gris azulado) y, en la celda de la rejilla en curso, un AMIGO (mini Trombito del color de su miembro con su nombre
+ * corto debajo). Un punto por fantasma en una `SymbolLayer` con la mascota (con contorno carbón y halo claro, al
+ * 75 %), siempre de pie y con un leve balanceo; el icono se elige por la propiedad `icono` y el amigo se dibuja sobre
+ * el récord y este sobre la media (`symbol-sort-key`). Cuando un fantasma «habla» (ver [CharlaEnMapa]) su punto lleva
+ * además el nombre de la imagen de su bocadillo, que dibuja otra capa justo encima, anclada al punto: se desliza con
+ * él. Se instala justo antes de activar la ubicación, así queda por debajo del coche real. Sin fantasmas (sin tramo
+ * vivo o sin mejor pasada) la fuente queda vacía y no se ve nada. Una instancia por mapa: recuerda lo dibujado.
  */
 internal class CapaFantasma {
     private var imagenesDibujadas = false

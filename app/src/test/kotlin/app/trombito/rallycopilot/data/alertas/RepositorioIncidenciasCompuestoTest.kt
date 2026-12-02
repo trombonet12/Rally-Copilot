@@ -69,7 +69,9 @@ class RepositorioIncidenciasCompuestoTest {
             ),
         )
 
-    private fun ids() = compuesto.incidencias.value.incidencias.map { it.id }
+    private fun ids() =
+        compuesto.incidencias.value.incidencias
+            .map { it.id }
 
     @Test
     fun `en Mallorca solo se pide la DGT`() =
@@ -80,7 +82,11 @@ class RepositorioIncidenciasCompuestoTest {
             assertEquals(1, dgt.llamadas)
             assertEquals(0, sct.llamadas)
             assertEquals(0, trafikoa.llamadas)
-            assertEquals(listOf("DGT"), compuesto.incidencias.value.fuentes.map { it.fuente })
+            assertEquals(
+                listOf("DGT"),
+                compuesto.incidencias.value.fuentes
+                    .map { it.fuente },
+            )
         }
 
     @Test
@@ -128,7 +134,11 @@ class RepositorioIncidenciasCompuestoTest {
             compuesto.refrescar()
 
             assertEquals(Instant.ofEpochMilli(1_000), compuesto.incidencias.value.obtenidasEn)
-            assertNull(compuesto.incidencias.value.fuentes.single { it.fuente == "SCT" }.obtenidasEn)
+            assertNull(
+                compuesto.incidencias.value.fuentes
+                    .single { it.fuente == "SCT" }
+                    .obtenidasEn,
+            )
         }
 
     @Test
@@ -160,6 +170,10 @@ class RepositorioIncidenciasCompuestoTest {
             advanceUntilIdle()
 
             assertEquals(1, lenta.llamadas)
-            assertEquals(listOf("1"), repo.incidencias.value.incidencias.map { it.id })
+            assertEquals(
+                listOf("1"),
+                repo.incidencias.value.incidencias
+                    .map { it.id },
+            )
         }
 }

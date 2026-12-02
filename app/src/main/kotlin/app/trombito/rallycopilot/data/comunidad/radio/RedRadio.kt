@@ -30,6 +30,7 @@ import java.util.concurrent.ConcurrentHashMap
  * [alEvento]; por la misma conexión se publica ([publicar]) y se espera el `OK` del relay. Si se cae, reconecta con
  * backoff exponencial (1 s, 2 s… hasta 20 s) mientras no se cancele [correr]. Nunca registra contenidos ni claves.
  */
+@Suppress("LongParameterList") // la conexión, el filtro y los relojes llegan inyectados para las pruebas
 class ConexionRadio(
     private val url: String,
     private val abridor: AbridorRelay,

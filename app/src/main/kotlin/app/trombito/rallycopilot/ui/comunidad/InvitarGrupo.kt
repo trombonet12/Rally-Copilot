@@ -19,6 +19,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.FilterQuality
+import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -77,29 +78,7 @@ fun DialogoInvitar(
                     text = stringResource(R.string.comunidad_invitar_texto),
                     style = MaterialTheme.typography.bodyMedium,
                 )
-                Box(
-                    modifier =
-                        Modifier
-                            .background(Color.White, RoundedCornerShape(RADIO_QR))
-                            .padding(RELLENO_QR)
-                            .testTag(ETIQUETA_INVITAR_QR),
-                ) {
-                    if (qr != null) {
-                        Image(
-                            bitmap = qr,
-                            contentDescription = descripcionQr,
-                            filterQuality = FilterQuality.None,
-                            modifier = Modifier.size(LADO_QR),
-                        )
-                    } else {
-                        Icon(
-                            imageVector = IconosComunidad.Qr,
-                            contentDescription = descripcionQr,
-                            tint = Color.Black,
-                            modifier = Modifier.size(LADO_QR).semantics { contentDescription = descripcionQr },
-                        )
-                    }
-                }
+                CodigoQr(qr, descripcionQr)
                 Text(
                     text = stringResource(R.string.comunidad_invitar_aviso),
                     style = Ayuda,
@@ -123,4 +102,35 @@ fun DialogoInvitar(
             }
         },
     )
+}
+
+/** El QR (negro sobre blanco) o, si no se pudo generar, un icono con la misma descripción. */
+@Composable
+private fun CodigoQr(
+    qr: ImageBitmap?,
+    descripcion: String,
+) {
+    Box(
+        modifier =
+            Modifier
+                .background(Color.White, RoundedCornerShape(RADIO_QR))
+                .padding(RELLENO_QR)
+                .testTag(ETIQUETA_INVITAR_QR),
+    ) {
+        if (qr != null) {
+            Image(
+                bitmap = qr,
+                contentDescription = descripcion,
+                filterQuality = FilterQuality.None,
+                modifier = Modifier.size(LADO_QR),
+            )
+        } else {
+            Icon(
+                imageVector = IconosComunidad.Qr,
+                contentDescription = descripcion,
+                tint = Color.Black,
+                modifier = Modifier.size(LADO_QR).semantics { contentDescription = descripcion },
+            )
+        }
+    }
 }

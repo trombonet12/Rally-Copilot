@@ -92,7 +92,12 @@ class FuenteIndicesViasRegionesTest {
 
             val indices = checkNotNull(fuente().indicesParaRuta(listOf(palma, sevilla)))
 
-            assertEquals(setOf(1L, 100L), indices.vias.vias.map { it.id }.toSet())
+            assertEquals(
+                setOf(1L, 100L),
+                indices.vias.vias
+                    .map { it.id }
+                    .toSet(),
+            )
             assertEquals(2, checkNotNull(indices.pk).tamano)
             assertEquals(PuntoGeo(39.5696, 2.6502), indices.origenPk)
         }

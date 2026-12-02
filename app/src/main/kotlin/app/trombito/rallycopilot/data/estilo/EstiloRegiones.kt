@@ -43,6 +43,7 @@ internal data class RegionDeMapa(
  * Con una sola región que aporta todas las fuentes el resultado es el mismo estilo (ver la prueba de equivalencia).
  * Un JSON ilegible se devuelve tal cual.
  */
+@Suppress("TooManyFunctions") // un paso por función del reparto de fuentes y capas
 internal object EstiloRegiones {
     /** Id con el que el pack base nacional entra en la lista de regiones del estilo. */
     const val ID_BASE = "base"
@@ -144,7 +145,10 @@ internal object EstiloRegiones {
         definicion: JsonElement,
     ): Boolean =
         FUENTE_DE_DATO.any { it.second == nombre } &&
-            definicion.jsonObject["url"]?.jsonPrimitive?.contentOrNull?.startsWith(ESQUEMA) == true
+            definicion.jsonObject["url"]
+                ?.jsonPrimitive
+                ?.contentOrNull
+                ?.startsWith(ESQUEMA) == true
 
     private fun nombreDe(
         fuente: String,

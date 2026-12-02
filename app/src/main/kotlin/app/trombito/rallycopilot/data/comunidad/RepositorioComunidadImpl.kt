@@ -212,7 +212,11 @@ class RepositorioComunidadImpl internal constructor(
     }
 
     private suspend fun celdasPorId(): Map<String, CeldaRejilla> =
-        rejilla.datos()?.celdas.orEmpty().associateBy { it.id }
+        rejilla
+            .datos()
+            ?.celdas
+            .orEmpty()
+            .associateBy { it.id }
 
     // --- Publicación ---------------------------------------------------------------------------------------------
 
@@ -243,11 +247,16 @@ class RepositorioComunidadImpl internal constructor(
         val clave = Invitacion.decodificar(grupo.invitacion).clave
         var nuevas = 0
         for (mejor in base.rejillaDao().mejoresPorCelda()) {
-            val dia = Instant.ofEpochMilli(mejor.inicio).atZone(zona()).toLocalDate().toString()
-            if (dao.contarPasada(grupo.id, identidad.autor, mejor.celdaId, dia, mejor.totalMs) > 0) continue
-            val firmada = firmarPasada(mejor, dia, identidad, firmante) ?: continue
-            val mensaje = MensajeGrupo.DePasada(firmada)
-            if (incorporar(grupo.id, mensaje, mensaje.cifrar(clave))) nuevas++
+            val dia =
+                Instant
+                    .ofEpochMilli(mejor.inicio)
+                    .atZone(zona())
+                    .toLocalDate()
+                    .toString()
+            val yaCompartida = dao.contarPasada(grupo.id, identidad.autor, mejor.celdaId, dia, mejor.totalMs) > 0
+            val firmada = if (yaCompartida) null else firmarPasada(mejor, dia, identidad, firmante)
+            val mensaje = firmada?.let { MensajeGrupo.DePasada(it) }
+            if (mensaje != null && incorporar(grupo.id, mensaje, mensaje.cifrar(clave))) nuevas++
         }
         return nuevas
     }
@@ -371,8 +380,7 @@ class RepositorioComunidadImpl internal constructor(
         )
     }
 
-    private suspend fun grupoDe(id: String): Grupo? =
-        dao.grupo(id)?.comoGrupo(dao.miembrosDe(id))
+    private suspend fun grupoDe(id: String): Grupo? = dao.grupo(id)?.comoGrupo(dao.miembrosDe(id))
 
     private companion object {
         const val ETIQUETA = "Comunidad"
@@ -389,6 +397,7 @@ class RepositorioComunidadImpl internal constructor(
                     val p = mensaje.pasada.pasada
                     "p|${p.autor}|${p.celda}|${p.dia}|${p.totalMs}"
                 }
+
                 is MensajeGrupo.DeMiembro -> {
                     val i = mensaje.miembro.identidad
                     "m|${i.autor}|${i.seudonimo}|${i.color.toLong() and MASCARA_ARGB}"

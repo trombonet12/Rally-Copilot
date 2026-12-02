@@ -26,9 +26,9 @@ class GrabadorMediaRecorder(
     /** Espera bloqueante (el canal del casco tarda un poco en abrirse); en las pruebas, sin dormir. */
     private val esperar: (Long) -> Unit = { ms -> Thread.sleep(ms) },
 ) : GrabadorNota {
-    @Suppress("TooGenericExceptionCaught") // MediaRecorder lanza RuntimeException a secas si el micrófono está ocupado
-    override fun iniciar(): GrabacionEnCurso? {
-        if (!permiso()) return null
+    override fun iniciar(): GrabacionEnCurso? = if (permiso()) abrir() else null
+
+    private fun abrir(): GrabacionEnCurso? {
         val reserva = ruta.reservar(UsoRuta.ENTRADA)
         val casco = reserva.dispositivo != null
         val archivo =
@@ -37,8 +37,17 @@ class GrabadorMediaRecorder(
             } catch (e: IOException) {
                 Log.w(ETIQUETA, "Sin archivo temporal para la nota: ${e.javaClass.simpleName}")
                 reserva.close()
-                return null
+                null
             }
+        return if (archivo == null) null else grabar(archivo, reserva, casco)
+    }
+
+    @Suppress("TooGenericExceptionCaught") // MediaRecorder lanza RuntimeException a secas si el micrófono está ocupado
+    private fun grabar(
+        archivo: File,
+        reserva: ReservaAudio,
+        casco: Boolean,
+    ): GrabacionEnCurso? {
         val grabadora = crearGrabadora()
         return try {
             if (casco) esperar(reserva.msHastaListo())

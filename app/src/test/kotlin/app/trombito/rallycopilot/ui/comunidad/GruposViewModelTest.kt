@@ -70,7 +70,12 @@ class GruposViewModelTest {
             assertEquals(DialogoGrupos.CREAR, vm.uiState.value.dialogo)
             vm.onCrear("  Los de Sóller ")
             assertEquals(listOf("Los de Sóller"), repositorio.creados)
-            assertEquals(repositorio.gruposMutable.value.single().id, vm.creado.first())
+            assertEquals(
+                repositorio.gruposMutable.value
+                    .single()
+                    .id,
+                vm.creado.first(),
+            )
             assertEquals(DialogoGrupos.NINGUNO, vm.uiState.value.dialogo)
         }
 
@@ -117,8 +122,16 @@ class GruposViewModelTest {
 
             assertEquals(listOf("Joan R" to otroColor), repositorio.aceptadas)
             assertEquals(DialogoGrupos.NINGUNO, vm.uiState.value.dialogo)
-            assertEquals("Joan R", vm.uiState.value.yo?.seudonimo)
-            assertEquals(otroColor, vm.uiState.value.yo?.color)
+            assertEquals(
+                "Joan R",
+                vm.uiState.value.yo
+                    ?.seudonimo,
+            )
+            assertEquals(
+                otroColor,
+                vm.uiState.value.yo
+                    ?.color,
+            )
         }
 
     @Test

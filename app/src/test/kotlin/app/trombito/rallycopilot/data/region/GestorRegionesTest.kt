@@ -271,7 +271,13 @@ class GestorRegionesTest {
         assertFalse("las partes no quedan instaladas", File(entorno.mapa, "mapa-es-ib.pmtiles.part1").exists())
         assertEquals(
             partido.bytes.size.toLong(),
-            activa.registro().leer().getValue("es-ib").archivos.first { it.id == "mapa" }.bytes,
+            activa
+                .registro()
+                .leer()
+                .getValue("es-ib")
+                .archivos
+                .first { it.id == "mapa" }
+                .bytes,
         )
     }
 
@@ -305,13 +311,23 @@ class GestorRegionesTest {
         redMedida = false
         assertEquals(ResultadoRegiones.Instalada(), instalar(conOpcionales = true))
         assertArrayEquals(relieve.bytes, leer("relieve-es-ib.pmtiles"))
-        assertFalse(gestor.estado.value.disponibles.single().instalacion!!.opcionalesPendientes)
+        assertFalse(
+            gestor.estado.value.disponibles
+                .single()
+                .instalacion!!
+                .opcionalesPendientes,
+        )
 
         // Sale otro relieve: el índice lo marca actualizable y una actualización normal (sin pedir opcionales) lo baja.
         val nuevoRelieve = fich("relieve", "relieve-es-ib.pmtiles", 33, opcional = true)
         publicar(regiones = mapOf("es-ib" to listOf(vias, mapaIb, nuevoRelieve)))
         runBlocking { gestor.refrescarIndice() }
-        assertTrue(gestor.estado.value.disponibles.single().instalacion!!.actualizable)
+        assertTrue(
+            gestor.estado.value.disponibles
+                .single()
+                .instalacion!!
+                .actualizable,
+        )
         redMedida = true // aunque sea con datos: lo opcional instalado se actualiza, no es un estreno
         assertEquals(ResultadoRegiones.Instalada(), instalar())
         assertArrayEquals(nuevoRelieve.bytes, leer("relieve-es-ib.pmtiles"))
@@ -324,7 +340,10 @@ class GestorRegionesTest {
         publicar()
         runBlocking { gestor.refrescarIndice() }
 
-        val ib = gestor.estado.value.disponibles.single().instalacion!!
+        val ib =
+            gestor.estado.value.disponibles
+                .single()
+                .instalacion!!
         assertTrue(ib.legado)
         assertEquals("anterior", ib.version)
         assertEquals(100L, ib.bytes)
@@ -427,7 +446,12 @@ class GestorRegionesTest {
         redMedida = true
         assertTrue(runBlocking { gestor.alAbrir() }.isEmpty())
         assertArrayEquals("con datos no se baja lo grande", vias.bytes, leer("vias-es-ib.tsv.gz"))
-        val instalacion = checkNotNull(gestor.estado.value.disponibles.single().instalacion)
+        val instalacion =
+            checkNotNull(
+                gestor.estado.value.disponibles
+                    .single()
+                    .instalacion,
+            )
         assertTrue("pero el indice nuevo si", instalacion.actualizable)
 
         redMedida = false

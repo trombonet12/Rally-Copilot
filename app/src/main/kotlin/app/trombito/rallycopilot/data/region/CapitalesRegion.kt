@@ -5,7 +5,8 @@ import app.trombito.rallycopilot.motor.region.Region
 
 /**
  * La capital de cada comunidad autónoma (id `es-<ISO 3166-2>`), origen del punto kilométrico de las carreteras sin
- * hitos. `regiones.json` no la publica: se completa aquí para que la región del índice tenga capital como la de reserva.
+ * hitos. `regiones.json` no la publica: se completa aquí para que la región del índice tenga capital como la de
+ * reserva.
  */
 internal object CapitalesRegion {
     private val capitales =

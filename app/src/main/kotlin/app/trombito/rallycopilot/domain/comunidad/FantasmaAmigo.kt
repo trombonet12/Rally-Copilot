@@ -27,8 +27,8 @@ interface ProveedorFantasmaAmigo {
 }
 
 /**
- * Rivales fijados por el usuario («Correr contra él», H46): por cada pareja celda y grupo, el autor del miembro contra el
- * que se corre en lugar del líder. Se guardan en el móvil.
+ * Rivales fijados por el usuario («Correr contra él», H46): por cada pareja celda y grupo, el autor del miembro contra
+ * el que se corre en lugar del líder. Se guardan en el móvil.
  */
 interface RivalesFijados {
     /** Autor fijado por cada [claveRival]; sin entrada, el rival es el líder. */

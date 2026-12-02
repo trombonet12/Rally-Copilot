@@ -120,7 +120,11 @@ class SesionViewModelTest {
             assertNull(vm.global.value.convocatoria)
             assertTrue(sesion.unidas.isEmpty())
             sesion.convocatoriasMutable.value = listOf(primera, segunda)
-            assertEquals(segunda, vm.global.value.convocatoria?.convocatoria)
+            assertEquals(
+                segunda,
+                vm.global.value.convocatoria
+                    ?.convocatoria,
+            )
         }
 
     @Test

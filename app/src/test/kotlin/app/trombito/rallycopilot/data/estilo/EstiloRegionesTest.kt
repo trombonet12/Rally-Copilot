@@ -59,7 +59,11 @@ class EstiloRegionesTest {
     private fun archivoDe(
         estilo: String,
         fuente: String,
-    ) = fuentes(estilo).getValue(fuente).jsonObject["url"]!!.jsonPrimitive.content.substringAfterLast('/')
+    ) = fuentes(estilo)
+        .getValue(fuente)
+        .jsonObject["url"]!!
+        .jsonPrimitive.content
+        .substringAfterLast('/')
 
     private fun fuentes(estilo: String) = json(estilo)["sources"]!!.jsonObject
 
@@ -80,11 +84,17 @@ class EstiloRegionesTest {
 
         assertEquals(
             "pmtiles://{{DIR}}/mapa-es-ib.pmtiles",
-            fuentes(resultado).getValue("protomaps").jsonObject["url"]!!.jsonPrimitive.content,
+            fuentes(resultado)
+                .getValue("protomaps")
+                .jsonObject["url"]!!
+                .jsonPrimitive.content,
         )
         assertEquals(
             "pmtiles://{{DIR}}/relieve-es-ib.pmtiles",
-            fuentes(resultado).getValue("relieve").jsonObject["url"]!!.jsonPrimitive.content,
+            fuentes(resultado)
+                .getValue("relieve")
+                .jsonObject["url"]!!
+                .jsonPrimitive.content,
         )
         // Sin curvas instaladas, la fuente y su capa desaparecen (lo que hacía EstiloRelieve).
         assertNull(fuentes(resultado)["curvas"])
@@ -109,10 +119,19 @@ class EstiloRegionesTest {
         val f = fuentes(resultado)
         assertEquals(
             "pmtiles://{{DIR}}/mapa-es-an.pmtiles",
-            f.getValue("protomaps~es-an").jsonObject["url"]!!.jsonPrimitive.content,
+            f
+                .getValue("protomaps~es-an")
+                .jsonObject["url"]!!
+                .jsonPrimitive.content,
         )
         assertEquals("mallorca.pmtiles", archivoDe(resultado, "protomaps"))
-        assertEquals("OSM", f.getValue("protomaps~es-an").jsonObject["attribution"]!!.jsonPrimitive.content)
+        assertEquals(
+            "OSM",
+            f
+                .getValue("protomaps~es-an")
+                .jsonObject["attribution"]!!
+                .jsonPrimitive.content,
+        )
         assertEquals(
             listOf(
                 "fondo",
@@ -143,7 +162,10 @@ class EstiloRegionesTest {
         assertFalse(fuentes(resultado).containsKey("curvas~es-an"))
         assertEquals(
             "pmtiles://{{DIR}}/curvas-es-an.pmtiles",
-            fuentes(resultado).getValue("curvas").jsonObject["url"]!!.jsonPrimitive.content,
+            fuentes(resultado)
+                .getValue("curvas")
+                .jsonObject["url"]!!
+                .jsonPrimitive.content,
         )
     }
 

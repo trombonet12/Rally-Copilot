@@ -166,8 +166,7 @@ class MigradorTramosVia
             recorridos.puntos(id).map { PuntoRecorrido(it.lat, it.lon, it.tiempoMs, it.velocidadMs) }
 
         /** Sitúa los subtramos sin carretera cuyo trozo está casi entero en un único tramo de vía; devuelve cuántos. */
-        private suspend fun situarSubtramos(): Int =
-            withContext(dispatcher) { subtramos.sinVia().count { situar(it) } }
+        private suspend fun situarSubtramos(): Int = withContext(dispatcher) { subtramos.sinVia().count { situar(it) } }
 
         /** Sin índices de vías (aún no instaladas) el subtramo se deja como está para intentarlo más adelante. */
         private suspend fun situar(subtramo: SubtramoEntity): Boolean {

@@ -71,6 +71,7 @@ const val ETIQUETA_UNIRSE_CONTINUAR = "comunidad-unirse-continuar"
 private val ICONO_BOTON = 20.dp
 
 /** Callbacks de la lista de grupos. */
+@Suppress("LongParameterList") // un callback por acción de la lista
 class AccionesGrupos(
     val onVolver: () -> Unit = {},
     val onVerNormas: () -> Unit = {},
@@ -125,7 +126,9 @@ fun GruposScreen(
         }
     }
     when (estado.dialogo) {
-        DialogoGrupos.NINGUNO -> Unit
+        DialogoGrupos.NINGUNO -> {
+            Unit
+        }
 
         DialogoGrupos.CREAR -> {
             DialogoCrearGrupo(

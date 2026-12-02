@@ -1,3 +1,5 @@
+@file:Suppress("TooManyFunctions") // la pantalla del grupo agrupa cabecera, acciones, miembros, líderes y últimos
+
 package app.trombito.rallycopilot.ui.comunidad
 
 import androidx.compose.foundation.layout.Arrangement
@@ -86,6 +88,7 @@ private val ICONO_ACCION = 24.dp
 private const val MAX_ULTIMOS = 10
 
 /** Callbacks de la pantalla de un grupo. */
+@Suppress("LongParameterList") // un callback por acción de la pantalla
 class AccionesGrupo(
     val onVolver: () -> Unit = {},
     val onCompartirEnlace: (nombre: String, enlace: String) -> Unit = { _, _ -> },
@@ -101,8 +104,9 @@ class AccionesGrupo(
 
 /**
  * Un grupo: arriba, cuatro acciones con icono (invitar con QR o enlace, enviar el archivo del grupo, recibir uno y
- * «Salir juntos», que con una salida en marcha pasa a «Terminar»); debajo, los miembros con su flecha de color, el líder de cada tramo, los
- * últimos récords y «Salir del grupo». Los avisos (importación, fallos) salen en una barra que TalkBack anuncia.
+ * «Salir juntos», que con una salida en marcha pasa a «Terminar»); debajo, los miembros con su flecha de color, el
+ * líder de cada tramo, los últimos récords y «Salir del grupo». Los avisos (importación, fallos) salen en una barra
+ * que TalkBack anuncia.
  */
 @Composable
 fun GrupoScreen(
@@ -174,11 +178,25 @@ private fun textoAviso(aviso: AvisoGrupo): String =
             }
         }
 
-        AvisoGrupo.FalloImportar -> stringResource(R.string.comunidad_sync_fallo_importar)
-        AvisoGrupo.FalloLeer -> stringResource(R.string.comunidad_sync_fallo_leer)
-        AvisoGrupo.FalloExportar -> stringResource(R.string.comunidad_sync_fallo_exportar)
-        AvisoGrupo.FalloSalir -> stringResource(R.string.comunidad_fallo_salir)
-        AvisoGrupo.FalloSalirJuntos -> stringResource(R.string.comunidad_fallo_salir_juntos)
+        AvisoGrupo.FalloImportar -> {
+            stringResource(R.string.comunidad_sync_fallo_importar)
+        }
+
+        AvisoGrupo.FalloLeer -> {
+            stringResource(R.string.comunidad_sync_fallo_leer)
+        }
+
+        AvisoGrupo.FalloExportar -> {
+            stringResource(R.string.comunidad_sync_fallo_exportar)
+        }
+
+        AvisoGrupo.FalloSalir -> {
+            stringResource(R.string.comunidad_fallo_salir)
+        }
+
+        AvisoGrupo.FalloSalirJuntos -> {
+            stringResource(R.string.comunidad_fallo_salir_juntos)
+        }
     }
 
 @Composable
@@ -187,10 +205,7 @@ private fun ContenidoGrupo(
     estado: GrupoUiState,
     acciones: AccionesGrupo,
 ) {
-    var invitando by rememberSaveable { mutableStateOf(false) }
-    var saliendo by rememberSaveable { mutableStateOf(false) }
-    var eligiendoRuta by rememberSaveable { mutableStateOf(false) }
-    var terminandoSesion by rememberSaveable { mutableStateOf(false) }
+    var dialogo by rememberSaveable { mutableStateOf<DialogoGrupo?>(null) }
     Column(Modifier.fillMaxSize()) {
         if (estado.ocupado) LinearProgressIndicator(Modifier.fillMaxWidth().testTag(ETIQUETA_GRUPO_OCUPADO))
         LazyColumn(
@@ -206,12 +221,12 @@ private fun ContenidoGrupo(
                     sesionActiva = estado.sesionActiva,
                     onJuntos = {
                         when {
-                            estado.sesionActiva -> terminandoSesion = true
-                            estado.rutaGuiada -> eligiendoRuta = true
+                            estado.sesionActiva -> dialogo = DialogoGrupo.TERMINAR_SESION
+                            estado.rutaGuiada -> dialogo = DialogoGrupo.SALIR_JUNTOS
                             else -> acciones.onSalirJuntos(false)
                         }
                     },
-                    onInvitar = { invitando = true },
+                    onInvitar = { dialogo = DialogoGrupo.INVITAR },
                     onEnviar = acciones.onCompartirArchivo,
                     onRecibir = acciones.onImportar,
                     onWifi = acciones.onAlternarWifi,
@@ -223,7 +238,7 @@ private fun ContenidoGrupo(
             seccionUltimos(resumen)
             item(key = "salir") {
                 OutlinedButton(
-                    onClick = { saliendo = true },
+                    onClick = { dialogo = DialogoGrupo.SALIR },
                     enabled = !estado.ocupado,
                     modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag(ETIQUETA_GRUPO_SALIR),
                 ) {
@@ -237,52 +252,7 @@ private fun ContenidoGrupo(
             }
         }
     }
-    if (invitando) {
-        DialogoInvitar(
-            nombre = resumen.grupo.nombre,
-            enlace = resumen.grupo.invitacion.enlace(),
-            onCompartir = { acciones.onCompartirEnlace(resumen.grupo.nombre, resumen.grupo.invitacion.enlace()) },
-            onCerrar = { invitando = false },
-        )
-    }
-    if (eligiendoRuta) {
-        DialogoSalirJuntos(
-            nombre = resumen.grupo.nombre,
-            onElegir = { conRuta ->
-                eligiendoRuta = false
-                acciones.onSalirJuntos(conRuta)
-            },
-            onCancelar = { eligiendoRuta = false },
-        )
-    }
-    if (terminandoSesion) {
-        DialogoTerminarSesion(
-            onConfirmar = {
-                terminandoSesion = false
-                acciones.onTerminarSesion()
-            },
-            onCancelar = { terminandoSesion = false },
-        )
-    }
-    if (saliendo) {
-        AlertDialog(
-            onDismissRequest = { saliendo = false },
-            title = { Text(stringResource(R.string.comunidad_salir_titulo, resumen.grupo.nombre)) },
-            text = { Text(stringResource(R.string.comunidad_salir_texto)) },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        saliendo = false
-                        acciones.onSalir()
-                    },
-                    modifier = Modifier.testTag(ETIQUETA_GRUPO_SALIR_CONFIRMAR),
-                ) { Text(stringResource(R.string.comunidad_salir_confirmar)) }
-            },
-            dismissButton = {
-                TextButton(onClick = { saliendo = false }) { Text(stringResource(R.string.comunidad_cancelar)) }
-            },
-        )
-    }
+    DialogosDelGrupo(resumen, acciones, dialogo) { dialogo = null }
 }
 
 @Composable
@@ -306,44 +276,6 @@ private fun Cabecera(resumen: ResumenGrupo) {
             }
         }
     }
-}
-
-/**
- * «Salir juntos» con una ruta guiada en curso: ofrece compartirla (serás el líder) o salir sin ruta. Tocar fuera cancela.
- */
-@Composable
-private fun DialogoSalirJuntos(
-    nombre: String,
-    onElegir: (conRuta: Boolean) -> Unit,
-    onCancelar: () -> Unit,
-) {
-    AlertDialog(
-        onDismissRequest = onCancelar,
-        title = { Text(stringResource(R.string.comunidad_salir_juntos_titulo, nombre)) },
-        text = {
-            Text(
-                text =
-                    stringResource(R.string.comunidad_salir_juntos_ruta_texto) +
-                        " " + stringResource(R.string.comunidad_salir_juntos_texto),
-                style = MaterialTheme.typography.bodyMedium,
-            )
-        },
-        confirmButton = {
-            Column(horizontalAlignment = Alignment.End) {
-                TextButton(
-                    onClick = { onElegir(true) },
-                    modifier = Modifier.heightIn(min = 48.dp).testTag(ETIQUETA_GRUPO_JUNTOS_CON_RUTA),
-                ) { Text(stringResource(R.string.comunidad_salir_juntos_con_ruta)) }
-                TextButton(
-                    onClick = { onElegir(false) },
-                    modifier = Modifier.heightIn(min = 48.dp).testTag(ETIQUETA_GRUPO_JUNTOS_SIN_RUTA),
-                ) { Text(stringResource(R.string.comunidad_salir_juntos_sin_ruta)) }
-                TextButton(onClick = onCancelar, modifier = Modifier.heightIn(min = 48.dp)) {
-                    Text(stringResource(R.string.comunidad_cancelar))
-                }
-            }
-        },
-    )
 }
 
 /** Las cuatro acciones del grupo: icono de 48 dp con una palabra debajo; TalkBack lee la descripción larga. */
@@ -454,12 +386,17 @@ private fun AccionIcono(
 private fun EstadoWifi(wifi: EstadoSincroWifi) {
     val texto =
         when (wifi) {
-            EstadoSincroWifi.Inactivo, EstadoSincroWifi.Buscando -> stringResource(R.string.comunidad_wifi_buscando)
+            EstadoSincroWifi.Inactivo, EstadoSincroWifi.Buscando -> {
+                stringResource(R.string.comunidad_wifi_buscando)
+            }
+
             is EstadoSincroWifi.Sincronizado -> {
                 pluralStringResource(R.plurals.comunidad_wifi_sincronizado, wifi.pares, wifi.pares)
             }
 
-            is EstadoSincroWifi.Error -> wifi.mensaje
+            is EstadoSincroWifi.Error -> {
+                wifi.mensaje
+            }
         }
     val error = wifi is EstadoSincroWifi.Error
     Text(

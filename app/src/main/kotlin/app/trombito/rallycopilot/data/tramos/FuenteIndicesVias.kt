@@ -69,8 +69,10 @@ class FuenteIndicesViasOsm
             return montar(datos, pk.indice(), region.region().origenPk)
         }
 
-        override suspend fun indicesParaRuta(puntos: List<PuntoGeo>): IndicesDeVias? {
-            if (!vias.variasRegiones()) return indices()
+        override suspend fun indicesParaRuta(puntos: List<PuntoGeo>): IndicesDeVias? =
+            if (vias.variasRegiones()) indicesDeRegiones(puntos) else indices()
+
+        private suspend fun indicesDeRegiones(puntos: List<PuntoGeo>): IndicesDeVias? {
             val datos = vias.datosRuta(puntos, MARGEN_RUTA_M) ?: return null
             val regiones = region.regionesDeRuta(puntos)
             val origen = (regiones.firstOrNull() ?: region.region()).origenPk

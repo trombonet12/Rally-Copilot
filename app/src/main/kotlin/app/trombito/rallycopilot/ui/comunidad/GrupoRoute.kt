@@ -67,9 +67,13 @@ fun GrupoRoute(
                     if (envio == null || !abrir(contexto, envio)) viewModel.onFalloExportar()
                 }
 
-                EventoGrupo.Salido -> onSalido()
+                EventoGrupo.Salido -> {
+                    onSalido()
+                }
 
-                EventoGrupo.SesionIniciada -> onAbrirMapa()
+                EventoGrupo.SesionIniciada -> {
+                    onAbrirMapa()
+                }
             }
         }
     }

@@ -15,6 +15,7 @@ import org.robolectric.RuntimeEnvironment
 class CapaCochesGrupoTest {
     private val recursos get() = RuntimeEnvironment.getApplication().resources
 
+    @Suppress("LongParameterList") // fixture de prueba: cada parámetro tiene su valor por defecto
     private fun coche(
         autor: String = "a",
         lat: Double = 39.60,

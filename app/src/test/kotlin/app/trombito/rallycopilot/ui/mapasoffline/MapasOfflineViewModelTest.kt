@@ -234,14 +234,26 @@ class MapasOfflineViewModelTest {
             val gestor = FalsoGestorRegiones(listOf(regionCuadrada("es-ib", "Illes Balears", 39.0, 2.0)))
             val vm = MapasOfflineViewModel(repositorio, gestorRegiones = gestor)
             backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { vm.uiState.collect {} }
-            assertEquals(listOf("es-ib"), vm.uiState.value.regiones.regiones.map { it.id })
-            assertFalse(vm.uiState.value.regiones.regiones.single().instalada)
+            assertEquals(
+                listOf("es-ib"),
+                vm.uiState.value.regiones.regiones
+                    .map { it.id },
+            )
+            assertFalse(
+                vm.uiState.value.regiones.regiones
+                    .single()
+                    .instalada,
+            )
 
             gestor.estadoMutable.value =
                 gestor.estadoMutable.value.copy(
                     regiones = listOf(regionCuadrada("es-ib", "Illes Balears", 39.0, 2.0, instalada = true)),
                 )
-            assertTrue(vm.uiState.value.regiones.regiones.single().instalada)
+            assertTrue(
+                vm.uiState.value.regiones.regiones
+                    .single()
+                    .instalada,
+            )
         }
 
     @Test
@@ -249,7 +261,10 @@ class MapasOfflineViewModelTest {
         runTest {
             val vm = MapasOfflineViewModel(repositorio)
             backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { vm.uiState.collect {} }
-            assertTrue(vm.uiState.value.regiones.regiones.isEmpty())
+            assertTrue(
+                vm.uiState.value.regiones.regiones
+                    .isEmpty(),
+            )
         }
 
     @Test

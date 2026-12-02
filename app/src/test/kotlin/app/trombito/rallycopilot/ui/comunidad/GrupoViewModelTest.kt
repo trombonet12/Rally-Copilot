@@ -51,7 +51,15 @@ class GrupoViewModelTest {
     private val navegacion = FalsoControlNavegacion()
 
     private fun TestScope.vm(repositorio: FalsoRepositorioComunidad): GrupoViewModel {
-        val vm = GrupoViewModel(SavedStateHandle(mapOf("grupoId" to grupo.id)), repositorio, sincro, sesion, navegacion, Dispatchers.Unconfined)
+        val vm =
+            GrupoViewModel(
+                SavedStateHandle(mapOf("grupoId" to grupo.id)),
+                repositorio,
+                sincro,
+                sesion,
+                navegacion,
+                Dispatchers.Unconfined,
+            )
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { vm.uiState.collect {} }
         return vm
     }

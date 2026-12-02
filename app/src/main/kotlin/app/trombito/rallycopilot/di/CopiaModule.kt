@@ -37,7 +37,13 @@ object CopiaModule {
                 versionName = paquete?.versionName ?: "0",
                 versionCode = paquete?.let(PackageInfoCompat::getLongVersionCode) ?: 0L,
             )
-        return CopiaSeguridad(base, contexto.getDatabasePath(RallyDatabase.NOMBRE), info, dispatcher, identidad = identidad)
+        return CopiaSeguridad(
+            base,
+            contexto.getDatabasePath(RallyDatabase.NOMBRE),
+            info,
+            dispatcher,
+            identidad = identidad,
+        )
     }
 
     @Provides

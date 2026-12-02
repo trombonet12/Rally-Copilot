@@ -238,9 +238,9 @@ internal fun cochesGeoJson(coches: List<CocheGrupoMapa>): FeatureCollection =
     )
 
 /**
- * Cada coche de [hasta] a la [fraccion] (0..1) del deslizamiento desde su posición en [desde] (mismo autor): coordenadas
- * en línea recta y rumbo por el camino corto del círculo. Un coche nuevo, o que salta más de [SALTO_MAXIMO_COCHES_M],
- * aparece ya en su destino. Nombre, color y atenuado son siempre los del destino.
+ * Cada coche de [hasta] a la [fraccion] (0..1) del deslizamiento desde su posición en [desde] (mismo autor):
+ * coordenadas en línea recta y rumbo por el camino corto del círculo. Un coche nuevo, o que salta más de
+ * [SALTO_MAXIMO_COCHES_M], aparece ya en su destino. Nombre, color y atenuado son siempre los del destino.
  */
 internal fun interpolarCoches(
     desde: List<CocheGrupoMapa>,

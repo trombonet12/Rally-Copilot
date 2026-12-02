@@ -102,7 +102,11 @@ class ProveedorInvitacionEntranteTest {
         assertTrue(proveedor.recibir(intentVer("rallycopilot://unirse#rc1.basura")))
 
         assertNull(proveedor.invitacion.value)
-        assertTrue(proveedor.avisos.value.orEmpty().startsWith("La invitación está dañada"))
+        assertTrue(
+            proveedor.avisos.value
+                .orEmpty()
+                .startsWith("La invitación está dañada"),
+        )
         proveedor.consumirAviso()
         assertNull(proveedor.avisos.value)
     }

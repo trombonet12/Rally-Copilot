@@ -102,7 +102,12 @@ class ContextoNotasRegionesTest {
 
             val contexto = checkNotNull(repositorio().contextoParaRuta(listOf(sevilla, palma)))
 
-            assertEquals(setOf(1L, 100L), contexto.indice.vias.map { it.id }.toSet())
+            assertEquals(
+                setOf(1L, 100L),
+                contexto.indice.vias
+                    .map { it.id }
+                    .toSet(),
+            )
             assertEquals(3, contexto.nodos())
         }
 
@@ -131,7 +136,12 @@ class ContextoNotasRegionesTest {
 
             val contexto = checkNotNull(repositorio().contexto())
 
-            assertEquals(setOf(1L, 100L), contexto.indice.vias.map { it.id }.toSet())
+            assertEquals(
+                setOf(1L, 100L),
+                contexto.indice.vias
+                    .map { it.id }
+                    .toSet(),
+            )
             assertEquals(3, contexto.nodos())
         }
 

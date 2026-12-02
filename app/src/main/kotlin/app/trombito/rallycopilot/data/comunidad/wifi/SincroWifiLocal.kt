@@ -67,6 +67,7 @@ class SincroWifiLocal(
     private val cerrojo = Any()
     private var trabajo: Job? = null
     private var generacion = 0
+
     @Volatile
     private var miId = ""
     private val vistos = HashMap<String, Visto>()
@@ -161,19 +162,27 @@ class SincroWifiLocal(
         escuchando: ServerSocket,
         limite: Semaphore,
     ) {
-        while (currentCoroutineContext().isActive) {
-            val socket =
-                try {
-                    escuchando.accept()
-                } catch (_: IOException) {
-                    if (escuchando.isClosed) return
-                    delay(PAUSA_ERROR_MS)
-                    continue
-                }
-            if (!limite.tryAcquire()) {
-                socket.cerrarSilencioso()
-                continue
-            }
+        while (currentCoroutineContext().isActive && !escuchando.isClosed) {
+            val socket = aceptarONulo(escuchando)
+            if (socket != null) atenderConLimite(socket, limite)
+        }
+    }
+
+    /** Un socket nuevo, o null si falló `accept` (cerrado al parar, o un error pasajero: se espera un poco). */
+    private suspend fun aceptarONulo(escuchando: ServerSocket): Socket? =
+        try {
+            escuchando.accept()
+        } catch (_: IOException) {
+            if (!escuchando.isClosed) delay(PAUSA_ERROR_MS)
+            null
+        }
+
+    /** Atiende [socket] en su corrutina si queda sitio en el [limite] de conexiones; si no, lo cierra. */
+    private fun CoroutineScope.atenderConLimite(
+        socket: Socket,
+        limite: Semaphore,
+    ) {
+        if (limite.tryAcquire()) {
             launch(dispatcher) {
                 try {
                     atender(socket)
@@ -181,6 +190,8 @@ class SincroWifiLocal(
                     limite.release()
                 }
             }
+        } else {
+            socket.cerrarSilencioso()
         }
     }
 

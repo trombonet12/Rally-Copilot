@@ -313,11 +313,12 @@ class CargadorVias internal constructor(
         val elegidos = existentes.filter { it.value.toca(puntos, radioM) }
         val firma = elegidos.map { firmaDe(it.value.archivo) }
         firma.forEach(::validarCache)
-        for ((i, f) in elegidos.withIndex()) {
-            val faltan = claves.filter { ClaveCache(firma[i].ruta, it) !in lotes }.toSet()
-            if (faltan.isNotEmpty() && !cargarLotes(f.value.archivo, faltan)) return null
-        }
-        return datosDeLotes(elegidos.map { it.index }, firma, claves)
+        val completos =
+            elegidos.withIndex().all { (i, f) ->
+                val faltan = claves.filter { ClaveCache(firma[i].ruta, it) !in lotes }.toSet()
+                faltan.isEmpty() || cargarLotes(f.value.archivo, faltan)
+            }
+        return if (completos) datosDeLotes(elegidos.map { it.index }, firma, claves) else null
     }
 
     /** Si el archivo cambió desde la última vez, se olvidan sus lotes. */

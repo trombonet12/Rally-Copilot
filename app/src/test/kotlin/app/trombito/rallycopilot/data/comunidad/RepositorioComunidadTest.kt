@@ -87,7 +87,11 @@ class RepositorioComunidadTest {
             assertEquals("Amigos", grupo.nombre)
             assertEquals(listOf(yo), grupo.miembros)
             assertEquals(listOf(grupo), a.repo.grupos.first())
-            val clasificacion = a.repo.clasificacion(celda).first().getValue(grupo)
+            val clasificacion =
+                a.repo
+                    .clasificacion(celda)
+                    .first()
+                    .getValue(grupo)
             assertEquals("Ma-10 Valldemossa", clasificacion.nombre)
             assertEquals(listOf(90_000L), clasificacion.puestos.map { it.totalMs })
             assertEquals(yo, clasificacion.puestos.single().miembro)
@@ -137,7 +141,11 @@ class RepositorioComunidadTest {
             a.pasada(totalMs = 90_000, inicio = 1_796_167_800_000L)
             val grupo = a.repo.crearGrupo("Amigos")
 
-            val ultimas = a.repo.resumen(grupo.id).first()!!.ultimos
+            val ultimas =
+                a.repo
+                    .resumen(grupo.id)
+                    .first()!!
+                    .ultimos
 
             assertEquals(listOf("2026-12-02"), ultimas.map { it.dia })
             val marcas = ultimas.single().marcas
@@ -165,11 +173,23 @@ class RepositorioComunidadTest {
             assertEquals(ResultadoSync(nuevos = 2, rechazados = 0), enA)
             assertEquals(ResultadoSync(nuevos = 2, rechazados = 0), enB)
             for (movil in listOf(a, b)) {
-                val clasificacion = movil.repo.clasificacion(celda).first().values.single()
+                val clasificacion =
+                    movil.repo
+                        .clasificacion(celda)
+                        .first()
+                        .values
+                        .single()
                 assertEquals(listOf(pere, joan), clasificacion.puestos.map { it.miembro })
                 assertEquals(listOf(1, 2), clasificacion.puestos.map { it.puesto })
                 assertEquals(listOf(0L, 5_000L), clasificacion.puestos.map { it.distanciaAlLiderMs })
-                assertEquals(setOf(joan, pere), movil.repo.grupos.first().single().miembros.toSet())
+                assertEquals(
+                    setOf(joan, pere),
+                    movil.repo.grupos
+                        .first()
+                        .single()
+                        .miembros
+                        .toSet(),
+                )
             }
             // Los dos móviles acaban con los mismos mensajes (4: dos presentaciones y dos pasadas).
             assertEquals(4, mensajesDe(a, grupoA.id).size)
@@ -194,7 +214,15 @@ class RepositorioComunidadTest {
             assertEquals(2, primera.nuevos)
             assertEquals(ResultadoSync(nuevos = 0, rechazados = 0), segunda)
             assertEquals(1, b.base.comunidadDao().contarPasadas(grupo.id))
-            assertEquals(1, b.repo.clasificacion(celda).first().values.single().puestos.size)
+            assertEquals(
+                1,
+                b.repo
+                    .clasificacion(celda)
+                    .first()
+                    .values
+                    .single()
+                    .puestos.size,
+            )
             assertEquals(3, mensajesDe(b, grupo.id).size) // presentación de B y las dos de A
         }
 
@@ -243,7 +271,15 @@ class RepositorioComunidadTest {
             val resultado = a.repo.importar(PaqueteGrupo(grupo.id, listOf(ajeno)).json())
 
             assertEquals(ResultadoSync(nuevos = 0, rechazados = 1), resultado)
-            assertTrue(a.repo.clasificacion(celda).first().values.single().puestos.isEmpty())
+            assertTrue(
+                a.repo
+                    .clasificacion(celda)
+                    .first()
+                    .values
+                    .single()
+                    .puestos
+                    .isEmpty(),
+            )
         }
 
     @Test
@@ -274,10 +310,21 @@ class RepositorioComunidadTest {
             a.pasada(totalMs = 90_000, huella = "h0")
             val grupo = a.repo.crearGrupo("Amigos")
 
-            assertTrue(a.repo.clasificacion(celda).first().getValue(grupo).puestos.isEmpty())
+            assertTrue(
+                a.repo
+                    .clasificacion(celda)
+                    .first()
+                    .getValue(grupo)
+                    .puestos
+                    .isEmpty(),
+            )
             // Con la rejilla sin descargar se usa la huella más común de lo recibido.
             a.rejilla.datos = null
-            val sinRejilla = a.repo.clasificacion(celda).first().getValue(grupo)
+            val sinRejilla =
+                a.repo
+                    .clasificacion(celda)
+                    .first()
+                    .getValue(grupo)
             assertNull(sinRejilla.nombre)
             assertEquals(1, sinRejilla.puestos.size)
         }
@@ -298,7 +345,14 @@ class RepositorioComunidadTest {
             val resumen = a.repo.resumen(grupo.id).first()!!
 
             assertEquals(1, resumen.lideres.size)
-            assertEquals("Pere", resumen.lideres.single().puestos.first().miembro.seudonimo)
+            assertEquals(
+                "Pere",
+                resumen.lideres
+                    .single()
+                    .puestos
+                    .first()
+                    .miembro.seudonimo,
+            )
             assertEquals(setOf(90_000L, 85_000L), resumen.ultimos.map { it.totalMs }.toSet())
             assertNull(a.repo.resumen("ffffffffffffffff").first())
         }
@@ -313,7 +367,14 @@ class RepositorioComunidadTest {
 
             val nueva = a.repo.cambiarIdentidad("Joan R", azul)
 
-            assertEquals(Miembro(nueva.autor, "Joan R", azul), a.repo.grupos.first().single().miembros.single())
+            assertEquals(
+                Miembro(nueva.autor, "Joan R", azul),
+                a.repo.grupos
+                    .first()
+                    .single()
+                    .miembros
+                    .single(),
+            )
             assertEquals(antes + 1, mensajesDe(a, grupo.id).size)
             a.repo.cambiarIdentidad("Joan R", azul)
             assertEquals(antes + 1, mensajesDe(a, grupo.id).size)

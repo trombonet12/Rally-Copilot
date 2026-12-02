@@ -78,6 +78,7 @@ data class ResultadoNostr(
  * Los mensajes ya entregados a un relay no se repiten hasta [REPUBLICAR_S] (15 días, la mitad de la vida de un evento):
  * así lo que un relay olvida o caduca lo vuelve a poner algún móvil del grupo, y un miembro nuevo lo encuentra.
  */
+@Suppress("LongParameterList") // cada pieza de la sincronización llega inyectada y se sustituye en las pruebas
 class SincroNostr(
     private val fuente: FuenteGruposNostr,
     private val relays: FuenteRelays,
@@ -136,7 +137,10 @@ class SincroNostr(
         // Cada mensaje se firma una sola vez aunque haya que entregarlo a varios relays.
         val pendientes = urls.associateWith { pendientesDe(it, grupo.id, porD.keys, ahora) }
         val firmados =
-            pendientes.values.flatten().toSet().associateWith { grupo.nostr.evento(porD.getValue(it), ahora) }
+            pendientes.values
+                .flatten()
+                .toSet()
+                .associateWith { grupo.nostr.evento(porD.getValue(it), ahora) }
         val salidas =
             coroutineScope {
                 urls
@@ -162,7 +166,10 @@ class SincroNostr(
             val resultado = salida.resultado.getOrNull()
             if (resultado == null) {
                 fallos++
-                registro.info(ETIQUETA, "Relay sin respuesta: ${salida.resultado.exceptionOrNull()?.javaClass?.simpleName}")
+                registro.info(
+                    ETIQUETA,
+                    "Relay sin respuesta: ${salida.resultado.exceptionOrNull()?.javaClass?.simpleName}",
+                )
                 continue
             }
             fallos += resultado.rechazados
@@ -219,13 +226,14 @@ class SincroNostr(
         val vistos = mutableMapOf<String, Long>()
         var mayor = 0L
         for (evento in resultado.recibidos) {
-            val contenido = grupo.nostr.contenido(evento, ahora, verificarFirma = false) ?: continue
-            val d = evento.etiqueta("d") ?: continue
-            val esConocido = conocidos[d] == contenido
-            if (!esConocido && !evento.valido()) continue
-            if (!esConocido) nuevos += contenido
-            vistos[d] = evento.createdAt
-            mayor = maxOf(mayor, minOf(evento.createdAt, ahora))
+            val contenido = grupo.nostr.contenido(evento, ahora, verificarFirma = false)
+            val d = evento.etiqueta("d")
+            val esConocido = d != null && conocidos[d] == contenido
+            if (contenido != null && d != null && aceptable(esConocido, evento)) {
+                if (!esConocido) nuevos += contenido
+                vistos[d] = evento.createdAt
+                mayor = maxOf(mayor, minOf(evento.createdAt, ahora))
+            }
         }
         almacen.marcarPublicados(salida.url, grupo.id, vistos)
         if (resultado.completo && mayor > 0) {
@@ -233,6 +241,12 @@ class SincroNostr(
         }
         return nuevos
     }
+
+    /** Un evento ya conocido no se vuelve a verificar; uno nuevo solo entra con la firma válida. */
+    private fun aceptable(
+        esConocido: Boolean,
+        evento: EventoNostr,
+    ): Boolean = esConocido || evento.valido()
 
     companion object {
         /** Los mensajes entregados a un relay se vuelven a entregar a los 15 días (los eventos duran 30). */

@@ -19,6 +19,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -85,15 +86,8 @@ fun BotonRadio(
             enviando -> AmbarSobreCarbon
             else -> TextoSobreCarbon
         }
-    val borde =
-        if (grabando || enviando) {
-            Modifier.border(BorderStroke(Medidas.bordeActivo, color), Radios.formaCirculo)
-        } else {
-            Modifier
-        }
     val pulsar by rememberUpdatedState(acciones.onPulsar)
     val soltar by rememberUpdatedState(acciones.onSoltar)
-    val haptico = LocalHapticFeedback.current
     val descripcion = stringResource(R.string.radio_descripcion)
     val textoEstado =
         stringResource(
@@ -120,31 +114,7 @@ fun BotonRadio(
                     }
                 },
     ) {
-        Box(
-            contentAlignment = Alignment.Center,
-            modifier =
-                Modifier
-                    .size(Medidas.botonMapa)
-                    .shadow(Medidas.sombraMapa, Radios.formaCirculo, clip = false)
-                    .clip(Radios.formaCirculo)
-                    .background(CarbonTranslucido)
-                    .then(borde)
-                    .pointerInput(Unit) {
-                        detectTapGestures(
-                            onPress = {
-                                haptico.performHapticFeedback(HapticFeedbackType.LongPress)
-                                pulsar()
-                                try {
-                                    tryAwaitRelease()
-                                } finally {
-                                    soltar()
-                                }
-                            },
-                        )
-                    },
-        ) {
-            Icon(Iconos.Microfono, contentDescription = null, tint = color, modifier = Modifier.size(ICONO_RADIO))
-        }
+        CirculoRadio(color, resaltado = grabando || enviando, alPulsar = { pulsar() }, alSoltar = { soltar() })
         Text(
             text = stringResource(R.string.radio_etiqueta),
             style = EtiquetaIcono,
@@ -158,6 +128,48 @@ fun BotonRadio(
                     .padding(horizontal = Espacio.s, vertical = Espacio.xs / 2)
                     .clearAndSetSemantics {},
         )
+    }
+}
+
+/** El círculo del micrófono: pulsar llama a [alPulsar] y soltar a [alSoltar]; [resaltado] le pone el borde de color. */
+@Composable
+private fun CirculoRadio(
+    color: Color,
+    resaltado: Boolean,
+    alPulsar: () -> Unit,
+    alSoltar: () -> Unit,
+) {
+    val haptico = LocalHapticFeedback.current
+    val borde =
+        if (resaltado) {
+            Modifier.border(BorderStroke(Medidas.bordeActivo, color), Radios.formaCirculo)
+        } else {
+            Modifier
+        }
+    Box(
+        contentAlignment = Alignment.Center,
+        modifier =
+            Modifier
+                .size(Medidas.botonMapa)
+                .shadow(Medidas.sombraMapa, Radios.formaCirculo, clip = false)
+                .clip(Radios.formaCirculo)
+                .background(CarbonTranslucido)
+                .then(borde)
+                .pointerInput(Unit) {
+                    detectTapGestures(
+                        onPress = {
+                            haptico.performHapticFeedback(HapticFeedbackType.LongPress)
+                            alPulsar()
+                            try {
+                                tryAwaitRelease()
+                            } finally {
+                                alSoltar()
+                            }
+                        },
+                    )
+                },
+    ) {
+        Icon(Iconos.Microfono, contentDescription = null, tint = color, modifier = Modifier.size(ICONO_RADIO))
     }
 }
 

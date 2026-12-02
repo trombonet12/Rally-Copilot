@@ -235,7 +235,12 @@ class GestorRegiones internal constructor(
         if (automatico && redMedida()) return emptyMap()
         refrescarIndice()
         val indice = activa.indice()
-        val registradas = activa.registro().leer().keys.filter { it != RegistroRegiones.ID_BASE }
+        val registradas =
+            activa
+                .registro()
+                .leer()
+                .keys
+                .filter { it != RegistroRegiones.ID_BASE }
         val ids = registradas.filter { indice?.region(it) != null }
         val legado = Region.ID_ES_IB.takeIf { indice != null && activa.esLegadoMallorca() }
         val objetivos = ids.ifEmpty { listOfNotNull(legado) }
@@ -353,10 +358,17 @@ class GestorRegiones internal constructor(
         val totales = unidades.sumOf { it.bytes }
         val extra = plan.pendientes.filter { it.archivo.partes.isNotEmpty() }.maxOfOrNull { it.archivo.bytes } ?: 0L
         return when {
-            plan.pendientes.isEmpty() -> ResultadoRegiones.Instalada(plan.opcionalesOmitidos)
-            config.bytesLibres() + unidades.sumOf { bytesEnCurso(it) } < totales + extra ->
+            plan.pendientes.isEmpty() -> {
+                ResultadoRegiones.Instalada(plan.opcionalesOmitidos)
+            }
+
+            config.bytesLibres() + unidades.sumOf { bytesEnCurso(it) } < totales + extra -> {
                 ResultadoRegiones.Fallo(ErrorRegiones.SIN_ESPACIO)
-            else -> descargarEInstalar(id, plan, unidades, totales)
+            }
+
+            else -> {
+                descargarEInstalar(id, plan, unidades, totales)
+            }
         }
     }
 
@@ -431,6 +443,7 @@ class GestorRegiones internal constructor(
     ) {
         var hechos = 0L
         var avisado = -1L
+
         suspend fun avanzar(valor: Long) {
             val paso = valor * PASOS_PROGRESO / totales.coerceAtLeast(1)
             if (paso == avisado && valor < totales) return
@@ -498,7 +511,8 @@ class GestorRegiones internal constructor(
     }
 
     private fun borrarSeguro(nombre: String) {
-        if (nombre.isNotBlank() && '/' !in nombre && '\\' !in nombre && ".." !in nombre) File(mapa, nombre).delete()
+        val sinSeparadores = '/' !in nombre && '\\' !in nombre
+        if (nombre.isNotBlank() && sinSeparadores && ".." !in nombre) File(mapa, nombre).delete()
     }
 
     // ---- Estado ----

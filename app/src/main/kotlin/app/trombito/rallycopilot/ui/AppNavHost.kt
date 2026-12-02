@@ -1,3 +1,5 @@
+@file:Suppress("TooManyFunctions") // la raíz de navegación agrupa un destino o un efecto de navegación por función
+
 package app.trombito.rallycopilot.ui
 
 import android.widget.Toast
@@ -145,6 +147,7 @@ private fun NavegarAlResumen(
 }
 
 @Composable
+@Suppress("LongParameterList") // la raíz recibe un ViewModel por cada flujo de arranque (Hilt los da por defecto)
 fun AppNavHost(
     importacion: ImportarViewModel = hiltViewModel(),
     tutorial: TutorialViewModel = hiltViewModel(),

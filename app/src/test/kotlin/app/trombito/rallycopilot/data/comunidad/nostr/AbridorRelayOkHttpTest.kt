@@ -50,8 +50,10 @@ class AbridorRelayOkHttpTest {
                 MessageDigest.getInstance("SHA-1").digest((clave.trim() + GUID).toByteArray()),
             )
         salida.write(
-            ("HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\n" +
-                "Sec-WebSocket-Accept: $aceptado\r\n\r\n").toByteArray(),
+            (
+                "HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\n" +
+                    "Sec-WebSocket-Accept: $aceptado\r\n\r\n"
+            ).toByteArray(),
         )
         salida.flush()
         val respuesta = "eco:" + leerTramaDeTexto(entrada)

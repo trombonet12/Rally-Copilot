@@ -33,7 +33,7 @@ import javax.inject.Singleton
  * APK.
  */
 @Singleton
-@Suppress("LongParameterList") // colaboradores del motor: tar, fábrica, reloj, siembra, vías y vías conocidas
+@Suppress("LongParameterList", "TooManyFunctions") // colaboradores del motor; una función por paso del cálculo
 class EnrutadorValhalla internal constructor(
     private val ubicacionTar: () -> File,
     private val fabrica: FabricaMotorRutas,

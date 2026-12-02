@@ -60,14 +60,18 @@ class GestorIdentidad
         }
 
         override fun paraCopia(): DatosIdentidadCopia? {
-            val firmante = firmante() ?: return null
-            val identidad = identidad() ?: return null
-            return DatosIdentidadCopia(
-                clavePublica = identidad.clave,
-                clavePrivada = Base64Url.codificar(firmante.clavePrivadaPkcs8()),
-                seudonimo = identidad.seudonimo,
-                color = identidad.color,
-            )
+            val firmante = firmante()
+            val identidad = identidad()
+            return if (firmante == null || identidad == null) {
+                null
+            } else {
+                DatosIdentidadCopia(
+                    clavePublica = identidad.clave,
+                    clavePrivada = Base64Url.codificar(firmante.clavePrivadaPkcs8()),
+                    seudonimo = identidad.seudonimo,
+                    color = identidad.color,
+                )
+            }
         }
 
         /**

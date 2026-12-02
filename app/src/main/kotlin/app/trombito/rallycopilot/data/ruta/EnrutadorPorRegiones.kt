@@ -39,9 +39,10 @@ class TarsDeRegionActiva
     }
 
 /**
- * Todas las regiones instaladas, cada una con su `valhalla-<región>.tar` (o el heredado de Mallorca en `es-ib`). Los tar
- * se abren de uno en uno y solo el de la región de la ruta, así que no hay que limitar cuántas se listan. Sin ninguna
- * instalada devuelve la región activa, como [TarsDeRegionActiva] (su tar no existe y la ruta sale «sin datos»).
+ * Todas las regiones instaladas, cada una con su `valhalla-<región>.tar` (o el heredado de Mallorca en `es-ib`). Los
+ * tar se abren de uno en uno y solo el de la región de la ruta, así que no hay que limitar cuántas se listan. Sin
+ * ninguna instalada devuelve la región activa, como [TarsDeRegionActiva] (su tar no existe y la ruta sale «sin
+ * datos»).
  */
 class TarsDeRegionesInstaladas
     @Inject
@@ -184,7 +185,12 @@ class EnrutadorPorRegiones internal constructor(
                     "Un punto de la ruta está fuera de las regiones con rutas instaladas ($nombres): " +
                         "descarga la región que falta"
                 } else {
-                    val cruzadas = regiones.filterNotNull().map { it.nombre }.distinct().joinToString(" y ")
+                    val cruzadas =
+                        regiones
+                            .filterNotNull()
+                            .map { it.nombre }
+                            .distinct()
+                            .joinToString(" y ")
                     "La ruta cruza de una región a otra ($cruzadas) y de momento las rutas solo se calculan " +
                         "dentro de una región"
                 }

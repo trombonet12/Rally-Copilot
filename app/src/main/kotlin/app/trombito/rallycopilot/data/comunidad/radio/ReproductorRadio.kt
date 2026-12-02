@@ -49,6 +49,7 @@ fun interface SalidaRadio {
  * - [sonando] dice quién habla mientras suena (para el aviso breve con su color y nombre) y [pendientes] cuántas
  *   esperan.
  */
+@Suppress("LongParameterList") // salida, reloj y márgenes llegan inyectados para las pruebas
 class ReproductorRadio(
     private val copilotoHablando: Flow<Boolean>,
     private val grabando: Flow<Boolean>,
@@ -84,7 +85,7 @@ class ReproductorRadio(
 
     init {
         ambito.launch {
-            for (senal in aviso) vaciarCola()
+            for (ignored in aviso) vaciarCola()
         }
     }
 

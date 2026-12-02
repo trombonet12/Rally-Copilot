@@ -39,8 +39,8 @@ import kotlin.math.roundToLong
 /**
  * El fantasma del amigo en la celda en curso (H46): mientras hay una [ProveedorCeldaEnCurso] y la clasificación de esa
  * celda en mis grupos da un rival con curva (el líder si no soy yo, o el rival fijado), lo coloca sobre la traza de la
- * celda a la distancia que llevaba él con mi mismo tiempo parcial. Solo trabaja mientras alguien lo observa (el mapa o la
- * charla) y se apaga 5 s después; sin celda, sin grupos o sin rival con curva, es null.
+ * celda a la distancia que llevaba él con mi mismo tiempo parcial. Solo trabaja mientras alguien lo observa (el mapa o
+ * la charla) y se apaga 5 s después; sin celda, sin grupos o sin rival con curva, es null.
  */
 @Singleton
 class FantasmaAmigoEnVivo
@@ -62,7 +62,12 @@ class FantasmaAmigoEnVivo
                         flowOf<AmigoEnCelda?>(null)
                     } else {
                         flow<AmigoEnCelda?> {
-                            val tramo = rejilla.datos()?.celdas?.firstOrNull { it.id == id }?.comoTramo()
+                            val tramo =
+                                rejilla
+                                    .datos()
+                                    ?.celdas
+                                    ?.firstOrNull { it.id == id }
+                                    ?.comoTramo()
                             if (tramo == null) {
                                 emit(null)
                             } else {
@@ -92,9 +97,9 @@ class FantasmaAmigoEnVivo
 private fun Pasada?.sirve() = this != null && tiempos.size >= 2
 
 /**
- * El puesto contra el que se corre en [celdaId]: el rival fijado en alguno de mis grupos si tiene curva; si no, el líder
- * (puesto 1) del grupo con más participantes entre los que lideran otros y no yo. Null sin identidad, sin grupos o si el
- * líder soy yo o no tiene curva.
+ * El puesto contra el que se corre en [celdaId]: el rival fijado en alguno de mis grupos si tiene curva; si no, el
+ * líder (puesto 1) del grupo con más participantes entre los que lideran otros y no yo. Null sin identidad, sin grupos
+ * o si el líder soy yo o no tiene curva.
  */
 internal fun elegirAmigo(
     celdaId: String,
@@ -111,7 +116,9 @@ internal fun elegirAmigo(
     return fijado ?: liderDeOtros(clasificaciones.values, yo)
 }
 
-/** El líder de la celda en el grupo con más participantes, entre los grupos que no lidero yo y cuyo líder tiene curva. */
+/**
+ * El líder de la celda en el grupo con más participantes, entre los grupos que no lidero yo y cuyo líder tiene curva.
+ */
 private fun liderDeOtros(
     clasificaciones: Collection<ClasificacionCelda>,
     yo: Miembro,
@@ -129,13 +136,17 @@ private fun liderDeOtros(
 
 /** El nombre corto de un seudónimo para el mapa: su primera palabra, de hasta [MAX_NOMBRE_CORTO] caracteres. */
 internal fun nombreCorto(seudonimo: String): String =
-    seudonimo.trim().substringBefore(' ').take(MAX_NOMBRE_CORTO).ifBlank { seudonimo.take(MAX_NOMBRE_CORTO) }
+    seudonimo
+        .trim()
+        .substringBefore(' ')
+        .take(MAX_NOMBRE_CORTO)
+        .ifBlank { seudonimo.take(MAX_NOMBRE_CORTO) }
 
 private const val MAX_NOMBRE_CORTO = 10
 
 /**
- * Calcula el fantasma del amigo sobre una celda: guarda el [Fantasma] de la última curva para no reconstruir la traza en
- * cada fijación. No es concurrente: lo usa una sola corrutina.
+ * Calcula el fantasma del amigo sobre una celda: guarda el [Fantasma] de la última curva para no reconstruir la traza
+ * en cada fijación. No es concurrente: lo usa una sola corrutina.
  */
 internal class SeguidorAmigo(
     private val celda: Tramo,
