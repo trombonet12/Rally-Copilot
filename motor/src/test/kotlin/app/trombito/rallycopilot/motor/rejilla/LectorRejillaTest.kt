@@ -106,4 +106,14 @@ class LectorRejillaTest {
         assertEquals(1, resultado.celdas.size)
         assertEquals(0, resultado.descartadas)
     }
+
+    @Test
+    fun `lee la muestra real de rally-copilot-data con sentido en mayuscula`() {
+        val lineas = requireNotNull(javaClass.getResource("/rejilla/muestra-real.tsv")).readText().lineSequence()
+        val r = LectorRejilla.leer(lineas.filter { it.isNotBlank() })
+        assertEquals(2, r.celdas.size)
+        assertEquals(0, r.descartadas)
+        assertEquals("es.07.ma-10.c.000", r.celdas[0].id)
+        assertEquals(SentidoCelda.CRECIENTE, r.celdas[0].sentido)
+    }
 }
