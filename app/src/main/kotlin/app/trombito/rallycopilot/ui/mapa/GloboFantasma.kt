@@ -1,0 +1,190 @@
+package app.trombito.rallycopilot.ui.mapa
+
+import android.content.Context
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.ColorMatrix
+import android.graphics.ColorMatrixColorFilter
+import android.graphics.Paint
+import android.graphics.Path
+import android.graphics.RectF
+import android.graphics.Typeface
+import android.text.StaticLayout
+import android.text.TextPaint
+import android.text.TextUtils
+import android.util.TypedValue
+import androidx.core.content.ContextCompat
+import app.trombito.rallycopilot.R
+import app.trombito.rallycopilot.domain.tramos.TipoFantasma
+import kotlin.math.PI
+import kotlin.math.ceil
+import kotlin.math.cos
+import kotlin.math.sin
+
+/** Contorno carbón de la mascota: da contraste sobre el mapa claro y el satélite. */
+private const val COLOR_CONTORNO_FANTASMA = 0xFF1A1B1F.toInt()
+
+/** Halo claro exterior, fino: separa el contorno carbón del mapa oscuro. */
+private const val COLOR_HALO_FANTASMA = 0xFFF1F3F6.toInt()
+
+/** Dorado del RÉCORD y gris azulado de la MEDIA: el tinte de la mascota y el borde de su bocadillo. */
+internal const val COLOR_FANTASMA_RECORD = 0xFFE8B730.toInt()
+internal const val COLOR_FANTASMA_MEDIA = 0xFF8FA6C4.toInt()
+
+private const val FONDO_GLOBO = 0xF2101114.toInt()
+private const val COLOR_TEXTO_GLOBO = 0xFFFFFFFF.toInt()
+
+/** Ancho en pantalla del mini Trombito (la parte con dibujo de la mascota, sin el margen del vector). */
+internal const val ANCHO_TROMBITO_DP = 32f
+
+/** Lo que mide la parte con dibujo de `mascota_rally` dentro de su viewBox de 108: desde (22, 18), 74 × 66. */
+private const val CAJA_X = 22f
+private const val CAJA_Y = 18f
+private const val CAJA_ANCHO = 74f
+private const val CAJA_ALTO = 66f
+private const val VIEWBOX = 108f
+
+private const val GROSOR_CONTORNO_DP = 1.5f
+private const val GROSOR_HALO_DP = 1f
+private const val DIRECCIONES_CONTORNO = 16
+
+private const val TEXTO_GLOBO_SP = 13f
+private const val ANCHO_MAXIMO_GLOBO_DP = 150f
+private const val RELLENO_X_DP = 9f
+private const val RELLENO_Y_DP = 5f
+private const val BORDE_GLOBO_DP = 2f
+private const val RADIO_GLOBO_DP = 9f
+private const val PICO_GLOBO_DP = 7f
+private const val LINEAS_GLOBO = 2
+
+/** Pesos de luminancia (Rec. 601): la mascota se pasa a grises y se tiñe del color del fantasma. */
+private const val LUM_R = 0.299f
+private const val LUM_G = 0.587f
+private const val LUM_B = 0.114f
+
+/** Nombre de la imagen del bocadillo en el estilo: cambia con el fantasma y el texto. */
+internal fun nombreImagenCharla(charla: CharlaEnMapa): String =
+    "fantasma-charla-${charla.tipo.name.lowercase()}-${charla.texto.hashCode()}"
+
+/** Color de un fantasma: dorado el RÉCORD y gris azulado la MEDIA. */
+internal fun colorDeFantasma(tipo: TipoFantasma): Int =
+    if (tipo == TipoFantasma.RECORD) COLOR_FANTASMA_RECORD else COLOR_FANTASMA_MEDIA
+
+/**
+ * Bocadillo de un fantasma: cuerpo carbón con borde del color del fantasma, texto blanco en negrita (hasta
+ * [LINEAS_GLOBO] líneas) y un piquito centrado abajo, hacia la cabeza del mini Trombito.
+ */
+internal fun imagenCharla(
+    contexto: Context,
+    charla: CharlaEnMapa,
+): Bitmap {
+    val metricas = contexto.resources.displayMetrics
+    val dp = metricas.density
+    val pincel =
+        TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = COLOR_TEXTO_GLOBO
+            typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+            textSize = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, TEXTO_GLOBO_SP, metricas)
+        }
+    val anchoMaximo = ((ANCHO_MAXIMO_GLOBO_DP - 2 * RELLENO_X_DP) * dp).toInt()
+    val texto =
+        StaticLayout.Builder
+            .obtain(charla.texto, 0, charla.texto.length, pincel, anchoMaximo)
+            .setMaxLines(LINEAS_GLOBO)
+            .setEllipsize(TextUtils.TruncateAt.END)
+            .build()
+    val anchoTexto = (0 until texto.lineCount).maxOfOrNull { texto.getLineWidth(it) } ?: 0f
+    val ancho = anchoTexto + 2 * RELLENO_X_DP * dp
+    val alto = texto.height + 2 * RELLENO_Y_DP * dp
+    val pico = PICO_GLOBO_DP * dp
+    val bitmap = Bitmap.createBitmap(ancho.toInt() + 1, (alto + pico).toInt() + 1, Bitmap.Config.ARGB_8888)
+    val lienzo = Canvas(bitmap)
+    val borde = BORDE_GLOBO_DP * dp
+    val cuerpo = RectF(borde / 2, borde / 2, ancho - borde / 2, alto - borde / 2)
+    val centro = ancho / 2
+    val forma =
+        Path().apply {
+            addRoundRect(cuerpo, RADIO_GLOBO_DP * dp, RADIO_GLOBO_DP * dp, Path.Direction.CW)
+            moveTo(centro - pico, alto - borde / 2)
+            lineTo(centro, alto + pico)
+            lineTo(centro + pico, alto - borde / 2)
+            close()
+        }
+    val trazo = Paint(Paint.ANTI_ALIAS_FLAG)
+    trazo.color = FONDO_GLOBO
+    lienzo.drawPath(forma, trazo)
+    trazo.style = Paint.Style.STROKE
+    trazo.strokeWidth = borde
+    trazo.strokeJoin = Paint.Join.ROUND
+    trazo.color = colorDeFantasma(charla.tipo)
+    lienzo.drawPath(forma, trazo)
+    lienzo.save()
+    lienzo.translate(RELLENO_X_DP * dp, RELLENO_Y_DP * dp)
+    texto.draw(lienzo)
+    lienzo.restore()
+    return bitmap
+}
+
+/**
+ * El mini Trombito de un fantasma: la mascota con casco (`mascota_rally`) pasada a grises y teñida del dorado del
+ * RÉCORD o del gris azulado de la MEDIA, con contorno carbón y un halo claro fino fuera (se lee sobre mapa claro,
+ * oscuro y satélite). Solo se recorta a la parte con dibujo; mide [ANCHO_TROMBITO_DP] dp de ancho.
+ */
+internal fun trombitoFantasma(
+    contexto: Context,
+    tipo: TipoFantasma,
+): Bitmap {
+    val dp = contexto.resources.displayMetrics.density
+    val escala = ANCHO_TROMBITO_DP * dp / CAJA_ANCHO
+    val contorno = GROSOR_CONTORNO_DP * dp
+    val halo = GROSOR_HALO_DP * dp
+    val margen = ceil(contorno + halo).toInt() + 1
+    val bitmap =
+        Bitmap.createBitmap(
+            ceil(CAJA_ANCHO * escala).toInt() + 2 * margen,
+            ceil(CAJA_ALTO * escala).toInt() + 2 * margen,
+            Bitmap.Config.ARGB_8888,
+        )
+    val lienzo = Canvas(bitmap)
+    val dibujo = ContextCompat.getDrawable(contexto, R.drawable.mascota_rally)?.mutate() ?: return bitmap
+    val lado = (VIEWBOX * escala).toInt()
+    dibujo.setBounds(0, 0, lado, lado)
+    val origenX = margen - CAJA_X * escala
+    val origenY = margen - CAJA_Y * escala
+    val pintar = { dx: Float, dy: Float ->
+        lienzo.save()
+        lienzo.translate(origenX + dx, origenY + dy)
+        dibujo.draw(lienzo)
+        lienzo.restore()
+    }
+    for ((color, radio) in listOf(COLOR_HALO_FANTASMA to contorno + halo, COLOR_CONTORNO_FANTASMA to contorno)) {
+        dibujo.setTint(color)
+        for (i in 0 until DIRECCIONES_CONTORNO) {
+            val angulo = 2.0 * PI * i / DIRECCIONES_CONTORNO
+            pintar((radio * cos(angulo)).toFloat(), (radio * sin(angulo)).toFloat())
+        }
+    }
+    dibujo.setTintList(null)
+    dibujo.colorFilter = filtroTinte(tipo)
+    pintar(0f, 0f)
+    return bitmap
+}
+
+/** Filtro de color: grises (luminancia) por el tinte del fantasma, para que la mascota conserve su detalle. */
+private fun filtroTinte(tipo: TipoFantasma): ColorMatrixColorFilter {
+    val tinte = if (tipo == TipoFantasma.RECORD) listOf(1.25f, 1.0f, 0.35f) else listOf(0.9f, 1.0f, 1.12f)
+    val sesgo = if (tipo == TipoFantasma.RECORD) 0f else SESGO_GRIS
+    val pesos = listOf(LUM_R, LUM_G, LUM_B)
+    // Matriz 4×5 por filas (R, G, B, A): cada color de salida es la luminancia por su tinte, más el sesgo.
+    val matriz = FloatArray(MATRIZ_TAMANO)
+    tinte.forEachIndexed { fila, k ->
+        pesos.forEachIndexed { columna, peso -> matriz[fila * COLUMNAS_MATRIZ + columna] = k * peso }
+        matriz[fila * COLUMNAS_MATRIZ + COLUMNAS_MATRIZ - 1] = sesgo
+    }
+    matriz[MATRIZ_TAMANO - 2] = 1f
+    return ColorMatrixColorFilter(ColorMatrix(matriz))
+}
+
+private const val SESGO_GRIS = 10f
+private const val COLUMNAS_MATRIZ = 5
+private const val MATRIZ_TAMANO = 20

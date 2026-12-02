@@ -137,6 +137,8 @@ data class PreferenciasVistaMapa(
     val zonaInferiorPx: Int = 0,
     /** Coches fantasma del récord y de la media (translúcidos, bajo el coche real); vacío = ninguno. */
     val fantasmas: List<FantasmaEnCurso> = emptyList(),
+    /** Lo que dice ahora un fantasma (su bocadillo, anclado a él); null = ninguno. */
+    val charlaFantasma: CharlaEnMapa? = null,
     /** Capa de calor de las carreteras conducidas (vías y modo); null = oculta (en marcha, guiando o apagada). */
     val calor: DatosCalor? = null,
     /** Tramos conocidos por delante en el camino (guiado o libre): línea ámbar y banderas; vacío = ninguno. */
@@ -525,8 +527,8 @@ private class ControladorMapa(
         if (nuevas.estela != previas.estela) capaEstela.actualizar(capas, nuevas.estela)
         if (nuevas.tramos != previas.tramos) CapaTramos.actualizar(capas, nuevas.tramos)
         if (nuevas.calor != previas.calor) capaCalor.actualizar(capas, nuevas.calor)
-        if (nuevas.fantasmas != previas.fantasmas || nuevas.icono != previas.icono) {
-            capaFantasma.actualizar(capas, vista.context, nuevas.icono, nuevas.fantasmas)
+        if (nuevas.fantasmas != previas.fantasmas || nuevas.charlaFantasma != previas.charlaFantasma) {
+            capaFantasma.actualizar(capas, vista.context, nuevas.fantasmas, nuevas.charlaFantasma)
         }
     }
 
@@ -552,7 +554,7 @@ private class ControladorMapa(
             CapaNotas.instalar(cargado, preferencias.notas)
             CapaNotasMapa.instalar(cargado, vista.context, preferencias.notasMapa)
             // El fantasma, antes de la ubicación y del bocadillo: queda por debajo del coche real.
-            capaFantasma.instalar(cargado, vista.context, preferencias.icono, preferencias.fantasmas)
+            capaFantasma.instalar(cargado, vista.context, preferencias.fantasmas, preferencias.charlaFantasma)
             CapaBocadillo.instalar(
                 cargado,
                 vista.context,

@@ -79,6 +79,7 @@ fun MapaRoute(
     calorViewModel: CalorViewModel = hiltViewModel(),
     notasMapaViewModel: NotasMapaViewModel = hiltViewModel(),
     tramosViewModel: TramosMapaViewModel = hiltViewModel(),
+    charlaViewModel: CharlaFantasmasViewModel = hiltViewModel(),
 ) {
     val estadoBase by viewModel.uiState.collectAsStateWithLifecycle()
     val calor by calorViewModel.estado.collectAsStateWithLifecycle()
@@ -92,6 +93,8 @@ fun MapaRoute(
     val copiloto by copilotoViewModel.uiState.collectAsStateWithLifecycle()
     val alertas by alertasViewModel.uiState.collectAsStateWithLifecycle()
     val crono by cronoViewModel.crono.collectAsStateWithLifecycle()
+    // Sin `by`: solo el mapa lee lo que dicen los fantasmas, así que su cambio no recompone la raíz.
+    val charlaFantasma = charlaViewModel.charla.collectAsStateWithLifecycle()
     // Sin `by`: solo el mapa y la superposición leen la edición y la estela, así que sus cambios no recomponen la raíz.
     val edicion = edicionViewModel.uiState.collectAsStateWithLifecycle()
     val estela = viewModel.estela.collectAsStateWithLifecycle()
@@ -162,6 +165,7 @@ fun MapaRoute(
                             .copy(
                                 reservaPuntoPx = reservaPuntoPx.intValue,
                                 fantasmas = fantasmasDelCrono(crono),
+                                charlaFantasma = charlaFantasma.value,
                                 calor = datosCalor,
                                 notasMapa = notasMapa.value,
                                 // Con la capa de calor (mapa de reposo) los tramos no se pintan.

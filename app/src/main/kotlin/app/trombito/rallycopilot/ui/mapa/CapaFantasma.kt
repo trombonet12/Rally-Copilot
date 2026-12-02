@@ -2,17 +2,13 @@ package app.trombito.rallycopilot.ui.mapa
 
 import android.animation.ValueAnimator
 import android.content.Context
-import android.graphics.Bitmap
-import android.graphics.Canvas
-import android.graphics.drawable.Drawable
+import android.os.SystemClock
+import android.view.animation.AccelerateDecelerateInterpolator
 import android.view.animation.LinearInterpolator
-import androidx.core.content.ContextCompat
-import app.trombito.rallycopilot.domain.ajustes.IconoPosicion
 import app.trombito.rallycopilot.domain.tramos.FantasmaEnCurso
 import app.trombito.rallycopilot.domain.tramos.TipoFantasma
 import app.trombito.rallycopilot.motor.geo.PuntoGeo
 import app.trombito.rallycopilot.motor.tramos.PosicionFantasma
-import app.trombito.rallycopilot.ui.comun.recurso
 import org.maplibre.android.maps.Style
 import org.maplibre.android.style.expressions.Expression
 import org.maplibre.android.style.layers.Property
@@ -22,13 +18,10 @@ import org.maplibre.android.style.sources.GeoJsonSource
 import org.maplibre.geojson.Feature
 import org.maplibre.geojson.FeatureCollection
 import org.maplibre.geojson.Point
-import kotlin.math.PI
-import kotlin.math.ceil
-import kotlin.math.cos
-import kotlin.math.sin
 
 private const val ID_FUENTE = "fantasma-fuente"
 private const val ID_CAPA = "fantasma-capa"
+private const val ID_CAPA_CHARLA = "fantasma-charla-capa"
 private const val ID_IMAGEN_RECORD = "fantasma-icono-record"
 private const val ID_IMAGEN_MEDIA = "fantasma-icono-media"
 internal const val PROPIEDAD_RUMBO_FANTASMA = "rumbo"
@@ -38,95 +31,125 @@ internal const val PROPIEDAD_TIPO_FANTASMA = "tipo"
 
 /** Orden de dibujo de cada punto: el de mayor valor queda encima (el récord sobre la media). */
 internal const val PROPIEDAD_ORDEN_FANTASMA = "orden"
+
+/** Propiedad con el nombre de la imagen del bocadillo del fantasma (solo si está hablando). */
+internal const val PROPIEDAD_CHARLA_FANTASMA = "charla"
 internal const val VALOR_TIPO_RECORD = "record"
 internal const val VALOR_TIPO_MEDIA = "media"
-private const val LADO_ICONO_DP = 40
 
-/** Opacidad del coche fantasma: algo translúcido (se lee el mapa) pero visible en mapa claro, oscuro y satélite. */
+/** Opacidad de los fantasmas: algo translúcidos (se lee el mapa) pero visibles en mapa claro, oscuro y satélite. */
 internal const val OPACIDAD_FANTASMA = 0.75f
 
-/** Relleno dorado de la silueta del RÉCORD (sin opacidad; la capa lo pinta al [OPACIDAD_FANTASMA]). */
-private const val COLOR_FANTASMA_RECORD = 0xFFE8B730.toInt()
+/** Lo que sube el bocadillo sobre el punto del fantasma: media altura del mini Trombito (~28 dp) y un respiro. */
+private const val SUBIDA_CHARLA_DP = 16f
 
-/** Relleno gris azulado de la silueta de la MEDIA: se distingue del dorado y se lee en mapa claro y oscuro. */
-private const val COLOR_FANTASMA_MEDIA = 0xFF8FA6C4.toInt()
-
-/** Contorno carbón: da contraste sobre el mapa claro y el satélite. */
-private const val COLOR_CONTORNO_FANTASMA = 0xFF1A1B1F.toInt()
-
-/** Halo claro exterior, fino: separa el contorno carbón del mapa oscuro. */
-private const val COLOR_HALO_FANTASMA = 0xFFF1F3F6.toInt()
-
-private const val GROSOR_CONTORNO_DP = 2f
-private const val GROSOR_HALO_DP = 1f
-private const val DIRECCIONES_CONTORNO = 16
+/** Balanceo del mini Trombito: ± esta amplitud (grados) a 1 Hz, repintando como mucho cada [INTERVALO_BALANCEO_MS]. */
+internal const val AMPLITUD_BALANCEO_GRADOS = 4f
+private const val MEDIO_PERIODO_BALANCEO_MS = 500L
+internal const val INTERVALO_BALANCEO_MS = 66L
 
 /**
- * Coches fantasma: dónde iban a este mismo instante del tramo el RÉCORD (silueta dorada) y la MEDIA (gris azulada). Un
- * punto por fantasma en una sola `SymbolLayer` con la silueta del icono de posición elegido (con contorno carbón y halo
- * claro al 75 %), girada con el rumbo de la traza; el icono se elige por la propiedad `tipo` de cada punto y el récord
- * se dibuja encima de la media (`symbol-sort-key`).
+ * Fantasmas: dónde iban a este mismo instante del tramo el RÉCORD (mini Trombito dorado) y la MEDIA (mini Trombito gris
+ * azulado). Un punto por fantasma en una `SymbolLayer` con la mascota (con contorno carbón y halo claro, al 75 %),
+ * siempre de pie y con un leve balanceo; el icono se elige por la propiedad `tipo` y el récord se dibuja sobre la media
+ * (`symbol-sort-key`). Cuando un fantasma «habla» (ver [CharlaEnMapa]) su punto lleva además el nombre de la imagen de
+ * su bocadillo, que dibuja otra capa justo encima, anclada al punto: se desliza con él.
  * Se instala justo antes de activar la ubicación, así queda por debajo del coche real. Sin fantasmas (sin tramo vivo o
- * sin mejor pasada) la fuente queda vacía y no se ve nada. Una instancia por mapa: recuerda el icono dibujado.
+ * sin mejor pasada) la fuente queda vacía y no se ve nada. Una instancia por mapa: recuerda lo dibujado.
  */
 internal class CapaFantasma {
-    private var iconoDibujado: IconoPosicion? = null
+    private var imagenesDibujadas = false
 
     /** Dónde están pintados ahora (a mitad de una animación, las posiciones intermedias). */
     private var mostrados: List<FantasmaEnCurso> = emptyList()
+    private var charlaVigente: CharlaEnMapa? = null
+    private var imagenCharla: String? = null
+    private var capaIconos: SymbolLayer? = null
     private var animador: ValueAnimator? = null
+    private var balanceo: ValueAnimator? = null
 
     fun instalar(
         estilo: Style,
         contexto: Context,
-        icono: IconoPosicion,
         fantasmas: List<FantasmaEnCurso>,
+        charla: CharlaEnMapa?,
     ) {
-        iconoDibujado = null
         detener()
+        imagenesDibujadas = false
+        imagenCharla = null
         mostrados = fantasmas
-        estilo.addSource(GeoJsonSource(ID_FUENTE, fantasmasGeoJson(fantasmas)))
-        estilo.addLayer(
-            SymbolLayer(ID_CAPA, ID_FUENTE).withProperties(
-                PropertyFactory.iconImage(
-                    Expression.match(
-                        Expression.get(PROPIEDAD_TIPO_FANTASMA),
-                        Expression.literal(ID_IMAGEN_MEDIA),
-                        Expression.stop(VALOR_TIPO_RECORD, ID_IMAGEN_RECORD),
+        charlaVigente = charla
+        dibujarImagenes(estilo, contexto)
+        ponerImagenCharla(estilo, contexto, charla)
+        estilo.addSource(GeoJsonSource(ID_FUENTE, fantasmasGeoJson(fantasmas, charla)))
+        val iconos =
+            SymbolLayer(ID_CAPA, ID_FUENTE)
+                .withProperties(
+                    PropertyFactory.iconImage(
+                        Expression.match(
+                            Expression.get(PROPIEDAD_TIPO_FANTASMA),
+                            Expression.literal(ID_IMAGEN_MEDIA),
+                            Expression.stop(VALOR_TIPO_RECORD, ID_IMAGEN_RECORD),
+                        ),
                     ),
-                ),
-                PropertyFactory.symbolSortKey(Expression.get(PROPIEDAD_ORDEN_FANTASMA)),
-                PropertyFactory.iconRotate(Expression.get(PROPIEDAD_RUMBO_FANTASMA)),
-                PropertyFactory.iconRotationAlignment(Property.ICON_ROTATION_ALIGNMENT_MAP),
-                PropertyFactory.iconOpacity(OPACIDAD_FANTASMA),
-                PropertyFactory.iconAllowOverlap(true),
-                PropertyFactory.iconIgnorePlacement(true),
-            ),
+                    PropertyFactory.symbolSortKey(Expression.get(PROPIEDAD_ORDEN_FANTASMA)),
+                    PropertyFactory.iconRotate(0f),
+                    // Siempre de pie respecto a la pantalla, aunque el mapa gire o se incline.
+                    PropertyFactory.iconRotationAlignment(Property.ICON_ROTATION_ALIGNMENT_VIEWPORT),
+                    PropertyFactory.iconOpacity(OPACIDAD_FANTASMA),
+                    PropertyFactory.iconAllowOverlap(true),
+                    PropertyFactory.iconIgnorePlacement(true),
+                ).withFilter(Expression.has(PROPIEDAD_TIPO_FANTASMA))
+        capaIconos = iconos
+        estilo.addLayer(iconos)
+        estilo.addLayer(
+            SymbolLayer(ID_CAPA_CHARLA, ID_FUENTE)
+                .withProperties(
+                    PropertyFactory.iconImage(Expression.get(PROPIEDAD_CHARLA_FANTASMA)),
+                    PropertyFactory.iconAnchor(Property.ICON_ANCHOR_BOTTOM),
+                    PropertyFactory.iconOffset(arrayOf(0f, -SUBIDA_CHARLA_DP)),
+                    PropertyFactory.iconAllowOverlap(true),
+                    PropertyFactory.iconIgnorePlacement(true),
+                ).withFilter(Expression.has(PROPIEDAD_CHARLA_FANTASMA)),
         )
-        dibujarIcono(estilo, contexto, icono)
+        gestionarBalanceo(fantasmas.isNotEmpty())
     }
 
     fun actualizar(
         estilo: Style,
         contexto: Context,
-        icono: IconoPosicion,
         fantasmas: List<FantasmaEnCurso>,
+        charla: CharlaEnMapa?,
     ) {
-        dibujarIcono(estilo, contexto, icono)
+        dibujarImagenes(estilo, contexto)
         val fuente = estilo.getSourceAs<GeoJsonSource>(ID_FUENTE) ?: return
         val origen = mostrados
-        detener()
+        val imagenAnterior = imagenCharla
+        val cambioCharla = charla != charlaVigente
+        detenerDeslizamiento()
+        ponerImagenCharla(estilo, contexto, charla)
+        charlaVigente = charla
         if (!puedeAnimarFantasmas(origen, fantasmas)) {
             // Primer punto, fin de un fantasma, cambio de tipos o salto grande: se colocan de golpe.
             mostrados = fantasmas
-            fuente.setGeoJson(fantasmasGeoJson(fantasmas))
+            fuente.setGeoJson(fantasmasGeoJson(fantasmas, charla))
         } else if (origen != fantasmas) {
             animarHacia(fuente, origen, fantasmas)
+        } else if (cambioCharla) {
+            fuente.setGeoJson(fantasmasGeoJson(fantasmas, charla))
         }
+        if (imagenAnterior != null && imagenAnterior != imagenCharla) estilo.removeImage(imagenAnterior)
+        gestionarBalanceo(fantasmas.isNotEmpty())
     }
 
-    /** Corta la animación en marcha (al cambiar de estilo o cerrar el mapa) sin tocar la fuente. */
+    /** Corta las animaciones en marcha (al cambiar de estilo o cerrar el mapa) sin tocar la fuente. */
     fun detener() {
+        detenerDeslizamiento()
+        balanceo?.cancel()
+        balanceo = null
+    }
+
+    private fun detenerDeslizamiento() {
         animador?.cancel()
         animador = null
     }
@@ -148,22 +171,62 @@ internal class CapaFantasma {
                     if (!limitador.admite(a.currentPlayTime, ultimo)) return@addUpdateListener
                     val actuales = interpolarFantasmas(origen, destino, a.animatedFraction.toDouble())
                     mostrados = actuales
-                    fuente.setGeoJson(fantasmasGeoJson(actuales))
+                    fuente.setGeoJson(fantasmasGeoJson(actuales, charlaVigente))
                 }
                 start()
             }
     }
 
-    /** Las siluetas se vuelven a dibujar solo si cambia el icono de posición. */
-    private fun dibujarIcono(
+    /**
+     * Mientras haya fantasmas, los mini Trombitos se balancean ± [AMPLITUD_BALANCEO_GRADOS] grados a 1 Hz. Solo cambia
+     * una propiedad de la capa (sin tocar la fuente): es barato. Sin fantasmas se para.
+     */
+    private fun gestionarBalanceo(hay: Boolean) {
+        val capa = capaIconos
+        if (!hay || capa == null) {
+            balanceo?.cancel()
+            balanceo = null
+            return
+        }
+        if (balanceo != null) return
+        val limitador = LimitadorFotogramas(INTERVALO_BALANCEO_MS)
+        balanceo =
+            ValueAnimator.ofFloat(-AMPLITUD_BALANCEO_GRADOS, AMPLITUD_BALANCEO_GRADOS).apply {
+                duration = MEDIO_PERIODO_BALANCEO_MS
+                repeatMode = ValueAnimator.REVERSE
+                repeatCount = ValueAnimator.INFINITE
+                interpolator = AccelerateDecelerateInterpolator()
+                addUpdateListener { a ->
+                    if (limitador.admite(SystemClock.uptimeMillis())) {
+                        capa.setProperties(PropertyFactory.iconRotate(a.animatedValue as Float))
+                    }
+                }
+                start()
+            }
+    }
+
+    /** Los mini Trombitos se dibujan una vez por estilo (y se vuelven a añadir si el estilo se recarga). */
+    private fun dibujarImagenes(
         estilo: Style,
         contexto: Context,
-        icono: IconoPosicion,
     ) {
-        if (icono == iconoDibujado) return
-        iconoDibujado = icono
-        estilo.addImage(ID_IMAGEN_RECORD, siluetaDe(contexto, icono, COLOR_FANTASMA_RECORD))
-        estilo.addImage(ID_IMAGEN_MEDIA, siluetaDe(contexto, icono, COLOR_FANTASMA_MEDIA))
+        if (imagenesDibujadas) return
+        imagenesDibujadas = true
+        estilo.addImage(ID_IMAGEN_RECORD, trombitoFantasma(contexto, TipoFantasma.RECORD))
+        estilo.addImage(ID_IMAGEN_MEDIA, trombitoFantasma(contexto, TipoFantasma.MEDIA))
+    }
+
+    /** Añade la imagen del bocadillo si es nueva; la anterior se retira al terminar de actualizar la fuente. */
+    private fun ponerImagenCharla(
+        estilo: Style,
+        contexto: Context,
+        charla: CharlaEnMapa?,
+    ) {
+        val nombre = charla?.let(::nombreImagenCharla)
+        if (charla != null && nombre != null && nombre != imagenCharla) {
+            estilo.addImage(nombre, imagenCharla(contexto, charla))
+        }
+        imagenCharla = nombre
     }
 }
 
@@ -246,10 +309,16 @@ internal fun interpolarFantasma(
 
 /**
  * Los fantasmas como puntos con su rumbo (grados desde el norte), su tipo y su orden de dibujo (el récord encima de la
- * media); sin fantasmas, ninguno.
+ * media); sin fantasmas, ninguno. Con una [charla], el punto de ese fantasma lleva el nombre de la imagen de su
+ * bocadillo; si el fantasma no está (la meta, o aún no salió) pero se conoce su ancla, un punto aparte lleva solo el
+ * bocadillo.
  */
-internal fun fantasmasGeoJson(fantasmas: List<FantasmaEnCurso>): FeatureCollection =
-    FeatureCollection.fromFeatures(
+internal fun fantasmasGeoJson(
+    fantasmas: List<FantasmaEnCurso>,
+    charla: CharlaEnMapa? = null,
+): FeatureCollection {
+    val nombreCharla = charla?.let(::nombreImagenCharla)
+    val puntos =
         fantasmas.map { fantasma ->
             val posicion = fantasma.posicion
             val record = fantasma.tipo == TipoFantasma.RECORD
@@ -257,50 +326,22 @@ internal fun fantasmasGeoJson(fantasmas: List<FantasmaEnCurso>): FeatureCollecti
                 f.addNumberProperty(PROPIEDAD_RUMBO_FANTASMA, posicion.rumboGrados)
                 f.addStringProperty(PROPIEDAD_TIPO_FANTASMA, if (record) VALOR_TIPO_RECORD else VALOR_TIPO_MEDIA)
                 f.addNumberProperty(PROPIEDAD_ORDEN_FANTASMA, if (record) 1 else 0)
+                if (nombreCharla != null && charla?.tipo == fantasma.tipo) {
+                    f.addStringProperty(PROPIEDAD_CHARLA_FANTASMA, nombreCharla)
+                }
             }
-        },
-    )
-
-/**
- * Dibuja el icono de posición como silueta de [relleno] con contorno carbón de [GROSOR_CONTORNO_DP] y un halo claro
- * fino fuera (el icono apunta hacia arriba: rumbo 0 = norte). El contorno y el halo se obtienen repitiendo el icono
- * tintado desplazado en un círculo; el bitmap lleva margen para que no se recorten.
- */
-private fun siluetaDe(
-    contexto: Context,
-    icono: IconoPosicion,
-    relleno: Int,
-): Bitmap {
-    val densidad = contexto.resources.displayMetrics.density
-    val lado = (LADO_ICONO_DP * densidad).toInt().coerceAtLeast(1)
-    val contorno = GROSOR_CONTORNO_DP * densidad
-    val halo = GROSOR_HALO_DP * densidad
-    val margen = ceil(contorno + halo).toInt() + 1
-    val bitmap = Bitmap.createBitmap(lado + 2 * margen, lado + 2 * margen, Bitmap.Config.ARGB_8888)
-    val lienzo = Canvas(bitmap)
-    ContextCompat.getDrawable(contexto, icono.recurso())?.mutate()?.let { dibujo ->
-        dibujo.setBounds(margen, margen, margen + lado, margen + lado)
-        repetirDesplazado(lienzo, dibujo, COLOR_HALO_FANTASMA, contorno + halo)
-        repetirDesplazado(lienzo, dibujo, COLOR_CONTORNO_FANTASMA, contorno)
-        dibujo.setTint(relleno)
-        dibujo.draw(lienzo)
-    }
-    return bitmap
-}
-
-/** Pinta [dibujo] teñido de [color] desplazado [radio] px en [DIRECCIONES_CONTORNO] direcciones (engorda el icono). */
-private fun repetirDesplazado(
-    lienzo: Canvas,
-    dibujo: Drawable,
-    color: Int,
-    radio: Float,
-) {
-    dibujo.setTint(color)
-    for (i in 0 until DIRECCIONES_CONTORNO) {
-        val angulo = 2.0 * PI * i / DIRECCIONES_CONTORNO
-        lienzo.save()
-        lienzo.translate((radio * cos(angulo)).toFloat(), (radio * sin(angulo)).toFloat())
-        dibujo.draw(lienzo)
-        lienzo.restore()
-    }
+        }
+    val ancla = charla?.ancla
+    val sinFantasma = charla != null && fantasmas.none { it.tipo == charla.tipo }
+    val suelto =
+        if (nombreCharla != null && ancla != null && sinFantasma) {
+            listOf(
+                Feature.fromGeometry(Point.fromLngLat(ancla.lon, ancla.lat)).also {
+                    it.addStringProperty(PROPIEDAD_CHARLA_FANTASMA, nombreCharla)
+                },
+            )
+        } else {
+            emptyList()
+        }
+    return FeatureCollection.fromFeatures(puntos + suelto)
 }

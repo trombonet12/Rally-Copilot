@@ -1,0 +1,251 @@
+package app.trombito.rallycopilot.motor.tramos
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import kotlin.random.Random
+
+class CharlaFantasmaTest {
+    private fun charla(
+        semilla: Int = 1,
+        rellenoM: Double = 3_000.0,
+    ) = CharlaFantasma(Random(semilla), rellenoM = rellenoM)
+
+    /** Una situación en marcha con récord y media; por defecto el jugador va 1 s por delante de los dos. */
+    private fun situacion(
+        tiempoMs: Long = 10_000L,
+        recorridoM: Double = 100.0,
+        deltaRecordMs: Long? = -1_000L,
+        deltaMediaMs: Long? = -1_000L,
+        sectores: Int = 0,
+        enMarcha: Boolean = true,
+        meta: Boolean = false,
+        hayMedia: Boolean = true,
+        clave: String = "t1",
+    ) = SituacionCharla(
+        clave = clave,
+        enMarcha = enMarcha,
+        tiempoMs = tiempoMs,
+        recorridoM = recorridoM,
+        hayRecord = true,
+        hayMedia = hayMedia,
+        deltaRecordMs = deltaRecordMs,
+        deltaMediaMs = deltaMediaMs,
+        sectoresCerrados = sectores,
+        meta = meta,
+    )
+
+    @Test
+    fun `sin eventos no habla nadie`() {
+        val c = charla()
+        val a = situacion()
+        assertNull(c.decidir(null, a))
+        assertNull(c.decidir(a, situacion(tiempoMs = 11_000L, recorridoM = 120.0)))
+    }
+
+    @Test
+    fun `al dar la salida habla el record`() {
+        val c = charla()
+        val lista = situacion(tiempoMs = 0L, recorridoM = 0.0, enMarcha = false)
+        val ya = situacion(tiempoMs = 0L, recorridoM = 0.0)
+        assertNull(c.decidir(null, lista))
+        val dicha = c.decidir(lista, ya)
+        assertNotNull(dicha)
+        assertEquals(QuienHabla.RECORD, dicha?.quien)
+        assertEquals(MotivoCharla.SALIDA, dicha?.motivo)
+        assertTrue(dicha!!.texto in FrasesCharla.de(QuienHabla.RECORD, MotivoCharla.SALIDA, false))
+    }
+
+    @Test
+    fun `solo con media habla la media en la salida`() {
+        val c = charla()
+        val sinRecord = situacion(enMarcha = false).copy(hayRecord = false, deltaRecordMs = null)
+        c.decidir(null, sinRecord)
+        val dicha = c.decidir(sinRecord, sinRecord.copy(enMarcha = true))
+        assertEquals(QuienHabla.MEDIA, dicha?.quien)
+    }
+
+    @Test
+    fun `el fantasma que te pasa dice una frase de te adelanta`() {
+        val c = charla()
+        val delante = situacion(deltaRecordMs = -800L, deltaMediaMs = -5_000L)
+        c.decidir(null, delante)
+        val detras = situacion(tiempoMs = 11_000L, deltaRecordMs = 600L, deltaMediaMs = -5_000L)
+        val dicha = c.decidir(delante, detras)
+        assertEquals(QuienHabla.RECORD, dicha?.quien)
+        assertEquals(MotivoCharla.TE_ADELANTA, dicha?.motivo)
+        assertTrue(dicha!!.texto in FrasesCharla.de(QuienHabla.RECORD, MotivoCharla.TE_ADELANTA, false))
+    }
+
+    @Test
+    fun `cuando tu lo pasas pica de vuelta o pone excusas`() {
+        val c = charla()
+        val detras = situacion(deltaRecordMs = 600L, deltaMediaMs = 5_000L)
+        c.decidir(null, detras)
+        val delante = situacion(tiempoMs = 11_000L, deltaRecordMs = -600L, deltaMediaMs = 5_000L)
+        val dicha = c.decidir(detras, delante)
+        assertEquals(MotivoCharla.LO_ADELANTAS, dicha?.motivo)
+        assertTrue(dicha!!.texto in FrasesCharla.de(QuienHabla.RECORD, MotivoCharla.LO_ADELANTAS, true))
+    }
+
+    @Test
+    fun `la zona muerta evita que parpadee alrededor de cero`() {
+        val c = charla()
+        val delante = situacion(deltaRecordMs = -800L, deltaMediaMs = null, hayMedia = false)
+        c.decidir(null, delante)
+        // Cruza 0 sin salir de la zona muerta (±150 ms): no cuenta.
+        assertNull(c.decidir(delante, delante.copy(tiempoMs = 11_000L, deltaRecordMs = 100L)))
+        assertNull(c.decidir(delante, delante.copy(tiempoMs = 12_000L, deltaRecordMs = -100L)))
+    }
+
+    @Test
+    fun `cerrar un sector por delante o por detras da frases distintas`() {
+        val delante = charla()
+        val a = situacion(deltaRecordMs = -500L, deltaMediaMs = null, hayMedia = false)
+        delante.decidir(null, a)
+        val porDelante = delante.decidir(a, a.copy(tiempoMs = 11_000L, sectoresCerrados = 1))
+        assertEquals(MotivoCharla.SECTOR, porDelante?.motivo)
+        assertTrue(porDelante!!.texto in FrasesCharla.de(QuienHabla.RECORD, MotivoCharla.SECTOR, true))
+
+        val detras = charla()
+        val b = situacion(deltaRecordMs = 500L, deltaMediaMs = null, hayMedia = false)
+        detras.decidir(null, b)
+        val porDetras = detras.decidir(b, b.copy(tiempoMs = 11_000L, sectoresCerrados = 1))
+        assertTrue(porDetras!!.texto in FrasesCharla.de(QuienHabla.RECORD, MotivoCharla.SECTOR, false))
+    }
+
+    @Test
+    fun `en la meta habla el record y segun el delta presume o se excusa`() {
+        val c = charla()
+        val a = situacion()
+        c.decidir(null, a)
+        val gana = c.decidir(a, a.copy(tiempoMs = 12_000L, meta = true, deltaRecordMs = -300L))
+        assertEquals(MotivoCharla.META, gana?.motivo)
+        assertTrue(gana!!.texto in FrasesCharla.de(QuienHabla.RECORD, MotivoCharla.META, true))
+
+        val d = charla()
+        val b = situacion()
+        d.decidir(null, b)
+        val pierde = d.decidir(b, b.copy(tiempoMs = 12_000L, meta = true, deltaRecordMs = 900L, deltaMediaMs = 400L))
+        assertTrue(pierde!!.texto in FrasesCharla.de(QuienHabla.RECORD, MotivoCharla.META, false))
+    }
+
+    @Test
+    fun `si pierdes con el record pero ganas a la media habla la media`() {
+        val c = charla()
+        val a = situacion()
+        c.decidir(null, a)
+        val meta = c.decidir(a, a.copy(tiempoMs = 12_000L, meta = true, deltaRecordMs = 900L, deltaMediaMs = -400L))
+        assertEquals(QuienHabla.MEDIA, meta?.quien)
+        assertTrue(meta!!.texto in FrasesCharla.de(QuienHabla.MEDIA, MotivoCharla.META, true))
+    }
+
+    @Test
+    fun `la meta se dice una sola vez`() {
+        val c = charla()
+        val a = situacion()
+        c.decidir(null, a)
+        val meta = a.copy(tiempoMs = 12_000L, meta = true)
+        assertNotNull(c.decidir(a, meta))
+        assertNull(c.decidir(meta, meta.copy(tiempoMs = 13_000L)))
+    }
+
+    @Test
+    fun `sin hablar en 3 km suelta un comentario de relleno`() {
+        val c = charla()
+        val a = situacion(tiempoMs = 0L, recorridoM = 0.0)
+        c.decidir(null, a)
+        assertNull(c.decidir(a, a.copy(tiempoMs = 100_000L, recorridoM = 2_900.0)))
+        val dicha = c.decidir(a, a.copy(tiempoMs = 110_000L, recorridoM = 3_050.0))
+        assertEquals(MotivoCharla.RELLENO, dicha?.motivo)
+        // El otro fantasma, que no había hablado, lo hace tras el respiro; y luego nadie hasta otros 3 km.
+        val previa = a.copy(tiempoMs = 120_000L, recorridoM = 3_100.0)
+        val media = c.decidir(previa, a.copy(tiempoMs = 130_000L, recorridoM = 3_300.0))
+        assertEquals(QuienHabla.MEDIA, media?.quien)
+        assertNull(c.decidir(a.copy(tiempoMs = 131_000L), a.copy(tiempoMs = 150_000L, recorridoM = 3_600.0)))
+    }
+
+    @Test
+    fun `un fantasma no habla mas de una vez cada 20 s y nunca hablan dos a la vez`() {
+        val c = charla()
+        val a = situacion(deltaRecordMs = -500L, deltaMediaMs = -500L)
+        c.decidir(null, a)
+        val primera = c.decidir(a, a.copy(tiempoMs = 11_000L, sectoresCerrados = 1))
+        assertNotNull(primera)
+        // Otro sector al segundo siguiente: callan los dos (solape de 4 s).
+        val s2 = a.copy(tiempoMs = 12_000L, sectoresCerrados = 2)
+        assertNull(c.decidir(a.copy(tiempoMs = 11_000L, sectoresCerrados = 1), s2))
+        // A los 5 s ya puede hablar el otro fantasma, pero el primero aún no (20 s).
+        val s3 = a.copy(tiempoMs = 16_000L, sectoresCerrados = 3)
+        val segunda = c.decidir(s2, s3)
+        assertNotNull(segunda)
+        assertNotEquals(primera!!.quien, segunda!!.quien)
+        // A los 21 s de la primera vuelve a poder hablar.
+        val s4 = a.copy(tiempoMs = 40_000L, sectoresCerrados = 4)
+        assertNotNull(c.decidir(s3.copy(tiempoMs = 39_000L), s4))
+    }
+
+    @Test
+    fun `no repite la ultima frase de un fantasma`() {
+        val c = charla(semilla = 7)
+        var previa = situacion(deltaRecordMs = -500L, deltaMediaMs = null, hayMedia = false)
+        c.decidir(null, previa)
+        var anterior: String? = null
+        var tiempo = 10_000L
+        repeat(40) {
+            tiempo += 25_000L
+            val actual = previa.copy(tiempoMs = tiempo, sectoresCerrados = previa.sectoresCerrados + 1)
+            val dicha = c.decidir(previa, actual)
+            assertNotNull(dicha)
+            assertNotEquals(anterior, dicha!!.texto)
+            anterior = dicha.texto
+            previa = actual
+        }
+    }
+
+    @Test
+    fun `con la misma semilla dice lo mismo`() {
+        fun guion(semilla: Int): List<String?> {
+            val c = charla(semilla)
+            val a = situacion(deltaRecordMs = -500L, deltaMediaMs = null, hayMedia = false)
+            c.decidir(null, a)
+            return (1..5).map { i ->
+                val previa = a.copy(tiempoMs = 20_000L * i)
+                c.decidir(previa, a.copy(tiempoMs = 20_000L * (i + 1), sectoresCerrados = i))?.texto
+            }
+        }
+        assertEquals(guion(3), guion(3))
+        assertTrue(guion(3).all { it != null })
+    }
+
+    @Test
+    fun `al cambiar de tramo empieza de cero`() {
+        val c = charla()
+        val a = situacion(tiempoMs = 0L, recorridoM = 5_000.0)
+        c.decidir(null, a)
+        // Otro tramo con el recorrido a cero: no cuenta como 3 km sin hablar.
+        val otro = situacion(tiempoMs = 1_000L, recorridoM = 10.0, clave = "t2")
+        assertNull(c.decidir(a, otro))
+    }
+
+    @Test
+    fun `cada fantasma tiene al menos seis frases por evento y son cortas y limpias`() {
+        val prohibidas = listOf("mierda", "joder", "coño", "puta", "cabron", "gilipollas", "idiota", "imbecil")
+        for (quien in QuienHabla.entries) {
+            for (motivo in MotivoCharla.entries) {
+                for (favor in listOf(true, false)) {
+                    val frases = FrasesCharla.de(quien, motivo, favor)
+                    assertTrue("$quien $motivo $favor", frases.size >= 6)
+                    assertEquals(frases.size, frases.toSet().size)
+                    frases.forEach { f ->
+                        assertTrue("larga: $f", f.length <= 40)
+                        assertTrue("grosera: $f", prohibidas.none { f.lowercase().contains(it) })
+                    }
+                }
+            }
+        }
+    }
+}
