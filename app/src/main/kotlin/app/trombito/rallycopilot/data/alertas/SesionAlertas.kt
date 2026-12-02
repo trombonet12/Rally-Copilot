@@ -22,6 +22,8 @@ import app.trombito.rallycopilot.motor.velocidad.msAKmh
 import app.trombito.rallycopilot.motor.voz.Frase
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import java.time.Instant
 import javax.inject.Inject
@@ -96,9 +98,9 @@ class SesionAlertas internal constructor(
     private val exceso = ExcesoVelocidad()
 
     /**
-     * Pone en marcha los datos de fondo en [alcance]: pide refrescar las incidencias (a lo sumo cada 5 min), sigue sus
-     * cambios y lee los radares. [rutaInicial] es la polilínea de la ruta guiada, o `null` en modo libre. Devuelve el
-     * trabajo, que quien llama cancela al terminar.
+     * Pone en marcha los datos de fondo en [alcance]: pide refrescar las incidencias al empezar y luego cada
+     * [REFRESCO_CONDUCIENDO_MS] mientras dure la conducción, sigue sus cambios y lee los radares. [rutaInicial] es la
+     * polilínea de la ruta guiada, o `null` en modo libre. Devuelve el trabajo, que quien llama cancela al terminar.
      */
     fun arrancar(
         alcance: CoroutineScope,
@@ -106,7 +108,12 @@ class SesionAlertas internal constructor(
     ): Job {
         nuevaRuta(rutaInicial)
         return alcance.launch {
-            launch { incidencias.refrescar() }
+            launch {
+                while (isActive) {
+                    incidencias.refrescar()
+                    delay(REFRESCO_CONDUCIENDO_MS)
+                }
+            }
             launch {
                 val leidos = radares.radares()
                 datosRadares = leidos
@@ -270,7 +277,10 @@ class SesionAlertas internal constructor(
         return actual
     }
 
-    private companion object {
+    internal companion object {
+        /** Cada cuánto se piden las incidencias a la DGT mientras se conduce (el repositorio tiene su mínimo). */
+        const val REFRESCO_CONDUCIENDO_MS = 10 * 60_000L
+
         /** Las incidencias se refiltran al menos cada minuto: así las que caducan salen aunque el feed no cambie. */
         const val REFILTRO_MS = CacheCarreteraPredicha.REFILTRO_MS
 

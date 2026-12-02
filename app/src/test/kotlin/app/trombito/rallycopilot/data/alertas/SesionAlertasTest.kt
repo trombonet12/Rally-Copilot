@@ -17,6 +17,7 @@ import app.trombito.rallycopilot.motor.velocidad.Fijacion
 import app.trombito.rallycopilot.motor.voz.Frase
 import app.trombito.rallycopilot.motor.voz.TipoFrase
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.test.TestScope
@@ -431,6 +432,31 @@ class SesionAlertasTest {
             val relevante = e.ultima.incidencias.single()
             assertTrue(relevante.enRuta)
             assertEquals(120_000L, e.ultima.antiguedadIncidenciasMs)
+        }
+
+    @Test
+    fun `mientras se conduce refresca las incidencias cada 10 min y para al cancelar la sesion`() =
+        runTest {
+            val incidencias = IncidenciasFalso()
+            val sesion = SesionAlertas(RadaresFalso(emptyList()), incidencias, ViaFalsa(null), { }, { AHORA_MS })
+
+            val trabajo = sesion.arrancar(backgroundScope, rutaNorte())
+            runCurrent()
+            assertEquals(1, incidencias.refrescos)
+
+            // advanceTimeBy no ejecuta lo programado justo en el instante final: por eso runCurrent tras cada salto.
+            advanceTimeBy(SesionAlertas.REFRESCO_CONDUCIENDO_MS)
+            runCurrent()
+            assertEquals(2, incidencias.refrescos)
+
+            advanceTimeBy(SesionAlertas.REFRESCO_CONDUCIENDO_MS)
+            runCurrent()
+            assertEquals(3, incidencias.refrescos)
+
+            trabajo.cancelAndJoin()
+            advanceTimeBy(SesionAlertas.REFRESCO_CONDUCIENDO_MS * 3)
+            runCurrent()
+            assertEquals(3, incidencias.refrescos)
         }
 
     @Test
