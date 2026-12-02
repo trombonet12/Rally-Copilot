@@ -18,7 +18,7 @@ import javax.inject.Inject
 
 /**
  * Presentación del cronómetro de la conducción: expone el [ProveedorCrono.crono] en vivo (null sin conducción en
- * curso) y, con la salida manual, da la salida ([darSalida]) y dice las palabras de la cuenta atrás ([decir]) con el
+ * curso) y da la salida ([darSalida], siempre manual) y dice las palabras de la cuenta atrás ([decir]) con el
  * copiloto: con prioridad urgente (pasan delante de notas y avisos en cola) y solo si hay voz elegida y no está en
  * silencio; si no, la cuenta atrás es solo luces. Lo que se pinta y cuándo lo deciden los composables de
  * `ui/tramos` a partir de este estado.

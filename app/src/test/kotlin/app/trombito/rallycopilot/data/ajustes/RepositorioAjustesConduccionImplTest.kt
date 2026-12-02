@@ -133,16 +133,6 @@ class RepositorioAjustesConduccionImplTest {
         }
 
     @Test
-    fun `la salida del cronometro es automatica por defecto y la manual se guarda`() =
-        runBlocking {
-            val defecto = repositorio.ajustes.first()
-            assertEquals(false, defecto.salidaManual)
-
-            repositorio.guardar(defecto.copy(salidaManual = true))
-            assertEquals(true, repositorio.ajustes.first().salidaManual)
-        }
-
-    @Test
     fun `la casa no esta fijada por defecto, se fija y se borra sin tocar el resto`() =
         runBlocking {
             assertEquals(null, repositorio.ajustes.first().casa)

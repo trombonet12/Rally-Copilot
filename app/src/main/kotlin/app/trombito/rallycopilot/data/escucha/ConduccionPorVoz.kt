@@ -13,9 +13,9 @@ import kotlinx.coroutines.launch
 /**
  * «Salida» y «para el crono» por voz.
  *
- * - [darSalida]: con la salida manual y la conducción lista, el copiloto cuenta atrás («cinco… uno… ya») y al final da
- *   la salida al cronómetro ([ControlSalidaCrono]); con la automática dice que lo es. Los números y el «ya» van
- *   urgentes y solo suenan si [puedeHablar].
+ * - [darSalida]: con la conducción lista (la salida es siempre manual), el copiloto cuenta atrás («cinco… uno…
+ *   ¡vamos!») y al final da la salida al cronómetro ([ControlSalidaCrono]); sin salida pendiente lo dice. Los números y
+ *   el «vamos» van urgentes y solo suenan si [puedeHablar].
  * - [pararCrono]: en modo libre termina la conducción; guiando pide confirmación («di sí para terminar») y queda
  *   [esperaConfirmacion] hasta la siguiente respuesta ([confirmar]) o hasta [descartarConfirmacion].
  */
@@ -39,12 +39,8 @@ class ConduccionPorVoz(
     private var cuentaAtras: Job? = null
 
     /** Da la salida; devuelve lo que hay que decir (`null` si habla la cuenta atrás). */
-    fun darSalida(salidaManual: Boolean): String? =
+    fun darSalida(): String? =
         when {
-            !salidaManual -> {
-                SALIDA_AUTOMATICA
-            }
-
             crono.crono.value?.esperaSalidaManual != true -> {
                 SIN_SALIDA_PENDIENTE
             }
@@ -64,9 +60,9 @@ class ConduccionPorVoz(
             if (puedeHablar()) locutor.decir(it, PrioridadVoz.URGENTE)
             delay(pasoCuentaAtrasMs)
         }
-        // Si mientras tanto salió el coche o se acabó la conducción, ya no hay salida que dar.
+        // Si mientras tanto se dio la salida (botón) o se acabó la conducción, ya no hay salida que dar.
         if (crono.crono.value?.esperaSalidaManual == true) {
-            if (puedeHablar()) locutor.decir(YA, PrioridadVoz.URGENTE)
+            if (puedeHablar()) locutor.decir(VAMOS, PrioridadVoz.URGENTE)
             salida.darSalida()
         }
     }
@@ -108,14 +104,13 @@ class ConduccionPorVoz(
     }
 
     companion object {
-        const val SALIDA_AUTOMATICA = "la salida es automática"
         const val SIN_SALIDA_PENDIENTE = "no hay salida pendiente"
         const val PEDIR_CONFIRMACION = "di sí para terminar"
         const val CONDUCCION_TERMINADA = "conducción terminada"
         const val CANCELADO = "cancelado"
         const val SIN_CONDUCCION = "no hay conducción"
         const val PASO_CUENTA_ATRAS_MS = 1_000L
-        private const val YA = "ya"
+        private const val VAMOS = "vamos"
         private val NUMEROS = listOf("cinco", "cuatro", "tres", "dos", "uno")
     }
 }

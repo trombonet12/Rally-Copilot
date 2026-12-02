@@ -21,7 +21,6 @@
     <string name="ajustes_valor_indicaciones_todas">Todas las indicaciones</string>
     <string name="ajustes_valor_indicaciones_algunas">%1$d de 6 indicaciones</string>
     <string name="ajustes_valor_indicaciones_ninguna">Sin indicaciones</string>
-    <string name="ajustes_valor_tramos_automatica">Salida automática</string>
     <string name="ajustes_valor_tramos_manual">Salida manual</string>
     <string name="ajustes_valor_tramos_sin">Sin cronómetro</string>
     <string name="ajustes_valor_mapa">%1$s · %2$s</string>
@@ -93,18 +92,11 @@
     <!-- Tramos -->
     <string name="ajustes_cronometrar">Cronometrar trayectos</string>
     <string name="ajustes_cronometrar_corto">Cada trayecto es un tramo con su crono.</string>
-    <string name="ajustes_cronometrar_detalle">Cada trayecto se guarda como tramo con su cronómetro. Desactivado no se crean tramos ni se detectan los guardados; las notas, los avisos y el guiado siguen.</string>
-    <string name="ajustes_salida_manual">Salida manual</string>
-    <string name="ajustes_salida_manual_corto">Tú das la salida con una cuenta atrás.</string>
-    <string name="ajustes_salida_manual_detalle">Tú das la salida con el botón SALIDA y una cuenta atrás de cinco luces. Desactivada, el cronómetro arranca solo al moverte.</string>
-    <string name="ajustes_prevista_crono_activo">Cronómetro activo: 1 minuto 23 segundos, 0,4 segundos menos que tu mejor tiempo</string>
-    <string name="ajustes_prevista_crono_manual">Cronómetro listo: la salida es manual, con cuenta atrás de cinco luces</string>
+    <string name="ajustes_cronometrar_detalle">Cada trayecto se guarda como tramo con su cronómetro; tú das la salida con el botón SALIDA y una cuenta atrás de cinco luces (en una ruta guiada empieza sola). Desactivado no se crean tramos ni se detectan los guardados; las notas, los avisos y el guiado siguen.</string>
+    <string name="ajustes_prevista_crono_manual">Cronómetro listo: tú das la salida con una cuenta atrás de cinco luces</string>
     <string name="ajustes_prevista_crono_inactivo">Sin cronómetro: solo notas y guiado</string>
-    <string name="ajustes_prevista_crono_tiempo">01:23,4</string>
-    <string name="ajustes_prevista_crono_delta">-0,4 s</string>
     <string name="ajustes_prevista_crono_listo">LISTO</string>
     <string name="ajustes_prevista_crono_pie_manual">Pulsas SALIDA y empieza la cuenta atrás</string>
-    <string name="ajustes_prevista_crono_pie_auto">El cronómetro arranca solo al moverte</string>
     <string name="ajustes_notas_grandes">Notas grandes al conducir</string>
     <string name="ajustes_notas_grandes_corto">Roadbook: la nota enorme y casi sin mapa.</string>
     <string name="ajustes_notas_grandes_detalle">Pantalla de roadbook: la nota enorme y casi sin mapa. También con el botón del panel.</string>

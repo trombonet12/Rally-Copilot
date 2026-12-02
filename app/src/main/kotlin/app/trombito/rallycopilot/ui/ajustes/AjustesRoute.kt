@@ -136,7 +136,6 @@ private fun accionesDe(
     onCapa = viewModel::onCapa,
     onRelieve = viewModel::onRelieve,
     onCronometrar = viewModel::onCronometrar,
-    onSalidaManual = viewModel::onSalidaManual,
     onNotasGrandes = viewModel::onNotasGrandes,
     onAvisarCruces = viewModel::onAvisarCruces,
     onAvisarPuentes = viewModel::onAvisarPuentes,

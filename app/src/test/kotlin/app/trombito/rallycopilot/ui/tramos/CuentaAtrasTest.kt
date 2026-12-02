@@ -62,7 +62,7 @@ class CuentaAtrasTest {
         poner()
         banco.esperar(LUCES_CUENTA_ATRAS * PASO_CUENTA_ATRAS_MS)
 
-        assertEquals(listOf("cinco", "cuatro", "tres", "dos", "uno", "ya"), dichas)
+        assertEquals(listOf("cinco", "cuatro", "tres", "dos", "uno", "vamos"), dichas)
         assertEquals(1, salidas)
         assertTrue(banco.hay(ETIQUETA_CUENTA_ATRAS_YA))
         assertEquals(listOf("¡YA!"), banco.textos(banco.conEtiqueta(ETIQUETA_CUENTA_ATRAS_YA)))

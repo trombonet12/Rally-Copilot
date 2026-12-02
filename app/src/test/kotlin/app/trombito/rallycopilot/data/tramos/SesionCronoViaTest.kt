@@ -62,6 +62,7 @@ class SesionCronoViaTest {
             val crono = SesionCrono(repo, { publicados += it }, { testScheduler.currentTime })
             crono.arrancar(this)
             runCurrent()
+            crono.darSalida()
 
             for (f in conduccion(2_500.0)) crono.alFijar(f)
 
@@ -86,6 +87,7 @@ class SesionCronoViaTest {
             val crono = SesionCrono(repo, { publicados += it }, { testScheduler.currentTime })
             crono.arrancar(this)
             runCurrent()
+            crono.darSalida()
 
             for (f in conduccion(1_000.0)) crono.alFijar(f)
 
@@ -108,6 +110,7 @@ class SesionCronoViaTest {
             val crono = SesionCrono(repo, { publicados += it }, { testScheduler.currentTime })
             crono.arrancar(this)
             runCurrent()
+            crono.darSalida()
 
             for (f in conduccion(1_000.0)) crono.alFijar(f)
 

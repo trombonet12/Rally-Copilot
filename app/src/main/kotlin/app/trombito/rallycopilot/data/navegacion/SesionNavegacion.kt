@@ -141,22 +141,27 @@ class SesionNavegacion(
     /**
      * Conduce hasta que se cancele, llegue al destino (y pasen [ESPERA_LLEGADA_MS]) o el GPS deje de dar posiciones.
      * Al salir, por cualquier motivo, vuelca los puntos pendientes y cierra el recorrido.
+     *
+     * El recorrido se abre y se graba desde que se da la salida (cuenta atrás de la UI) cuando hay cronometraje: antes
+     * solo funcionan el mapa, el GPS, el copiloto y los avisos, y si la conducción acaba sin salida no se guarda viaje
+     * (ni resumen, ni llegada aprendida, ni pasadas). Sin cronometraje (ajuste apagado o reconocimiento) no hay salida
+     * que esperar y se graba desde el principio, como siempre.
      */
     suspend fun correr(solicitud: SolicitudNavegacion) {
         val destinoNombre =
             (solicitud as? SolicitudNavegacion.Guiada)?.destino?.nombre
                 ?: NOMBRE_RECONOCIMIENTO.takeIf { solicitud is SolicitudNavegacion.Reconocimiento }
-        val id = recorridos.empezar(destinoNombre)
+        // Valhalla puro de la ruta inicial (sin factor personal): con él, al cerrar, se aprende el factor personal.
+        val grabacion = Grabacion(destinoNombre, (solicitud as? SolicitudNavegacion.Guiada)?.ruta?.tiempoS)
         // Todo lo que sigue va dentro del try: una cancelación al leer el ajuste (o al montar la ejecución)
-        // también cierra el recorrido ya abierto.
+        // también cierra el recorrido, si ya se abrió.
         var cronometra = false
         var ejecucion: Ejecucion? = null
         try {
-            // Valhalla puro de la ruta inicial (sin factor personal): con él, al cerrar, se aprende el factor personal.
-            if (solicitud is SolicitudNavegacion.Guiada) recorridos.guardarTiempoPrevisto(id, solicitud.ruta.tiempoS)
             // «Cronometrar trayectos» se lee una vez al empezar: sin él, esta conducción no crea ni detecta tramos.
             cronometra = crono != null && solicitud !is SolicitudNavegacion.Reconocimiento && cronometrar()
-            ejecucion = Ejecucion(id, solicitud, crono.takeIf { cronometra })
+            if (!cronometra) grabacion.abrir()
+            ejecucion = Ejecucion(grabacion, solicitud, crono.takeIf { cronometra })
             ejecucion.ejecutar()
         } finally {
             ejecucion?.cerrarNotas()
@@ -165,11 +170,15 @@ class SesionNavegacion(
             alertas?.cerrar()
             withContext(NonCancellable) {
                 ejecucion?.volcar()
-                // Llegó al destino pedido sin cambiar de destino ni de paradas: este viaje enseña el factor personal.
-                if (ejecucion?.llegoSinCambios() == true) recorridos.marcarLlegado(id)
-                val recorrido = recorridos.terminar(id)
+                val id = grabacion.id
+                var recorrido: Recorrido? = null
+                if (id != null) {
+                    // Llegó al destino pedido sin cambiar de destino ni de paradas: este viaje enseña el factor.
+                    if (ejecucion?.llegoSinCambios() == true) recorridos.marcarLlegado(id)
+                    recorrido = recorridos.terminar(id)
+                }
                 if (cronometra) {
-                    crono?.cerrar(recorrido) { recorridos.puntos(id) }
+                    crono?.cerrar(recorrido) { id?.let { recorridos.puntos(it) }.orEmpty() }
                 } else if (ejecucion != null && crono != null && solicitud !is SolicitudNavegacion.Reconocimiento) {
                     // Sin cronometraje no hay tramo al que anclar lo dictado: se descarta.
                     ediciones?.anclarPendientes(null)
@@ -182,9 +191,38 @@ class SesionNavegacion(
         }
     }
 
+    /**
+     * El recorrido de la conducción, que se abre al empezar a grabar ([abrir]): al principio sin cronometraje y, con
+     * él, al dar la salida. Lo que se guarda sobre el recorrido antes de abrirlo (la llegada estimada, que llega con el
+     * perfil de ritmo) espera a que exista.
+     */
+    private inner class Grabacion(
+        private val destinoNombre: String?,
+        private val tiempoPrevistoS: Double?,
+    ) {
+        /** Id del recorrido abierto; null mientras no se grabe. */
+        var id: Long? = null
+            private set
+        private var llegadaEstimadaS: Double? = null
+
+        suspend fun abrir(): Long {
+            id?.let { return it }
+            val nuevo = recorridos.empezar(destinoNombre)
+            id = nuevo
+            tiempoPrevistoS?.let { recorridos.guardarTiempoPrevisto(nuevo, it) }
+            llegadaEstimadaS?.let { recorridos.guardarLlegadaEstimada(nuevo, it) }
+            return nuevo
+        }
+
+        suspend fun guardarLlegadaEstimada(segundos: Double) {
+            llegadaEstimadaS = segundos
+            id?.let { recorridos.guardarLlegadaEstimada(it, segundos) }
+        }
+    }
+
     @Suppress("TooManyFunctions") // el estado de la conducción es uno: fijaciones, recálculo y paradas lo comparten
     private inner class Ejecucion(
-        private val id: Long,
+        private val grabacion: Grabacion,
         solicitud: SolicitudNavegacion,
         private val cronometro: SesionCrono?,
     ) {
@@ -218,7 +256,7 @@ class SesionNavegacion(
                 val ajustesCopiloto = copiloto?.let { launch { it.seguirAjustes() } }
                 val pausaNotas = copiloto?.let { launch { it.notasEnPausa.collect { pausa -> alPausarNotas(pausa) } } }
                 val datosAlertas = alertas?.arrancar(this, guia?.ruta?.puntos)
-                val cargaTramos = cronometro?.arrancar(this, id)
+                val cargaTramos = cronometro?.arrancar(this, grabacion.id, cuentaAtrasAlEmpezar = guia != null)
                 val edicion =
                     if (guia != null && ordenes != null) {
                         launch { for (orden in ordenes) editar(guia, orden, this@coroutineScope) }
@@ -276,7 +314,7 @@ class SesionNavegacion(
                     val perfil = perfilRitmo.perfil()
                     guia.fijarPerfil(perfil)
                     // Lo que la vista previa enseñó al salir (ya con el ritmo aprendido): el resumen compara con ello.
-                    recorridos.guardarLlegadaEstimada(id, rutaInicial.tiempoEstimadoS(perfil))
+                    grabacion.guardarLlegadaEstimada(rutaInicial.tiempoEstimadoS(perfil))
                 }
             withTimeoutOrNull(PLAZO_PERFIL_MS) { carga.join() }
             return carga
@@ -299,6 +337,7 @@ class SesionNavegacion(
             val ahora = reloj()
             ultimaFijacionMs = fijacion.tiempoMs
             ultimaPosicion = fijacion.punto
+            abrirSiHaySalida()
             registrar(fijacion, ahora)
             cronometro?.alFijar(fijacion)?.forEach { copiloto?.anunciarCrono(it) }
             cronometro?.tramoActivo().let {
@@ -463,11 +502,19 @@ class SesionNavegacion(
             if (alcance != null && guia.recalculo?.isActive == true) relanzarRecalculo(guia, alcance)
         }
 
+        /** Con cronometraje, el recorrido se abre en la primera fijación tras dar la salida (antes que el cronómetro). */
+        private suspend fun abrirSiHaySalida() {
+            if (cronometro != null && grabacion.id == null && cronometro.conSalida) {
+                cronometro.fijarRecorrido(grabacion.abrir())
+            }
+        }
+
         private suspend fun registrar(
             fijacion: Fijacion,
             ahora: Long,
         ) {
-            if (!acumulador.anadir(fijacion.punto)) return
+            // Sin recorrido abierto (esperando la salida) no se graba ni se suma distancia.
+            if (grabacion.id == null || !acumulador.anadir(fijacion.punto)) return
             lote += PuntoRecorrido(fijacion.punto.lat, fijacion.punto.lon, ahora, fijacion.velocidadMs)
             if (lote.size >= TAMANO_LOTE) volcar()
         }
@@ -479,6 +526,7 @@ class SesionNavegacion(
 
         suspend fun volcar() {
             if (lote.isEmpty()) return
+            val id = grabacion.id ?: return
             val pendientes = lote.toList()
             lote.clear()
             recorridos.anadirPuntos(id, pendientes)

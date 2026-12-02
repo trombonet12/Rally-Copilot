@@ -58,8 +58,6 @@ data class CopilotoUiState(
     val avisarIncidencias: Boolean = true,
     val avisarVelocidad: Boolean = true,
     val velocidadHabla: VelocidadHabla = VelocidadHabla.NORMAL,
-    /** La salida del cronómetro la da Joan con el botón SALIDA (cuenta atrás) en vez de arrancar al moverse. */
-    val salidaManual: Boolean = false,
     /** Lo último que se oyó y respondió en esta apertura del mapa (para la burbuja de escucha); null si nada aún. */
     val dialogo: DialogoVoz? = null,
 ) {
@@ -110,7 +108,6 @@ class CopilotoViewModel
                     avisarIncidencias = ajustes.avisarIncidencias,
                     avisarVelocidad = ajustes.avisarVelocidad,
                     velocidadHabla = ajustes.velocidadHabla,
-                    salidaManual = ajustes.salidaManual,
                     dialogo = dialogo?.takeIf { it.id != dialogoPrevio },
                 )
             }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(PARADA_MS), CopilotoUiState())
@@ -207,11 +204,6 @@ class CopilotoViewModel
                 repositorio.guardar(nuevos)
                 locutor.decirEjemplo(nuevos)
             }
-        }
-
-        /** Salida del cronómetro manual o automática: vale al momento, también con la conducción en curso. */
-        fun onSalidaManual(manual: Boolean) {
-            cambiar { it.copy(salidaManual = manual) }
         }
 
         /** Volumen propio de la voz (50–150 %): se aplica al locutor al instante, también conduciendo. */

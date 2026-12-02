@@ -3,7 +3,6 @@ package app.trombito.rallycopilot.data.tramos
 import app.trombito.rallycopilot.domain.tramos.RepositorioTramos
 import app.trombito.rallycopilot.motor.geo.PuntoGeo
 import app.trombito.rallycopilot.motor.velocidad.Fijacion
-import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -33,7 +32,7 @@ class CronoEnVivoImplTest {
 
     private fun crearSesion(): SesionCrono =
         enVivo.enlazar { publicar ->
-            SesionCrono(repositorio, publicar, { ahora }, salidaManual = flowOf(true))
+            SesionCrono(repositorio, publicar, { ahora })
         }
 
     private fun fijar(sesion: SesionCrono) {

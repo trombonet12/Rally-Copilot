@@ -118,7 +118,7 @@ class AjustesVistaPreviaTest {
         banco.ponerAjustes(seccion = SeccionAjustes.TRAMOS)
         assertEquals(ToggleableState.On, estadoDe(ETIQUETA_AJUSTES_CRONOMETRAR))
         assertTrue("Cronometrar trayectos" in banco.textos(banco.conEtiqueta(ETIQUETA_AJUSTES_CRONOMETRAR)))
-        assertTrue(descripcionDe(ETIQUETA_PREVISTA_CRONO)!!.startsWith("Cronómetro activo"))
+        assertTrue(descripcionDe(ETIQUETA_PREVISTA_CRONO)!!.startsWith("Cronómetro listo"))
     }
 
     @Test
@@ -127,15 +127,6 @@ class AjustesVistaPreviaTest {
         banco.pulsarInterruptor(ETIQUETA_AJUSTES_CRONOMETRAR)
         assertEquals(ToggleableState.Off, estadoDe(ETIQUETA_AJUSTES_CRONOMETRAR))
         assertEquals("Sin cronómetro: solo notas y guiado", descripcionDe(ETIQUETA_PREVISTA_CRONO))
-    }
-
-    @Test
-    fun `la salida manual cambia el reloj a LISTO con la cuenta atras`() {
-        banco.ponerAjustes(seccion = SeccionAjustes.TRAMOS)
-        assertTrue(descripcionDe(ETIQUETA_PREVISTA_CRONO)!!.startsWith("Cronómetro activo"))
-        banco.pulsarInterruptor(ETIQUETA_AJUSTES_SALIDA_MANUAL)
-        assertEquals(ToggleableState.On, estadoDe(ETIQUETA_AJUSTES_SALIDA_MANUAL))
-        assertTrue(descripcionDe(ETIQUETA_PREVISTA_CRONO)!!.startsWith("Cronómetro listo"))
     }
 
     @Test

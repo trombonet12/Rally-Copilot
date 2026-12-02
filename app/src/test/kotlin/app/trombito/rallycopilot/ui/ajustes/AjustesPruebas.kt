@@ -92,10 +92,6 @@ internal fun BancoCompose.ponerAjustes(
                     ajustes = ajustes.copy(cronometrar = it)
                     acciones.onCronometrar(it)
                 },
-                onSalidaManual = {
-                    ajustes = ajustes.copy(salidaManual = it)
-                    acciones.onSalidaManual(it)
-                },
                 onNotasGrandes = {
                     ajustes = ajustes.copy(notasGrandes = it)
                     acciones.onNotasGrandes(it)

@@ -71,7 +71,6 @@ internal fun accionesCopiloto(vm: CopilotoViewModel) =
         onAvisarIncidencias = vm::onAvisarIncidencias,
         onAvisarVelocidad = vm::onAvisarVelocidad,
         onVelocidadHabla = vm::onVelocidadHabla,
-        onSalidaManual = vm::onSalidaManual,
     )
 
 internal fun accionesMapa(

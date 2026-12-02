@@ -17,7 +17,6 @@ import app.trombito.rallycopilot.motor.geo.PuntoGeo
 import app.trombito.rallycopilot.motor.tramos.Cobertura
 import app.trombito.rallycopilot.motor.tramos.Cronometro
 import app.trombito.rallycopilot.motor.tramos.Delta
-import app.trombito.rallycopilot.motor.tramos.DetectorSalida
 import app.trombito.rallycopilot.motor.tramos.DetectorSubtramo
 import app.trombito.rallycopilot.motor.tramos.DetectorTramo
 import app.trombito.rallycopilot.motor.tramos.EventoCrono
@@ -34,8 +33,6 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
-import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.launch
 import java.util.UUID
 
@@ -44,11 +41,13 @@ import java.util.UUID
  * pasada (en segundo plano: hasta entonces no se detecta nada) y en cada fijación ([alFijar]) alimenta al
  * [DetectorTramo], publica un [CronoEnCurso] y devuelve las frases CRONO que tocan (delta acumulado al cerrar cada
  * sector y en meta, solo del tramo más reciente en que se entró y solo si tiene mejor pasada con la que comparar).
- * Sin tramo conocido publica el cronómetro de la conducción desde la salida (primer movimiento, ver [DetectorSalida]);
- * hasta entonces publica el estado «listo» ([CronoEnCurso.enMarcha] false, sin tiempo) y el tramo que se crea del
- * recorrido tampoco incluye el rato parado. Con [salidaManual] verdadero (se sigue en vivo desde [arrancar]) el
- * detector no cuenta: la salida la fija [darSalida] y mientras tanto se publica [CronoEnCurso.esperaSalidaManual]. No
- * es concurrente: se usa desde la corrutina de la sesión. Nunca registra coordenadas.
+ * La salida es siempre manual (decisión H33): al [arrancar] la sesión queda «lista» ([CronoEnCurso.enMarcha] false, sin
+ * tiempo, [CronoEnCurso.esperaSalidaManual] true) y hasta que [darSalida] fija la salida (tras la cuenta atrás de
+ * luces y voz) no se detectan tramos ni subtramos (ni, por tanto, hay fantasmas ni pasadas), el cronómetro no cuenta y
+ * [conSalida] es false (la sesión de navegación no graba el recorrido). Sin tramo conocido publica entonces el
+ * cronómetro de la conducción desde la salida; el tramo que se crea del recorrido tampoco incluye nada anterior. No es
+ * concurrente: se usa desde la corrutina de la sesión (salvo [darSalida], que viene de la UI). Nunca registra
+ * coordenadas.
  *
  * Cada pasada completada se guarda en cuanto se cruza la meta (en segundo plano, ligada al recorrido de la
  * conducción en curso y a su intervalo de puntos) y el resultado se republica con el `tramoId` y el `pasadaId` para
@@ -77,7 +76,6 @@ class SesionCrono(
     private val alFallar: (Throwable) -> Unit = {},
     private val nombrar: suspend (List<PuntoGeo>) -> String? = { null },
     private val anclarEdiciones: suspend (Tramo?) -> Unit = {},
-    private val salidaManual: Flow<Boolean> = flowOf(false),
     private val trocear: suspend (Long, List<PuntoRecorrido>) -> Unit = { _, _ -> },
 ) {
     /** Un tramo en que se ha entrado y aún no se ha completado ni abandonado. */
@@ -114,13 +112,11 @@ class SesionCrono(
         val parciales: List<ParcialCrono>,
     )
 
-    private val salida = DetectorSalida()
+    /** Epoch de la salida (la fija [darSalida]); null mientras la sesión espera la cuenta atrás. */
+    @Volatile private var salidaEpochMs: Long? = null
 
-    /** Epoch de la salida (cuando el coche empieza a moverse); null mientras siga parado. */
-    private var salidaEpochMs: Long? = null
-
-    /** La salida la da Joan con [darSalida] y no el movimiento del coche. */
-    @Volatile private var manual = false
+    /** Si el estado «listo» pide la cuenta atrás sola (conducción guiada); ver [CronoEnCurso.cuentaAtrasAlEmpezar]. */
+    private var cuentaAtrasAlEmpezar = false
     private var ultimaFijacion: Fijacion? = null
     private var detector: DetectorTramo? = null
 
@@ -143,21 +139,36 @@ class SesionCrono(
     private var terminado: Terminado? = null
     private var ultimaFijacionMs = 0L
     private var alcance: CoroutineScope? = null
-    private var recorridoId: Long? = null
+    @Volatile private var recorridoId: Long? = null
+
+    /** Hay salida dada: desde ahí se cronometra y la sesión de navegación graba el recorrido. */
+    val conSalida: Boolean get() = salidaEpochMs != null
 
     /**
-     * Carga los tramos guardados en [alcance] sin bloquear las fijaciones; devuelve el trabajo para cancelarlo.
-     * [recorridoId] es el recorrido de la conducción en curso (ya abierto en la base): lo usan las pasadas que se
-     * guardan al cruzar la meta.
+     * Fija el recorrido de la conducción en curso (se abre al dar la salida): lo usan las pasadas y los subtramos que
+     * se guardan desde entonces.
+     */
+    fun fijarRecorrido(id: Long) {
+        recorridoId = id
+    }
+
+    /**
+     * Carga los tramos guardados en [alcance] sin bloquear las fijaciones; devuelve el trabajo para cancelarlo, y
+     * publica ya el estado «listo» (sin esperar a la primera fijación) para que se pueda dar la salida de inmediato.
+     * [recorridoId] es el recorrido de la conducción en curso si ya está abierto (normalmente null: se abre con la
+     * salida y llega por [fijarRecorrido]). Con [cuentaAtrasAlEmpezar] (guiado) el estado «listo» pide a la UI la
+     * cuenta atrás sola.
      */
     fun arrancar(
         alcance: CoroutineScope,
         recorridoId: Long? = null,
+        cuentaAtrasAlEmpezar: Boolean = false,
     ): Job {
         this.alcance = alcance
         this.recorridoId = recorridoId
+        this.cuentaAtrasAlEmpezar = cuentaAtrasAlEmpezar
+        synchronized(cerrojo) { publicar(sinTramo(ahoraMs())) }
         return alcance.launch {
-            launch { salidaManual.collect { manual = it } }
             try {
                 val lista = repositorio.cronometrables()
                 catalogo = lista.associate { it.tramo.id to it.tramo }
@@ -180,14 +191,14 @@ class SesionCrono(
             ultimaFijacionMs = f.tiempoMs
             ultimaFijacion = f
             ultimoEpochMs = ahoraMs()
-            if (salidaEpochMs == null && !manual) {
-                salida.alFijar(f)?.let { salidaEpochMs = ahoraMs() - (f.tiempoMs - it) }
-            }
             val frases = ArrayList<Frase>()
-            detector?.alFijar(f)?.forEach { procesar(it, f, frases) }
-            detectorSubtramos?.alFijar(f)?.let { r ->
-                subtramoVivo = seguimientoSubtramo.actualizar(r.enCurso)
-                r.hechos.forEach { cerrarSubtramo(it, frases) }
+            // Antes de la salida no se cronometra: ni tramos ni subtramos (y por tanto ni fantasmas ni pasadas).
+            if (salidaEpochMs != null) {
+                detector?.alFijar(f)?.forEach { procesar(it, f, frases) }
+                detectorSubtramos?.alFijar(f)?.let { r ->
+                    subtramoVivo = seguimientoSubtramo.actualizar(r.enCurso)
+                    r.hechos.forEach { cerrarSubtramo(it, frases) }
+                }
             }
             publicar(estado(f))
             frases
@@ -227,7 +238,10 @@ class SesionCrono(
         synchronized(cerrojo) {
             if (salidaEpochMs != null) return
             salidaEpochMs = epochMs
-            ultimaFijacion?.let { publicar(estado(it)) }
+            // Una sesión que no se arrancó no publica nada (la de un reconocimiento o sin cronometraje).
+            if (alcance == null) return
+            val f = ultimaFijacion
+            publicar(if (f != null) estado(f) else sinTramo(ahoraMs()).conSubtramos())
         }
     }
 
@@ -416,16 +430,22 @@ class SesionCrono(
             }
 
             else -> {
-                val salida = salidaEpochMs
-                CronoEnCurso(
-                    tramo = null,
-                    transcurridoMs = if (salida != null) ahora - salida else 0L,
-                    actualizadoEnMs = ahora,
-                    enMarcha = salida != null,
-                    esperaSalidaManual = salida == null && manual,
-                )
+                sinTramo(ahora)
             }
         }
+    }
+
+    /** Sin tramo: el cronómetro de la conducción desde la salida o, sin ella, el estado «listo» que la espera. */
+    private fun sinTramo(ahora: Long): CronoEnCurso {
+        val salida = salidaEpochMs
+        return CronoEnCurso(
+            tramo = null,
+            transcurridoMs = if (salida != null) ahora - salida else 0L,
+            actualizadoEnMs = ahora,
+            enMarcha = salida != null,
+            esperaSalidaManual = salida == null,
+            cuentaAtrasAlEmpezar = cuentaAtrasAlEmpezar && salida == null,
+        )
     }
 
     private fun estadoTerminado(
@@ -553,7 +573,7 @@ class SesionCrono(
         recorridoId: Long,
         todos: List<PuntoRecorrido>,
     ): Tramo? {
-        // El tramo empieza en la salida, no en el rato parado al entrar al mapa; sin salida (solo deriva) no hay tramo.
+        // El tramo empieza en la salida (el recorrido se graba desde ella); sin salida no hay tramo.
         val salida = salidaEpochMs
         val puntos = if (salida == null) emptyList() else todos.filter { it.tiempoMs >= salida }
         val traza = puntos.map { PuntoGeo(it.lat, it.lon) }

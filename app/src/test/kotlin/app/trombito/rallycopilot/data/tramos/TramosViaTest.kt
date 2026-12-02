@@ -4,6 +4,7 @@ import android.content.Context
 import android.util.Log
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
+import app.trombito.rallycopilot.data.db.PasadaEntity
 import app.trombito.rallycopilot.data.db.RallyDatabase
 import app.trombito.rallycopilot.data.db.RecorridoEntity
 import app.trombito.rallycopilot.data.db.RecorridoPuntoEntity
@@ -13,8 +14,10 @@ import app.trombito.rallycopilot.data.db.TIPO_VIAJE
 import app.trombito.rallycopilot.data.recorridos.PuntoRecorrido
 import app.trombito.rallycopilot.domain.busqueda.Buscador
 import app.trombito.rallycopilot.domain.busqueda.ResultadoBusqueda
+import app.trombito.rallycopilot.domain.tramos.DatosVia
 import app.trombito.rallycopilot.domain.tramos.OrigenPasada
 import app.trombito.rallycopilot.motor.geo.PuntoGeo
+import app.trombito.rallycopilot.motor.geo.longitudMetros
 import app.trombito.rallycopilot.motor.tramos.MarcaTiempo
 import app.trombito.rallycopilot.motor.tramos.Pasada
 import app.trombito.rallycopilot.motor.tramos.Tramo
@@ -22,6 +25,7 @@ import app.trombito.rallycopilot.motor.vias.HitoKm
 import app.trombito.rallycopilot.motor.vias.IndicePuntosKm
 import app.trombito.rallycopilot.motor.vias.IndiceVias
 import app.trombito.rallycopilot.motor.vias.SentidoUnico
+import app.trombito.rallycopilot.motor.vias.SentidoVia
 import app.trombito.rallycopilot.motor.vias.Via
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
@@ -423,12 +427,14 @@ class TramosViaTest {
         }
 
     @Test
-    fun `una segunda pasada mas larga no duplica el tramo y suma pasada al existente`() =
+    fun `una segunda pasada mas larga alarga el tramo y la pasada antigua pasa a sector`() =
         runBlocking {
             val g = guardador()
             val corto = viaje(1_000_000L, 20.0, 0.0, 6_000.0)
             val largo = viaje(90_000_000L, 25.0)
-            g.trocearYMarcar(recorridoConPuntos(corto), corto)
+            val id1 = recorridoConPuntos(corto)
+            g.trocearYMarcar(id1, corto)
+            val antes = tramosVia().single { it.viaRef == "MA15" }
             val id2 = recorridoConPuntos(largo)
 
             g.trocearYMarcar(id2, largo)
@@ -436,23 +442,135 @@ class TramosViaTest {
             val tramos = tramosVia()
             assertEquals(listOf("MA30", "MA15", "MA3220"), tramos.map { it.viaRef })
             val ma15 = tramos.single { it.viaRef == "MA15" }
-            assertEquals(2, base.tramosDao().pasadas(ma15.id).size)
+            // El tramo es el mismo (conserva su id) y ha crecido hasta cubrir los cuatro kilómetros.
+            assertEquals(antes.id, ma15.id)
+            assertTrue(ma15.longitudM > antes.longitudM + 900.0)
+            // La pasada nueva cubre el tramo unido entero: es la única completa; la antigua queda como pasada de sector.
+            assertEquals(listOf(id2), base.tramosDao().pasadas(ma15.id).map { it.recorridoId })
+            val sectores = base.tramosDao().pasadasSector(ma15.id)
+            assertEquals(listOf(id1), sectores.map { it.recorridoId })
+            assertTrue(sectores.single().desdeM < 50.0)
+            assertTrue(sectores.single().hastaM in 2_900.0..3_100.0)
+            // Dos sectores: el trozo antiguo y el resto.
+            assertEquals(1, CodecTramos.decodificarCortes(ma15.sectores).size)
             assertEquals(2, base.tramosDao().pasadas(tramos.single { it.viaRef == "MA30" }.id).size)
         }
 
     @Test
-    fun `un trozo que solo cubre medio tramo no crea otro ni se anade`() =
+    fun `un trozo que cae dentro de un tramo se guarda como pasada de sector y no se repite`() =
         runBlocking {
             val g = guardador()
             val completo = viaje(1_000_000L)
             g.trocearYMarcar(recorridoConPuntos(completo), completo)
             val medio = viaje(90_000_000L, 20.0, 4_000.0, 6_000.0)
+            val idMedio = recorridoConPuntos(medio)
 
-            g.trocearYMarcar(recorridoConPuntos(medio), medio)
+            g.trocearYMarcar(idMedio, medio)
+            g.trocear(idMedio, medio)
 
             val tramos = tramosVia()
             assertEquals(3, tramos.size)
+            // Ninguna pasada completa nueva: el medio tramo no es una pasada del tramo entero.
             assertTrue(tramos.all { base.tramosDao().pasadas(it.id).size == 1 })
+            val ma15 = tramos.single { it.viaRef == "MA15" }
+            val sectores = base.tramosDao().pasadasSector(ma15.id)
+            assertEquals(1, sectores.size)
+            assertEquals(idMedio, sectores.single().recorridoId)
+            assertTrue(sectores.single().desdeM in 900.0..1_100.0)
+            assertTrue(sectores.single().hastaM in 2_900.0..3_100.0)
+            assertTrue(tramos.filter { it.id != ma15.id }.all { base.tramosDao().pasadasSector(it.id).isEmpty() })
+        }
+
+    /** Un tramo de vía DECRECIENTE de la Ma-15 sobre la recta del mundo de prueba, con [pasadas] pasadas completas. */
+    private suspend fun sembrarTramoVia(
+        id: String,
+        desdeM: Double,
+        hastaM: Double,
+        nombre: String,
+        pk: Pair<Double, Double>,
+        pasadas: Int,
+        creadoEn: Long,
+    ) {
+        val traza = (0..20).map { alEste(desdeM + (hastaM - desdeM) * it / 20) }
+        val tramo = Tramo(id, traza, traza.longitudMetros())
+        val via = DatosVia("MA15", pk.first, pk.second, SentidoVia.DECRECIENTE, "Palma", null)
+
+        fun pasada(i: Int): PasadaEntity {
+            val total = 300_000L + i * 1_000L
+            val marcas = Pasada(id, listOf(MarcaTiempo(0.0, 0L), MarcaTiempo(tramo.metaM, total)), total)
+            return marcas.aEntidad(OrigenPasada(1_000L * (i + 1)), tramo.cortesExactosM())
+        }
+        base.tramosDao().crear(tramo.aEntidad(null, creadoEn, nombre, via), pasada(0))
+        for (i in 1 until pasadas) base.tramosDao().anadirPasada(pasada(i))
+    }
+
+    @Test
+    fun `la migracion une los tres tramos de la Ma-15 en uno con tres sectores y conserva las 18 pasadas`() =
+        runBlocking {
+            // Como los de Joan: 27,3 a 17,6 / 17,3 a 9,1 / 8,8 a 3,0 con 6, 7 y 5 pasadas y huecos de 300 m.
+            sembrarTramoVia("a", 0.0, 9_700.0, "Ma-15 · km 27,3→17,6 · hacia Palma", 27.3 to 17.6, 6, 1)
+            sembrarTramoVia("b", 10_000.0, 18_200.0, "Ma-15 · km 17,3→9,1 · hacia Palma", 17.3 to 9.1, 7, 2)
+            sembrarTramoVia("c", 18_500.0, 24_300.0, "Ma-15 · km 8,8→3,0 · hacia Palma", 8.8 to 3.0, 5, 3)
+            val viaje = Tramo("viaje-x", listOf(alEste(0.0), alEste(10_000.0)), 10_000.0)
+            val unaPasada = Pasada("viaje-x", listOf(MarcaTiempo(0.0, 0L), MarcaTiempo(viaje.metaM, 1L)), 1L)
+            base.tramosDao().crear(
+                viaje.aEntidad("Un viaje", 4L, null),
+                unaPasada.aEntidad(OrigenPasada(1L), viaje.cortesExactosM()),
+            )
+
+            val resumen = migrador().migrar()
+
+            assertEquals(2, resumen.fundidos)
+            val unido = tramosVia().single()
+            // Sobrevive el que más pasadas tenía y conserva su id; el resto se funde en él.
+            assertEquals("b", unido.id)
+            assertTrue(unido.longitudM in 24_000.0..24_500.0)
+            assertEquals(27.3, unido.pkDesde ?: 0.0, 1e-9)
+            assertEquals(3.0, unido.pkHasta ?: 0.0, 1e-9)
+            val nombre = unido.nombreAutomatico.orEmpty()
+            assertTrue(nombre, nombre.startsWith("Ma-15 · km 27,3→3,0"))
+            assertEquals(2, CodecTramos.decodificarCortes(unido.sectores).size)
+            // Ninguna es pasada del tramo entero: el récord total empieza cuando se complete.
+            assertTrue(base.tramosDao().pasadas(unido.id).isEmpty())
+            assertNull(base.tramosDao().mejorPasada(unido.id))
+            assertTrue(base.tramosDao().mejoresPasadas().none { it.tramoId == unido.id })
+            // Las 18, como pasadas de sector en su sitio de la traza unida.
+            val sectores = base.tramosDao().pasadasSector(unido.id)
+            assertEquals(18, sectores.size)
+            assertEquals(6, sectores.count { it.desdeM < 5_000.0 })
+            assertEquals(7, sectores.count { it.desdeM in 5_000.0..15_000.0 })
+            assertEquals(5, sectores.count { it.desdeM > 15_000.0 })
+            assertTrue(sectores.all { it.hastaM > it.desdeM && it.totalMs >= 300_000L })
+            // El viaje no se toca y no entra en la fusión.
+            assertEquals(1, base.tramosDao().tramosPorTipo(TIPO_VIAJE).size)
+            assertEquals(1, base.tramosDao().pasadas("viaje-x").size)
+
+            // Idempotente: repetirlo no cambia nada.
+            val segunda = migrador().migrar()
+            assertEquals(0, segunda.fundidos)
+            assertEquals(unido, tramosVia().single())
+            assertEquals(sectores, base.tramosDao().pasadasSector(unido.id))
+        }
+
+    @Test
+    fun `fundir otra vez reubica las pasadas de sector de un tramo ya unido y no pierde ninguna`() =
+        runBlocking {
+            sembrarTramoVia("a", 0.0, 4_000.0, "Ma-15 · km 27,3→23,3 · hacia Palma", 27.3 to 23.3, 2, 1)
+            sembrarTramoVia("b", 4_100.0, 8_000.0, "Ma-15 · km 23,2→19,3 · hacia Palma", 23.2 to 19.3, 1, 2)
+            migrador().migrar()
+            val unido = tramosVia().single()
+            assertEquals(3, base.tramosDao().pasadasSector(unido.id).size)
+            // Un tramo nuevo a continuación del ya unido: se vuelve a fundir y las pasadas de sector se reubican.
+            sembrarTramoVia("c", 8_300.0, 12_000.0, "Ma-15 · km 19,0→15,3 · hacia Palma", 19.0 to 15.3, 1, 3)
+
+            val resumen = migrador().migrar()
+
+            assertEquals(1, resumen.fundidos)
+            val total = tramosVia().single()
+            assertEquals(4, base.tramosDao().pasadasSector(total.id).size)
+            assertTrue(base.tramosDao().pasadas(total.id).isEmpty())
+            assertEquals(2, CodecTramos.decodificarCortes(total.sectores).size)
+            assertTrue(base.tramosDao().pasadasSector(total.id).maxOf { it.hastaM } in 11_800.0..12_100.0)
         }
 
     @Test
@@ -517,7 +635,7 @@ class TramosViaTest {
         }
 
     @Test
-    fun `un trozo que no cruza la salida y la meta del tramo guardado se registra sin coordenadas`() =
+    fun `un trozo dentro de un tramo guardado ya no se pierde ni deja coordenadas en el registro`() =
         runBlocking {
             val g = guardador()
             val completo = viaje(1_000_000L)
@@ -528,8 +646,9 @@ class TramosViaTest {
             g.trocearYMarcar(recorridoConPuntos(medio), medio)
 
             val avisos = ShadowLog.getLogsForTag("GuardadorTramosVia").filter { it.type == Log.WARN }
-            assertTrue(avisos.toString(), avisos.isNotEmpty())
-            assertTrue(avisos.none { Regex("""\d+\.\d{3,}""").containsMatchIn(it.msg) })
+            assertTrue(avisos.toString(), avisos.isEmpty())
+            assertEquals(1, base.tramosDao().pasadasSector(tramosVia().single { it.viaRef == "MA15" }.id).size)
+            assertTrue(ShadowLog.getLogs().none { Regex("""\d+\.\d{3,}""").containsMatchIn(it.msg) })
         }
 
     @Test

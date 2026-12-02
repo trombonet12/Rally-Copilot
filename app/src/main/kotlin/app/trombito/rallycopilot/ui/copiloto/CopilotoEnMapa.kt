@@ -29,7 +29,6 @@ data class AccionesCopiloto(
     val onAvisarIncidencias: (Boolean) -> Unit = {},
     val onAvisarVelocidad: (Boolean) -> Unit = {},
     val onVelocidadHabla: (VelocidadHabla) -> Unit = {},
-    val onSalidaManual: (Boolean) -> Unit = {},
 )
 
 /**

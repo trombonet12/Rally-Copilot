@@ -43,15 +43,15 @@ class CuentaAtrasPorVozUrgenteTest {
     private fun TestScope.banco(puedeHablar: suspend () -> Boolean) = Banco(backgroundScope, puedeHablar)
 
     @Test
-    fun `los numeros y el ya van como urgentes`() =
+    fun `los numeros y el vamos van como urgentes`() =
         runTest {
             val b = banco { true }
-            b.conduccion.darSalida(salidaManual = true)
+            b.conduccion.darSalida()
             runCurrent()
             advanceTimeBy(5_500L)
             runCurrent()
 
-            assertEquals(listOf("cinco", "cuatro", "tres", "dos", "uno", "ya"), b.locutor.dichas.toList())
+            assertEquals(listOf("cinco", "cuatro", "tres", "dos", "uno", "vamos"), b.locutor.dichas.toList())
             assertTrue(b.locutor.prioridades.all { it == PrioridadVoz.URGENTE })
             assertEquals(1, b.salida.salidas)
         }
@@ -60,7 +60,7 @@ class CuentaAtrasPorVozUrgenteTest {
     fun `sin poder hablar no suena nada pero se da la salida`() =
         runTest {
             val b = banco { false }
-            b.conduccion.darSalida(salidaManual = true)
+            b.conduccion.darSalida()
             runCurrent()
             advanceTimeBy(5_500L)
             runCurrent()

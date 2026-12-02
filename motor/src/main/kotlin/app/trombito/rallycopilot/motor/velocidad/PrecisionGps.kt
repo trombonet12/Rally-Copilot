@@ -12,11 +12,6 @@ object PrecisionGps {
      */
     const val FIJACION_UTIL_M = 30.0
 
-    /**
-     * Peor error (m) con el que una fijación sirve para detectar la salida de un tramo (`DetectorSalida`).
-     */
-    const val SALIDA_M = 20.0
-
     /** Error máximo (grados) del rumbo del receptor para fiarse de él (`FuenteUbicacionGps`). */
     const val RUMBO_MAX_GRADOS = 20.0
 

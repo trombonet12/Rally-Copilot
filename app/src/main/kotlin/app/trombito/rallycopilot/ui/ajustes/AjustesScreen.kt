@@ -73,7 +73,6 @@ data class AccionesAjustes(
     val onCapa: (CapaMapa) -> Unit = {},
     val onRelieve: (Boolean) -> Unit = {},
     val onCronometrar: (Boolean) -> Unit = {},
-    val onSalidaManual: (Boolean) -> Unit = {},
     val onNotasGrandes: (Boolean) -> Unit = {},
     val onAvisarCruces: (Boolean) -> Unit = {},
     val onAvisarPuentes: (Boolean) -> Unit = {},

@@ -19,7 +19,6 @@ import androidx.compose.ui.unit.dp
 import app.trombito.rallycopilot.R
 import app.trombito.rallycopilot.ui.comun.BotonIcono
 import app.trombito.rallycopilot.ui.comun.EstadoBotonIcono
-import app.trombito.rallycopilot.ui.comun.Iconos
 import app.trombito.rallycopilot.ui.copiloto.AccionesCopiloto
 import app.trombito.rallycopilot.ui.copiloto.CopilotoUiState
 import app.trombito.rallycopilot.ui.theme.Espacio
@@ -89,34 +88,6 @@ internal fun InterruptoresIndicaciones(
                 prueba = ETIQUETA_AVISAR_ROTONDAS,
             )
         }
-    }
-}
-
-/** Salida del cronómetro: automática (al moverse) o manual (botón SALIDA y cuenta atrás); manual = seleccionado. */
-@Composable
-internal fun InterruptorSalida(
-    manual: Boolean,
-    onCambio: (Boolean) -> Unit,
-) {
-    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-        BotonIcono(
-            descripcion = stringResource(R.string.salida_modo_titulo),
-            onClick = { onCambio(!manual) },
-            modifier = Modifier.testTag(ETIQUETA_SALIDA_MANUAL),
-            estado =
-                EstadoBotonIcono(
-                    seleccionado = manual,
-                    descripcionEstado =
-                        stringResource(if (manual) R.string.salida_modo_manual else R.string.salida_modo_automatica),
-                    rol = Role.Switch,
-                ),
-        ) { Icon(Iconos.Semaforo, contentDescription = null, modifier = Modifier.size(LADO_ICONO)) }
-        Text(
-            text = stringResource(if (manual) R.string.salida_modo_manual else R.string.salida_modo_automatica),
-            style = EtiquetaIcono,
-            color = MaterialTheme.colorScheme.onSurface,
-            textAlign = TextAlign.Center,
-        )
     }
 }
 

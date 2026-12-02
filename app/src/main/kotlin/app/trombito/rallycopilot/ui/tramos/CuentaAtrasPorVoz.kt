@@ -11,10 +11,10 @@ import app.trombito.rallycopilot.domain.tramos.CronoEnCurso
 import app.trombito.rallycopilot.motor.edicion.Orden
 
 /**
- * La orden de voz «salida» con la salida manual: el copiloto ya cuenta atrás por voz y da la salida al cronómetro, así
+ * La orden de voz «salida»: el copiloto ya cuenta atrás por voz y da la salida al cronómetro, así
  * que aquí solo se encienden las luces de [CuentaAtras] a la vez, mudas (sin repetir la voz ni dar la salida otra vez).
  * Se ve cuando el último [dialogo] es la orden de salida sin respuesta (con respuesta es que no hay cuenta atrás:
- * salida automática o nada pendiente) y el [crono] espera la salida manual. Tocar fuera la quita, sin parar la voz.
+ * salida automática o nada pendiente) y el [crono] espera la salida. Tocar fuera la quita, sin parar la voz.
  */
 @Composable
 fun CuentaAtrasPorVoz(

@@ -38,8 +38,7 @@ enum class Orientacion { RUMBO, NORTE }
  * intercom Bluetooth si lo hay) o apagado (siempre por el móvil); [escuchaCascoSiempre] decide si, con casco,
  * «Copiloto» escucha sin parar (la música del intercom pasa a calidad de llamada) o solo al pulsar el micrófono (por
  * defecto).
- * [salidaManual] hace que el cronómetro de la conducción no arranque solo al moverse el coche sino cuando Joan pulsa
- * «Salida» (cuenta atrás); desactivado = salida automática. [casa] es el punto al que lleva «volver a casa» (`null` =
+ * [casa] es el punto al que lleva «volver a casa» (`null` =
  * aún no se ha fijado; se fija con `fijarCasa`). [avisarRadares], [avisarIncidencias] y [avisarVelocidad] (exceso y
  * media del tramo) dicen qué familias de avisos se dicen por voz (todas por defecto; el banner y la píldora no
  * cambian; ver `FiltroAvisos` del motor) y [velocidadHabla] es lo deprisa que habla el copiloto.
@@ -63,7 +62,6 @@ data class AjustesConduccion(
     val avisarCruces: Boolean = false,
     val avisarSalidasAutopista: Boolean = true,
     val avisarRotondas: Boolean = true,
-    val salidaManual: Boolean = false,
     val casa: PuntoGeo? = null,
     val avisarRadares: Boolean = true,
     val avisarIncidencias: Boolean = true,

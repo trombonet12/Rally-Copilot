@@ -62,6 +62,9 @@ import kotlin.math.hypot
 
 private const val METROS_POR_GRADO = 111_194.9
 
+/** La primera fijación llega a 1 s: dar la salida antes deja que se cronometre toda la conducción. */
+private const val SALIDA_ANTES_DE_LA_PRIMERA_MS = 500L
+
 /** La traza real de Sa Calobra (docs/rutas); los tests de `app` corren con el directorio de trabajo en `app/`. */
 private val CALOBRA: List<PuntoGeo> =
     Regex("""<trkpt\s+lat="(-?[\d.]+)"\s+lon="(-?[\d.]+)"""")
@@ -183,7 +186,14 @@ private class RecorridosEnMemoria(
     private val puntosPorId = HashMap<Long, MutableList<PuntoRecorrido>>()
     private var siguiente = 1L
 
-    override suspend fun empezar(destinoNombre: String?): Long = siguiente++.also { puntosPorId[it] = mutableListOf() }
+    /** Los recorridos que se abrieron (con la salida; antes de darla no hay ninguno). */
+    val abiertos = mutableListOf<Long>()
+
+    override suspend fun empezar(destinoNombre: String?): Long =
+        siguiente++.also {
+            abiertos += it
+            puntosPorId[it] = mutableListOf()
+        }
 
     override suspend fun anadirPuntos(
         id: Long,
@@ -357,15 +367,18 @@ class SesionCronoTest {
     private val anclado = mutableListOf<String?>()
     private val ediciones = EdicionesFalsas()
 
-    /** Conduce una sesión libre completa con las [fijaciones]; [modo] da voz al copiloto (null: sin copiloto). */
+    /**
+     * Conduce una sesión libre completa con las [fijaciones]; [modo] da voz al copiloto (null: sin copiloto). La salida
+     * es siempre manual: se da a los [darSalidaEnMs] de tiempo virtual (por defecto, antes de la primera fijación) o
+     * nunca con null.
+     */
     @Suppress("LongParameterList") // un parámetro por escenario: modo, solicitud, cronometrar y salida
     private suspend fun TestScope.conducir(
         fijaciones: List<Fijacion>,
         modo: ModoCopiloto? = null,
         solicitud: SolicitudNavegacion = SolicitudNavegacion.Libre,
         cronometrar: Boolean = true,
-        salidaManual: Flow<Boolean> = flowOf(false),
-        darSalidaEnMs: Long? = null,
+        darSalidaEnMs: Long? = SALIDA_ANTES_DE_LA_PRIMERA_MS,
         via: ViaActual? = null,
     ): Conducida {
         val publicados = mutableListOf<CronoEnCurso?>()
@@ -378,9 +391,8 @@ class SesionCronoTest {
                 { "tramo-${++idsNuevos}" },
                 nombrar = { "Ma-2141 · Escorca" },
                 anclarEdiciones = { anclado += it?.id },
-                salidaManual = salidaManual,
             )
-        // La salida manual la da Joan a mitad de la conducción: aquí, a los [darSalidaEnMs] de tiempo virtual.
+        // La salida la da Joan con la cuenta atrás: aquí, a los [darSalidaEnMs] de tiempo virtual.
         darSalidaEnMs?.let {
             launch {
                 delay(it)
@@ -738,14 +750,14 @@ class SesionCronoTest {
         }
 
     @Test
-    fun `el cronometro no cuenta el rato parado y empieza al moverse`() =
+    fun `el cronometro no cuenta hasta darSalida y despues cuenta desde ella`() =
         runTest {
             val parado = (0 until 30).map { Fijacion(CALOBRA.first(), 5_000_000L + it * 1000L, 0.0, null, 5.0) }
             val movimiento = conduccion(40.0, hastaM = 800.0, base = 5_030_000L)
-            val c = conducir(parado + movimiento)
+            val c = conducir(parado + movimiento, darSalidaEnMs = 30_500L)
 
-            // Mientras está parado no hay cronómetro; después cuenta desde el primer movimiento.
-            assertTrue(c.estados.first().transcurridoMs < 5_000L)
+            // Mientras no se da la salida no hay cronómetro; después cuenta desde ella.
+            assertTrue(c.estados.first().transcurridoMs == 0L)
             assertFalse(c.estados.first().enMarcha)
             assertTrue(c.estados.last().enMarcha)
             val duracionMs = (movimiento.size - 1) * 1000L
@@ -760,77 +772,113 @@ class SesionCronoTest {
         }
 
     @Test
-    fun `parado la sesion publica listo sin tiempo y al salir pasa a en marcha`() =
+    fun `antes de darSalida la sesion publica listo sin tiempo y al darla pasa a en marcha`() =
         runTest {
             val parado = (0 until 30).map { Fijacion(CALOBRA.first(), 5_000_000L + it * 1000L, 0.0, null, 5.0) }
-            val c = conducir(parado + conduccion(40.0, hastaM = 800.0, base = 5_030_000L))
+            val c = conducir(parado + conduccion(40.0, hastaM = 800.0, base = 5_030_000L), darSalidaEnMs = 30_500L)
 
             val listos = c.estados.takeWhile { !it.enMarcha }
             assertTrue(listos.size >= 29)
             assertTrue(listos.all { it.tramo == null && it.transcurridoMs == 0L && it.resultado == null })
-            assertTrue(c.estados.drop(listos.size).all { it.enMarcha })
+            assertTrue(listos.all { it.esperaSalidaManual })
+            assertTrue(c.estados.drop(listos.size).all { it.enMarcha && !it.esperaSalidaManual })
             assertTrue(c.estados.drop(listos.size).isNotEmpty())
-        }
-
-    @Test
-    fun `la deriva del GPS en parado no arranca el cronometro`() =
-        runTest {
-            val deriva =
-                (0 until 60).map {
-                    val punto = puntoA(CALOBRA, if (it % 2 == 0) 0.0 else 30.0)
-                    Fijacion(punto, 5_000_000L + it * 1000L, 8.0 / 3.6, null, 15.0)
-                }
-            val c = conducir(deriva)
-
-            assertTrue(c.estados.isNotEmpty())
-            assertTrue(c.estados.none { it.enMarcha })
-            assertTrue(c.estados.all { it.transcurridoMs == 0L })
-            // Sin salida no se crea tramo ni pasada con la deriva.
-            assertTrue(tramos.tramos.isEmpty())
-            assertTrue(tramos.pasadas.isEmpty())
         }
 
     @Test
     fun `el tramo nuevo empieza en la salida y no en el rato parado`() =
         runTest {
             val parado = (0 until 40).map { Fijacion(CALOBRA.first(), 5_000_000L + it * 1000L, 0.0, null, 5.0) }
-            val c = conducir(parado + conduccion(40.0, base = 5_040_000L))
+            val c = conducir(parado + conduccion(40.0, base = 5_040_000L), darSalidaEnMs = 40_500L)
 
             val pasada = checkNotNull(tramos.mejorPasada("tramo-1"))
             val esperadoMs = (CALOBRA.longitudMetros() - Tramo.META_ANTES_M) / (40.0 / 3.6) * 1000.0
             assertEquals(esperadoMs, pasada.totalMs.toDouble(), 3_000.0)
-            // El tramo creado arranca donde se empezó a mover, no con cientos de puntos repetidos del aparcamiento.
+            // El tramo creado arranca donde se dio la salida, sin cientos de puntos repetidos del aparcamiento.
             val traza = checkNotNull(tramos.tramo("tramo-1")).traza
             assertTrue(traza.first().distanciaA(CALOBRA.first()) < 30.0)
             assertNull(c.publicados.last())
         }
 
     @Test
-    fun `con salida manual el movimiento no arranca el cronometro y se espera la salida`() =
+    fun `sin darSalida el movimiento no cronometra, no detecta tramos ni graba el recorrido`() =
         runTest {
-            val c = conducir(conduccion(40.0, hastaM = 800.0), salidaManual = flowOf(true))
+            val c = conducir(conduccion(40.0, hastaM = 800.0), darSalidaEnMs = null)
 
             assertTrue(c.estados.isNotEmpty())
             assertTrue(c.estados.none { it.enMarcha })
             assertTrue(c.estados.all { it.esperaSalidaManual && it.transcurridoMs == 0L })
-            // Sin salida no hay tramo ni pasada, aunque el coche se haya movido.
+            // Sin salida no hay recorrido abierto, ni tramo ni pasada, aunque el coche se haya movido.
+            assertTrue(recorridos.abiertos.isEmpty())
             assertTrue(tramos.tramos.isEmpty())
             assertTrue(tramos.pasadas.isEmpty())
         }
 
     @Test
-    fun `con salida automatica no se espera ninguna salida`() =
+    fun `sin darSalida un tramo guardado no se detecta y no hay fantasma ni pasada`() =
         runTest {
-            val parado = (0 until 10).map { Fijacion(CALOBRA.first(), 5_000_000L + it * 1000L, 0.0, null, 5.0) }
-            val c = conducir(parado + conduccion(40.0, hastaM = 800.0, base = 5_010_000L))
+            conducir(conduccion(40.0))
+            val pasadasAntes = tramos.pasadas.size
 
-            assertTrue(c.estados.none { it.esperaSalidaManual })
+            val c = conducir(conduccion(60.0, margenM = 100.0, base = 9_000_000L), darSalidaEnMs = null)
+
+            assertTrue(c.estados.all { it.tramo == null && it.fantasma == null && it.resultado == null })
+            assertTrue(c.estados.all { it.esperaSalidaManual && !it.enMarcha })
+            assertEquals(pasadasAntes, tramos.pasadas.size)
+            // Solo se abrió el recorrido de la primera conducción (con salida).
+            assertEquals(1, recorridos.abiertos.size)
+        }
+
+    @Test
+    fun `tras darSalida se abre el recorrido y se cronometra`() =
+        runTest {
+            val c = conducir(conduccion(40.0, hastaM = 1_800.0), darSalidaEnMs = 10_500L)
+
+            assertEquals(1, recorridos.abiertos.size)
+            val primeros = c.estados.takeWhile { !it.enMarcha }
+            assertTrue(primeros.all { it.esperaSalidaManual })
+            assertTrue(c.estados.last().enMarcha)
+            // El recorrido empieza con la salida: su primera marca es posterior a los 10,5 s.
+            assertTrue(recorridos.puntos(1L).first().tiempoMs >= 10_500L)
+        }
+
+    @Test
+    fun `arrancar publica ya el estado listo y pide la cuenta atras solo en el guiado`() =
+        runTest {
+            val publicados = mutableListOf<CronoEnCurso?>()
+            val libre = SesionCrono(tramos, { publicados += it }, { 10_000L })
+            libre.arrancar(this)
+            val guiado = SesionCrono(tramos, { publicados += it }, { 10_000L })
+            guiado.arrancar(this, cuentaAtrasAlEmpezar = true)
+            testScheduler.runCurrent()
+
+            val (a, b) = publicados.filterNotNull()
+            assertTrue(a.esperaSalidaManual && !a.enMarcha && !a.cuentaAtrasAlEmpezar)
+            assertTrue(b.esperaSalidaManual && !b.enMarcha && b.cuentaAtrasAlEmpezar)
+            assertFalse(guiado.conSalida)
+
+            guiado.darSalida(10_000L)
+            assertTrue(guiado.conSalida)
+            val tras = checkNotNull(publicados.last())
+            assertTrue(tras.enMarcha && !tras.esperaSalidaManual && !tras.cuentaAtrasAlEmpezar)
+        }
+
+    @Test
+    fun `darSalida sin arrancar la sesion no publica nada`() =
+        runTest {
+            val publicados = mutableListOf<CronoEnCurso?>()
+            val crono = SesionCrono(tramos, { publicados += it }, { 10_000L })
+
+            crono.darSalida(10_000L)
+
+            assertTrue(publicados.isEmpty())
+            assertTrue(crono.conSalida)
         }
 
     @Test
     fun `darSalida pone en marcha el cronometro desde ese instante y el tramo nuevo empieza ahi`() =
         runTest {
-            val c = conducir(conduccion(40.0), salidaManual = flowOf(true), darSalidaEnMs = 30_000L)
+            val c = conducir(conduccion(40.0), darSalidaEnMs = 30_000L)
 
             val esperando = c.estados.takeWhile { !it.enMarcha }
             assertTrue(esperando.size >= 25)
@@ -849,28 +897,11 @@ class SesionCronoTest {
         }
 
     @Test
-    fun `cambiar de manual a automatica en vivo hace que el movimiento arranque el cronometro`() =
-        runTest {
-            val ajuste =
-                flow {
-                    emit(true)
-                    delay(10_000)
-                    emit(false)
-                }
-            val c = conducir(conduccion(40.0, hastaM = 800.0), salidaManual = ajuste)
-
-            assertTrue(c.estados.first().esperaSalidaManual)
-            assertFalse(c.estados.first().enMarcha)
-            assertTrue(c.estados.last().enMarcha)
-            assertFalse(c.estados.last().esperaSalidaManual)
-        }
-
-    @Test
     fun `darSalida publica en marcha al momento y una segunda salida no cambia la primera`() =
         runTest {
             val publicados = mutableListOf<CronoEnCurso?>()
             var ahora = 10_000L
-            val crono = SesionCrono(tramos, { publicados += it }, { ahora }, salidaManual = flowOf(true))
+            val crono = SesionCrono(tramos, { publicados += it }, { ahora })
             crono.arrancar(this)
             testScheduler.runCurrent()
             for (k in 0 until 5) {

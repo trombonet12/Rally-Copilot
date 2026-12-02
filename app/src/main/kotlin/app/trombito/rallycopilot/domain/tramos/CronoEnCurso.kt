@@ -116,9 +116,10 @@ data class SubtramoResultado(
  * sin tramo), [parciales] los sectores y microsectores cerrados por orden de cierre y [ultimaMarca] el último. Al
  * cruzar la meta llega el [resultado] y el cronómetro se queda en el total hasta que se entre en otro tramo.
  *
- * [enMarcha] es false mientras la conducción está «lista» (se pulsó Conducir y el coche aún no ha salido): no hay
- * tiempo que contar y la UI muestra «LISTO» en vez de 00:00. [esperaSalidaManual] es true en ese estado cuando la
- * salida es manual: la UI ofrece el botón «SALIDA» (cuenta atrás) en vez de esperar a que el coche se mueva.
+ * [enMarcha] es false mientras la conducción está «lista» (se entró a conducir y aún no se ha dado la salida): no hay
+ * tiempo que contar y la UI muestra «LISTO» en vez de 00:00. [esperaSalidaManual] es true en ese estado (la salida es
+ * siempre manual): la UI ofrece el botón «SALIDA» (cuenta atrás de cinco luces y voz). [cuentaAtrasAlEmpezar] es true
+ * en ese estado cuando la conducción es guiada: la UI lanza sola la misma cuenta atrás, sin pulsar nada.
  *
  * [subtramo] es el subtramo en marcha; es null mientras haya un tramo completo vivo (manda el tramo). [ultimoSubtramo]
  * es el último subtramo cerrado en la conducción (la UI lo enseña unos segundos desde su `momentoMs`).
@@ -143,6 +144,7 @@ data class CronoEnCurso(
     val subtramo: SubtramoVivo? = null,
     val ultimoSubtramo: SubtramoResultado? = null,
     val fantasma: PosicionFantasma? = null,
+    val cuentaAtrasAlEmpezar: Boolean = false,
 ) {
     /** El trozo vivo común para el HUD: el tramo (manda) o, sin él, el subtramo en marcha; null si no hay ninguno. */
     val segmento: SegmentoVivo?
@@ -181,7 +183,7 @@ data class CronoEnCurso(
         )
 }
 
-/** Da la salida del cronómetro de la conducción en curso (salida manual); sin conducción no hace nada. */
+/** Da la salida del cronómetro de la conducción en curso (tras la cuenta atrás); sin conducción no hace nada. */
 interface ControlSalidaCrono {
     fun darSalida()
 }

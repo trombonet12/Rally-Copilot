@@ -28,7 +28,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import app.trombito.rallycopilot.R
 import app.trombito.rallycopilot.domain.ajustes.AjustesConduccion
@@ -37,7 +36,6 @@ import app.trombito.rallycopilot.ui.theme.Ayuda
 import app.trombito.rallycopilot.ui.theme.CifraMedia
 import app.trombito.rallycopilot.ui.theme.Espacio
 import app.trombito.rallycopilot.ui.theme.EtiquetaIcono
-import app.trombito.rallycopilot.ui.theme.LocalColoresRally
 import app.trombito.rallycopilot.ui.theme.Movimiento
 import app.trombito.rallycopilot.ui.theme.RojoAcento
 
@@ -146,8 +144,8 @@ internal fun IndicacionPrevista(
 }
 
 /**
- * Tramos: sin cronómetro, un reloj apagado; con él, el crono con su delta (salida automática) o «LISTO» y las cinco
- * luces de la cuenta atrás (salida manual).
+ * Tramos: sin cronómetro, un reloj apagado; con él, «LISTO» y las cinco luces de la cuenta atrás (la salida es siempre
+ * manual).
  */
 @Composable
 internal fun PrevistaTramos(ajustes: AjustesConduccion) {
@@ -155,8 +153,7 @@ internal fun PrevistaTramos(ajustes: AjustesConduccion) {
         stringResource(
             when {
                 !ajustes.cronometrar -> R.string.ajustes_prevista_crono_inactivo
-                ajustes.salidaManual -> R.string.ajustes_prevista_crono_manual
-                else -> R.string.ajustes_prevista_crono_activo
+                else -> R.string.ajustes_prevista_crono_manual
             },
         )
     Column(
@@ -170,8 +167,7 @@ internal fun PrevistaTramos(ajustes: AjustesConduccion) {
     ) {
         when {
             !ajustes.cronometrar -> RelojApagado()
-            ajustes.salidaManual -> RelojListo()
-            else -> RelojCorriendo()
+            else -> RelojListo()
         }
     }
 }
@@ -216,32 +212,6 @@ private fun RelojListo() {
         }
     }
     Pie(R.string.ajustes_prevista_crono_pie_manual)
-}
-
-@Composable
-private fun RelojCorriendo() {
-    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Espacio.m)) {
-        Icon(
-            Iconos.Cronometro,
-            contentDescription = null,
-            tint = MaterialTheme.colorScheme.primary,
-            modifier = Modifier.size(40.dp),
-        )
-        Text(
-            text = stringResource(R.string.ajustes_prevista_crono_tiempo),
-            style = CifraMedia,
-            color = MaterialTheme.colorScheme.onSurface,
-            modifier = Modifier.clearAndSetSemantics {},
-        )
-        Text(
-            text = stringResource(R.string.ajustes_prevista_crono_delta),
-            style = MaterialTheme.typography.titleLarge,
-            fontWeight = FontWeight.Bold,
-            color = LocalColoresRally.current.deltaMejor,
-            modifier = Modifier.clearAndSetSemantics {},
-        )
-    }
-    Pie(R.string.ajustes_prevista_crono_pie_auto)
 }
 
 @Composable

@@ -61,7 +61,6 @@ const val ETIQUETA_AVISAR_RESALTOS = "rapidos-avisar-resaltos"
 const val ETIQUETA_AVISAR_RASANTES = "rapidos-avisar-rasantes"
 const val ETIQUETA_AVISAR_SALIDAS_AUTOPISTA = "rapidos-avisar-salidas-autopista"
 const val ETIQUETA_AVISAR_ROTONDAS = "rapidos-avisar-rotondas"
-const val ETIQUETA_SALIDA_MANUAL = "rapidos-salida-manual"
 const val ETIQUETA_RAPIDOS_AYUDA_NOTAS = "rapidos-ayuda-notas"
 
 private const val FRACCION_ALTO_MAXIMO = 0.6f
@@ -203,9 +202,6 @@ private fun columnasComoSuena(
         },
         {
             ControlIntercom()
-            Seccion(stringResource(R.string.rapidos_seccion_salida)) {
-                InterruptorSalida(estado.salidaManual, acciones.onSalidaManual)
-            }
         },
     )
 

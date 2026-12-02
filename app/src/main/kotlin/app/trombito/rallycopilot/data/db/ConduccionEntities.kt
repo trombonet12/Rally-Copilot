@@ -30,6 +30,7 @@ data class AjustesConduccionEntity(
     @ColumnInfo(defaultValue = "1") val avisarCruces: Boolean = false,
     @ColumnInfo(defaultValue = "1") val avisarSalidasAutopista: Boolean = true,
     @ColumnInfo(defaultValue = "1") val avisarRotondas: Boolean = true,
+    // Sin uso desde H33 (la salida es siempre manual): la columna se queda para no migrar y nadie la lee ni la escribe.
     @ColumnInfo(defaultValue = "0") val salidaManual: Boolean = false,
     // Casa («volver a casa»): las dos columnas a la vez o ninguna; sin valor por defecto en SQL (nulas).
     val casaLat: Double? = null,

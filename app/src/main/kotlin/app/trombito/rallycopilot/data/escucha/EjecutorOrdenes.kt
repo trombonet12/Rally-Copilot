@@ -158,7 +158,7 @@ class EjecutorOrdenes(
             is Orden.Nota, Orden.Quitar, Orden.Cuidado -> editar(orden)
             is Orden.Ajuste -> controles.aplicar(orden)
             is Orden.Pregunta -> preguntas.responder(orden.tipo)
-            Orden.Salida -> conduccion.darSalida(ajustes.ajustes.first().salidaManual)
+            Orden.Salida -> conduccion.darSalida()
             Orden.ParaCrono -> conduccion.pararCrono()
             is Orden.Confirma -> confirmarRespuesta(orden.si)
             Orden.Ayuda -> RespuestasVoz.AYUDA

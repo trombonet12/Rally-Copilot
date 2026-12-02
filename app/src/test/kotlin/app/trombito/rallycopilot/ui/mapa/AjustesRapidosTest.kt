@@ -68,7 +68,6 @@ abstract class AjustesRapidosBase {
             onAvisarPuentes = { copiloto = copiloto.copy(avisarPuentes = it) },
             onAvisarSalidasAutopista = { copiloto = copiloto.copy(avisarSalidasAutopista = it) },
             onAvisarRotondas = { copiloto = copiloto.copy(avisarRotondas = it) },
-            onSalidaManual = { copiloto = copiloto.copy(salidaManual = it) },
             onAvisarRadares = { copiloto = copiloto.copy(avisarRadares = it) },
             onAvisarIncidencias = { copiloto = copiloto.copy(avisarIncidencias = it) },
             onAvisarVelocidad = { copiloto = copiloto.copy(avisarVelocidad = it) },
@@ -149,7 +148,7 @@ abstract class AjustesRapidosBase {
                 }
 
                 PestanaCopiloto.COMO_SUENA -> {
-                    listOf(ETIQUETA_SALIDA_MANUAL) + banco.etiquetas(ETIQUETA_HABLA_PREFIJO)
+                    banco.etiquetas(ETIQUETA_HABLA_PREFIJO)
                 }
             }
         comprobarObjetivos(deLaPestana + pestanas, hoja)
@@ -196,14 +195,13 @@ class AjustesRapidosVerticalTest : AjustesRapidosBase() {
     }
 
     @Test
-    fun `la pestana Como suena trae volumen, velocidad de habla y salida, y no los modos`() {
+    fun `la pestana Como suena trae volumen y velocidad de habla, y no los modos`() {
         abrir()
         irAComoSuena()
         assertEquals(true, banco.conEtiqueta(ETIQUETA_SEGMENTO + "1").config.getOrNull(SemanticsProperties.Selected))
         assertEquals("Cómo suena", textoDe(ETIQUETA_SEGMENTO + "1"))
         assertTrue(banco.hay(ETIQUETA_AJUSTES_VOLUMEN))
         assertEquals(2, banco.etiquetas(ETIQUETA_HABLA_PREFIJO).size)
-        assertTrue(banco.hay(ETIQUETA_SALIDA_MANUAL))
         assertFalse(banco.hay(ETIQUETA_MODO_PREFIJO + "silencio"))
         irAQueCanta()
         assertTrue(banco.hay(ETIQUETA_MODO_PREFIJO + "silencio"))
@@ -332,27 +330,6 @@ class AjustesRapidosVerticalTest : AjustesRapidosBase() {
         irAComoSuena()
         banco.pulsar(banco.conEtiqueta(ETIQUETA_HABLA_PREFIJO + "rapida"))
         assertEquals(VelocidadHabla.RAPIDA, elegida)
-    }
-
-    @Test
-    fun `el interruptor de salida del cronometro alterna entre automatica y manual en vivo`() {
-        abrir()
-        irAComoSuena()
-        val nodo = banco.conEtiqueta(ETIQUETA_SALIDA_MANUAL)
-        assertTrue(banco.esPulsable(nodo))
-        assertEquals(false, marcado(ETIQUETA_SALIDA_MANUAL))
-        assertEquals("Automática", banco.descripcionEstado(ETIQUETA_SALIDA_MANUAL))
-        assertEquals("Salida del cronómetro", banco.descripcion(nodo))
-
-        banco.pulsar(nodo)
-        assertTrue(copiloto.salidaManual)
-        assertEquals(true, marcado(ETIQUETA_SALIDA_MANUAL))
-        assertEquals("Manual", banco.descripcionEstado(ETIQUETA_SALIDA_MANUAL))
-        assertTrue("la hoja sigue abierta", banco.hay(ETIQUETA_RAPIDOS_PANEL))
-
-        banco.pulsar(banco.conEtiqueta(ETIQUETA_SALIDA_MANUAL))
-        assertFalse(copiloto.salidaManual)
-        assertEquals("Automática", banco.descripcionEstado(ETIQUETA_SALIDA_MANUAL))
     }
 
     @Test

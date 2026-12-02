@@ -32,6 +32,7 @@ import app.trombito.rallycopilot.ui.reconocimiento.ResumenReconocimiento
 import app.trombito.rallycopilot.ui.theme.CarbonOpaco
 import app.trombito.rallycopilot.ui.theme.Radios
 import app.trombito.rallycopilot.ui.theme.TextoSobreCarbon
+import app.trombito.rallycopilot.ui.tramos.CuentaAtrasGuiada
 import app.trombito.rallycopilot.ui.tramos.CuentaAtrasPorVoz
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -55,7 +56,8 @@ internal class UiSuperposicion(
 )
 
 /**
- * Lo que va encima de todo en el mapa: las luces de la cuenta atrás de la orden «salida», el aviso (snackbar) de «Casa
+ * Lo que va encima de todo en el mapa: las luces de la cuenta atrás (la de la orden «salida» y la que arranca sola al
+ * empezar una ruta guiada), el aviso (snackbar) de «Casa
  * guardada», el editor de notas (parado), el micrófono grande del reconocimiento y el resumen de cada pasada del
  * reconocimiento (al llegar parado a la meta o al terminarla).
  */
@@ -82,6 +84,7 @@ internal fun BoxScope.SuperposicionDelMapa(
         }
     }
     CuentaAtrasPorVoz(ui.copiloto.dialogo, ui.crono)
+    CuentaAtrasGuiada(ui.crono)
     SnackbarHost(
         avisos,
         Modifier

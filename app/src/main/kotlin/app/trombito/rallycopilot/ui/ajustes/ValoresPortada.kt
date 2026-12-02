@@ -73,8 +73,7 @@ private fun valorTramos(ajustes: AjustesConduccion): String =
     stringResource(
         when {
             !ajustes.cronometrar -> R.string.ajustes_valor_tramos_sin
-            ajustes.salidaManual -> R.string.ajustes_valor_tramos_manual
-            else -> R.string.ajustes_valor_tramos_automatica
+            else -> R.string.ajustes_valor_tramos_manual
         },
     )
 

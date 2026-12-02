@@ -9,7 +9,6 @@ class PrecisionGpsTest {
     @Test
     fun `las constantes valen lo decidido`() {
         assertEquals(30.0, PrecisionGps.FIJACION_UTIL_M, 0.0)
-        assertEquals(20.0, PrecisionGps.SALIDA_M, 0.0)
         assertEquals(20.0, PrecisionGps.RUMBO_MAX_GRADOS, 0.0)
     }
 

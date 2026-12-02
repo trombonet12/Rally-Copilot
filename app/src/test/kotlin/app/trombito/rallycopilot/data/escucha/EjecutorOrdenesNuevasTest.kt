@@ -325,23 +325,8 @@ class EjecutorOrdenesNuevasTest {
         }
 
     @Test
-    fun `salida automatica lo dice y no da la salida`() =
+    fun `salida sin conduccion lista dice que no hay salida pendiente`() =
         runBlocking {
-            banco.crono.estado.value = CronoEnCurso(null, 0L, 0L, enMarcha = false, esperaSalidaManual = true)
-
-            banco.decir(Orden.Salida)
-
-            assertEquals(listOf("la salida es automática"), banco.locutor.dichas.toList())
-            assertEquals(0, banco.salida.salidas)
-        }
-
-    @Test
-    fun `salida manual sin conduccion lista dice que no hay salida pendiente`() =
-        runBlocking {
-            banco.ajustes.mutable.value =
-                banco.ajustes.mutable.value
-                    .copy(salidaManual = true)
-
             banco.decir(Orden.Salida)
 
             assertEquals(listOf("no hay salida pendiente"), banco.locutor.dichas.toList())
@@ -349,12 +334,9 @@ class EjecutorOrdenesNuevasTest {
 
     @OptIn(ExperimentalCoroutinesApi::class)
     @Test
-    fun `salida manual hace la cuenta atras por voz y da la salida al final`() =
+    fun `salida hace la cuenta atras por voz y da la salida al final`() =
         runTest {
             val b = BancoOrdenes(backgroundScope, pasoCuentaAtrasMs = 1_000L)
-            b.ajustes.mutable.value =
-                b.ajustes.mutable.value
-                    .copy(salidaManual = true)
             b.crono.estado.value = CronoEnCurso(null, 0L, 0L, enMarcha = false, esperaSalidaManual = true)
 
             b.ejecutor.ejecutar(ResultadoEscucha.Entendido(Orden.Salida, "salida"))
@@ -368,18 +350,15 @@ class EjecutorOrdenesNuevasTest {
             advanceTimeBy(1_000L)
             runCurrent()
 
-            assertEquals(listOf("cinco", "cuatro", "tres", "dos", "uno", "ya"), b.locutor.dichas.toList())
+            assertEquals(listOf("cinco", "cuatro", "tres", "dos", "uno", "vamos"), b.locutor.dichas.toList())
             assertEquals(1, b.salida.salidas)
         }
 
     @OptIn(ExperimentalCoroutinesApi::class)
     @Test
-    fun `si el coche sale durante la cuenta atras no se da otra salida`() =
+    fun `si se da la salida durante la cuenta atras no se da otra`() =
         runTest {
             val b = BancoOrdenes(backgroundScope, pasoCuentaAtrasMs = 1_000L)
-            b.ajustes.mutable.value =
-                b.ajustes.mutable.value
-                    .copy(salidaManual = true)
             b.crono.estado.value = CronoEnCurso(null, 0L, 0L, enMarcha = false, esperaSalidaManual = true)
 
             b.ejecutor.ejecutar(ResultadoEscucha.Entendido(Orden.Salida, "salida"))

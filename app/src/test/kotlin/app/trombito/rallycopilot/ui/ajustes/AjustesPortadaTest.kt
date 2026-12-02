@@ -71,7 +71,7 @@ class AjustesPortadaTest {
             tarjeta(SeccionAjustes.VOZ),
             "Sin elegir · 100 % · 4 de 6 indicaciones" in tarjeta(SeccionAjustes.VOZ),
         )
-        assertTrue("Salida automática" in tarjeta(SeccionAjustes.TRAMOS))
+        assertTrue("Salida manual" in tarjeta(SeccionAjustes.TRAMOS))
         assertTrue("Rumbo arriba · Mapa" in tarjeta(SeccionAjustes.MAPA))
         assertTrue("«Copiloto» activado" in tarjeta(SeccionAjustes.ESCUCHA))
         assertTrue("Día y noche" in tarjeta(SeccionAjustes.TEMA))
@@ -90,7 +90,6 @@ class AjustesPortadaTest {
                 avisarCruces = true,
                 avisarPuentes = true,
                 avisarRotondas = false,
-                salidaManual = true,
                 orientacion = Orientacion.NORTE,
                 capa = CapaMapa.SATELITE,
                 activarConCopiloto = true,

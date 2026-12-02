@@ -15,6 +15,7 @@ import app.trombito.rallycopilot.domain.navegacion.EstadoNavegacion
 import app.trombito.rallycopilot.domain.ruta.Enrutador
 import app.trombito.rallycopilot.domain.ruta.PerfilRuta
 import app.trombito.rallycopilot.domain.ruta.ResultadoRuta
+import app.trombito.rallycopilot.domain.tramos.CronoEnCurso
 import app.trombito.rallycopilot.domain.ubicacion.FuenteUbicacion
 import app.trombito.rallycopilot.domain.vias.ViaActual
 import app.trombito.rallycopilot.domain.voz.Locutor
@@ -230,6 +231,7 @@ class SesionNavegacionTest {
         alertas: SesionAlertas? = null,
         copiloto: CopilotoVoz? = null,
         alTerminarViaje: (Recorrido) -> Unit = {},
+        crono: SesionCrono? = null,
     ): Escenario {
         val estados = mutableListOf<EstadoNavegacion>()
         val recorridos = RecorridosFalso(enCurso)
@@ -245,6 +247,7 @@ class SesionNavegacionTest {
                 copiloto = copiloto,
                 alertas = alertas,
                 alTerminarViaje = alTerminarViaje,
+                crono = crono,
             )
         return Escenario(estados, recorridos, enrutador, sesion)
     }
@@ -608,7 +611,7 @@ class SesionNavegacionTest {
         }
 
     @Test
-    fun `cancelar mientras se lee cronometrar trayectos no deja el recorrido abierto`() =
+    fun `cancelar mientras se lee cronometrar trayectos no abre ningun recorrido`() =
         runTest {
             val recorridos = RecorridosFalso()
             val sesion =
@@ -624,13 +627,119 @@ class SesionNavegacionTest {
                 )
             val trabajo = launch { sesion.correr(SolicitudNavegacion.Libre) }
             runCurrent()
-            assertTrue(recorridos.empezado)
-            assertTrue(recorridos.terminados.isEmpty())
+            assertFalse(recorridos.empezado)
 
             trabajo.cancel()
             runCurrent()
             assertTrue(trabajo.isCompleted)
-            assertEquals(listOf(RecorridosFalso.ID), recorridos.terminados)
+            assertFalse(recorridos.empezado)
+            assertTrue(recorridos.terminados.isEmpty())
+        }
+
+    @Test
+    fun `con cronometraje no se graba hasta dar la salida y sin ella no se guarda viaje`() =
+        runTest {
+            val avisados = mutableListOf<Recorrido>()
+            val crono = SesionCrono(FalsoRepositorioTramos(), {}, { testScheduler.currentTime })
+            val e =
+                escenario(
+                    FuenteFalsa(List(60) { p(0.0, it * 10.0) }),
+                    alTerminarViaje = { avisados += it },
+                    crono = crono,
+                )
+            e.recorridos.alTerminar = viajeLargo
+            val trabajo = lanzar(e, SolicitudNavegacion.Libre)
+            advanceTimeBy(20_500)
+
+            // Sin salida: el copiloto y el mapa funcionan (estado Libre), pero ni recorrido ni puntos ni distancia.
+            assertFalse(e.recorridos.empezado)
+            assertTrue(e.recorridos.lotes.isEmpty())
+            assertEquals(0.0, (e.estados.last() as EstadoNavegacion.Libre).distanciaM, 0.0)
+
+            crono.darSalida()
+            advanceTimeBy(10_000)
+            assertTrue(e.recorridos.empezado)
+            assertTrue((e.estados.last() as EstadoNavegacion.Libre).distanciaM > 50.0)
+
+            trabajo.cancel()
+            runCurrent()
+            // Con salida dada el viaje se cierra y se avisa como siempre; lo anterior a la salida no se grabó.
+            assertEquals(listOf(RecorridosFalso.ID), e.recorridos.terminados)
+            assertTrue(e.recorridos.lotes.size in 1..11)
+            assertEquals(1, avisados.size)
+        }
+
+    @Test
+    fun `con cronometraje y sin salida no se guarda viaje ni se avisa del resumen`() =
+        runTest {
+            val avisados = mutableListOf<Recorrido>()
+            val crono = SesionCrono(FalsoRepositorioTramos(), {}, { testScheduler.currentTime })
+            val e =
+                escenario(
+                    FuenteFalsa(List(30) { p(0.0, it * 10.0) }),
+                    alTerminarViaje = { avisados += it },
+                    crono = crono,
+                )
+            e.recorridos.alTerminar = viajeLargo
+            val trabajo = lanzar(e, SolicitudNavegacion.Libre)
+            advanceTimeBy(25_500)
+            trabajo.cancel()
+            runCurrent()
+
+            assertFalse(e.recorridos.empezado)
+            assertTrue(e.recorridos.terminados.isEmpty())
+            assertTrue(avisados.isEmpty())
+        }
+
+    @Test
+    fun `guiado con cronometraje pide la cuenta atras sola y libre no`() =
+        runTest {
+            val guiado = mutableListOf<CronoEnCurso?>()
+            val eGuiado =
+                escenario(
+                    FuenteFalsa(listOf(p(0.0, 0.0), p(400.0, 0.0), p(800.0, 0.0))),
+                    crono = SesionCrono(FalsoRepositorioTramos(), { guiado += it }, { testScheduler.currentTime }),
+                )
+            val trabajoGuiado = lanzar(eGuiado, guiada())
+            advanceTimeBy(2_500)
+            trabajoGuiado.cancel()
+            runCurrent()
+
+            val listosGuiado = guiado.filterNotNull().filter { !it.enMarcha }
+            assertTrue(listosGuiado.isNotEmpty())
+            assertTrue(listosGuiado.all { it.esperaSalidaManual && it.cuentaAtrasAlEmpezar })
+            // Sin la salida la ruta guiada tampoco graba: la cuenta atrás es lo que la abre.
+            assertFalse(eGuiado.recorridos.empezado)
+
+            val libre = mutableListOf<CronoEnCurso?>()
+            val eLibre =
+                escenario(
+                    FuenteFalsa(listOf(p(0.0, 0.0), p(0.0, 400.0))),
+                    crono = SesionCrono(FalsoRepositorioTramos(), { libre += it }, { testScheduler.currentTime }),
+                )
+            val trabajoLibre = lanzar(eLibre, SolicitudNavegacion.Libre)
+            advanceTimeBy(1_500)
+            trabajoLibre.cancel()
+            runCurrent()
+
+            val listosLibre = libre.filterNotNull().filter { !it.enMarcha }
+            assertTrue(listosLibre.isNotEmpty())
+            assertTrue(listosLibre.all { it.esperaSalidaManual && !it.cuentaAtrasAlEmpezar })
+        }
+
+    @Test
+    fun `la ruta guiada abre el recorrido con su destino al dar la salida`() =
+        runTest {
+            val crono = SesionCrono(FalsoRepositorioTramos(), {}, { testScheduler.currentTime })
+            val e = escenario(FuenteFalsa(List(20) { p(it * 50.0, 0.0) }), crono = crono)
+            val trabajo = lanzar(e, guiada())
+            advanceTimeBy(3_500)
+            assertFalse(e.recorridos.empezado)
+            crono.darSalida()
+            advanceTimeBy(2_000)
+            assertTrue(e.recorridos.empezado)
+            assertEquals("Sóller", e.recorridos.destino)
+            trabajo.cancel()
         }
 
     @Test
