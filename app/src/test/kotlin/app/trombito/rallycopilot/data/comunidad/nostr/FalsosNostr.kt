@@ -9,9 +9,11 @@ import app.trombito.rallycopilot.motor.comunidad.nostr.FiltroNostr
 import app.trombito.rallycopilot.motor.comunidad.nostr.MensajeCliente
 import app.trombito.rallycopilot.motor.comunidad.nostr.MensajeRelay
 import app.trombito.rallycopilot.motor.comunidad.nostr.NostrDeGrupo
-import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.channels.Channel
-import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.TestCoroutineScheduler
+import kotlinx.coroutines.test.runTest
 import java.io.IOException
 
 const val GRUPO_1 = "00112233445566aa"
@@ -249,7 +251,11 @@ class RegistroEnMemoria : RegistroDiagnostico {
     ) = registrar(nivel, etiqueta, mensaje)
 }
 
-/** Un móvil de prueba: su fuente de grupos, su almacén y su [SincroNostr] sobre los relays dados. */
+/**
+ * Un móvil de prueba: su fuente de grupos, su almacén y su [SincroNostr] sobre los relays dados. Corre en tiempo
+ * virtual: los plazos del cliente (`withTimeoutOrNull`) no dependen de la velocidad del equipo.
+ */
+@OptIn(ExperimentalCoroutinesApi::class)
 class MovilNostr(
     grupos: List<GrupoNostr>,
     mensajes: Map<String, Set<String>>,
@@ -266,6 +272,7 @@ class MovilNostr(
     val registro = RegistroEnMemoria()
     var programaciones = 0
         private set
+    private val planificador = TestCoroutineScheduler()
     private val cliente = ClienteRelay(RedRelays(relays), plazoMs = 2_000, intentos = intentos, esperar = {})
     private val sincro =
         SincroNostr(
@@ -275,9 +282,13 @@ class MovilNostr(
             almacen = almacen,
             programador = { programaciones++ },
             registro = registro,
-            dispatcher = Dispatchers.Default,
+            dispatcher = StandardTestDispatcher(planificador),
             ahoraS = { reloj.segundos },
         )
 
-    fun sincronizar(): ResultadoNostr = runBlocking { sincro.sincronizar() }
+    fun sincronizar(): ResultadoNostr {
+        lateinit var resultado: ResultadoNostr
+        runTest(StandardTestDispatcher(planificador)) { resultado = sincro.sincronizar() }
+        return resultado
+    }
 }
