@@ -44,21 +44,21 @@ class CifradoVivo(
         if (bytes.size <= MensajeGrupo.LARGO_NONCE + LARGO_ETIQUETA) {
             throw MensajeVivoInvalido("Mensaje demasiado corto")
         }
-        val plano =
-            try {
-                cifrador(Cipher.DECRYPT_MODE, bytes.copyOfRange(0, MensajeGrupo.LARGO_NONCE))
-                    .doFinal(bytes, MensajeGrupo.LARGO_NONCE, bytes.size - MensajeGrupo.LARGO_NONCE)
-            } catch (e: GeneralSecurityException) {
-                throw MensajeVivoInvalido("No se puede descifrar: ${e.javaClass.simpleName}")
-            }
-        return MensajeVivo.desdeJson(plano.toString(Charsets.UTF_8))
+        return MensajeVivo.desdeJson(descifrarBytes(bytes).toString(Charsets.UTF_8))
     }
+
+    private fun descifrarBytes(bytes: ByteArray): ByteArray =
+        try {
+            cifrador(Cipher.DECRYPT_MODE, bytes.copyOfRange(0, MensajeGrupo.LARGO_NONCE))
+                .doFinal(bytes, MensajeGrupo.LARGO_NONCE, bytes.size - MensajeGrupo.LARGO_NONCE)
+        } catch (e: GeneralSecurityException) {
+            throw MensajeVivoInvalido("No se puede descifrar: ${e.javaClass.simpleName}", e)
+        }
 
     private fun cifrador(
         modo: Int,
         nonce: ByteArray,
-    ): Cipher =
-        Cipher.getInstance(ALGORITMO).apply { init(modo, clave, GCMParameterSpec(LARGO_ETIQUETA_BITS, nonce)) }
+    ): Cipher = Cipher.getInstance(ALGORITMO).apply { init(modo, clave, GCMParameterSpec(LARGO_ETIQUETA_BITS, nonce)) }
 
     private companion object {
         const val ALGORITMO = "AES/GCM/NoPadding"

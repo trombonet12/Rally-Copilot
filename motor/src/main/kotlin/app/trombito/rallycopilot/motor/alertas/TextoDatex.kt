@@ -46,8 +46,10 @@ private val REFERENCIA_VIA = Regex("""\b[A-Z]{1,3}-[A-Z0-9]{1,4}\b""")
 internal fun aFrase(texto: String): String {
     if (!texto.todoEnMayusculas()) return texto
     val minusculas = texto.lowercase()
-    if (minusculas.length != texto.length) return minusculas.replaceFirstChar { it.uppercase() }
     val salida = StringBuilder(minusculas)
-    REFERENCIA_VIA.findAll(texto).forEach { salida.replace(it.range.first, it.range.last + 1, it.value) }
+    // si minúsculas cambia de largo (casos raros de Unicode) los índices de las referencias ya no valen
+    if (minusculas.length == texto.length) {
+        REFERENCIA_VIA.findAll(texto).forEach { salida.replace(it.range.first, it.range.last + 1, it.value) }
+    }
     return salida.toString().replaceFirstChar { it.uppercase() }
 }

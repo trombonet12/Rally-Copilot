@@ -32,7 +32,7 @@ class NostrRadio(
     /** Clave pública Nostr del grupo (64 hex): el `pubkey` de todos sus eventos. */
     val clavePublica: String = hex(SchnorrBip340.clavePublica(claveSecreta))
 
-    /** Valor de la etiqueta `t` de la radio: 16 hex que identifican la radio del grupo solo para quien tiene su clave. */
+    /** Valor de la etiqueta `t` de la radio: 16 hex que identifican la radio del grupo solo a quien tiene su clave. */
     val tema: String = hex(hmac("radio".toByteArray(Charsets.UTF_8)).copyOf(TEMA_BYTES))
 
     /**
@@ -87,7 +87,7 @@ class NostrRadio(
     private fun hex(bytes: ByteArray): String = bytes.joinToString("") { "%02x".format(it) }
 
     companion object {
-        /** Evento efímero de la radio (rango 20000–29999 de NIP-01: no se guarda); el siguiente al de la sesión en vivo. */
+        /** Evento efímero de la radio (rango 20000–29999 de NIP-01: no se guarda); sigue al de la sesión viva. */
         const val KIND = 21_778
 
         private const val TEMA_BYTES = 8

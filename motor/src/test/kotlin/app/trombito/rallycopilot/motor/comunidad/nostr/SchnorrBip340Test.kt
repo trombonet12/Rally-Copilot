@@ -9,6 +9,7 @@ import kotlin.test.assertTrue
 
 /** BIP-340 contra `bip-0340/test-vectors.csv` (copia exacta en `src/test/resources`). */
 class SchnorrBip340Test {
+    @Suppress("LongParameterList") // una fila del CSV oficial de BIP-340: sus columnas, sin agrupar
     private class Vector(
         val indice: Int,
         val claveSecreta: ByteArray?,

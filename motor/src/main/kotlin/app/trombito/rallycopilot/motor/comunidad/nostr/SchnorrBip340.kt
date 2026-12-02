@@ -86,13 +86,22 @@ object SchnorrBip340 {
         clavePublica: ByteArray,
         firma: ByteArray,
     ): Boolean {
-        if (clavePublica.size != LARGO_CLAVE || firma.size != LARGO_FIRMA) return false
-        val p = Secp256k1.levantarX(entero(clavePublica)) ?: return false
+        val tamanosValidos = clavePublica.size == LARGO_CLAVE && firma.size == LARGO_FIRMA
+        return tamanosValidos && comprobar(mensaje, clavePublica, firma)
+    }
+
+    /** La comprobación de BIP-340 con los tamaños ya validados. */
+    private fun comprobar(
+        mensaje: ByteArray,
+        clavePublica: ByteArray,
+        firma: ByteArray,
+    ): Boolean {
+        val p = Secp256k1.levantarX(entero(clavePublica))
         val r = entero(firma.copyOfRange(0, LARGO_CLAVE))
         val s = entero(firma.copyOfRange(LARGO_CLAVE, LARGO_FIRMA))
-        if (r >= Secp256k1.P || s >= Secp256k1.N) return false
+        if (p == null || r >= Secp256k1.P || s >= Secp256k1.N) return false
         val e = entero(hashEtiquetado("BIP0340/challenge", bytes32(r), clavePublica, mensaje)).mod(Secp256k1.N)
-        val punto = Secp256k1.combinar(s, Secp256k1.N.subtract(e), p) ?: return false
-        return punto.yPar && punto.x == r
+        val punto = Secp256k1.combinar(s, Secp256k1.N.subtract(e), p)
+        return punto != null && punto.yPar && punto.x == r
     }
 }

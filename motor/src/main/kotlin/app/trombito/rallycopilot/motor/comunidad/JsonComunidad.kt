@@ -24,6 +24,10 @@ internal object Azar {
 /** Escritura determinista de JSON a mano: sin espacios y con un único escapado posible. */
 internal object JsonCanonico {
     private const val PRIMER_IMPRIMIBLE = 0x20
+    private const val RADIX_HEX = 16
+    private const val DIGITOS_UNICODE = 4
+
+    private fun escapeUnicode(c: Char): String = "\\u" + c.code.toString(RADIX_HEX).padStart(DIGITOS_UNICODE, '0')
 
     /** [texto] como cadena JSON entre comillas: escapa `"`, `\` y los controles; el resto va literal en UTF-8. */
     fun cadena(texto: String): String =
@@ -31,10 +35,21 @@ internal object JsonCanonico {
             append('"')
             for (c in texto) {
                 when {
-                    c == '"' -> append("\\\"")
-                    c == '\\' -> append("\\\\")
-                    c.code < PRIMER_IMPRIMIBLE -> append("\\u").append(c.code.toString(16).padStart(4, '0'))
-                    else -> append(c)
+                    c == '"' -> {
+                        append("\\\"")
+                    }
+
+                    c == '\\' -> {
+                        append("\\\\")
+                    }
+
+                    c.code < PRIMER_IMPRIMIBLE -> {
+                        append(escapeUnicode(c))
+                    }
+
+                    else -> {
+                        append(c)
+                    }
                 }
             }
             append('"')
@@ -82,7 +97,7 @@ internal class CamposJson(
                 try {
                     Json.parseToJsonElement(texto)
                 } catch (e: IllegalArgumentException) {
-                    throw fallo("JSON ilegible: ${e.message}")
+                    throw fallo("JSON ilegible: ${e.message}").also { it.addSuppressed(e) }
                 }
             return elemento as? JsonObject ?: throw fallo("Se esperaba un objeto JSON")
         }

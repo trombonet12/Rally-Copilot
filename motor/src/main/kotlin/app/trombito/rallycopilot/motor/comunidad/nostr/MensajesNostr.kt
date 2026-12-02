@@ -65,11 +65,12 @@ data class FiltroNostr(
 
         private fun enteros(elemento: JsonElement): List<Long> {
             val lista = elemento as? JsonArray ?: throw NostrInvalido("'kinds' debe ser una lista")
-            return lista.map { x ->
-                val p = x as? JsonPrimitive
-                if (p == null || p.isString) throw NostrInvalido("'kinds' solo admite enteros")
-                p.content.toLongOrNull() ?: throw NostrInvalido("'kinds' solo admite enteros")
-            }
+            return lista.map { enteroONulo(it) ?: throw NostrInvalido("'kinds' solo admite enteros") }
+        }
+
+        private fun enteroONulo(elemento: JsonElement): Long? {
+            val p = elemento as? JsonPrimitive
+            return if (p == null || p.isString) null else p.content.toLongOrNull()
         }
     }
 }
@@ -107,14 +108,24 @@ sealed interface MensajeCliente {
             val lista = JsonNostr.analizar(texto) as? JsonArray ?: throw NostrInvalido("Se esperaba una lista")
             val tipo = (lista.firstOrNull() as? JsonPrimitive)?.takeIf { it.isString }?.content
             return when (tipo) {
-                "EVENT" -> Publicar(EventoNostr.desdeElemento(lista.elemento(1)))
-                "REQ" ->
+                "EVENT" -> {
+                    Publicar(EventoNostr.desdeElemento(lista.elemento(1)))
+                }
+
+                "REQ" -> {
                     Suscribir(
                         lista.texto(1),
                         lista.drop(2).map { FiltroNostr.desdeElemento(it) },
                     )
-                "CLOSE" -> Cerrar(lista.texto(1))
-                else -> throw NostrInvalido("Mensaje de cliente desconocido")
+                }
+
+                "CLOSE" -> {
+                    Cerrar(lista.texto(1))
+                }
+
+                else -> {
+                    throw NostrInvalido("Mensaje de cliente desconocido")
+                }
             }
         }
     }
@@ -171,6 +182,8 @@ sealed interface MensajeRelay {
     }
 
     companion object {
+        private const val POSICION_MOTIVO_OK = 3
+
         /** @throws NostrInvalido si el texto no es un mensaje de relay bien formado. */
         fun leer(texto: String): MensajeRelay {
             val lista = JsonNostr.analizar(texto) as? JsonArray ?: throw NostrInvalido("Se esperaba una lista")
@@ -178,7 +191,7 @@ sealed interface MensajeRelay {
             return when (tipo) {
                 null -> throw NostrInvalido("Mensaje sin tipo")
                 "EVENT" -> Evento(lista.texto(1), EventoNostr.desdeElemento(lista.elemento(2)))
-                "OK" -> Respuesta(lista.texto(1), lista.logico(2), lista.textoOpcional(3))
+                "OK" -> Respuesta(lista.texto(1), lista.logico(2), lista.textoOpcional(POSICION_MOTIVO_OK))
                 "EOSE" -> FinAlmacenados(lista.texto(1))
                 "NOTICE" -> Aviso(lista.texto(1))
                 "CLOSED" -> Cerrada(lista.texto(1), lista.textoOpcional(2))

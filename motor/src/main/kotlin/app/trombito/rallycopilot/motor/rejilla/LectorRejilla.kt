@@ -53,16 +53,11 @@ object LectorRejilla {
 
     private fun analizar(linea: String): CeldaRejilla? {
         val c = linea.split('\t')
-        if (c.size != CAMPOS) return null
+        if (c.size != CAMPOS || !(pkLegible(c[COL_PK_DESDE]) && pkLegible(c[COL_PK_HASTA]))) return null
         val sentido = SentidoCelda.deCodigo(c[COL_SENTIDO].trim())
         val longitud = c[COL_LONGITUD].trim().toDoubleOrNull()
-        val pkLegibles = pkLegible(c[COL_PK_DESDE]) && pkLegible(c[COL_PK_HASTA])
         val traza = trazaDe(c[COL_TRAZA])
-        return if (sentido == null || longitud == null || !pkLegibles || traza == null) {
-            null
-        } else {
-            crear(c, sentido, longitud, traza)
-        }
+        return if (sentido != null && longitud != null && traza != null) crear(c, sentido, longitud, traza) else null
     }
 
     private fun crear(
@@ -83,7 +78,7 @@ object LectorRejilla {
                 huella = c[COL_HUELLA].trim().also { require(it.isNotEmpty()) { "Celda sin huella" } },
                 traza = traza,
             )
-        } catch (e: IllegalArgumentException) {
+        } catch (ignored: IllegalArgumentException) {
             // id vacío, sin huella, longitud no positiva…
             null
         }
@@ -92,7 +87,7 @@ object LectorRejilla {
     private fun trazaDe(texto: String): List<PuntoGeo>? =
         try {
             Polyline6.decodificar(texto.trim()).takeIf { it.distinct().size >= 2 }
-        } catch (e: IllegalArgumentException) {
+        } catch (ignored: IllegalArgumentException) {
             // polyline truncada, carácter inválido o coordenada fuera de rango
             null
         }

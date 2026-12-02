@@ -12,8 +12,10 @@ enum class SentidoCelda(
     ;
 
     companion object {
-        /** El sentido de un código del archivo (`c` o `d`), o null si no es ninguno de los dos. */
-        /** Acepta `c`/`d` en cualquier caja: el archivo real de rally-copilot-data los escribe en mayúscula. */
+        /**
+         * El sentido de un código del archivo (`c` o `d`), o null si no es ninguno de los dos. Acepta `c`/`d` en
+         * cualquier caja: el archivo real de rally-copilot-data los escribe en mayúscula.
+         */
         fun deCodigo(codigo: String): SentidoCelda? =
             entries.firstOrNull { it.codigo.equals(codigo, ignoreCase = true) }
     }

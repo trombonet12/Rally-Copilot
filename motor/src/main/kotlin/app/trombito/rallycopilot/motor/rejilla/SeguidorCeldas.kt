@@ -6,7 +6,7 @@ import app.trombito.rallycopilot.motor.tramos.EventoTramo
 import app.trombito.rallycopilot.motor.velocidad.Fijacion
 import kotlin.math.cos
 
-/** La celda que se está recorriendo ahora: [progresoM] metros desde su salida y [parcialMs] tiempo desde que se cruzó. */
+/** La celda que se recorre ahora: [progresoM] metros desde su salida y [parcialMs] tiempo desde que se cruzó. */
 data class CeldaSiguiendo(
     val celda: CeldaRejilla,
     val progresoM: Double,
@@ -106,10 +106,14 @@ class SeguidorCeldas(
     }
 
     private fun actual(): CeldaSiguiendo? {
-        val id = enCurso.lastOrNull() ?: return null
-        val celda = celdasEnVentana[id] ?: return null
-        val cronometro = detector?.cronometro(id) ?: return null
-        return CeldaSiguiendo(celda, cronometro.progresoM, cronometro.transcurridoMs())
+        val id = enCurso.lastOrNull()
+        val celda = id?.let { celdasEnVentana[it] }
+        val cronometro = id?.let { detector?.cronometro(it) }
+        return if (celda == null || cronometro == null) {
+            null
+        } else {
+            CeldaSiguiendo(celda, cronometro.progresoM, cronometro.transcurridoMs())
+        }
     }
 
     companion object {

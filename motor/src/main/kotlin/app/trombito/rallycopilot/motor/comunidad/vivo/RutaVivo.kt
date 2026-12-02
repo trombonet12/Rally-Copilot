@@ -36,16 +36,19 @@ internal class RutaVivo private constructor(
 
     companion object {
         /** null si no hay ruta, no se puede decodificar o no tiene longitud. */
-        fun desde(polyline: String?): RutaVivo? {
-            if (polyline.isNullOrEmpty()) return null
-            val puntos =
-                try {
-                    Polyline6.decodificar(polyline)
-                } catch (_: IllegalArgumentException) {
-                    return null
-                }
-            if (puntos.size < 2) return null
-            return RutaVivo(puntos).takeIf { it.longitudM > 0.0 }
-        }
+        fun desde(polyline: String?): RutaVivo? =
+            polyline
+                ?.takeIf { it.isNotEmpty() }
+                ?.let { decodificarONulo(it) }
+                ?.takeIf { it.size >= 2 }
+                ?.let { RutaVivo(it) }
+                ?.takeIf { it.longitudM > 0.0 }
+
+        private fun decodificarONulo(polyline: String): List<PuntoGeo>? =
+            try {
+                Polyline6.decodificar(polyline)
+            } catch (_: IllegalArgumentException) {
+                null
+            }
     }
 }

@@ -29,12 +29,22 @@ class RitmoEnvio {
             } else {
                 val pasado = ahoraMs - ultimo
                 when {
-                    pasado < 0 -> true
-                    pasado < MINIMO_MS -> false
-                    pasado >= PERIODO_MS -> true
-                    else ->
+                    pasado < 0 -> {
+                        true
+                    }
+
+                    pasado < MINIMO_MS -> {
+                        false
+                    }
+
+                    pasado >= PERIODO_MS -> {
+                        true
+                    }
+
+                    else -> {
                         Rumbo.diferencia(rumboGrados, ultimoRumbo) > CAMBIO_RUMBO_GRADOS ||
                             abs(kmh - ultimoKmh) > CAMBIO_KMH
+                    }
                 }
             }
         if (publicar) {

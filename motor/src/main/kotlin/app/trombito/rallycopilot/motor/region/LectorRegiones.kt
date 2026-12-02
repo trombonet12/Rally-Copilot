@@ -64,6 +64,10 @@ private data class RegionesDto(
 object LectorRegiones {
     private const val VERSION_SOPORTADA = 1
     private const val CAMPOS_BBOX = 4
+    private const val BBOX_OESTE = 0
+    private const val BBOX_SUR = 1
+    private const val BBOX_ESTE = 2
+    private const val BBOX_NORTE = 3
     private val ID_REGION = Regex("^[a-z]{2}-[a-z0-9]{1,3}$")
     private val NOMBRE_ARCHIVO = Regex("^[a-z0-9][a-z0-9._-]*$")
     private val SHA256 = Regex("^[0-9a-f]{64}$")
@@ -96,7 +100,12 @@ object LectorRegiones {
         exigir(dto.bbox.size == CAMPOS_BBOX) { "bbox de ${dto.id} debe tener 4 números" }
         val caja =
             try {
-                Rectangulo(dto.bbox[0], dto.bbox[1], dto.bbox[2], dto.bbox[3])
+                Rectangulo(
+                    dto.bbox[BBOX_OESTE],
+                    dto.bbox[BBOX_SUR],
+                    dto.bbox[BBOX_ESTE],
+                    dto.bbox[BBOX_NORTE],
+                )
             } catch (e: IllegalArgumentException) {
                 throw RegionesInvalidas("bbox invertido en ${dto.id}", e)
             }

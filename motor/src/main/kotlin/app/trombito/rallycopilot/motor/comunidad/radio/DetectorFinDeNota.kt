@@ -55,7 +55,7 @@ class DetectorFinDeNota(
     val conVoz: Boolean get() = hablo
 
     companion object {
-        /** Amplitud de pico (de 32767) a partir de la que hay voz: por encima del ruido de fondo de un coche o una moto. */
+        /** Amplitud de pico (de 32767) desde la que hay voz: por encima del ruido de fondo de un coche o una moto. */
         const val UMBRAL = 1_800
         const val SILENCIO_MS = 1_500L
         const val ESPERA_VOZ_MS = 3_000L

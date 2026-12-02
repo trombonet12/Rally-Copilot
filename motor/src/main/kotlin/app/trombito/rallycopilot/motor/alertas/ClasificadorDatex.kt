@@ -223,14 +223,33 @@ internal object ClasificadorDatex {
         val h = registro.hojas
         val causa = h["causeType"]
         return when {
-            h["roadOrCarriagewayOrLaneManagementType"] == "roadClosed" -> TipoIncidencia.CORTE
-            h["trafficRestrictionType"] == "roadBlocked" -> TipoIncidencia.CORTE
-            registro.xsiTipo == "AbnormalTraffic" || "abnormalTrafficType" in h -> TipoIncidencia.RETENCION
-            causa == "accident" || "accidentType" in h -> TipoIncidencia.ACCIDENTE
-            esMeteo(h) -> TipoIncidencia.METEO
-            causa == "roadMaintenance" || "roadMaintenanceType" in h || "constructionWorkType" in h ->
+            h["roadOrCarriagewayOrLaneManagementType"] == "roadClosed" -> {
+                TipoIncidencia.CORTE
+            }
+
+            h["trafficRestrictionType"] == "roadBlocked" -> {
+                TipoIncidencia.CORTE
+            }
+
+            registro.xsiTipo == "AbnormalTraffic" || "abnormalTrafficType" in h -> {
+                TipoIncidencia.RETENCION
+            }
+
+            causa == "accident" || "accidentType" in h -> {
+                TipoIncidencia.ACCIDENTE
+            }
+
+            esMeteo(h) -> {
+                TipoIncidencia.METEO
+            }
+
+            causa == "roadMaintenance" || "roadMaintenanceType" in h || "constructionWorkType" in h -> {
                 TipoIncidencia.OBRAS
-            else -> TipoIncidencia.OTRA
+            }
+
+            else -> {
+                TipoIncidencia.OTRA
+            }
         }
     }
 

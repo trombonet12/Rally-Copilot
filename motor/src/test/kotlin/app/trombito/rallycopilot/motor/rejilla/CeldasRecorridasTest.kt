@@ -39,8 +39,19 @@ class CeldasRecorridasTest {
             assertEquals(r.celda.id, r.pasada.tramoId)
             assertCerca(99_500, r.pasada.totalMs, 2.0) // 1990 m hasta la meta, a 20 m/s
             assertCerca(i * 100_000L, r.inicioMs, 2.0)
-            assertEquals(0.0, r.pasada.tiempos.first().distanciaM, 1e-9)
-            assertEquals(0L, r.pasada.tiempos.first().tMs)
+            assertEquals(
+                0.0,
+                r.pasada.tiempos
+                    .first()
+                    .distanciaM,
+                1e-9,
+            )
+            assertEquals(
+                0L,
+                r.pasada.tiempos
+                    .first()
+                    .tMs,
+            )
         }
     }
 

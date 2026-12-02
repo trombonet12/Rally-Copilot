@@ -83,7 +83,14 @@ class SeguidorCeldasTest {
         assertTrue(viaje.all { vacio.alFijar(it) == null })
 
         val repetido = SeguidorCeldas(listOf(celdas[0], celdas[0]))
-        assertEquals(celdas[0].id, viaje.map { repetido.alFijar(it) }.last()?.celda?.id)
+        assertEquals(
+            celdas[0].id,
+            viaje
+                .map { repetido.alFijar(it) }
+                .last()
+                ?.celda
+                ?.id,
+        )
     }
 
     @Test
@@ -102,6 +109,13 @@ class SeguidorCeldasTest {
             )
         val seguidor = SeguidorCeldas(listOf(lejos, celdas[0]))
         val viaje = Conduccion.muestrear(carretera, 72.0, hastaM = 500.0)
-        assertEquals(celdas[0].id, viaje.map { seguidor.alFijar(it) }.last()?.celda?.id)
+        assertEquals(
+            celdas[0].id,
+            viaje
+                .map { seguidor.alFijar(it) }
+                .last()
+                ?.celda
+                ?.id,
+        )
     }
 }

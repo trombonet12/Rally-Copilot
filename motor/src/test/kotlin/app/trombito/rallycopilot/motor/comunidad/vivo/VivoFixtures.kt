@@ -3,21 +3,6 @@ package app.trombito.rallycopilot.motor.comunidad.vivo
 import app.trombito.rallycopilot.motor.geo.PuntoGeo
 import app.trombito.rallycopilot.motor.ruta.Polyline6
 
-/** Reloj de test: avanza solo cuando el test lo dice. */
-internal class RelojFalso(
-    var ahoraMs: Long = T0,
-) {
-    operator fun invoke(): Long = ahoraMs
-
-    fun avanzar(ms: Long) {
-        ahoraMs += ms
-    }
-
-    companion object {
-        const val T0 = 1_700_000_000_000L
-    }
-}
-
 internal const val SESION = "0123456789abcdef"
 
 /** Metros por grado de latitud con el radio que usa `:motor`. */

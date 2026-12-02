@@ -3,7 +3,6 @@ package app.trombito.rallycopilot.motor.comunidad.vivo
 import app.trombito.rallycopilot.motor.geo.ProyeccionPlana
 import app.trombito.rallycopilot.motor.geo.PuntoGeo
 import kotlin.math.cos
-import kotlin.math.roundToLong
 import kotlin.math.sin
 
 /**
@@ -55,6 +54,7 @@ class EstadoCoches(
     private val ruta = RutaVivo.desde(rutaPolyline)
     private val historial = LinkedHashMap<String, ArrayDeque<Muestra>>()
     private var ordenManual: List<String> = emptyList()
+    private val tiempos = TiempoEntreCoches({ historial[it]?.lastOrNull()?.posicion }, ::velocidadMediaMs)
 
     /**
      * Registra una posición recibida a las [recibidaEnMs] (hora local). Ignora repetidos y datos más viejos que el
@@ -145,20 +145,8 @@ class EstadoCoches(
     }
 
     private fun asignarOrden(coches: List<CocheMostrado>): List<CocheMostrado> {
-        val conProgreso = coches.filter { it.progresoM != null }
-        if (conProgreso.isNotEmpty()) {
-            val puestos =
-                conProgreso
-                    .sortedWith(compareByDescending<CocheMostrado> { it.progresoM }.thenBy { it.autor })
-                    .mapIndexed { i, c -> c.autor to i + 1 }
-                    .toMap()
-            return coches.map { it.copy(orden = puestos[it.autor]) }
-        }
-        if (ordenManual.isEmpty()) return coches
-        val resto = coches.map { it.autor }.filter { it !in ordenManual }.sorted()
-        val conocidos = ordenManual.filter { a -> coches.any { it.autor == a } }
-        val puestos = (conocidos + resto).mapIndexed { i, a -> a to i + 1 }.toMap()
-        return coches.map { it.copy(orden = puestos[it.autor]) }
+        val puestos = puestosPorProgreso(coches) ?: puestosManuales(coches, ordenManual)
+        return if (puestos == null) coches else coches.map { it.copy(orden = puestos[it.autor]) }
     }
 
     private fun intervalo(
@@ -166,55 +154,23 @@ class EstadoCoches(
         todos: List<CocheMostrado>,
     ): Long? {
         val orden = coche.orden
-        if (orden == null || orden <= 1 || coche.progresoM == null) return null
-        val delante = todos.firstOrNull { it.orden == orden - 1 && it.progresoM != null } ?: return null
-        return tiempoHasta(coche, delante, respaldoVelocidadLider = false)
+        val delante =
+            if (orden == null || orden <= 1 || coche.progresoM == null) {
+                null
+            } else {
+                todos.firstOrNull { it.orden == orden - 1 && it.progresoM != null }
+            }
+        return delante?.let { tiempos.hasta(coche, it, respaldoVelocidadLider = false) }
     }
 
     private fun retraso(
         coche: CocheMostrado,
         lider: CocheMostrado,
-    ): Long? = tiempoHasta(coche, lider, respaldoVelocidadLider = true)
-
-    /** Tiempo que [detras] tarda en llegar a donde está [delante]; null si no se puede saber. */
-    private fun tiempoHasta(
-        detras: CocheMostrado,
-        delante: CocheMostrado,
-        respaldoVelocidadLider: Boolean,
-    ): Long? {
-        val progresoDetras = detras.progresoM
-        val progresoDelante = delante.progresoM
-        if (detras.congelada || delante.congelada || progresoDetras == null || progresoDelante == null) return null
-        val porPasos = tiempoPorPasos(detras.autor, delante.autor)
-        if (porPasos != null) return porPasos
-        val distancia = (progresoDelante - progresoDetras).coerceAtLeast(0.0)
-        val propia = velocidadMediaMs(detras.autor)
-        val velocidad =
-            when {
-                propia >= VELOCIDAD_MIN_MS -> propia
-                respaldoVelocidadLider -> velocidadMediaMs(delante.autor).takeIf { it >= VELOCIDAD_MIN_MS }
-                else -> null
-            } ?: return null
-        return (distancia / velocidad * MS_POR_S).roundToLong()
-    }
-
-    /** Diferencia de horas de entrada en la misma celda (hora del emisor), si ambos la tienen y sale ≥ 0. */
-    private fun tiempoPorPasos(
-        detras: String,
-        delante: String,
-    ): Long? {
-        val a = historial[detras]?.lastOrNull()?.posicion
-        val d = historial[delante]?.lastOrNull()?.posicion
-        val celdaA = a?.celdaActual
-        val celdaD = d?.celdaActual
-        if (a == null || d == null || celdaA == null || celdaD == null || celdaA.celda != celdaD.celda) return null
-        val diferencia = (a.tMs - celdaA.tiempoParcialMs) - (d.tMs - celdaD.tiempoParcialMs)
-        return diferencia.takeIf { it >= 0 }
-    }
+    ): Long? = tiempos.hasta(coche, lider, respaldoVelocidadLider = true)
 
     /** Velocidad media (m/s) de los datos de los últimos 10 s respecto al más reciente de [autor]; 0 si no hay. */
     private fun velocidadMediaMs(autor: String): Double {
-        val muestras = historial[autor] ?: return 0.0
+        val muestras = historial[autor].orEmpty()
         val ultima = muestras.lastOrNull() ?: return 0.0
         val recientes = muestras.filter { ultima.recibidaEnMs - it.recibidaEnMs <= VENTANA_MEDIA_MS }
         return recientes.map { it.posicion.kmh }.average() / KMH_POR_MS
@@ -227,6 +183,6 @@ class EstadoCoches(
         private const val MUESTRAS_MAX = 5
         private const val VENTANA_MEDIA_MS = 10_000L
         private const val KMH_POR_MS = 3.6
-        private const val MS_POR_S = 1_000.0
+        internal const val MS_POR_S = 1_000.0
     }
 }

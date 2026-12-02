@@ -54,18 +54,26 @@ class CifradoRadio(
 
     /** @throws NotaRadioInvalida si es muy grande, no es base64url, no autentica (otra clave o alterado) o está mal. */
     fun descifrar(texto: String): NotaRadio {
-        if (texto.length > LimitesRadio.MAX_CONTENIDO_BYTES) throw NotaRadioInvalida("Mensaje demasiado grande")
+        exigir(texto.length <= LimitesRadio.MAX_CONTENIDO_BYTES, "Mensaje demasiado grande")
         val bytes = Base64Url.decodificarONulo(texto) ?: throw NotaRadioInvalida("El mensaje no es base64url")
-        if (bytes.size <= MensajeGrupo.LARGO_NONCE + LARGO_ETIQUETA) throw NotaRadioInvalida("Mensaje demasiado corto")
-        val plano =
-            try {
-                cifrador(Cipher.DECRYPT_MODE, bytes.copyOfRange(0, MensajeGrupo.LARGO_NONCE))
-                    .doFinal(bytes, MensajeGrupo.LARGO_NONCE, bytes.size - MensajeGrupo.LARGO_NONCE)
-            } catch (e: GeneralSecurityException) {
-                throw NotaRadioInvalida("No se puede descifrar: ${e.javaClass.simpleName}")
-            }
-        return leerPlano(plano)
+        exigir(bytes.size > MensajeGrupo.LARGO_NONCE + LARGO_ETIQUETA, "Mensaje demasiado corto")
+        return leerPlano(descifrarBytes(bytes))
     }
+
+    private fun exigir(
+        condicion: Boolean,
+        mensaje: String,
+    ) {
+        if (!condicion) throw NotaRadioInvalida(mensaje)
+    }
+
+    private fun descifrarBytes(bytes: ByteArray): ByteArray =
+        try {
+            cifrador(Cipher.DECRYPT_MODE, bytes.copyOfRange(0, MensajeGrupo.LARGO_NONCE))
+                .doFinal(bytes, MensajeGrupo.LARGO_NONCE, bytes.size - MensajeGrupo.LARGO_NONCE)
+        } catch (e: GeneralSecurityException) {
+            throw NotaRadioInvalida("No se puede descifrar: ${e.javaClass.simpleName}", e)
+        }
 
     private fun cabecera(nota: NotaRadio): String =
         """{"v":1,"s":${JsonCanonico.cadena(nota.sesionId)},"d":${nota.duracionMs},"m":${nota.miembro.json()}}"""
@@ -100,8 +108,7 @@ class CifradoRadio(
     private fun cifrador(
         modo: Int,
         nonce: ByteArray,
-    ): Cipher =
-        Cipher.getInstance(ALGORITMO).apply { init(modo, clave, GCMParameterSpec(LARGO_ETIQUETA_BITS, nonce)) }
+    ): Cipher = Cipher.getInstance(ALGORITMO).apply { init(modo, clave, GCMParameterSpec(LARGO_ETIQUETA_BITS, nonce)) }
 
     private companion object {
         const val ALGORITMO = "AES/GCM/NoPadding"

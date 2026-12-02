@@ -28,6 +28,9 @@ interface Firmante {
 private const val ALGORITMO_FIRMA = "SHA256withECDSA"
 private const val CURVA = "secp256r1"
 
+/** Grado de `x` en la ecuación de la curva (`y² = x³ + ax + b`). */
+private const val GRADO_CURVA = 3
+
 /**
  * [Firmante] en software con el proveedor del JDK, para los tests y para exportar el par dentro de la copia de
  * seguridad (la app lo guarda cifrado con la clave de la copia). [clavePrivadaPkcs8] es secreto: nunca a registros
@@ -113,7 +116,8 @@ object Verificador {
         val x = clave.w.affineX
         val y = clave.w.affineY
         val dentro = x.signum() >= 0 && y.signum() >= 0 && x < primo && y < primo
-        val enLaCurva = y.pow(2).mod(primo) == (x.pow(3) + referencia.curve.a * x + referencia.curve.b).mod(primo)
+        val ladoDerecho = (x.pow(GRADO_CURVA) + referencia.curve.a * x + referencia.curve.b).mod(primo)
+        val enLaCurva = y.pow(2).mod(primo) == ladoDerecho
         return curvaIgual && dentro && enLaCurva
     }
 

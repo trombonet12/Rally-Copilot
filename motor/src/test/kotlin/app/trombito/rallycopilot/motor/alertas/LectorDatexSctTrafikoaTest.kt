@@ -16,8 +16,7 @@ class LectorDatexSctTrafikoaTest {
     private val cataluna = CajaGeo(latMin = 40.5, lonMin = 0.15, latMax = 42.9, lonMax = 3.35)
     private val euskadi = CajaGeo(latMin = 42.4, lonMin = -3.5, latMax = 43.5, lonMax = -1.7)
 
-    private fun recurso(nombre: String): InputStream =
-        checkNotNull(javaClass.getResourceAsStream("/alertas/$nombre"))
+    private fun recurso(nombre: String): InputStream = checkNotNull(javaClass.getResourceAsStream("/alertas/$nombre"))
 
     private fun leer(
         nombre: String,

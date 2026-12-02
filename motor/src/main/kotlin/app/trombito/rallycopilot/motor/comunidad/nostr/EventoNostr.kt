@@ -18,6 +18,7 @@ class NostrInvalido(
 
 /** Hexadecimal en minúsculas, el de Nostr (ids, claves públicas y firmas). */
 internal object Hex {
+    private const val RADIX_HEX = 16
     private val MINUSCULAS = Regex("^[0-9a-f]*$")
 
     fun codificar(bytes: ByteArray): String = bytes.joinToString("") { "%02x".format(it) }
@@ -29,7 +30,7 @@ internal object Hex {
 
     fun decodificar(texto: String): ByteArray {
         require(texto.length % 2 == 0 && MINUSCULAS.matches(texto)) { "Hexadecimal no válido" }
-        return ByteArray(texto.length / 2) { texto.substring(it * 2, it * 2 + 2).toInt(16).toByte() }
+        return ByteArray(texto.length / 2) { texto.substring(it * 2, it * 2 + 2).toInt(RADIX_HEX).toByte() }
     }
 }
 
@@ -156,6 +157,7 @@ data class EventoNostr(
         }
 
         /** Crea y firma un evento con la [claveSecreta] (32 bytes). [aux] solo se fija en los tests. */
+        @Suppress("LongParameterList") // los campos de NIP-01 más la clave y el aleatorio de la firma
         fun crear(
             claveSecreta: ByteArray,
             createdAt: Long,
@@ -178,11 +180,11 @@ data class EventoNostr(
             val id = JsonNostr.cadena(o, "id")
             val pubkey = JsonNostr.cadena(o, "pubkey")
             val sig = JsonNostr.cadena(o, "sig")
-            if (!Hex.esHex(id, ID_BYTES)) throw NostrInvalido("Id de evento no válido")
-            if (!Hex.esHex(pubkey, SchnorrBip340.LARGO_CLAVE)) throw NostrInvalido("pubkey no válida")
-            if (!Hex.esHex(sig, SchnorrBip340.LARGO_FIRMA)) throw NostrInvalido("Firma con formato no válido")
+            exigir(Hex.esHex(id, ID_BYTES), "Id de evento no válido")
+            exigir(Hex.esHex(pubkey, SchnorrBip340.LARGO_CLAVE), "pubkey no válida")
+            exigir(Hex.esHex(sig, SchnorrBip340.LARGO_FIRMA), "Firma con formato no válido")
             val kind = JsonNostr.entero(o, "kind")
-            if (kind !in 0..MAX_KIND) throw NostrInvalido("kind fuera de rango")
+            exigir(kind in 0..MAX_KIND, "kind fuera de rango")
             val etiquetas =
                 (o["tags"] as? JsonArray ?: throw NostrInvalido("'tags' debe ser una lista")).map {
                     JsonNostr.textos(it, "tags")
@@ -196,6 +198,13 @@ data class EventoNostr(
                 content = JsonNostr.cadena(o, "content"),
                 sig = sig,
             )
+        }
+
+        private fun exigir(
+            condicion: Boolean,
+            mensaje: String,
+        ) {
+            if (!condicion) throw NostrInvalido(mensaje)
         }
 
         private const val MAX_KIND = 65_535L

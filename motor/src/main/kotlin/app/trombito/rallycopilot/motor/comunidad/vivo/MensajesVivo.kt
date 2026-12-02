@@ -15,7 +15,8 @@ import java.util.Locale
 /** Un mensaje de la sesión en vivo no es utilizable (JSON ilegible, claves o valores fuera de contrato). */
 class MensajeVivoInvalido(
     mensaje: String,
-) : ComunidadInvalida(mensaje)
+    causa: Throwable? = null,
+) : ComunidadInvalida(mensaje, causa)
 
 /**
  * Lo que viaja dentro de un evento Nostr efímero de la sesión en vivo (ya descifrado). JSON compacto con la clave
@@ -123,8 +124,7 @@ data class Union(
         require(autor.isNotBlank()) { "Autor vacío" }
     }
 
-    override fun json(): String =
-        """{"k":"u","s":${JsonCanonico.cadena(sesionId)},"a":${JsonCanonico.cadena(autor)}}"""
+    override fun json(): String = """{"k":"u","s":${JsonCanonico.cadena(sesionId)},"a":${JsonCanonico.cadena(autor)}}"""
 }
 
 /** Nuevo orden de la fila: [autores] de primero a último, sin repetidos. */
@@ -155,8 +155,7 @@ data class Fin(
         require(autor.isNotBlank()) { "Autor vacío" }
     }
 
-    override fun json(): String =
-        """{"k":"f","s":${JsonCanonico.cadena(sesionId)},"a":${JsonCanonico.cadena(autor)}}"""
+    override fun json(): String = """{"k":"f","s":${JsonCanonico.cadena(sesionId)},"a":${JsonCanonico.cadena(autor)}}"""
 }
 
 private val SESION_ID = Regex("[0-9a-f]{16}")
@@ -188,24 +187,35 @@ internal object CodecVivo {
         val campos = CamposJson(objeto, ::fallo)
         return try {
             when (val tipo = campos.cadena("k")) {
-                "p" -> posicion(objeto, campos)
-                "c" -> convocatoria(objeto, campos)
+                "p" -> {
+                    posicion(objeto, campos)
+                }
+
+                "c" -> {
+                    convocatoria(objeto, campos)
+                }
+
                 "u" -> {
                     soloClaves(objeto, "k", "s", "a")
                     Union(campos.cadena("s"), campos.cadena("a"))
                 }
+
                 "o" -> {
                     soloClaves(objeto, "k", "s", "a")
                     Orden(campos.cadena("s"), autores(campos))
                 }
+
                 "f" -> {
                     soloClaves(objeto, "k", "s", "a")
                     Fin(campos.cadena("s"), campos.cadena("a"))
                 }
-                else -> throw fallo("Tipo de mensaje desconocido: $tipo")
+
+                else -> {
+                    throw fallo("Tipo de mensaje desconocido: $tipo")
+                }
             }
         } catch (e: IllegalArgumentException) {
-            throw MensajeVivoInvalido("Valores fuera de contrato: ${e.message}")
+            throw MensajeVivoInvalido("Valores fuera de contrato: ${e.message}", e)
         }
     }
 

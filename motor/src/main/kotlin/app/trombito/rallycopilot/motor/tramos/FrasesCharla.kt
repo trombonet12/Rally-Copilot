@@ -1,8 +1,8 @@
 package app.trombito.rallycopilot.motor.tramos
 
 /**
- * Quién habla: el fantasma del RÉCORD (el chulo), el de la MEDIA (vacila, pero de buen rollo) o el de un AMIGO del grupo
- * (pique entre colegas; quien lo muestra le añade su nombre).
+ * Quién habla: el fantasma del RÉCORD (el chulo), el de la MEDIA (vacila, pero de buen rollo) o el de un AMIGO del
+ * grupo (pique entre colegas; quien lo muestra le añade su nombre).
  */
 enum class QuienHabla { RECORD, MEDIA, AMIGO }
 

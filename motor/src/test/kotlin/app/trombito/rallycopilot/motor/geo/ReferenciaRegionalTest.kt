@@ -7,7 +7,7 @@ import org.junit.Test
 import java.time.LocalDate
 import java.time.LocalDateTime
 
-/** Lo que antes suponía Mallorca (zona horaria del sol, referencia de los Plus Codes cortos) sale ahora de la región. */
+/** Lo que antes suponía Mallorca (zona del sol, referencia de los Plus Codes cortos) sale ahora de la región. */
 class ReferenciaRegionalTest {
     private val laspalmas = PuntoGeo(28.1, -15.4)
     private val bilbao = PuntoGeo(43.263, -2.935)

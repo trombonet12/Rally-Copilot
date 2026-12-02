@@ -50,21 +50,37 @@ object CeldasRecorridas {
         val resultado = ArrayList<CeldaRecorrida>()
         for (fijacion in recorrido) {
             ahora = fijacion.tiempoMs
-            for (evento in detector.alFijar(fijacion)) {
-                when (evento) {
-                    is EventoTramo.Entrada -> inicios[evento.tramoId] = evento.tInicioMs
-                    is EventoTramo.Abandono -> inicios.remove(evento.tramoId)
-                    is EventoTramo.Completado -> {
-                        val celda = porId[evento.tramoId]
-                        val inicio = inicios.remove(evento.tramoId)
-                        if (celda != null && inicio != null) resultado += CeldaRecorrida(celda, evento.pasada, inicio)
-                    }
-
-                    is EventoTramo.Corte -> Unit
-                }
-            }
+            detector.alFijar(fijacion).forEach { registrar(it, porId, inicios, resultado) }
         }
         return resultado
+    }
+
+    /** Anota el [evento]: abre o cierra el inicio de una celda y, si se completó, añade su pasada a [resultado]. */
+    private fun registrar(
+        evento: EventoTramo,
+        porId: Map<String, CeldaRejilla>,
+        inicios: MutableMap<String, Long>,
+        resultado: MutableList<CeldaRecorrida>,
+    ) {
+        when (evento) {
+            is EventoTramo.Entrada -> {
+                inicios[evento.tramoId] = evento.tInicioMs
+            }
+
+            is EventoTramo.Abandono -> {
+                inicios.remove(evento.tramoId)
+            }
+
+            is EventoTramo.Completado -> {
+                val celda = porId[evento.tramoId]
+                val inicio = inicios.remove(evento.tramoId)
+                if (celda != null && inicio != null) resultado += CeldaRecorrida(celda, evento.pasada, inicio)
+            }
+
+            is EventoTramo.Corte -> {
+                Unit
+            }
+        }
     }
 
     /** Celdas sin id repetido cuya salida y meta caen dentro del recuadro del recorrido con un margen. */

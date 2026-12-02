@@ -40,9 +40,15 @@ object PuestoProvisionalCelda {
                 .distinctBy { it.autor }
                 .mapNotNull { r -> tiempoEn(r, distanciaM)?.let { r.autor to it } }
                 .sortedWith(compareBy({ it.second }, { it.first }))
-        val lider = tiempos.firstOrNull() ?: return null
         val delante = tiempos.count { it.second < parcialMs }
-        return PuestoParcial(delante + 1, tiempos.size + 1, lider.first, parcialMs - lider.second)
+        return tiempos.firstOrNull()?.let {
+            PuestoParcial(
+                delante + 1,
+                tiempos.size + 1,
+                it.first,
+                parcialMs - it.second,
+            )
+        }
     }
 
     /** Tiempo (ms) del rival en [distanciaM], acotado a lo que cubre su curva (las marcas redondean al metro). */
@@ -51,9 +57,9 @@ object PuestoProvisionalCelda {
         distanciaM: Double,
     ): Long? {
         val marcas = rival.pasada.tiempos
-        val primera = marcas.firstOrNull() ?: return null
-        val ultima = marcas.last()
-        val t = rival.pasada.tiempoEn(distanciaM.coerceIn(primera.distanciaM, ultima.distanciaM)) ?: return null
-        return Math.round(t)
+        val primera = marcas.firstOrNull()
+        val ultima = marcas.lastOrNull()
+        if (primera == null || ultima == null) return null
+        return rival.pasada.tiempoEn(distanciaM.coerceIn(primera.distanciaM, ultima.distanciaM))?.let { Math.round(it) }
     }
 }
