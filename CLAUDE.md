@@ -3,8 +3,8 @@
 ## Producto
 App Android de navegación cuyo núcleo es un **copiloto de rally por voz**: lee la carretera con notas de pacenote
 (escala 1–6, 1 la más cerrada) y convierte cada trayecto en un tramo cronometrado con estética de videojuego WRC.
-Un usuario (Joan). Solo **Mallorca**, solo **español**, **offline por defecto**, **sin backend** (internet solo para
-descargar mapas y refrescar incidencias). Especificación completa: `docs/_meta/prompt-inicial.md`. Plan: `ROADMAP.md`.
+Un usuario (Joan). Hoy solo **Mallorca** (2.x: España por comunidades), solo **español**, **offline por defecto**, **sin
+servidor propio** (internet para descargar mapas, refrescar incidencias y, en 2.x, grupos de amigos por relays públicos). Especificación completa: `docs/_meta/prompt-inicial.md`. Plan: `ROADMAP.md`.
 
 ## Stack
 - Android: Kotlin, Compose/Material 3, Hilt, Navigation type-safe (`app/`, Gradle KTS + Version Catalog). JDK 21.
@@ -47,9 +47,8 @@ JDK 21 vía `~/.gradle/gradle.properties` (`org.gradle.java.installations.paths`
   respuesta ≤ 15 líneas. Plantilla `docs/_templates/BRIEF.template.md` (skill delegate-task).
 - Modelo siempre explícito (nunca omitir `model`): haiku = mecánico · sonnet = ingeniería · opus =
   seguridad/arquitectura/revisión de notas de rally. Si un script puede hacerlo, ningún modelo.
-- **Sin límite fijo de agentes simultáneos** (Joan, 2026-11-14): tantos como hagan falta, cada uno justificado. Paralelo solo
-  con archivos disjuntos.
-  2 sonnet, 8 haiku). Si se pasa, encadenar. Paralelo solo con archivos disjuntos.
+- **Como mucho 8 agentes a la vez** (Joan, 2026-12-02), cada uno con su modelo explícito y justificado. Paralelo solo con
+  archivos disjuntos; los agentes no ejecutan Gradle (compila el principal, como mucho 2 compilaciones a la vez).
 - Solo el agente principal hace commits y push.
 - Reservados al agente principal: CLAUDE.md, .claude/settings.json, .claude/hooks/**, docs/_templates/**,
   docs/ESTADO.md, docs/DECISIONES.md, docs/MEMORIA.md, ROADMAP.md, QUESTIONS.md, gradle/libs.versions.toml,

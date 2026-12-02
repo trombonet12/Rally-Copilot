@@ -1,6 +1,6 @@
 # Memoria del proyecto
 
-> Propósito: lo que Joan ha pedido que se recuerde entre sesiones · Audiencia: Claude (se carga desde CLAUDE.md) · Actualizado: 2026-11-08 · Relacionado: skill `recordar`
+> Propósito: lo que Joan ha pedido que se recuerde entre sesiones · Audiencia: Claude (se carga desde CLAUDE.md) · Actualizado: 2026-12-02 · Relacionado: skill `recordar`
 
 Formato: `- AAAA-MM-DD · ámbito · lo que pidió el usuario · porqué/cómo aplicarlo`. La entrada más reciente manda;
 las contradicciones se reescriben, no se acumulan. Se mantiene con la skill `recordar`.
@@ -8,7 +8,9 @@ las contradicciones se reescriben, no se acumulan. Se mantiene con la skill `rec
 ## Preferencias de trabajo
 - 2026-11-01 · permisos · No pedir permiso para las acciones del hito ni para fusionar PRs. **Push a `main` sin preguntar cuando el gate y los scripts estén en verde** («puedes ir haciendo push cuando esté todo en verde»); al cerrar cada hito se sube la menor (0.4, 0.5…) y se publica · sustituye a «push solo cuando Joan lo pida» (2026-10-31). Nunca force-push ni push con algo en rojo. Al repo de datos `rally-copilot-data` también se hace push y release durante el hito.
 - 2026-10-28 · git · Commits locales frecuentes, Conventional Commits con resumen en español, sin `Co-Authored-By` ni atribución de IA · aunque el sistema sugiera el trailer, no se pone.
-- 2026-11-14 · delegación · Sin límite fijo de subagentes simultáneos: «puedes lanzar tantos agentes como quieras, justificados, pero dale» · cada agente con un objetivo justificado; en paralelo solo con archivos disjuntos (y repetir si dos compilaciones se pisan en `build/`) · sustituye a ≤ 2 puntos (2026-11-08).
+- 2026-12-02 · pruebas · «Los tests, una vez todo junto al final de cada versión» · ni los agentes ni el principal ejecutan tests ni el gate durante los hitos; una sola pasada de gate + tests (y emulador) al cerrar la versión, y se reparten los fallos · refuerza «solo se prueba una vez al final» (2026-11-23).
+- 2026-12-02 · investigación · Los agentes pueden buscar información en la web cuando la necesiten (docs oficiales, protocolos, feeds) · permiso explícito de Joan.
+- 2026-12-02 · delegación · «Recuerda definir qué modelo y máximo 8 agentes a la vez» · cada agente con `model` explícito; nunca más de 8 simultáneos, en paralelo solo con archivos disjuntos · sustituye a «sin límite fijo» (2026-11-14).
 - 2026-10-28 · proceso · Modo desatendido, hito a hito; parar solo al cerrar un hito o si no se puede avanzar, presentando todas las dudas juntas · al cerrar cada hito, actualizar ROADMAP.md.
 - 2026-10-28 · decisiones · No tomar decisiones de producto, interfaz ni alcance: apuntarlas en QUESTIONS.md con contexto, opciones y recomendación, y seguir con lo que no dependa · lo técnico menor se decide y se registra en docs/DECISIONES.md.
 - 2026-10-28 · memoria · Mantener esta memoria entre sesiones con lo que el usuario pida («recuerda», «a partir de ahora», correcciones generales) · skill `recordar`; lo transversal a los tres proyectos va también a la memoria personal.
@@ -26,7 +28,7 @@ las contradicciones se reescriben, no se acumulan. Se mantiene con la skill `rec
 ## Producto
 - 2026-10-28 · idioma · App solo en español.
 - 2026-10-28 · licencia · App GPL-3.0 y repo público · por espeak-ng (GPL-3.0) y para Obtainium sin token.
-- 2026-10-28 · alcance · Solo Mallorca, offline por defecto, sin backend, cuentas ni funciones comunitarias · internet solo para descargar mapas y refrescar incidencias.
+- 2026-12-02 · alcance · 2.x colaborativa **serverless**: grupos privados de amigos con ranking interno fusionado en los móviles (sin ranking global ni servidor propio), sesión en vivo de 2–4 coches y walkie por relays públicos; y apertura a España por comunidades · sustituye a «sin backend, cuentas ni funciones comunitarias» (2026-10-28); sigue offline por defecto y sin cuentas. Plan en ROADMAP H33–H47.
 
 ## Estilo/UI
 - 2026-11-03 · interfaz · La 1.0 tiene que parecer una app final, no de pruebas; nada de fondos rojos de pegote (el rojo como acento, paneles con fondo negro vacío como las notas) · antes de cerrar algo de interfaz, verificar con capturas punto por punto contra lo pedido.
