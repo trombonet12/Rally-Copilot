@@ -243,6 +243,8 @@ dependencies {
     implementation(libs.androidx.activity.compose)
     implementation(libs.androidx.core.splashscreen)
     // QR de invitación a grupos (docs/investigacion/qr.md): generar con zxing, leer con CameraX
+    // WebSocket de los relays Nostr de los grupos (docs/investigacion/relays.md)
+    implementation(libs.okhttp)
     implementation(libs.zxing.core)
     implementation(libs.androidx.camera.core)
     implementation(libs.androidx.camera.camera2)

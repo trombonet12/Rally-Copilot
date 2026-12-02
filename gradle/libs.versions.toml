@@ -28,8 +28,10 @@ vosk = "0.3.75"
 jna = "5.18.1"
 zxing = "3.5.4"
 camerax = "1.6.2"
+okhttp = "5.5.1"
 
 [libraries]
+okhttp = { module = "com.squareup.okhttp3:okhttp", version.ref = "okhttp" }
 zxing-core = { module = "com.google.zxing:core", version.ref = "zxing" }
 androidx-camera-core = { module = "androidx.camera:camera-core", version.ref = "camerax" }
 androidx-camera-camera2 = { module = "androidx.camera:camera-camera2", version.ref = "camerax" }
