@@ -4,7 +4,7 @@
   <p><strong>Tu copiloto en cada curva.</strong> Navegación con notas de rally por voz para las carreteras de Mallorca.</p>
   <img alt="Android" src="https://img.shields.io/badge/Android-8.0%2B-3DDC84?logo=android&logoColor=white">
   <img alt="Licencia" src="https://img.shields.io/badge/licencia-GPL--3.0-E5AB46">
-  <a href="https://github.com/trombonet12/Rally-Copilot/releases"><img alt="Versión" src="https://img.shields.io/badge/versi%C3%B3n-v1.3.0-D8232A"></a>
+  <a href="https://github.com/trombonet12/Rally-Copilot/releases"><img alt="Versión" src="https://img.shields.io/badge/versi%C3%B3n-v2.0.0-D8232A"></a>
 </div>
 
 ## ✨ Qué hace
@@ -17,10 +17,16 @@
 | ⏱️ **Tramos cronometrados** | Salida automática o manual con cuenta atrás de estética WRC, sectores, delta en vivo contra tu mejor pasada, análisis de cada pasada y perfil del piloto. |
 | 🚨 **Alertas** | Radares fijos, de tramo y zonas móviles (aviso a unos 15 s y a 100 m) e incidencias de la DGT; exceso de velocidad y media de tramo. |
 | 🎙️ **Órdenes por voz** | Di «Copiloto» y una orden: Vosk reconoce sin conexión sobre una gramática cerrada. Incluye tutorial y ayuda dentro de la app. |
+| 👥 **Grupos de amigos** | Grupos privados por invitación (QR o enlace), sin cuentas ni servidor propio. Marcador interno por tramo con seudónimo y color (solo tiempo y curva distancia-tiempo, sin coordenadas), sesión en vivo de 2 a 4 coches con posición cifrada solo mientras está activa y notas de voz tipo walkie. Sincroniza por archivo, QR, Wi-Fi local o relays públicos de Nostr. |
+| 🇪🇸 **España por regiones** | Mapas, rutas y búsqueda por comunidad autónoma, relieve y satélite opcionales, e incidencias de la DGT, el SCT y Trafikoa. Nació en Mallorca. |
 | 📂 **Tus datos** | Importar GPX y KML, copia de seguridad exportable y tema oscuro o claro. |
 
-Todo funciona **sin conexión y sin cuentas**: los datos se quedan en el móvil. Internet solo sirve para descargar mapas y
-refrescar incidencias. El plan completo está en [ROADMAP.md](ROADMAP.md).
+Todo funciona **sin conexión y sin cuentas**: por defecto los datos se quedan en el móvil. Internet sirve para descargar
+mapas y refrescar incidencias. Solo si usas grupos, tus tiempos (y, en una sesión en vivo, tu posición y tus notas de voz)
+salen del móvil, cifrados con la clave del grupo, por relays públicos de terceros que ven tu IP y los horarios pero no el
+contenido; lo enviado no se puede borrar de los móviles de los demás, y la copia de seguridad incluye la identidad y las
+claves de grupo sin cifrar. Detalles en la [política de privacidad](docs/privacidad.md). El plan completo está en
+[ROADMAP.md](ROADMAP.md). Respeta las normas de tráfico.
 
 ### Capturas
 
@@ -65,6 +71,7 @@ Hay tres trazas reales de Mallorca para simular el GPS; ver [docs/rutas/README.m
 | [docs/arquitectura.md](docs/arquitectura.md) | Módulos, capas, hilos, base de datos y flujo GPS → notas → voz |
 | [docs/DECISIONES.md](docs/DECISIONES.md) | Decisiones técnicas y versiones |
 | [docs/glosario.md](docs/glosario.md) | Qué frases genera el copiloto y cuándo |
+| [docs/privacidad.md](docs/privacidad.md) | Política de privacidad (grupos, relays, permisos) |
 | [docs/obtainium.md](docs/obtainium.md) | Publicar la release e instalarla con Obtainium |
 | [docs/auditoria/2026-11.md](docs/auditoria/2026-11.md) | Auditoría de noviembre de 2026 |
 | [docs/HERENCIA.md](docs/HERENCIA.md) | Qué se hereda de Sous Chef y Trombito |
@@ -76,7 +83,8 @@ Código bajo [GPL-3.0](LICENSE). Datos y componentes de terceros:
 
 - **Mapas y vías:** datos © colaboradores de [OpenStreetMap](https://www.openstreetmap.org/copyright) (ODbL).
 - **Satélite y relieve:** ortofotos PNOA y modelo digital del terreno MDT05 © [Instituto Geográfico Nacional](https://www.ign.es) (CC BY 4.0).
-- **Radares e incidencias:** [DGT](https://nap.dgt.es), Punto de Acceso Nacional (NAP). Condiciones de reutilización: VERIFICAR con la DGT.
+- **Radares e incidencias:** [DGT](https://nap.dgt.es), Punto de Acceso Nacional (NAP), que también publica las del Servei Català de Trànsit (licencia oberta de Gencat) y de Trafikoa (CC BY). Condiciones de reutilización de la DGT: VERIFICAR con la DGT.
+- **Grupos:** protocolo [Nostr](https://nostr.com) con OkHttp (Apache-2.0) y relays públicos de terceros; códigos QR con [ZXing](https://github.com/zxing/zxing) y CameraX (Apache-2.0).
 - **Mapa vectorial:** [Protomaps](https://protomaps.com) (BSD-3 y CC0), tipografía Noto Sans (SIL OFL) y [MapLibre Native](https://maplibre.org) (BSD-2).
 - **Rutas:** [Valhalla](https://github.com/valhalla/valhalla) y valhalla-mobile (MIT).
 - **Voz del copiloto:** [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx) (Apache-2.0), onnxruntime (MIT), [espeak-ng](https://github.com/espeak-ng/espeak-ng) (GPL-3.0), [Piper](https://github.com/rhasspy/piper) y la voz davefx (dataset CC0; licencia de los pesos derivados: VERIFICAR) y la voz Sharvard (corpus Sharvard, Universidad de Edimburgo, CC BY 3.0).
