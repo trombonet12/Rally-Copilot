@@ -205,6 +205,7 @@ class RepositorioComunidadImpl internal constructor(
                     totalMs = it.pasada.totalMs,
                     distanciaAlLiderMs = it.distanciaAlLiderMs,
                     dia = it.pasada.dia,
+                    curva = it.pasada.haciaPasada(),
                 )
             }
         return ClasificacionCelda(celdaId, celda?.nombre, puestos)

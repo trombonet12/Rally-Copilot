@@ -49,6 +49,7 @@ import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.trombito.rallycopilot.R
+import app.trombito.rallycopilot.domain.comunidad.PuestoProvisional
 import app.trombito.rallycopilot.domain.tramos.CronoEnCurso
 import app.trombito.rallycopilot.domain.tramos.ParcialCrono
 import app.trombito.rallycopilot.domain.tramos.SegmentoVivo
@@ -217,47 +218,56 @@ private fun TiempoYDelta(
 ) {
     val recursos = LocalContext.current.resources
     val alfa = if (listo) rememberAlfaListo() else 1f
+    // Con la salida pendiente («LISTO») no hay celda en curso ni puesto que enseñar.
+    val puesto = if (listo) null else LocalPuestoProvisional.current?.value
     Row(
         modifier =
             modifier.clearAndSetSemantics {
-                contentDescription =
-                    descripcionCronometro(recursos, transcurridoMs(), deltas, listo, distanciaSubtramo)
+                val cronometro = descripcionCronometro(recursos, transcurridoMs(), deltas, listo, distanciaSubtramo)
+                contentDescription = puesto?.let { "$cronometro. ${descripcionPuesto(recursos, it)}" } ?: cronometro
             },
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = if (medidas.compacto) Arrangement.spacedBy(10.dp) else Arrangement.SpaceBetween,
     ) {
         TiempoVivo(transcurridoMs, listo, medidas.tiempo, Modifier.alpha(alfa).testTag(ETIQUETA_CRONO_TIEMPO))
-        DeltasHud(deltas, medidas)
+        DeltasHud(deltas, medidas, puesto)
     }
 }
 
 /**
- * El delta principal (contra el récord) y, con media, el pequeño contra la media «Ø»: debajo del principal en vertical
- * y a su izquierda en horizontal compacto (donde sobra ancho y falta alto).
+ * El delta principal (contra el récord) y, debajo (o a su izquierda en horizontal compacto, donde sobra ancho y falta
+ * alto), los pequeños: el puesto provisional del grupo («P2 · +1,4», si lo hay) y el delta contra la media «Ø» (con
+ * dos o más pasadas).
  */
 @Composable
 private fun DeltasHud(
     deltas: DeltasCrono,
     medidas: MedidasHud,
+    puesto: PuestoProvisional?,
 ) {
     val principal: @Composable () -> Unit = {
         PildoraDelta(deltas.recordMs, medidas.delta, medidas.anchoDelta, medidas.sesgo / 2)
     }
     val deltaMediaMs = deltas.mediaMs
-    if (deltaMediaMs == null) {
+    if (deltaMediaMs == null && puesto == null) {
         principal()
         return
     }
-    val media: @Composable () -> Unit = { PildoraDeltaMedia(deltaMediaMs, medidas.deltaMedia, medidas.sesgo / 2) }
+    val secundarios: @Composable () -> Unit = {
+        puesto?.let { PildoraPuesto(it, medidas.deltaMedia, medidas.sesgo / 2) }
+        deltaMediaMs?.let { PildoraDeltaMedia(it, medidas.deltaMedia, medidas.sesgo / 2) }
+    }
     if (medidas.compacto) {
         Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-            media()
+            secundarios()
             principal()
         }
     } else {
         Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(2.dp)) {
             principal()
-            media()
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                secundarios()
+            }
         }
     }
 }

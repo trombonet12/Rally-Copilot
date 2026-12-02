@@ -1,6 +1,7 @@
 package app.trombito.rallycopilot.data.tramos
 
 import android.util.Log
+import app.trombito.rallycopilot.data.rejilla.CeldasEnVivo
 import app.trombito.rallycopilot.data.rejilla.GuardadorCeldas
 import app.trombito.rallycopilot.domain.comunidad.RepositorioComunidad
 import app.trombito.rallycopilot.domain.escucha.RepositorioEdiciones
@@ -20,6 +21,7 @@ class FabricaCronoSesion
         private val tramosVia: GuardadorTramosVia,
         private val celdas: GuardadorCeldas,
         private val comunidad: RepositorioComunidad,
+        private val celdasEnVivo: CeldasEnVivo,
     ) {
         fun crear(): SesionCrono =
             salida.enlazar { publicar ->
@@ -37,6 +39,10 @@ class FabricaCronoSesion
                         comunidad.publicarRecords()
                         tramosVia.trocearYMarcar(id, puntos)
                     },
+                    celdas =
+                        celdasEnVivo.nuevaSesion {
+                            Log.w("SesionCrono", "Fallo al seguir las celdas: ${it.javaClass.simpleName}")
+                        },
                 )
             }
     }

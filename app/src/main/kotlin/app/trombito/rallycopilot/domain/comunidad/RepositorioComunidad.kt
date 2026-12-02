@@ -2,6 +2,7 @@ package app.trombito.rallycopilot.domain.comunidad
 
 import app.trombito.rallycopilot.motor.comunidad.Invitacion
 import app.trombito.rallycopilot.motor.comunidad.PasadaCompartida
+import app.trombito.rallycopilot.motor.tramos.Pasada
 import kotlinx.coroutines.flow.Flow
 
 /**
@@ -31,13 +32,17 @@ data class Grupo(
     val creadoEnMs: Long,
 )
 
-/** Puesto de un piloto en una celda de la rejilla dentro de un grupo. */
+/**
+ * Puesto de un piloto en una celda de la rejilla dentro de un grupo. [curva] es su mejor pasada (distancia-tiempo, para
+ * el puesto provisional en vivo y los fantasmas); null si no se conoce.
+ */
 data class PuestoCelda(
     val puesto: Int,
     val miembro: Miembro,
     val totalMs: Long,
     val distanciaAlLiderMs: Long,
     val dia: String,
+    val curva: Pasada? = null,
 )
 
 /** Clasificación de una celda en un grupo, con el nombre de la celda si la rejilla está descargada. */

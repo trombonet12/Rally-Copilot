@@ -3,6 +3,7 @@ package app.trombito.rallycopilot.data.tramos
 import android.database.sqlite.SQLiteException
 import app.trombito.rallycopilot.data.recorridos.PuntoRecorrido
 import app.trombito.rallycopilot.data.recorridos.Recorrido
+import app.trombito.rallycopilot.data.rejilla.SeguimientoCeldas
 import app.trombito.rallycopilot.domain.tramos.CronoEnCurso
 import app.trombito.rallycopilot.domain.tramos.FantasmaEnCurso
 import app.trombito.rallycopilot.domain.tramos.OrigenPasada
@@ -77,6 +78,9 @@ private fun fantasmaDe(
  * tramos-viaje. Al [cerrar], tras crear el tramo del viaje, [trocear] lo trocea en tramos de vía en segundo plano
  * (sin esperarlo).
  *
+ * Por debajo, y solo desde la salida, [celdas] sigue por qué celda de la rejilla del grupo se va (H41: puesto
+ * provisional del HUD y sesión en vivo); no afecta al cronómetro ni al estado publicado.
+ *
  * En guiado ([fijarRuta]) los tramos de vía conocidos consecutivos de la ruta forman una sección ([SeccionViva]): un
  * solo cronómetro, un solo panel y un solo «Fin de tramo» (al cruzar la meta de su último tramo), con el fantasma IDEAL
  * (la mejor pasada de cada tramo encadenada) como referencia. Por debajo cada tramo de vía se sigue cronometrando y
@@ -95,6 +99,7 @@ class SesionCrono(
     private val nombrar: suspend (List<PuntoGeo>) -> String? = { null },
     private val anclarEdiciones: suspend (Tramo?) -> Unit = {},
     private val trocear: suspend (Long, List<PuntoRecorrido>) -> Unit = { _, _ -> },
+    private val celdas: SeguimientoCeldas? = null,
 ) {
     /** Un tramo en que se ha entrado y aún no se ha completado ni abandonado. */
     private class Vivo(
@@ -225,6 +230,7 @@ class SesionCrono(
             } catch (e: IllegalArgumentException) {
                 alFallar(e)
             }
+            celdas?.preparar()
         }
     }
 
@@ -276,6 +282,7 @@ class SesionCrono(
                     subtramoVivo = seguimientoSubtramo.actualizar(r.enCurso)
                     r.hechos.forEach { cerrarSubtramo(it, frases) }
                 }
+                celdas?.alFijar(f)
             }
             publicar(estado(f))
             frases
@@ -730,6 +737,7 @@ class SesionCrono(
         val abiertos = synchronized(cerrojo) { detectorSubtramos?.cerrar().orEmpty() }
         guardadosSubtramo.toList().forEach { it.join() }
         publicar(null)
+        celdas?.cerrar()
         val recorridoId = recorrido?.id
         // Los subtramos que seguían abiertos al terminar (antes de crear el tramo nuevo).
         for (hecho in abiertos) guardar { repositorio.guardarSubtramo(recorridoId, hecho, epochDeInicio(hecho)) }

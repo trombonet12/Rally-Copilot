@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Puesto provisional del grupo en el HUD del cronómetro (H41): «P2 · +1,4». -->
+    <string name="puesto_hud_puesto">P%1$d ·</string>
+    <string name="puesto_hud_descripcion">Puesto provisional %1$d de %2$d en %3$s, %4$s respecto al líder %5$s</string>
+    <string name="puesto_hud_descripcion_igual">Puesto provisional %1$d de %2$d en %3$s, empatado con el líder %4$s</string>
+</resources>
