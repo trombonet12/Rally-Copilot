@@ -113,6 +113,10 @@ class NotasSesion internal constructor(
     private var ediciones: List<EdicionEnMapa> = emptyList()
     private var fusion: Fusion? = null
 
+    /** Con varias regiones, el contexto de las vías de alrededor de la posición (conducción libre). */
+    private var contextoZona: ContextoNotas? = null
+    private var zonaEnCarga = false
+
     /** Hoja ya fusionada de una hoja automática, su ruta y la lista de ediciones concretas. */
     private class Fusion(
         val hoja: HojaNotas,
@@ -172,6 +176,7 @@ class NotasSesion internal constructor(
     /** Una fijación en modo libre; regenera la predicción si toca. */
     fun posicionLibre(fijacion: Fijacion) {
         synchronized(candado) {
+            if (!cerrada) vigilarZona(fijacion.punto)
             val seguidor = seguidorVia
             if (cerrada || seguidor == null) return
             ultimoPunto = fijacion.punto
@@ -248,7 +253,8 @@ class NotasSesion internal constructor(
     }
 
     private fun arrancarSegundoPlano() {
-        cargaContexto.start()
+        // Con varias regiones no se carga todo: las vías salen de la ruta o de la posición.
+        if (!contexto.variasRegiones()) cargaContexto.start()
         alcance.launch {
             val calculado = calibrador.factor()
             synchronized(candado) {
@@ -315,7 +321,7 @@ class NotasSesion internal constructor(
         val factorUsado = factor
         generacion =
             alcance.launch {
-                val datos = cargaContexto.await()
+                val datos = contextoGuiado(puntos)
                 val medida = if (puntos.size >= 2) RutaMedida(puntos) else null
                 val nueva = generarHoja(medida, datos, factorUsado)
                 ensureActive()
@@ -327,6 +333,44 @@ class NotasSesion internal constructor(
                     }
                 }
             }
+    }
+
+    /** El contexto para la ruta [puntos]: con varias regiones solo sus vías; con una, todas, como siempre. */
+    private suspend fun contextoGuiado(puntos: List<PuntoGeo>): ContextoNotas? =
+        if (contexto.variasRegiones()) {
+            puntos.takeIf { it.size >= 2 }?.let { contexto.contextoParaRuta(it) }
+        } else {
+            cargaContexto.await()
+        }
+
+    /** El contexto para predecir en libre: con varias regiones el de la zona cargada, si ya hay. */
+    private suspend fun contextoLibre(): ContextoNotas? =
+        if (contexto.variasRegiones()) synchronized(candado) { contextoZona } else cargaContexto.await()
+
+    /**
+     * Con el candado. Con varias regiones, en libre carga las vías de alrededor de [punto] la primera vez y de nuevo al
+     * alejarse más de la mitad del radio cargado; el seguidor de vía se rehace con ellas.
+     */
+    private fun vigilarZona(punto: PuntoGeo) {
+        if (origen != OrigenNotas.LIBRE || zonaEnCarga || !contexto.variasRegiones()) return
+        val actual = contextoZona
+        val centro = actual?.centro
+        if (actual != null && (centro == null || centro.distanciaA(punto) <= actual.radioM / 2)) return
+        zonaEnCarga = true
+        alcance.launch {
+            try {
+                val nuevo = contexto.contextoCerca(punto)
+                synchronized(candado) {
+                    if (!cerrada) {
+                        contextoZona = nuevo
+                        seguidorVia = nuevo?.let { SeguidorVia(it.indice, grafo = it.grafo) }
+                        regenerarYa = true
+                    }
+                }
+            } finally {
+                synchronized(candado) { zonaEnCarga = false }
+            }
+        }
     }
 
     /** Con el candado: predice la carretera desde [coincidencia] y genera su hoja, si no hay otra en marcha. */
@@ -341,7 +385,7 @@ class NotasSesion internal constructor(
         val factorUsado = factor
         generacion =
             alcance.launch {
-                val datos = cargaContexto.await() ?: return@launch
+                val datos = contextoLibre() ?: return@launch
                 val prediccion =
                     PrediccionVia(datos.grafo).predecir(
                         coincidencia.via,

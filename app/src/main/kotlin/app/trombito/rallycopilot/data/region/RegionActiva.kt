@@ -1,6 +1,7 @@
 package app.trombito.rallycopilot.data.region
 
 import android.content.Context
+import app.trombito.rallycopilot.data.region.CapitalesRegion.conCapital
 import app.trombito.rallycopilot.motor.geo.PuntoGeo
 import app.trombito.rallycopilot.motor.region.IndiceRegiones
 import app.trombito.rallycopilot.motor.region.Region
@@ -31,7 +32,7 @@ class RegionActiva internal constructor(
     private val registro = RegistroRegiones(File(directorioMapa, RegistroRegiones.NOMBRE))
 
     /** La región activa. */
-    fun region(): Region = manifest.indice()?.region(Region.ID_ES_IB) ?: Region.ES_IB_MALLORCA
+    fun region(): Region = manifest.indice()?.region(Region.ID_ES_IB)?.conCapital() ?: Region.ES_IB_MALLORCA
 
     /** El índice de regiones instalado (`regiones.json`), o null si aún no se ha bajado o no es válido. */
     fun indice(): IndiceRegiones? = manifest.indice()
@@ -48,7 +49,9 @@ class RegionActiva internal constructor(
         val ids = LinkedHashSet<String>(registro.leer().keys - RegistroRegiones.ID_BASE)
         if (hayDatosDeMallorca()) ids += Region.ID_ES_IB
         val indice = manifest.indice()
-        return ids.mapNotNull { id -> indice?.region(id) ?: Region.ES_IB_MALLORCA.takeIf { id == Region.ID_ES_IB } }
+        return ids.mapNotNull { id ->
+            indice?.region(id)?.conCapital() ?: Region.ES_IB_MALLORCA.takeIf { id == Region.ID_ES_IB }
+        }
     }
 
     /** True si `es-ib` consta como instalada solo por los datos de Mallorca de antes (no por el gestor). */

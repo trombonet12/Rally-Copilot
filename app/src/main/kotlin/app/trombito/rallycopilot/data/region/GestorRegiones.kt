@@ -243,6 +243,16 @@ class GestorRegiones internal constructor(
     }
 
     /**
+     * Al abrir la app: con Wi-Fi pone al día el índice y lo instalado ([actualizarInstaladas]); con datos móviles solo
+     * baja el índice (`regiones.json` es pequeño) para que la lista de regiones y los avisos estén al día.
+     */
+    suspend fun alAbrir(): Map<String, ResultadoRegiones> {
+        if (!redMedida()) return actualizarInstaladas(automatico = true)
+        refrescarIndice()
+        return emptyMap()
+    }
+
+    /**
      * Borra los archivos de la región [id]; si no queda ninguna región, también el pack base. Los datos de Mallorca de
      * antes del contrato no se tocan (la app los sigue usando). @return false si no había nada registrado que borrar.
      */

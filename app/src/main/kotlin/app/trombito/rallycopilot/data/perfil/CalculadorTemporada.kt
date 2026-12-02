@@ -4,6 +4,8 @@ import app.trombito.rallycopilot.data.recorridos.Recorrido
 import app.trombito.rallycopilot.data.recorridos.RepositorioRecorridos
 import app.trombito.rallycopilot.data.vias.DatosVias
 import app.trombito.rallycopilot.data.vias.FuenteVias
+import app.trombito.rallycopilot.data.vias.PuntosDeViajes
+import app.trombito.rallycopilot.data.vias.datosDeViajes
 import app.trombito.rallycopilot.domain.perfil.CalculoTemporada
 import app.trombito.rallycopilot.domain.perfil.CarneCarreteras
 import app.trombito.rallycopilot.domain.perfil.TemporadaPiloto
@@ -44,6 +46,7 @@ class CalculadorTemporada(
     private val zona: () -> ZoneId = ZoneId::systemDefault,
 ) : CalculoTemporada {
     private val cache = ConcurrentHashMap<Long, AnalisisRecorrido>()
+    private val cubrientes = PuntosDeViajes(recorridos)
 
     @Volatile
     private var viasDeLaCache: DatosVias? = null
@@ -61,7 +64,7 @@ class CalculadorTemporada(
         lista: List<Recorrido>,
         resumenes: List<ResumenTramo>,
     ): TemporadaPiloto {
-        val datos = vias.datos()
+        val datos = vias.datosDeViajes(cubrientes, lista.map { it.id })
         if (datos !== viasDeLaCache) {
             cache.clear()
             viasDeLaCache = datos

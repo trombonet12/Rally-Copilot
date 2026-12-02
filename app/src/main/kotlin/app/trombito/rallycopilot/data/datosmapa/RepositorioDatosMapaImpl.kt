@@ -14,6 +14,8 @@ import app.trombito.rallycopilot.data.db.AjustesMapasDao
 import app.trombito.rallycopilot.data.db.DatosMapaDao
 import app.trombito.rallycopilot.data.db.archivos
 import app.trombito.rallycopilot.data.detalle.NOMBRE_DETALLE
+import app.trombito.rallycopilot.data.estilo.EstiloRegiones
+import app.trombito.rallycopilot.data.estilo.RegionesDelMapa
 import app.trombito.rallycopilot.domain.datos.AjustesMapas
 import app.trombito.rallycopilot.domain.datos.EstadoDatosMapa
 import app.trombito.rallycopilot.domain.datos.EstilosMapa
@@ -46,6 +48,8 @@ class RepositorioDatosMapaImpl(
     private val siembra: EsperaDatosSembrados = EsperaDatosSembrados.Ninguna,
     /** Al abrir la app encola la descarga automática del detalle de los tramos que aún no lo tengan. */
     private val precarga: PrecargaDetalle = PrecargaDetalle.Ninguna,
+    /** Regiones instaladas que monta el estilo (una fuente PMTiles por región); sin ellas, el estilo de Mallorca. */
+    private val regionesDelMapa: () -> RegionesDelMapa = { RegionesDelMapa.Ninguna },
     /**
      * Complementos que el usuario ya eligió en Ajustes (voz Sharvard, relieve activado): si no están instalados se
      * bajan solos con WiFi al abrir la app (p. ej. tras actualizar desde una versión que los traía en el APK).
@@ -191,8 +195,18 @@ class RepositorioDatosMapaImpl(
             val claro = File(mapa, "vectorial-claro.json").takeIf { it.isFile }
             val hayZ17 = File(mapa, NOMBRE_TESELAS_Z17).isFile
             val detalle = File(mapa, NOMBRE_DETALLE).takeIf { it.isFile }
-            // Relieve y curvas se bajan al elegirlos: sin sus archivos el estilo no debe apuntar a ellos.
-            val conRelieve = { texto: String -> EstiloRelieve.sinAusentes(texto) { File(mapa, it).isFile } }
+            // Con regiones instaladas, una fuente por región (también quita el relieve y las curvas que falten); sin
+            // ellas, relieve y curvas se bajan al elegirlos: sin sus archivos el estilo no debe apuntar a ellos.
+            val delMapa = regionesDelMapa()
+            val enRegiones =
+                EstiloRegiones.deRegiones(delMapa.regiones, delMapa.base, ZOOM_MAXIMO_BASE) { File(mapa, it).isFile }
+            val conRelieve = { texto: String ->
+                if (enRegiones.isEmpty()) {
+                    EstiloRelieve.sinAusentes(texto) { File(mapa, it).isFile }
+                } else {
+                    EstiloRegiones.conRegiones(texto, enRegiones)
+                }
+            }
             val estilos =
                 EstilosMapa(
                     vectorial = conRelieve(vectorial.readText()).replace(MARCADOR_DIR, raizUrl),
@@ -297,6 +311,9 @@ class RepositorioDatosMapaImpl(
     private companion object {
         const val ETIQUETA_LOG = "RepositorioDatosMapa"
         const val MARCADOR_DIR = "{{DIR}}"
+
+        /** Último zoom que trae el pack base nacional (poco zoom): por encima sus capas se ocultan. */
+        const val ZOOM_MAXIMO_BASE = 7
         const val ETIQUETA_AUTOMATICO = "automatico"
         const val ETIQUETA_MANUAL = "manual"
 

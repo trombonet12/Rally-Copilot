@@ -261,6 +261,32 @@ class ControlNavegacionImplTest {
     }
 
     @Test
+    fun `al guiar avisa de la ruta a las regiones y al terminar o pasar a libre la quita`() {
+        val avisos = mutableListOf<List<PuntoGeo>>()
+        var sinRuta = 0
+        val control =
+            ControlNavegacionImpl(
+                app,
+                fuente,
+                guiadoPendiente,
+                alcance,
+                alRuta = { avisos += it },
+                sinRuta = { sinRuta++ },
+            )
+
+        control.empezar(destinoPrueba, PerfilRuta.MAS_RAPIDA, rutaPrueba)
+        assertEquals(listOf(rutaPrueba.puntos), avisos)
+        assertEquals(0, sinRuta)
+
+        control.terminar()
+        assertEquals(1, sinRuta)
+
+        control.empezar(destinoPrueba, PerfilRuta.MAS_RAPIDA, rutaPrueba)
+        control.empezarLibre()
+        assertEquals(2, sinRuta)
+    }
+
+    @Test
     fun `tomarSolicitud entrega la solicitud una sola vez`() {
         control.empezarLibre()
 

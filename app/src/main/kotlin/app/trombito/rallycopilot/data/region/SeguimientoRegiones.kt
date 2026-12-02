@@ -58,6 +58,10 @@ class SeguimientoRegiones
         private var posicionAvisada: String? = null
         private var rutaDescartada = false
 
+        /** La última posición evaluada (tras moverse lo bastante), o null si aún no hubo ninguna. */
+        @Synchronized
+        fun ultimaPosicion(): PuntoGeo? = ultimaPosicion
+
         /** Una fijación nueva. Barata: solo evalúa si se movió lo bastante desde la última vez. */
         @Synchronized
         fun alPosicion(punto: PuntoGeo) {

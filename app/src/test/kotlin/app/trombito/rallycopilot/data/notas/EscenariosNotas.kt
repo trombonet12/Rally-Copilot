@@ -161,12 +161,34 @@ internal class RecorridosFalso(
 
 internal class ContextoFalso(
     private val contexto: ContextoNotas?,
+    /** Simula varias regiones instaladas: el contexto se pide por ruta o por zona, nunca entero. */
+    private val varias: Boolean = false,
 ) : FuenteContextoNotas {
     var llamadas = 0
+    val rutas = mutableListOf<List<PuntoGeo>>()
+    val cercas = mutableListOf<PuntoGeo>()
 
     override suspend fun contexto(): ContextoNotas? {
         llamadas++
         return contexto
+    }
+
+    override fun variasRegiones() = varias
+
+    override suspend fun contextoParaRuta(puntos: List<PuntoGeo>): ContextoNotas? {
+        if (!varias) return contexto()
+        rutas += puntos
+        return contexto
+    }
+
+    override suspend fun contextoCerca(punto: PuntoGeo): ContextoNotas? {
+        if (!varias) return contexto()
+        cercas += punto
+        return contexto?.let { ContextoNotas(it.indice, it.grafo, it.contextoVias, punto, RADIO_ZONA_M) }
+    }
+
+    companion object {
+        const val RADIO_ZONA_M = 4_000.0
     }
 }
 

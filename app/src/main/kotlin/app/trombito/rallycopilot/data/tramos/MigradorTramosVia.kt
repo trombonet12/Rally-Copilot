@@ -167,18 +167,15 @@ class MigradorTramosVia
 
         /** Sitúa los subtramos sin carretera cuyo trozo está casi entero en un único tramo de vía; devuelve cuántos. */
         private suspend fun situarSubtramos(): Int =
-            withContext(dispatcher) {
-                val datos = indices.indices()
-                if (datos == null) 0 else subtramos.sinVia().count { situar(it, datos) }
-            }
+            withContext(dispatcher) { subtramos.sinVia().count { situar(it) } }
 
-        private suspend fun situar(
-            subtramo: SubtramoEntity,
-            datos: IndicesDeVias,
-        ): Boolean {
+        /** Sin índices de vías (aún no instaladas) el subtramo se deja como está para intentarlo más adelante. */
+        private suspend fun situar(subtramo: SubtramoEntity): Boolean {
             val referencia = tramos.tramo(subtramo.tramoRefId)?.aTramo()
             val trozo =
                 referencia?.let { RecorteTraza.subpolilinea(it.traza, subtramo.desdeM, subtramo.hastaM) }.orEmpty()
+            // Con varias regiones, solo las vías de la zona del subtramo.
+            val datos = indices.indicesParaRuta(trozo.map { it.punto }) ?: return false
             val minimoM = (trozo.lastOrNull()?.distanciaM ?: 0.0) * FRACCION_EN_UNA_VIA
             val troceador = datos.troceador(minimoM)
             val unico = if (trozo.size < 2) null else troceador.trocear(trozo).singleOrNull()

@@ -14,6 +14,7 @@ import app.trombito.rallycopilot.data.db.DatosMapaDao
 import app.trombito.rallycopilot.data.db.RallyDatabase
 import app.trombito.rallycopilot.data.db.SubtramosDao
 import app.trombito.rallycopilot.data.db.TODAS_LAS_MIGRACIONES
+import app.trombito.rallycopilot.data.estilo.FuenteRegionesDelMapa
 import app.trombito.rallycopilot.domain.ajustes.RepositorioAjustesConduccion
 import app.trombito.rallycopilot.domain.datos.PrecargaDetalle
 import app.trombito.rallycopilot.domain.datos.RepositorioDatosMapa
@@ -82,6 +83,7 @@ object DatosMapaModule {
         config: ConfigDatosMapa,
         sembrador: SembradorDatos,
         precarga: PrecargaDetalle,
+        regiones: FuenteRegionesDelMapa,
         ajustesConduccion: RepositorioAjustesConduccion,
         @DispatcherIo dispatcher: CoroutineDispatcher,
     ): RepositorioDatosMapa =
@@ -93,6 +95,7 @@ object DatosMapaModule {
             dispatcher,
             sembrador,
             precarga,
+            regiones::regiones,
         ) { ajustesConduccion.ajustes.first().complementosElegidos() }
 
     @Provides

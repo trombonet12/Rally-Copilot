@@ -23,7 +23,7 @@ data class TarRegional(
     val tar: File,
 )
 
-/** De dónde salen las regiones con datos de rutas. Hoy solo la región activa; el índice de regiones la sustituirá. */
+/** De dónde salen las regiones con datos de rutas. */
 fun interface FuenteTarsRegionales {
     fun instalados(): List<TarRegional>
 }
@@ -36,6 +36,23 @@ class TarsDeRegionActiva
     ) : FuenteTarsRegionales {
         override fun instalados(): List<TarRegional> =
             listOf(TarRegional(regionActiva.region(), regionActiva.archivo("valhalla", "tar")))
+    }
+
+/**
+ * Todas las regiones instaladas, cada una con su `valhalla-<región>.tar` (o el heredado de Mallorca en `es-ib`). Los tar
+ * se abren de uno en uno y solo el de la región de la ruta, así que no hay que limitar cuántas se listan. Sin ninguna
+ * instalada devuelve la región activa, como [TarsDeRegionActiva] (su tar no existe y la ruta sale «sin datos»).
+ */
+class TarsDeRegionesInstaladas
+    @Inject
+    constructor(
+        private val regionActiva: RegionActiva,
+    ) : FuenteTarsRegionales {
+        override fun instalados(): List<TarRegional> =
+            regionActiva
+                .instaladas()
+                .map { TarRegional(it, regionActiva.archivo(it, "valhalla", "tar")) }
+                .ifEmpty { listOf(TarRegional(regionActiva.region(), regionActiva.archivo("valhalla", "tar"))) }
     }
 
 /**

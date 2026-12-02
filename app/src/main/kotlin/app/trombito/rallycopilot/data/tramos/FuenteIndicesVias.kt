@@ -2,6 +2,7 @@ package app.trombito.rallycopilot.data.tramos
 
 import app.trombito.rallycopilot.data.region.RegionActiva
 import app.trombito.rallycopilot.data.vias.CargadorPk
+import app.trombito.rallycopilot.data.vias.DatosVias
 import app.trombito.rallycopilot.data.vias.FuenteVias
 import app.trombito.rallycopilot.motor.geo.PuntoGeo
 import app.trombito.rallycopilot.motor.vias.EjesCarreteras
@@ -36,6 +37,12 @@ class IndicesDeVias(
 fun interface FuenteIndicesVias {
     /** Null si no hay vías instaladas (sin ellas no se puede trocear: se reintenta más adelante). */
     suspend fun indices(): IndicesDeVias?
+
+    /**
+     * Los índices para trabajar sobre la traza [puntos]. Con una sola región, los de siempre ([indices]); con varias,
+     * solo las vías y los hitos de las regiones que atraviesa, con el origen de PK de su primera región.
+     */
+    suspend fun indicesParaRuta(puntos: List<PuntoGeo>): IndicesDeVias? = indices()
 }
 
 /** Los índices de los datos instalados, los mismos que usan la vía actual y las notas. */
@@ -59,14 +66,37 @@ class FuenteIndicesViasOsm
         /** Reutiliza los mismos [IndicesDeVias] (y sus ejes) mientras los datos cargados no cambien. */
         override suspend fun indices(): IndicesDeVias? {
             val datos = vias.datos() ?: return null
-            val indicePk = pk.indice()
+            return montar(datos, pk.indice(), region.region().origenPk)
+        }
+
+        override suspend fun indicesParaRuta(puntos: List<PuntoGeo>): IndicesDeVias? {
+            if (!vias.variasRegiones()) return indices()
+            val datos = vias.datosRuta(puntos, MARGEN_RUTA_M) ?: return null
+            val regiones = region.regionesDeRuta(puntos)
+            val origen = (regiones.firstOrNull() ?: region.region()).origenPk
+            return montar(datos, pk.indiceDe(regiones), origen)
+        }
+
+        private fun montar(
+            datos: DatosVias,
+            indicePk: IndicePuntosKm?,
+            origen: PuntoGeo,
+        ): IndicesDeVias {
             val actual = memoria
-            return if (actual != null && actual.vias === datos.indice && actual.pk === indicePk) {
+            val vigente =
+                actual != null &&
+                    actual.vias === datos.indice &&
+                    actual.pk === indicePk &&
+                    actual.indices.origenPk == origen
+            return if (actual != null && vigente) {
                 actual.indices
             } else {
-                IndicesDeVias(datos.indice, indicePk, region.region().origenPk).also {
-                    memoria = Memoria(datos.indice, indicePk, it)
-                }
+                IndicesDeVias(datos.indice, indicePk, origen).also { memoria = Memoria(datos.indice, indicePk, it) }
             }
+        }
+
+        private companion object {
+            /** Margen alrededor de la traza con el que se piden las vías de las regiones. */
+            const val MARGEN_RUTA_M = 300.0
         }
     }

@@ -5,6 +5,8 @@ import app.trombito.rallycopilot.data.recorridos.RepositorioRecorridos
 import app.trombito.rallycopilot.data.tramos.FuenteIndicesVias
 import app.trombito.rallycopilot.data.vias.DatosVias
 import app.trombito.rallycopilot.data.vias.FuenteVias
+import app.trombito.rallycopilot.data.vias.PuntosDeViajes
+import app.trombito.rallycopilot.data.vias.datosDeViajes
 import app.trombito.rallycopilot.di.DispatcherDefault
 import app.trombito.rallycopilot.domain.carreteras.CalculoCarreteras
 import app.trombito.rallycopilot.domain.carreteras.MisCarreteras
@@ -66,6 +68,7 @@ class CalculadorCarreteras
         )
 
         private val cache = ConcurrentHashMap<Long, Analizado>()
+        private val cubrientes = PuntosDeViajes(recorridos)
 
         @Volatile
         private var viasDeLaCache: DatosVias? = null
@@ -84,13 +87,10 @@ class CalculadorCarreteras
          */
         override suspend fun contextoSin(recorridoId: Long): ContextoVias =
             withContext(dispatcher) {
-                val ids =
-                    recorridos
-                        .listar()
-                        .first()
-                        .map { it.id }
-                        .filter { it != recorridoId }
-                val datos = vias.datos()
+                val todos = recorridos.listar().first().map { it.id }
+                val ids = todos.filter { it != recorridoId }
+                // Con varias regiones, las vías de las zonas de todos los viajes (las mismas que usa `calcular`).
+                val datos = vias.datosDeViajes(cubrientes, todos)
                 val analisis = analisisDe(ids, datos)
                 val historico = VelocidadVias.agregar(analisis.map { it.marcha }).associateBy { it.via.id }
                 ContextoVias(coincidenciaDe(datos), historico)
@@ -103,7 +103,7 @@ class CalculadorCarreteras
 
         private suspend fun calcular(lista: List<Recorrido>): MisCarreteras {
             val ids = lista.map { it.id }
-            val datos = vias.datos()
+            val datos = vias.datosDeViajes(cubrientes, ids)
             val analisis = analisisDe(ids, datos)
             cache.keys.retainAll(ids.toSet())
             val viajes =
@@ -114,7 +114,7 @@ class CalculadorCarreteras
                 resumen =
                     AgregadoCarreteras
                         .agregar(analisis.map { it.carreteras })
-                        .copy(fichas = FichasCarreteras.agregar(viajes, orientacionDe(datos))),
+                        .copy(fichas = FichasCarreteras.agregar(viajes, orientacionDe(datos, ids))),
                 hayVias = datos != null,
                 velocidades = VelocidadVias.agregar(analisis.map { it.marcha }),
                 // `listar()` va del más reciente al más antiguo.
@@ -123,11 +123,16 @@ class CalculadorCarreteras
         }
 
         /** Cómo orientar las vías con los ejes de las carreteras; sin vías o sin ejes, no se orienta ninguna. */
-        private suspend fun orientacionDe(datos: DatosVias?): OrientacionVia =
+        private suspend fun orientacionDe(
+            datos: DatosVias?,
+            ids: List<Long>,
+        ): OrientacionVia =
             if (datos == null) {
                 OrientacionVia { null }
             } else {
-                indices.indices()?.let { OrientacionPorEjes(it.ejes) } ?: OrientacionVia { null }
+                val ejes =
+                    if (vias.variasRegiones()) indices.indicesParaRuta(cubrientes.de(ids)) else indices.indices()
+                ejes?.let { OrientacionPorEjes(it.ejes) } ?: OrientacionVia { null }
             }
 
         /** Los análisis de [ids] (de la caché o calculados ahora); la caché se descarta si cambiaron las vías. */

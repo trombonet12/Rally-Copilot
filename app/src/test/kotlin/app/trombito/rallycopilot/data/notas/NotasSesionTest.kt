@@ -44,10 +44,11 @@ class NotasSesionTest {
         contexto: ContextoNotas?,
         factor: Double? = null,
         respuestas: List<ResultadoRuta> = emptyList(),
+        variasRegiones: Boolean = false,
     ): Escenario {
         val notas = mutableListOf<NotasEnCurso?>()
         val fallos = mutableListOf<Throwable>()
-        val fuenteContexto = ContextoFalso(contexto)
+        val fuenteContexto = ContextoFalso(contexto, variasRegiones)
         val fabrica =
             FabricaNotasSesion(
                 fuenteContexto,
@@ -238,6 +239,43 @@ class NotasSesionTest {
             trabajo.cancel()
             runCurrent()
             assertNull(e.ultima)
+        }
+
+    @Test
+    fun `con varias regiones el guiado pide las vias de la ruta y nunca todas`() =
+        runTest {
+            val e =
+                escenario(
+                    FuenteFalsa(fijacionesPor(trazadoConCurva())),
+                    contextoDe(listOf(viaDeLaTraza())),
+                    variasRegiones = true,
+                )
+            val trabajo = lanzar(e, guiada())
+            advanceTimeBy(3_500)
+
+            assertTrue(e.fallos.toString(), e.fallos.isEmpty())
+            assertEquals(0, e.contexto.llamadas)
+            assertTrue(e.contexto.rutas.isNotEmpty())
+            assertEquals(trazadoConCurva(), e.contexto.rutas.first())
+            assertEquals(1, checkNotNull(e.ultima).hoja.notas.size)
+            trabajo.cancel()
+        }
+
+    @Test
+    fun `con varias regiones el modo libre carga las vias de alrededor de la posicion una vez`() =
+        runTest {
+            val carretera = recta(0.0, 0.0, haciaEste = true, largoM = 4000.0)
+            val fijaciones = fijacionesPor(carretera, desdeM = 100.0, hastaM = 1500.0)
+            val e = escenario(FuenteFalsa(fijaciones), contextoDe(listOf(via(1, carretera))), variasRegiones = true)
+            val trabajo = lanzar(e, SolicitudNavegacion.Libre)
+            advanceTimeBy(80_000)
+
+            assertTrue(e.fallos.toString(), e.fallos.isEmpty())
+            assertEquals(0, e.contexto.llamadas)
+            assertEquals("una sola carga: nunca se aleja 2 km", 1, e.contexto.cercas.size)
+            assertTrue(e.publicadas.isNotEmpty())
+            assertTrue(e.publicadas.all { it.origen == OrigenNotas.LIBRE })
+            trabajo.cancel()
         }
 
     @Test

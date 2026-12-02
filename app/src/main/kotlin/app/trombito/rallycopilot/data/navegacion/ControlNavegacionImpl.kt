@@ -6,6 +6,7 @@ import android.database.sqlite.SQLiteException
 import android.util.Log
 import androidx.core.content.ContextCompat
 import app.trombito.rallycopilot.R
+import app.trombito.rallycopilot.data.region.SeguimientoRegiones
 import app.trombito.rallycopilot.di.ApplicationScope
 import app.trombito.rallycopilot.di.DispatcherIo
 import app.trombito.rallycopilot.domain.datos.PrecargaDetalle
@@ -17,6 +18,7 @@ import app.trombito.rallycopilot.domain.navegacion.PasadaReconocimiento
 import app.trombito.rallycopilot.domain.navegacion.RepositorioGuiadoPendiente
 import app.trombito.rallycopilot.domain.ruta.PerfilRuta
 import app.trombito.rallycopilot.domain.ubicacion.FuenteUbicacion
+import app.trombito.rallycopilot.motor.geo.PuntoGeo
 import app.trombito.rallycopilot.motor.ruta.Ruta
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CoroutineDispatcher
@@ -53,6 +55,9 @@ class ControlNavegacionImpl
         alcance: CoroutineScope,
         private val precarga: PrecargaDetalle = PrecargaDetalle.Ninguna,
         private val reloj: () -> Long = System::currentTimeMillis,
+        /** La ruta que se guía (regiones que atraviesa) y su fin, para el aviso de regiones sin descargar. */
+        private val alRuta: (List<PuntoGeo>) -> Unit = {},
+        private val sinRuta: () -> Unit = {},
     ) : ControlNavegacion {
         @Inject
         constructor(
@@ -60,9 +65,19 @@ class ControlNavegacionImpl
             fuente: FuenteUbicacion,
             guiadoPendiente: RepositorioGuiadoPendiente,
             precarga: PrecargaDetalle,
+            seguimiento: SeguimientoRegiones,
             @ApplicationScope alcance: CoroutineScope,
             @DispatcherIo dispatcher: CoroutineDispatcher,
-        ) : this(contexto, fuente, guiadoPendiente, alcance + dispatcher, precarga)
+        ) : this(
+            contexto,
+            fuente,
+            guiadoPendiente,
+            alcance + dispatcher,
+            precarga,
+            System::currentTimeMillis,
+            seguimiento::alRuta,
+            seguimiento::sinRuta,
+        )
 
         private val cola = Channel<suspend () -> Unit>(Channel.UNLIMITED)
 
@@ -110,6 +125,7 @@ class ControlNavegacionImpl
 
         override fun empezarLibre() {
             if (_estado.value is EstadoNavegacion.Guiando) borrarPendiente()
+            sinRuta()
             arrancar(SolicitudNavegacion.Libre, EstadoNavegacion.Libre(reloj(), 0.0))
         }
 
@@ -139,6 +155,7 @@ class ControlNavegacionImpl
             paradas: List<Destino>,
         ) {
             val yaGuiando = _estado.value is EstadoNavegacion.Guiando
+            alRuta(ruta.puntos)
             arrancar(
                 SolicitudNavegacion.Guiada(destino, perfil, ruta, paradas),
                 EstadoNavegacion.Guiando(
@@ -178,6 +195,7 @@ class ControlNavegacionImpl
 
         override fun terminar() {
             pendiente = null
+            sinRuta()
             borrarPendiente()
             synchronized(cerrojo) {
                 vigente = SIN_SESION

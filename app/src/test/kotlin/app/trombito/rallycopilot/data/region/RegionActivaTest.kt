@@ -1,5 +1,6 @@
 package app.trombito.rallycopilot.data.region
 
+import app.trombito.rallycopilot.motor.geo.PuntoGeo
 import app.trombito.rallycopilot.motor.region.Region
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
@@ -82,6 +83,15 @@ class RegionActivaTest {
         assertEquals("es-ib", region.id)
         assertEquals(1.1, region.bbox.oeste, 0.0)
         assertEquals(40.1, region.bbox.norte, 0.0)
+    }
+
+    @Test
+    fun `la region del indice tiene la capital de su comunidad como origen del PK`() {
+        escribir(ManifestRegiones.NOMBRE, regiones())
+        assertEquals(PuntoGeo(39.5696, 2.6502), RegionActiva(mapa).region().origenPk)
+        // Una región que la tabla no conoce usa el centro de su recuadro, como antes.
+        escribir(ManifestRegiones.NOMBRE, regiones(id = "es-xx", bbox = "[0.0,40.0,2.0,42.0]"))
+        assertNull(CapitalesRegion.de("es-xx"))
     }
 
     @Test

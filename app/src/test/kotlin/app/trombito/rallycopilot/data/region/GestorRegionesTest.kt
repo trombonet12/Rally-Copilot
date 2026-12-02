@@ -417,6 +417,24 @@ class GestorRegionesTest {
         assertArrayEquals(nuevaVias.bytes, leer("vias-es-ib.tsv.gz"))
     }
 
+    @Test
+    fun `al abrir con datos moviles solo baja el indice y con wifi pone al dia lo instalado`() {
+        publicar()
+        instalar()
+        val nuevaVias = fich("vias", "vias-es-ib.tsv.gz", 99)
+        publicar(regiones = mapOf("es-ib" to listOf(nuevaVias, mapaIb, relieve)))
+
+        redMedida = true
+        assertTrue(runBlocking { gestor.alAbrir() }.isEmpty())
+        assertArrayEquals("con datos no se baja lo grande", vias.bytes, leer("vias-es-ib.tsv.gz"))
+        val instalacion = checkNotNull(gestor.estado.value.disponibles.single().instalacion)
+        assertTrue("pero el indice nuevo si", instalacion.actualizable)
+
+        redMedida = false
+        assertEquals(mapOf("es-ib" to ResultadoRegiones.Instalada()), runBlocking { gestor.alAbrir() })
+        assertArrayEquals(nuevaVias.bytes, leer("vias-es-ib.tsv.gz"))
+    }
+
     private companion object {
         const val AHORA = 1_700_000_000_000L
     }

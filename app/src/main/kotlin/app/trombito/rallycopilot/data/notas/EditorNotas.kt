@@ -45,7 +45,7 @@ class GeneradorHojaTramoImpl(
     ) : this(contexto, CalibradorRecorridos(recorridos), dispatcher)
 
     override suspend fun generar(tramo: Tramo): HojaNotas {
-        val datos = contexto.contexto()
+        val datos = contexto.contextoParaRuta(tramo.traza)
         val factor = calibrador.factor()
         return withContext(dispatcher) { generarHoja(RutaMedida(tramo.traza), datos, factor) }
     }

@@ -93,8 +93,9 @@ class GuardadorTramosVia
         ): ResultadoTroceado =
             candado.withLock {
                 withContext(dispatcher) {
-                    val datos = indices.indices() ?: return@withContext ResultadoTroceado.SIN_DATOS
-                    val traza = RecorteTraza.conDistancias(puntos.map { PuntoGeo(it.lat, it.lon) })
+                    val geo = puntos.map { PuntoGeo(it.lat, it.lon) }
+                    val datos = indices.indicesParaRuta(geo) ?: return@withContext ResultadoTroceado.SIN_DATOS
+                    val traza = RecorteTraza.conDistancias(geo)
                     for (tramo in datos.troceador().trocear(traza)) {
                         val trozo = puntos.filterIndexed { i, _ -> traza[i].distanciaM in tramo.desdeM..tramo.hastaM }
                         guardarTramo(recorridoId, tramo, trozo)

@@ -9,6 +9,7 @@ import app.trombito.rallycopilot.data.diagnostico.ManejadorCrashes
 import app.trombito.rallycopilot.data.diagnostico.ObservadorDiagnostico
 import app.trombito.rallycopilot.data.escucha.FabricaReconocedor
 import app.trombito.rallycopilot.data.navegacion.AjusteCopilotoEnArranque
+import app.trombito.rallycopilot.data.region.GestorRegiones
 import app.trombito.rallycopilot.data.rejilla.BarridoCeldas
 import app.trombito.rallycopilot.data.tramos.MigradorTramosVia
 import app.trombito.rallycopilot.data.voz.LiberadorModelos
@@ -49,6 +50,8 @@ class RallyCopilotApplication :
 
     /** Perezosa: crearla trae el copiloto y la ruta de audio, y se arranca en segundo plano. */
     @Inject lateinit var radio: Lazy<RadioGrupo>
+
+    @Inject lateinit var regiones: GestorRegiones
 
     @Inject lateinit var registro: RegistroDiagnostico
 
@@ -95,6 +98,11 @@ class RallyCopilotApplication :
             barridoCeldas.barrer()
             // Grupos (H38): con las normas aceptadas, los récords propios aún sin publicar se firman y se guardan.
             comunidad.publicarRecords()
+        }
+        // Regiones (H44): sembrados los datos, baja el índice y, con Wi-Fi, actualiza las regiones instaladas.
+        segundoPlano.launch(dispatcherIo) {
+            siembra.listo.first { it }
+            regiones.alAbrir()
         }
         // Radio del grupo (H47): vigila la salida en vivo para recibir notas de voz aunque el mapa no esté abierto.
         segundoPlano.launch(dispatcherIo) { radio.get().arrancar() }
