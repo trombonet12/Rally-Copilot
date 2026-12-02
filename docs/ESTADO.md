@@ -1,14 +1,23 @@
 # Estado
 
-> Propósito: estado de la sesión y próxima acción exacta · Audiencia: agentes y Joan · Actualizado: 2026-11-25 · Relacionado: [../ROADMAP.md](../ROADMAP.md), [../QUESTIONS.md](../QUESTIONS.md)
+> Propósito: estado de la sesión y próxima acción exacta · Audiencia: agentes y Joan · Actualizado: 2026-12-02 · Relacionado: [../ROADMAP.md](../ROADMAP.md), [../QUESTIONS.md](../QUESTIONS.md)
 
 | Campo | Valor |
 |---|---|
-| Hito | **H12a · Ficha y vídeo de Play** (2026-11-25), sobre la v1.8.0 · antes: H29a–H32 (v1.8.0) · pendiente: prueba en coche, revisión final de interfaz con Fable y retoques aplazados |
-| Estado | Ficha, capturas y vídeo listos en el repo. Faltan los pasos de Joan: alta en Play Console, primera subida manual del AAB, YouTube y cuenta de servicio ([play.md](play.md#checklist-de-play-console)) |
+| Hito | **H33–H36 · v1.9.0** (2026-12-02): salida con luces, dos fantasmas que vacilan, tramos que crecen, secciones en ruta, mapa limpio · siguiente: **H37 Rejilla de tramos** (bloque colaborativo 2.x) |
+| Estado | v1.9.0 publicada con gate y scripts en verde y capturas en [capturas/h33-h36/](capturas/h33-h36/). Falta ver en coche los dos fantasmas a la vez y una sección en ruta guiada (cubiertos por tests; en el emulador no se pudo reproducir la traza completa) |
 | Último commit | ver `git log -1`. Push a `main` con todo en verde |
 
 ## Próxima acción
+1. **Joan prueba la v1.9.0 en el coche.** Qué mirar:
+   - salida con el semáforo y cuenta atrás (en ruta sale sola);
+   - dos fantasmas (dorado récord, gris media), sus bocadillos faltones y el delta «Ø»;
+   - con ruta, tramos seguidos en una sola sección; la Ma-15 decreciente como un tramo con 3 sectores;
+   - subrayado ámbar que no se recorta; sin rasante bajo la rotonda elevada de la Ma-15;
+   - que ya no se oiga una «y» colgando (cada frase queda en `registros/rally.log` como «voz dice=»);
+   - botón de notas grandes siempre a mano; Mis tramos con «Viajes» y tiempos ideales «≈».
+2. **H37 · Rejilla de tramos** (primer hito colaborativo, ver [investigacion/colaborativo.md](investigacion/colaborativo.md)).
+3. Pendientes de la 1.9: guardar la pasada real de una sección completa (hoy solo fantasma ideal); el esquema `23.json` de Room es provisional (hecho a mano, solo sirve de origen en los tests de migración).
 0. **Play (H12a)**, pasos de Joan en [play.md § Checklist](play.md#checklist-de-play-console):
    - crear la app en Play Console y subir a mano `rally-copilot-1.8.0.aab` a la prueba interna;
    - subir a YouTube como «Oculto» `build/promo/rally-copilot-promo-1920x1080.mp4` y los tres `build/promo/fgs/fgs-*.mp4`, y pegar las URL;
@@ -33,6 +42,15 @@
 5. Pendientes técnicos: las pistas de los km de tramo con «~» en la ficha de carretera (hace falta guardar `pkEstimado`).
 
 ## Completado
+- 2026-12-02 · **H33–H36** (v1.9.0), tras la prueba de la v1.8.0 y la planificación colaborativa con Fable:
+  - Salida siempre con semáforo de 5 luces y voz; el viaje se graba desde la salida; con ruta, cuenta atrás sola.
+  - Dos fantasmas mini Trombito (récord y media sintética) con delta «Ø» y bocadillos faltones.
+  - Tramos de vía que crecen (tabla `pasada_sector`, Room v24) y viajes solo como historial (filtro «Viajes»).
+  - Secciones continuas en ruta guiada con fantasma ideal.
+  - Interruptores y órdenes de voz de resaltos y rasantes; el mapa respeta los avisos apagados.
+  - Sin rasantes falsos bajo puentes y rotondas elevadas; sin «y» colgante; DGT cada 10 min.
+  - Trombito animado y logo animado al arrancar; modo notas siempre a mano.
+  - Plan 2.x serverless (grupos de amigos, sesión en vivo, walkie) y apertura a España: H37–H47.
 - 2026-11-25 · **H12a** (ficha y vídeo de Play, sin versión nueva):
   - textos de la ficha, `docs/privacidad.md` y checklist de Play Console en `docs/play.md`;
   - 8 capturas enmarcadas (`scripts/ficha-play.mjs --capturas`) grabadas en Sa Calobra;

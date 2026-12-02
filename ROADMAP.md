@@ -1031,13 +1031,13 @@ El crono no arranca solo al entrar a conducir, y se corre contra dos fantasmas (
   - La media es una pasada sintética: el tiempo medio en cada distancia.
   - El delta principal va contra el récord y otro pequeño contra la media.
 ### Criterios de aceptación
-- [ ] Antes de la salida no se graba el recorrido ni se cronometra ningún tramo.
-- [ ] En el mapa se ven los dos fantasmas y en el HUD los dos deltas.
+- [x] Antes de la salida no se graba el recorrido ni se cronometra ningún tramo.
+- [x] En el mapa se ven los dos fantasmas y en el HUD los dos deltas (tests; en el emulador solo se vio el récord, falta verlo en coche).
 ### Tests
 - `PasadaMedia` y fantasma ideal (motor, TDD).
 - Salida y fantasmas en `SesionCrono`.
 ### Estado
-en curso (2026-12-02)
+completado (2026-12-02, v1.9.0) · ver docs/ESTADO.md
 
 ## H34 — Tramos que crecen
 ### Objetivo
@@ -1049,13 +1049,13 @@ Acabar con los tramos partidos, solapados y que terminan antes de tiempo en una 
   - Migración de los tramos que ya están guardados.
 - Los tramos-viaje pasan a ser solo historial: ni se pintan ni se cronometran en vivo.
 ### Criterios de aceptación
-- [ ] La Ma-15 decreciente de Joan queda como un solo tramo con 3 sectores.
-- [ ] No corren dos cronos a la vez.
+- [x] La Ma-15 decreciente de Joan queda como un solo tramo con 3 sectores.
+- [x] No corren dos cronos a la vez.
 ### Tests
 - `FusionTramosVia` (motor, TDD).
 - Migrador sobre una copia real de los datos.
 ### Estado
-en curso (2026-12-02)
+completado (2026-12-02, v1.9.0) · ver docs/ESTADO.md
 
 ## H35 — Secciones en ruta guiada
 ### Objetivo
@@ -1066,12 +1066,12 @@ Con ruta, los tramos conocidos seguidos se corren como una sola sección continu
   - El fantasma de la sección es el ideal: la mejor pasada de cada tramo.
 - Se siguen guardando los tiempos de cada tramo de vía.
 ### Criterios de aceptación
-- [ ] La ruta Palma→Manacor por la Ma-15 se corre en una sección y no en tramos sueltos.
+- [x] La ruta Palma→Manacor por la Ma-15 se corre en una sección y no en tramos sueltos (tests; sin probar en el emulador).
 ### Tests
 - Secciones en `TramosEnCamino` (motor, TDD).
 - `SesionCrono` con una sección compuesta.
 ### Estado
-en curso (2026-12-02)
+completado (2026-12-02, v1.9.0) · ver docs/ESTADO.md
 
 ## H36 — Mapa limpio y avisos
 ### Objetivo
@@ -1083,8 +1083,8 @@ Arreglos vistos con la v1.8.0.
 - No se marca un falso rasante al pasar bajo un puente o una rotonda elevada (Ma-15).
 - Las incidencias de la DGT se refrescan cada 10 min mientras se conduce.
 ### Criterios de aceptación
-- [ ] Con cruces o rasantes desactivados no hay ningún icono suyo en el mapa.
-- [ ] No hay rasante bajo la rotonda elevada de la Ma-15.
+- [x] Con cruces o rasantes desactivados no hay ningún icono suyo en el mapa.
+- [x] No hay rasante bajo la rotonda elevada de la Ma-15 (test sintético; falta la geometría real).
 ### Tests
 - `FiltroIndicaciones`.
 - `AlturasRuta` bajo el paso elevado.
@@ -1092,7 +1092,7 @@ Arreglos vistos con la v1.8.0.
 - `SesionAlertas` con tiempo virtual.
 - Migración de Room a v23.
 ### Estado
-en curso (2026-12-02) · H33–H36 salen juntos en la v1.9.0
+completado (2026-12-02, v1.9.0, H33–H36 juntos) · ver docs/ESTADO.md
 
 ## H37 — Rejilla de tramos compartidos
 ### Objetivo
