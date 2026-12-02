@@ -15,6 +15,7 @@ class CharlaFantasmaTest {
     ) = CharlaFantasma(Random(semilla), rellenoM = rellenoM)
 
     /** Una situación en marcha con récord y media; por defecto el jugador va 1 s por delante de los dos. */
+    @Suppress("LongParameterList") // fixture: cada campo de SituacionCharla con su valor por defecto
     private fun situacion(
         tiempoMs: Long = 10_000L,
         recorridoM: Double = 100.0,
@@ -234,17 +235,17 @@ class CharlaFantasmaTest {
     @Test
     fun `cada fantasma tiene al menos seis frases por evento y son cortas y limpias`() {
         val prohibidas = listOf("mierda", "joder", "coño", "puta", "cabron", "gilipollas", "idiota", "imbecil")
-        for (quien in QuienHabla.entries) {
-            for (motivo in MotivoCharla.entries) {
-                for (favor in listOf(true, false)) {
-                    val frases = FrasesCharla.de(quien, motivo, favor)
-                    assertTrue("$quien $motivo $favor", frases.size >= 6)
-                    assertEquals(frases.size, frases.toSet().size)
-                    frases.forEach { f ->
-                        assertTrue("larga: $f", f.length <= 40)
-                        assertTrue("grosera: $f", prohibidas.none { f.lowercase().contains(it) })
-                    }
-                }
+        val casos =
+            QuienHabla.entries.flatMap { quien ->
+                MotivoCharla.entries.flatMap { motivo -> listOf(true, false).map { Triple(quien, motivo, it) } }
+            }
+        for ((quien, motivo, favor) in casos) {
+            val frases = FrasesCharla.de(quien, motivo, favor)
+            assertTrue("$quien $motivo $favor", frases.size >= 6)
+            assertEquals(frases.size, frases.toSet().size)
+            frases.forEach { f ->
+                assertTrue("larga: $f", f.length <= 40)
+                assertTrue("grosera: $f", prohibidas.none { f.lowercase().contains(it) })
             }
         }
     }

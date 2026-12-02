@@ -103,6 +103,7 @@ class AlturasRutaTest {
     }
 
     /** Vía recta de este a oeste a [norte] m del eje de la ruta, con [bridge] y [layer] como los de OSM. */
+    @Suppress("LongParameterList") // fixture: cada campo de Via con su valor por defecto
     private fun viaEn(
         id: Long,
         desde: Double,

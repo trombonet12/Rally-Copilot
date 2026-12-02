@@ -56,15 +56,15 @@ object LlamadasNotas {
      * quedaría callada. Solo cuenta la palabra entera: «yeso» o «treinta y cuatro» no se tocan.
      */
     fun sinConectorColgante(texto: String): String {
-        var actual = texto.trimEnd(*SEPARADORES_FINALES)
+        var actual = texto.trimEnd { it in SEPARADORES_FINALES }
         while (true) {
             val palabra = actual.substringAfterLast(' ')
             if (palabra.lowercase() !in CONECTORES_COLGANTES) return actual
-            actual = actual.dropLast(palabra.length).trimEnd(*SEPARADORES_FINALES)
+            actual = actual.dropLast(palabra.length).trimEnd { it in SEPARADORES_FINALES }
         }
     }
 
-    private val SEPARADORES_FINALES = charArrayOf(' ', ',', ';', ':')
+    private const val SEPARADORES_FINALES = " ,;:"
 
     /**
      * Llamadas que ya se pueden cantar entre las [visibles] de [hoja] según el [estado].

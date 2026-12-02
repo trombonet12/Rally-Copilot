@@ -26,6 +26,7 @@ class FusionTramosViaTest {
         return (0..pasos).map { en(desdeM + (hastaM - desdeM) * it / pasos) }
     }
 
+    @Suppress("LongParameterList") // fixture: cada campo de TramoVia con su valor por defecto
     private fun tramo(
         desdeM: Double,
         hastaM: Double,
@@ -74,7 +75,7 @@ class FusionTramosViaTest {
         assertMetros(9_700.0, grupo.limitesSectorM[0])
         assertMetros(18_200.0, grupo.limitesSectorM[1])
         assertEquals(grupo.longitudM, grupo.limitesSectorM[2], 0.0)
-        assertEquals("Ma-15", grupo.idVia)
+        assertEquals(idDeVia("Ma-15", null), grupo.idVia) // id normalizado (MA15)
         assertEquals(sentido, grupo.sentido)
         assertFalse(grupo.incluyeNuevo)
         // Los PK del tramo unido son los del primer y último trozo.

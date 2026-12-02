@@ -3,7 +3,7 @@ package app.trombito.rallycopilot.motor.vias
 import app.trombito.rallycopilot.motor.geo.PuntoGeo
 import app.trombito.rallycopilot.motor.geo.TrazaMetros
 
-/** Puente entre dos extremos separados por un hueco: los puntos intermedios de la carretera, o null si no se conocen. */
+/** Puente entre dos extremos separados por un hueco: puntos intermedios de la carretera, o null si no se conocen. */
 fun interface PuenteHueco {
     /** Puntos de la geometría de la vía entre [desde] y [hasta] (ambos excluidos), en el sentido de la marcha. */
     fun puntos(
@@ -58,7 +58,7 @@ data class GrupoFusionVia(
         }
 }
 
-/** Plan de fusión: los [grupos] (de al menos dos trozos) que hay que unir. Lo que no está en un grupo se queda como está. */
+/** Plan de fusión: los [grupos] (de al menos dos trozos) que hay que unir. Lo que no está en un grupo no cambia. */
 data class PlanFusionVia(
     val grupos: List<GrupoFusionVia>,
 ) {
@@ -78,8 +78,8 @@ data class PlanFusionVia(
  *   unida no duplica geometría: del trozo que alarga solo se añade la parte que no cae sobre lo ya cubierto
  *   (delante o detrás); uno contenido en otro no añade nada.
  * - Hueco: sin solape, si el extremo de uno está a ≤ [huecoMaxM] en línea recta del inicio del otro, se unen; el hueco
- *   se cierra con los puntos que dé [puente] (la geometría disponible de la carretera) o, si no los hay, con un segmento
- *   recto entre los dos extremos.
+ *   se cierra con los puntos que dé [puente] (la geometría disponible de la carretera) o, si no los hay, con un
+ *   segmento recto entre los dos extremos.
  * - La unión es transitiva (A-B y B-C unen A-B-C aunque A y C no se toquen) y no depende del orden de entrada.
  *
  * Pura y determinista: no toca disco ni Room.

@@ -190,11 +190,6 @@ class CharlaFantasma(
         return Charla(candidato.quien, candidato.motivo, texto)
     }
 
-    private fun SituacionCharla.hay(quien: QuienHabla) = if (quien == QuienHabla.RECORD) hayRecord else hayMedia
-
-    private fun SituacionCharla.delta(quien: QuienHabla) =
-        if (quien == QuienHabla.RECORD) deltaRecordMs else deltaMediaMs
-
     companion object {
         /** Un mismo fantasma habla como mucho cada tanto. */
         const val INTERVALO_FANTASMA_MS = 20_000L
@@ -212,3 +207,7 @@ class CharlaFantasma(
         private const val LADO_DETRAS = 1
     }
 }
+
+private fun SituacionCharla.hay(quien: QuienHabla) = if (quien == QuienHabla.RECORD) hayRecord else hayMedia
+
+private fun SituacionCharla.delta(quien: QuienHabla) = if (quien == QuienHabla.RECORD) deltaRecordMs else deltaMediaMs

@@ -187,20 +187,20 @@ internal object CadenasNotas {
             .map { elementos[it] }
             .filterIsInstance<ElementoHoja.DeNota>()
             .firstOrNull { CandidatasNotas.seCanta(it, simplificada) }
+}
 
-    /** Índice de [elemento] en [elementos] (ordenados por posición), o −1 si no está. */
-    private fun indiceDe(
-        elementos: List<ElementoHoja>,
-        elemento: ElementoHoja,
-    ): Int {
-        var bajo = 0
-        var alto = elementos.size
-        while (bajo < alto) {
-            val medio = (bajo + alto) ushr 1
-            if (elementos[medio].posicionM < elemento.posicionM) bajo = medio + 1 else alto = medio
-        }
-        var i = bajo
-        while (i < elementos.size && elementos[i].posicionM == elemento.posicionM && elementos[i] != elemento) i++
-        return if (i < elementos.size && elementos[i] == elemento) i else -1
+/** Índice de [elemento] en [elementos] (ordenados por posición), o −1 si no está. */
+private fun indiceDe(
+    elementos: List<ElementoHoja>,
+    elemento: ElementoHoja,
+): Int {
+    var bajo = 0
+    var alto = elementos.size
+    while (bajo < alto) {
+        val medio = (bajo + alto) ushr 1
+        if (elementos[medio].posicionM < elemento.posicionM) bajo = medio + 1 else alto = medio
     }
+    var i = bajo
+    while (i < elementos.size && elementos[i].posicionM == elemento.posicionM && elementos[i] != elemento) i++
+    return if (i < elementos.size && elementos[i] == elemento) i else -1
 }

@@ -77,7 +77,7 @@ private fun unibles(
     return huecoM in -SOLAPE_TOLERADO_M..huecoMaxM && previo.acabaEnMeta && siguiente.empiezaEnSalida
 }
 
-/** Solape entre dos tramos contiguos que aún se considera «seguidos» (como `EXTREMO_TOLERANCIA_M` de [TramosEnCamino]). */
+/** Solape entre tramos contiguos que aún cuenta como «seguidos» (como `EXTREMO_TOLERANCIA_M` de [TramosEnCamino]). */
 const val SOLAPE_TOLERADO_M = 30.0
 
 /**

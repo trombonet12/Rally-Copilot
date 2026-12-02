@@ -11,6 +11,7 @@ class SeccionesEnCaminoTest {
     private val origen = PuntoGeo(39.7, 2.9)
 
     /** Trozo de camino de [desdeM] a [hastaM] (no se mira la geometría); por defecto, un tramo entero. */
+    @Suppress("LongParameterList") // fixture: cada campo de TramoEnCamino con su valor por defecto
     private fun tramo(
         id: String,
         desdeM: Double,
@@ -170,7 +171,9 @@ class SeccionesEnCaminoTest {
     @Test
     fun `el id es el mismo con la misma ruta y distinto si cambian los tramos`() {
         assertEquals(secciones(listOf(a, b)).single().id, secciones(listOf(b, a)).single().id)
-        assertTrue(secciones(listOf(a, b)).single().id != secciones(listOf(a, c)).single().id)
+        // a y c distan 1,6 km (más que el hueco máximo): b y c, 300 m, sí forman una sección.
+        assertEquals("b+c", secciones(listOf(b, c)).single().id)
+        assertTrue(secciones(listOf(a, b)).single().id != secciones(listOf(b, c)).single().id)
     }
 
     @Test

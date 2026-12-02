@@ -43,36 +43,52 @@ object FantasmaIdeal {
         tramoId: String,
         trozos: List<TrozoIdeal>,
     ): Pasada? {
-        val duraciones = trozos.map { duracionMs(it) }
-        // Una pasada que no cubre su trozo invalida la referencia (no se confunde con «sin pasada»).
-        if (trozos.indices.any { trozos[it].pasada != null && duraciones[it] == null }) return null
+        val duraciones = duracionesCompletas(trozos) ?: return null
         val marcas = ArrayList<MarcaTiempo>()
         var distanciaM = 0.0
         var tiempoMs = 0L
         marcas.add(MarcaTiempo(0.0, 0L))
         trozos.forEachIndexed { i, trozo ->
             val pasada = trozo.pasada
-            if (pasada == null) {
-                val duracion = duracionHueco(trozos, duraciones, i) ?: return null
-                distanciaM += trozo.longitudM
-                tiempoMs += duracion
-                marcas.add(MarcaTiempo(distanciaM, tiempoMs))
-            } else {
+            if (pasada != null) {
                 val t0 = Math.round(requireNotNull(pasada.tiempoEn(trozo.desdeM)))
                 val fin = trozo.desdeM + trozo.longitudM
-                val duracion = requireNotNull(duraciones[i])
                 for (marca in pasada.tiempos) {
                     if (marca.distanciaM <= trozo.desdeM || marca.distanciaM >= fin) continue
                     // El redondeo de los extremos puede sacar la marca 1 ms del trozo: se acota para ser monótona.
-                    val local = (marca.tMs - t0).coerceIn(0L, duracion)
+                    val local = (marca.tMs - t0).coerceIn(0L, duraciones[i])
                     marcas.add(MarcaTiempo(distanciaM + marca.distanciaM - trozo.desdeM, tiempoMs + local))
                 }
-                distanciaM += trozo.longitudM
-                tiempoMs += duracion
-                marcas.add(MarcaTiempo(distanciaM, tiempoMs))
             }
+            distanciaM += trozo.longitudM
+            tiempoMs += duraciones[i]
+            marcas.add(MarcaTiempo(distanciaM, tiempoMs))
         }
         return Pasada(tramoId, marcas, tiempoMs)
+    }
+
+    /**
+     * Duración (ms) de cada trozo (la de su pasada, o la interpolada si es un hueco admisible); null si no hay ninguna
+     * pasada, alguna no cubre su trozo o algún hueco no se puede rellenar.
+     */
+    private fun duracionesCompletas(trozos: List<TrozoIdeal>): List<Long>? {
+        val propias = trozos.map { duracionMs(it) }
+        // Una pasada que no cubre su trozo invalida la referencia (no se confunde con «sin pasada»).
+        val validas =
+            trozos.any { it.pasada != null } && trozos.indices.none { trozos[it].pasada != null && propias[it] == null }
+        val completas =
+            if (validas) {
+                trozos.indices.map {
+                    propias[it] ?: duracionHueco(
+                        trozos,
+                        propias,
+                        it,
+                    )
+                }
+            } else {
+                emptyList()
+            }
+        return if (!validas || completas.any { it == null }) null else completas.filterNotNull()
     }
 
     /** Duración (ms) de la pasada en su trozo; null sin pasada o si esta no cubre el trozo. */

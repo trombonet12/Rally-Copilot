@@ -92,7 +92,10 @@ data class FiltroIndicaciones(
 
     private fun afectado(elemento: ElementoHoja): Boolean =
         when (elemento) {
-            is ElementoHoja.DeAviso -> !permite(elemento.aviso.tipo)
+            is ElementoHoja.DeAviso -> {
+                !permite(elemento.aviso.tipo)
+            }
+
             is ElementoHoja.DeNota -> {
                 (elemento.avisosUnidos + listOfNotNull(elemento.sobrePuente, elemento.sobreRasante))
                     .any { !permite(it.tipo) }

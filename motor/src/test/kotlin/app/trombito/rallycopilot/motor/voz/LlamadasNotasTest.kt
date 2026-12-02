@@ -313,17 +313,17 @@ class LlamadasNotasTest {
 
     @Test
     fun `una nota unida a un aviso que no se canta no termina en y`() {
-        // En el simplificado el puente no se canta: la nota no puede quedar esperando un aviso que nunca suena.
+        // En el simplificado (el grado 2 se dice «cerrada») el puente no se canta: la nota no espera un aviso mudo.
         val hoja =
             HojaNotas(
                 listOf(
-                    nota(300.0, 3, unida = true),
+                    nota(300.0, 2, unida = true),
                     ElementoHoja.DeAviso(Aviso(320.0, TipoAviso.PUENTE)),
                     nota(340.0, 4),
                 ),
             )
         val salen = llamadas(hoja, simplificada = true)
-        assertEquals("izquierda tres", salen.first().frase.texto)
+        assertEquals("izquierda cerrada", salen.first().frase.texto)
         assertTrue(salen.none { it.frase.texto.endsWith(" y") })
     }
 
@@ -332,12 +332,12 @@ class LlamadasNotasTest {
         val hoja =
             HojaNotas(
                 listOf(
-                    nota(300.0, 3, unida = true),
+                    nota(300.0, 2, unida = true),
                     ElementoHoja.DeAviso(Aviso(320.0, TipoAviso.STOP)),
                     nota(340.0, 4),
                 ),
             )
-        assertEquals("izquierda tres y", llamadas(hoja, simplificada = true).first().frase.texto)
+        assertEquals("izquierda cerrada y", llamadas(hoja, simplificada = true).first().frase.texto)
     }
 
     @Test
