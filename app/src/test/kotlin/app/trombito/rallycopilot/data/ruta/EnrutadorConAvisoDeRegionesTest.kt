@@ -90,7 +90,8 @@ class EnrutadorConAvisoDeRegionesTest {
 
         assertEquals(listOf("es-ib", "es-an"), tars.map { it.region.id })
         assertEquals(
-            listOf(File(mapa, "valhalla-es-ib.tar"), File(mapa, "valhalla-es-an.tar")),
+            // es-ib sin archivo propio conserva el nombre heredado de Mallorca (RegionActiva.archivo).
+            listOf(File(mapa, "valhalla-mallorca.tar"), File(mapa, "valhalla-es-an.tar")),
             tars.map { it.tar },
         )
     }

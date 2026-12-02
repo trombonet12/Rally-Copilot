@@ -90,6 +90,7 @@ class PanelSesionMapaTest {
         val larga =
             EjemploSesion.activa(coches = listOf(EjemploSesion.coche(ana, congelada = true, edadMs = 300_000L)))
         banco.poner { RallyCopilotTheme(darkTheme = true) { PanelSesion(larga, true, false, AccionesPanelSesion()) } }
+        abrir() // la composición nueva arranca con la lista cerrada
         assertTrue(banco.todosLosTextos().any { it.contains("hace 5 min") })
     }
 

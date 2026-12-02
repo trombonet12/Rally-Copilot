@@ -103,7 +103,7 @@ class GrupoScreenTest {
         val juntos = banco.conEtiqueta(ETIQUETA_GRUPO_SALIR_JUNTOS)
         assertTrue(banco.estaHabilitado(juntos))
         assertEquals("Salir juntos: ver en el mapa a los coches del grupo", banco.descripcion(juntos))
-        assertTrue(banco.todosLosTextos().contains("Salir juntos"))
+        // La etiqueta corta se oculta a TalkBack (clearAndSetSemantics): lo que se lee es la descripción de arriba.
         assertFalse(banco.todosLosTextos().contains("Pronto"))
         banco.pulsar(juntos)
         assertEquals(listOf(false), convocados)

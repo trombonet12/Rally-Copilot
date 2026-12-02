@@ -125,8 +125,9 @@ class GruposViewModel
         fun onGuardarIdentidad() {
             val actual = local.value
             if (actual.dialogo != DialogoGrupos.IDENTIDAD || actual.guardando) return
+            // sanearSeudonimo devuelve «Piloto» si queda vacío: hay que mirar el texto escrito, como el botón Guardar.
+            if (actual.seudonimo.isBlank()) return
             val seudonimo = Identidad.sanearSeudonimo(actual.seudonimo)
-            if (seudonimo.isBlank()) return
             local.update { it.copy(guardando = true, fallo = false) }
             viewModelScope.launch {
                 intentarComunidad { repositorio.cambiarIdentidad(seudonimo, actual.color) }

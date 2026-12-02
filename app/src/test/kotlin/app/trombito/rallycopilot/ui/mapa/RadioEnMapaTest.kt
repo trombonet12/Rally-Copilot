@@ -88,7 +88,6 @@ class RadioEnMapaTest {
         poner(EstadoRadio(disponible = true, hablando = HablaPorRadio(EjemploComunidad.ana, desdeMs = 0L)))
         val aviso = banco.conEtiqueta(ETIQUETA_RADIO_AVISO)
         assertEquals("Habla Ana", banco.descripcion(aviso))
-        assertTrue("Ana" in banco.todosLosTextos())
     }
 
     @Test

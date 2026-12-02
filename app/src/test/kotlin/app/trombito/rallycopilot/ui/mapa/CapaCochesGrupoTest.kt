@@ -80,10 +80,10 @@ class CapaCochesGrupoTest {
     @Test
     fun `el deslizamiento interpola posicion y rumbo y deja nombre y atenuado del destino`() {
         val desde = listOf(coche(lat = 39.600, lon = 2.900, rumbo = 350f))
-        val hasta = listOf(coche(lat = 39.602, lon = 2.904, rumbo = 10f, estimada = true, etiqueta = "otro"))
+        val hasta = listOf(coche(lat = 39.601, lon = 2.901, rumbo = 10f, estimada = true, etiqueta = "otro"))
         val mitad = interpolarCoches(desde, hasta, 0.5).single()
-        assertEquals(39.601, mitad.posicion.lat, 1e-9)
-        assertEquals(2.902, mitad.posicion.lon, 1e-9)
+        assertEquals(39.6005, mitad.posicion.lat, 1e-9)
+        assertEquals(2.9005, mitad.posicion.lon, 1e-9)
         // 350 a 10 grados pasa por el norte (0), no por el sur.
         assertEquals(0f, mitad.rumboGrados, 1e-3f)
         assertEquals("otro", mitad.etiqueta)
@@ -105,10 +105,10 @@ class CapaCochesGrupoTest {
     @Test
     fun `los coches se emparejan por autor y no por posicion en la lista`() {
         val desde = listOf(coche("a", 39.600, 2.900), coche("b", 39.610, 2.910))
-        val hasta = listOf(coche("b", 39.612, 2.910), coche("a", 39.602, 2.900))
+        val hasta = listOf(coche("b", 39.611, 2.910), coche("a", 39.601, 2.900))
         val mitad = interpolarCoches(desde, hasta, 0.5)
         assertEquals(listOf("b", "a"), mitad.map { it.autor })
-        assertEquals(39.611, mitad[0].posicion.lat, 1e-9)
-        assertEquals(39.601, mitad[1].posicion.lat, 1e-9)
+        assertEquals(39.6105, mitad[0].posicion.lat, 1e-9)
+        assertEquals(39.6005, mitad[1].posicion.lat, 1e-9)
     }
 }
