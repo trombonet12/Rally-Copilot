@@ -34,12 +34,11 @@ enum class Orientacion { RUMBO, NORTE }
  * [avisarRotondas] dicen qué indicaciones se dicen y se ven (por defecto, las salidas de autopista y las rotondas; los
  * cruces están apagados de base desde la v19 de Room; ver `FiltroIndicaciones` del motor). [avisarPuentes] activa los
  * avisos de puentes (apagado de base). [avisarResaltos] y [avisarRasantes] (v23; activos de base) callan los
- * resaltos y las rasantes/saltos de la hoja, la voz y el mapa. [audioCasco] es «Audio por el casco»: automático (voz y micrófono por el
- * intercom Bluetooth si lo hay) o apagado (siempre por el móvil); [escuchaCascoSiempre] decide si, con casco,
- * «Copiloto» escucha sin parar (la música del intercom pasa a calidad de llamada) o solo al pulsar el micrófono (por
- * defecto).
- * [casa] es el punto al que lleva «volver a casa» (`null` =
- * aún no se ha fijado; se fija con `fijarCasa`). [avisarRadares], [avisarIncidencias] y [avisarVelocidad] (exceso y
+ * resaltos y las rasantes/saltos de la hoja, la voz y el mapa. [audioCasco] es «Audio por el casco»: automático (voz
+ * y micrófono por el intercom Bluetooth si lo hay) o apagado (siempre por el móvil); [escuchaCascoSiempre] decide si,
+ * con casco, «Copiloto» escucha sin parar (la música del intercom pasa a calidad de llamada) o solo al pulsar el
+ * micrófono (por defecto). [casa] es el punto al que lleva «volver a casa» (`null` = aún no se ha fijado; se fija con
+ * `fijarCasa`). [avisarRadares], [avisarIncidencias] y [avisarVelocidad] (exceso y
  * media del tramo) dicen qué familias de avisos se dicen por voz (todas por defecto; el banner y la píldora no
  * cambian; ver `FiltroAvisos` del motor) y [velocidadHabla] es lo deprisa que habla el copiloto.
  */
@@ -80,14 +79,15 @@ data class AjustesConduccion(
 
     /** Las preferencias de indicaciones como filtro del motor. */
     val filtroIndicaciones: FiltroIndicaciones
-        get() = FiltroIndicaciones(
-            avisarCruces,
-            avisarSalidasAutopista,
-            avisarRotondas,
-            avisarPuentes,
-            avisarResaltos,
-            avisarRasantes,
-        )
+        get() =
+            FiltroIndicaciones(
+                avisarCruces,
+                avisarSalidasAutopista,
+                avisarRotondas,
+                avisarPuentes,
+                avisarResaltos,
+                avisarRasantes,
+            )
 
     /** Las familias de avisos que se dicen, como filtro del motor. */
     val filtroAvisos: FiltroAvisos

@@ -100,8 +100,8 @@ data class SubtramoGuardado(
 )
 
 /**
- * Pasada de un trozo de un tramo de vía que ha crecido (tabla `pasada_sector`): el trozo ocupa [desdeM]..[hastaM] metros
- * sobre la traza del tramo y las marcas de [pasada] van en la distancia propia del trozo (0 es [desdeM]).
+ * Pasada de un trozo de un tramo de vía que ha crecido (tabla `pasada_sector`): el trozo ocupa [desdeM]..[hastaM]
+ * metros sobre la traza del tramo y las marcas de [pasada] van en la distancia propia del trozo (0 es [desdeM]).
  */
 data class PasadaDeSector(
     val desdeM: Double,

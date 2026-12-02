@@ -87,7 +87,10 @@ internal object ReferenciaIdealSectores {
     private fun cubiertoDesde(
         g: PasadaDeSector,
         inicioM: Double,
-    ): Double = g.pasada.tiempos.last().distanciaM - (inicioM - g.desdeM) - EPS_COBERTURA_M
+    ): Double =
+        g.pasada.tiempos
+            .last()
+            .distanciaM - (inicioM - g.desdeM) - EPS_COBERTURA_M
 }
 
 /** Una sección de ≥ 2 tramos conocidos de la ruta guiada y el trozo de ruta que ocupa (para pintar su fantasma). */

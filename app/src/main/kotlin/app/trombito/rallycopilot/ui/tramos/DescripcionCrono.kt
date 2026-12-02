@@ -53,19 +53,25 @@ internal fun descripcionDeltaMedia(
         descripcionDelta(recursos, ms)
     }
 
+/** Los deltas del cronómetro: contra el récord ([recordMs]) y, con dos o más pasadas, contra la media ([mediaMs]). */
+internal data class DeltasCrono(
+    val recordMs: Long?,
+    val mediaMs: Long? = null,
+)
+
 /**
  * Lo que TalkBack lee del cronómetro; con [distanciaSubtramo] dice que es un subtramo y de qué longitud y con
- * [deltaMediaMs] añade el delta contra la media.
+ * [DeltasCrono.mediaMs] añade el delta contra la media.
  */
 internal fun descripcionCronometro(
     recursos: Resources,
     transcurridoMs: Long,
-    deltaMs: Long?,
+    deltas: DeltasCrono,
     listo: Boolean,
     distanciaSubtramo: String?,
-    deltaMediaMs: Long? = null,
 ): String {
-    val base = descripcionBase(recursos, transcurridoMs, deltaMs, listo, distanciaSubtramo)
+    val base = descripcionBase(recursos, transcurridoMs, deltas.recordMs, listo, distanciaSubtramo)
+    val deltaMediaMs = deltas.mediaMs
     if (listo || deltaMediaMs == null) return base
     val media = descripcionDeltaMedia(recursos, deltaMediaMs)
     return base + ". " + recursos.getString(R.string.crono_hud_descripcion_media, media)

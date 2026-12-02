@@ -44,14 +44,22 @@ internal class CalculadorTramosPorDelante(
         }
         val traza = notas?.traza?.takeIf { it.size >= 2 }
         // Sin notas (o sin camino) un instante: se conserva lo último en vez de vaciar la capa de golpe.
-        if (notas == null || traza == null) return TramosPorDelante(resultado, finDeTramoM(ultimaPosicionM))
+        val posicionM = if (notas == null || traza == null) ultimaPosicionM else avanzar(notas, traza)
+        return TramosPorDelante(resultado, finDeTramoM(posicionM))
+    }
+
+    /** Anota la posición de [notas] sobre [traza] y vuelve a buscar si toca; devuelve la posición. */
+    private fun avanzar(
+        notas: NotasEnCurso,
+        traza: List<PuntoGeo>,
+    ): Double {
         val posicionM = notas.posicionM.coerceAtLeast(0.0)
         ultimaPosicionM = posicionM
         val hecho = posicionM - origenM
         if (traza !== trazaCalculada || hecho >= PASO_RECALCULO_M || hecho < -RETROCESO_M) {
             recalcular(traza, posicionM, if (notas.origen == OrigenNotas.LIBRE) VENTANA_LIBRE_M else VENTANA_GUIADO_M)
         }
-        return TramosPorDelante(resultado, finDeTramoM(posicionM))
+        return posicionM
     }
 
     private fun recalcular(

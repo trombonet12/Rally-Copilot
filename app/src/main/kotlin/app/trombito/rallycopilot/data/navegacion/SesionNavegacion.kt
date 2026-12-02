@@ -168,27 +168,36 @@ class SesionNavegacion(
             alPausarNotas(false)
             copiloto?.cerrar()
             alertas?.cerrar()
-            withContext(NonCancellable) {
-                ejecucion?.volcar()
-                val id = grabacion.id
-                var recorrido: Recorrido? = null
-                if (id != null) {
-                    // Llegó al destino pedido sin cambiar de destino ni de paradas: este viaje enseña el factor.
-                    if (ejecucion?.llegoSinCambios() == true) recorridos.marcarLlegado(id)
-                    recorrido = recorridos.terminar(id)
-                }
-                if (cronometra) {
-                    crono?.cerrar(recorrido) { id?.let { recorridos.puntos(it) }.orEmpty() }
-                } else if (ejecucion != null && crono != null && solicitud !is SolicitudNavegacion.Reconocimiento) {
-                    // Sin cronometraje no hay tramo al que anclar lo dictado: se descarta.
-                    ediciones?.anclarPendientes(null)
-                }
-                // Recorrido guardado (con sus pasadas y tramo ya cerrados): la copia automática lo recoge.
-                if (recorrido != null) alGuardarRecorrido()
-                // Guiado o libre de al menos 1 km (terminar ya descarta menos): el mapa enseña su resumen.
-                if (recorrido != null && solicitud !is SolicitudNavegacion.Reconocimiento) alTerminarViaje(recorrido)
-            }
+            withContext(NonCancellable) { cerrarConduccion(grabacion, ejecucion, solicitud, cronometra) }
         }
+    }
+
+    /** Vuelca lo pendiente, cierra el recorrido y el cronometraje y avisa de lo guardado. */
+    private suspend fun cerrarConduccion(
+        grabacion: Grabacion,
+        ejecucion: Ejecucion?,
+        solicitud: SolicitudNavegacion,
+        cronometra: Boolean,
+    ) {
+        ejecucion?.volcar()
+        val id = grabacion.id
+        var recorrido: Recorrido? = null
+        if (id != null) {
+            // Llegó al destino pedido sin cambiar de destino ni de paradas: este viaje enseña el factor.
+            if (ejecucion?.llegoSinCambios() == true) recorridos.marcarLlegado(id)
+            recorrido = recorridos.terminar(id)
+        }
+        val reconocimiento = solicitud is SolicitudNavegacion.Reconocimiento
+        if (cronometra) {
+            crono?.cerrar(recorrido) { id?.let { recorridos.puntos(it) }.orEmpty() }
+        } else if (ejecucion != null && crono != null && !reconocimiento) {
+            // Sin cronometraje no hay tramo al que anclar lo dictado: se descarta.
+            ediciones?.anclarPendientes(null)
+        }
+        // Recorrido guardado (con sus pasadas y tramo ya cerrados): la copia automática lo recoge.
+        if (recorrido != null) alGuardarRecorrido()
+        // Guiado o libre de al menos 1 km (terminar ya descarta menos): el mapa enseña su resumen.
+        if (recorrido != null && !reconocimiento) alTerminarViaje(recorrido)
     }
 
     /**
@@ -504,7 +513,7 @@ class SesionNavegacion(
             if (alcance != null && guia.recalculo?.isActive == true) relanzarRecalculo(guia, alcance)
         }
 
-        /** Con cronometraje, el recorrido se abre en la primera fijación tras dar la salida (antes que el cronómetro). */
+        /** Con cronometraje, el recorrido se abre en la primera fijación tras dar la salida (antes del cronómetro). */
         private suspend fun abrirSiHaySalida() {
             if (cronometro != null && grabacion.id == null && cronometro.conSalida) {
                 cronometro.fijarRecorrido(grabacion.abrir())

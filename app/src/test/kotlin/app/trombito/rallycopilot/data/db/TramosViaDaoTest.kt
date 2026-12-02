@@ -121,62 +121,8 @@ class TramosViaDaoTest {
             val recorrido = recorridos.insertar(recorrido(1, 2))
             tramos.insertarTramo(via("a", 1, "Ma-15", "CRECIENTE", 3.0))
             tramos.insertarTramo(via("b", 2, "Ma-15", "CRECIENTE", 4.0))
-            fun pasada(
-                tramoId: String,
-                totalMs: Long,
-            ) = PasadaEntity(
-                tramoId = tramoId,
-                inicio = totalMs,
-                totalMs = totalMs,
-                marcas = "0:0",
-                recorridoId = recorrido,
-                puntosDesdeMs = 5,
-                puntosHastaMs = 9,
-            )
-            tramos.anadirPasada(pasada("a", 60_000))
-            tramos.anadirPasada(pasada("a", 61_000))
-            tramos.anadirPasada(pasada("b", 70_000))
-            // «b» ya era un tramo unido: una pasada de sector suya, en sus metros.
-            tramos.insertarPasadaSector(
-                PasadaSectorEntity(
-                    tramoId = "b",
-                    desdeM = 0.0,
-                    hastaM = 400.0,
-                    inicio = 3,
-                    totalMs = 30_000,
-                    marcas = "0:0",
-                ),
-            )
-            base.subtramosDao().insertar(
-                SubtramoEntity(
-                    recorridoId = recorrido,
-                    tramoRefId = "b",
-                    desdeM = 100.0,
-                    hastaM = 300.0,
-                    longitudM = 200.0,
-                    inicio = 1,
-                    tiempoMs = 10_000,
-                    mejorMs = null,
-                    latDesde = 0.0,
-                    lonDesde = 0.0,
-                    latHasta = 0.0,
-                    lonHasta = 0.0,
-                ),
-            )
-            base.marcasDao().insertar(
-                MarcaEntity(posicionM = 50.0, tiempoMs = 1, tramoId = "b", lat = null, lon = null),
-            )
-            base.edicionesDao().insertar(
-                EdicionNotaEntity(
-                    tramoId = "b",
-                    posicionM = 20.0,
-                    lat = null,
-                    lon = null,
-                    accion = "x",
-                    nota = null,
-                    marcaTiempo = 1,
-                ),
-            )
+
+            sembrarTramosUnidos(recorrido)
 
             // «a» sobrevive (0..1000) y absorbe a «b» (empieza en 1_200 de la traza unida).
             tramos.fusionar(
@@ -202,4 +148,64 @@ class TramosViaDaoTest {
             assertEquals(listOf(1_220.0), base.edicionesDao().deTramo("a").map { it.posicionM })
             assertEquals(0, tramos.pasadasSector("b").size)
         }
+
+    /** Pasadas completas de «a» y «b», una pasada de sector, un subtramo, una marca y una edición de «b». */
+    private suspend fun sembrarTramosUnidos(recorrido: Long) {
+        fun pasada(
+            tramoId: String,
+            totalMs: Long,
+        ) = PasadaEntity(
+            tramoId = tramoId,
+            inicio = totalMs,
+            totalMs = totalMs,
+            marcas = "0:0",
+            recorridoId = recorrido,
+            puntosDesdeMs = 5,
+            puntosHastaMs = 9,
+        )
+        tramos.anadirPasada(pasada("a", 60_000))
+        tramos.anadirPasada(pasada("a", 61_000))
+        tramos.anadirPasada(pasada("b", 70_000))
+        // «b» ya era un tramo unido: una pasada de sector suya, en sus metros.
+        tramos.insertarPasadaSector(
+            PasadaSectorEntity(
+                tramoId = "b",
+                desdeM = 0.0,
+                hastaM = 400.0,
+                inicio = 3,
+                totalMs = 30_000,
+                marcas = "0:0",
+            ),
+        )
+        base.subtramosDao().insertar(
+            SubtramoEntity(
+                recorridoId = recorrido,
+                tramoRefId = "b",
+                desdeM = 100.0,
+                hastaM = 300.0,
+                longitudM = 200.0,
+                inicio = 1,
+                tiempoMs = 10_000,
+                mejorMs = null,
+                latDesde = 0.0,
+                lonDesde = 0.0,
+                latHasta = 0.0,
+                lonHasta = 0.0,
+            ),
+        )
+        base.marcasDao().insertar(
+            MarcaEntity(posicionM = 50.0, tiempoMs = 1, tramoId = "b", lat = null, lon = null),
+        )
+        base.edicionesDao().insertar(
+            EdicionNotaEntity(
+                tramoId = "b",
+                posicionM = 20.0,
+                lat = null,
+                lon = null,
+                accion = "x",
+                nota = null,
+                marcaTiempo = 1,
+            ),
+        )
+    }
 }

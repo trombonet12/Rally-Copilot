@@ -187,12 +187,22 @@ class GuardadorTramosVia
             }
             for (coincidencia in emparejo.coincidencias) {
                 val guardado = cargados.tramos[coincidencia.id] ?: continue
-                if (anadirSiCabe(recorridoId, coincidencia.id, guardado, trozo)) continue
-                val sobre = TrazaMetros(guardado.traza)
-                val desde = sobre.proyectar(PuntoGeo(trozo.first().lat, trozo.first().lon))?.metros
-                val hasta = sobre.proyectar(PuntoGeo(trozo.last().lat, trozo.last().lon))?.metros
-                if (desde != null && hasta != null) anadirComoSector(recorridoId, coincidencia.id, desde, hasta, trozo)
+                anadirACoincidente(recorridoId, coincidencia.id, guardado, trozo)
             }
+        }
+
+        /** Añade el [trozo] al tramo guardado [tramoId]: como pasada si lo cruza entero y, si no, como de sector. */
+        private suspend fun anadirACoincidente(
+            recorridoId: Long,
+            tramoId: String,
+            guardado: Tramo,
+            trozo: List<PuntoRecorrido>,
+        ) {
+            if (anadirSiCabe(recorridoId, tramoId, guardado, trozo)) return
+            val sobre = TrazaMetros(guardado.traza)
+            val desde = sobre.proyectar(PuntoGeo(trozo.first().lat, trozo.first().lon))?.metros
+            val hasta = sobre.proyectar(PuntoGeo(trozo.last().lat, trozo.last().lon))?.metros
+            if (desde != null && hasta != null) anadirComoSector(recorridoId, tramoId, desde, hasta, trozo)
         }
 
         /**

@@ -318,6 +318,7 @@ internal fun fantasmasGeoJson(
     charla: CharlaEnMapa? = null,
 ): FeatureCollection {
     val nombreCharla = charla?.let(::nombreImagenCharla)
+    val tipoCharla = charla?.tipo
     val puntos =
         fantasmas.map { fantasma ->
             val posicion = fantasma.posicion
@@ -326,7 +327,7 @@ internal fun fantasmasGeoJson(
                 f.addNumberProperty(PROPIEDAD_RUMBO_FANTASMA, posicion.rumboGrados)
                 f.addStringProperty(PROPIEDAD_TIPO_FANTASMA, if (record) VALOR_TIPO_RECORD else VALOR_TIPO_MEDIA)
                 f.addNumberProperty(PROPIEDAD_ORDEN_FANTASMA, if (record) 1 else 0)
-                if (nombreCharla != null && charla?.tipo == fantasma.tipo) {
+                if (nombreCharla != null && tipoCharla == fantasma.tipo) {
                     f.addStringProperty(PROPIEDAD_CHARLA_FANTASMA, nombreCharla)
                 }
             }

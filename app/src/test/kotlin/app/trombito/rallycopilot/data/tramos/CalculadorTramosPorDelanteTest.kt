@@ -187,7 +187,8 @@ class CalculadorTramosPorDelanteTest {
     fun `con varios tramos el fin de tramo es la meta mas cercana por delante`() {
         val ruta = carretera(6_000.0)
         val r = real(trozo("A", 500.0, 1_500.0), trozo("B", 3_000.0, 4_500.0)).calcular(notas(ruta, 2_000.0))
-        assertEquals(listOf("B"), r.tramos.map { it.tramoId })
+        // A queda 500 m por detrás (dentro del margen que se sigue pintando): está en la lista pero su meta no cuenta.
+        assertEquals(listOf("A", "B"), r.tramos.map { it.tramoId })
         assertNotNull(r.finDeTramoM)
         assertEquals(2_500.0, r.finDeTramoM!!, 30.0)
     }

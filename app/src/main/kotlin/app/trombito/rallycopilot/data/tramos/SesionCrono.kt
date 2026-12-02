@@ -152,6 +152,7 @@ class SesionCrono(
 
     /** Epoch en que se recibió la última fijación: referencia para fechar los inicios de los subtramos. */
     private var ultimoEpochMs = 0L
+
     @Volatile private var catalogo: Map<String, Tramo> = emptyMap()
     private var tipos: Map<String, TipoTramo> = emptyMap()
     private val mejores = HashMap<String, Pasada>()
@@ -175,6 +176,7 @@ class SesionCrono(
     private var terminado: Terminado? = null
     private var ultimaFijacionMs = 0L
     private var alcance: CoroutineScope? = null
+
     @Volatile private var recorridoId: Long? = null
 
     /** Hay salida dada: desde ahí se cronometra y la sesión de navegación graba el recorrido. */
@@ -443,8 +445,8 @@ class SesionCrono(
         val delta = parcial.deltaAcumuladoMs
         // Dentro de una sección los avisos de delta los da la sección (al cerrar cada tramo), no cada sector.
         val enSeccion = seccionViva?.contiene(vivo.tramo.id) == true
-        if (parcial.tipo == TipoCorte.SECTOR && delta != null && esReciente(vivo) && !enSeccion) {
-            frases += Delta.fraseSector(vivo.tramo.id, vivo.idPasada, parcial.numero, delta)
+        if (parcial.tipo == TipoCorte.SECTOR && !enSeccion && esReciente(vivo)) {
+            delta?.let { frases += Delta.fraseSector(vivo.tramo.id, vivo.idPasada, parcial.numero, it) }
         }
     }
 

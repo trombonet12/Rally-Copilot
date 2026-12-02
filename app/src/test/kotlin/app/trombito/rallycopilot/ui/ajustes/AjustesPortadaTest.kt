@@ -113,6 +113,8 @@ class AjustesPortadaTest {
                 avisarPuentes = false,
                 avisarSalidasAutopista = false,
                 avisarRotondas = false,
+                avisarResaltos = false,
+                avisarRasantes = false,
             ),
         )
         assertTrue("Sin cronómetro" in tarjeta(SeccionAjustes.TRAMOS))

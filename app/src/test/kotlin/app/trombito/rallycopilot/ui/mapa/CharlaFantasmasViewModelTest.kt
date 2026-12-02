@@ -60,17 +60,15 @@ class CharlaFantasmasViewModelTest {
         deltaMs: Long? = -1_000L,
         fantasmas: List<FantasmaEnCurso> = listOf(FantasmaEnCurso(TipoFantasma.RECORD, posicionRecord)),
         parciales: List<ParcialCrono> = emptyList(),
-        resultado: ResultadoCrono? = null,
-        tramo: String? = "t1",
     ) = CronoEnCurso(
-        tramo = tramo?.let { TramoCronometrado(it, null, 4_000.0, 3_990.0, emptyList(), emptyList()) },
+        tramo = TramoCronometrado("t1", null, 4_000.0, 3_990.0, emptyList(), emptyList()),
         transcurridoMs = tiempoMs,
         actualizadoEnMs = 1L,
         progresoM = 100.0,
         deltaMs = deltaMs,
         parciales = parciales,
         hayMejorPasada = true,
-        resultado = resultado,
+        resultado = null,
         enMarcha = enMarcha,
         fantasmas = fantasmas,
     )
@@ -83,7 +81,7 @@ class CharlaFantasmasViewModelTest {
     @Test
     fun `sin cronometro no habla nadie`() {
         assertNull(viewModel.charla.value)
-        proveedor.estado.value = crono(tramo = null)
+        proveedor.estado.value = crono().copy(tramo = null)
         assertNull(viewModel.charla.value)
     }
 
@@ -138,7 +136,7 @@ class CharlaFantasmasViewModelTest {
     fun `en la meta habla aunque el fantasma ya no este y queda anclado donde se vio`() {
         proveedor.estado.value = crono(tiempoMs = 100_000L, deltaMs = -400L)
         val meta = ResultadoCrono(150_000L, -300L, true, 150_300L)
-        proveedor.estado.value = crono(tiempoMs = 150_000L, fantasmas = emptyList(), resultado = meta)
+        proveedor.estado.value = crono(tiempoMs = 150_000L, fantasmas = emptyList()).copy(resultado = meta)
         val charla = viewModel.charla.value
         assertNotNull(charla)
         assertTrue(charla!!.texto in FrasesCharla.de(QuienHabla.RECORD, MotivoCharla.META, true))

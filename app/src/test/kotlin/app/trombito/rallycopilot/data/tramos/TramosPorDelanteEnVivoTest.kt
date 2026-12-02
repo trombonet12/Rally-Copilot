@@ -91,7 +91,8 @@ class TramosPorDelanteEnVivoTest {
     fun `sin tramos guardados o sin conduccion emite vacio`() =
         runTest {
             val notas = NotasFalsas()
-            val proveedor = TramosPorDelanteEnVivo(repositorio(), notas, navegando(), UnconfinedTestDispatcher(testScheduler))
+            val proveedor =
+                TramosPorDelanteEnVivo(repositorio(), notas, navegando(), UnconfinedTestDispatcher(testScheduler))
             val recibidos = mutableListOf<TramosPorDelante>()
             backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { proveedor.porDelante.toList(recibidos) }
 

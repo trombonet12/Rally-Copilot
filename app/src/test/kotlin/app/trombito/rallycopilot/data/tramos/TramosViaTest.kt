@@ -481,36 +481,40 @@ class TramosViaTest {
             assertTrue(tramos.filter { it.id != ma15.id }.all { base.tramosDao().pasadasSector(it.id).isEmpty() })
         }
 
+    /** Lo que se siembra de un tramo de vía: ver [sembrarTramoVia]. */
+    private data class SemillaVia(
+        val id: String,
+        val desdeM: Double,
+        val hastaM: Double,
+        val nombre: String,
+        val pk: Pair<Double, Double>,
+        val pasadas: Int,
+        val creadoEn: Long,
+    )
+
     /** Un tramo de vía DECRECIENTE de la Ma-15 sobre la recta del mundo de prueba, con [pasadas] pasadas completas. */
-    private suspend fun sembrarTramoVia(
-        id: String,
-        desdeM: Double,
-        hastaM: Double,
-        nombre: String,
-        pk: Pair<Double, Double>,
-        pasadas: Int,
-        creadoEn: Long,
-    ) {
-        val traza = (0..20).map { alEste(desdeM + (hastaM - desdeM) * it / 20) }
+    private suspend fun sembrarTramoVia(semilla: SemillaVia) {
+        val id = semilla.id
+        val traza = (0..20).map { alEste(semilla.desdeM + (semilla.hastaM - semilla.desdeM) * it / 20) }
         val tramo = Tramo(id, traza, traza.longitudMetros())
-        val via = DatosVia("MA15", pk.first, pk.second, SentidoVia.DECRECIENTE, "Palma", null)
+        val via = DatosVia("MA15", semilla.pk.first, semilla.pk.second, SentidoVia.DECRECIENTE, "Palma", null)
 
         fun pasada(i: Int): PasadaEntity {
             val total = 300_000L + i * 1_000L
             val marcas = Pasada(id, listOf(MarcaTiempo(0.0, 0L), MarcaTiempo(tramo.metaM, total)), total)
             return marcas.aEntidad(OrigenPasada(1_000L * (i + 1)), tramo.cortesExactosM())
         }
-        base.tramosDao().crear(tramo.aEntidad(null, creadoEn, nombre, via), pasada(0))
-        for (i in 1 until pasadas) base.tramosDao().anadirPasada(pasada(i))
+        base.tramosDao().crear(tramo.aEntidad(null, semilla.creadoEn, semilla.nombre, via), pasada(0))
+        for (i in 1 until semilla.pasadas) base.tramosDao().anadirPasada(pasada(i))
     }
 
     @Test
     fun `la migracion une los tres tramos de la Ma-15 en uno con tres sectores y conserva las 18 pasadas`() =
         runBlocking {
             // Como los de Joan: 27,3 a 17,6 / 17,3 a 9,1 / 8,8 a 3,0 con 6, 7 y 5 pasadas y huecos de 300 m.
-            sembrarTramoVia("a", 0.0, 9_700.0, "Ma-15 · km 27,3→17,6 · hacia Palma", 27.3 to 17.6, 6, 1)
-            sembrarTramoVia("b", 10_000.0, 18_200.0, "Ma-15 · km 17,3→9,1 · hacia Palma", 17.3 to 9.1, 7, 2)
-            sembrarTramoVia("c", 18_500.0, 24_300.0, "Ma-15 · km 8,8→3,0 · hacia Palma", 8.8 to 3.0, 5, 3)
+            sembrarTramoVia(SemillaVia("a", 0.0, 9_700.0, "Ma-15 · km 27,3→17,6 · hacia Palma", 27.3 to 17.6, 6, 1))
+            sembrarTramoVia(SemillaVia("b", 10_000.0, 18_200.0, "Ma-15 · km 17,3→9,1 · hacia Palma", 17.3 to 9.1, 7, 2))
+            sembrarTramoVia(SemillaVia("c", 18_500.0, 24_300.0, "Ma-15 · km 8,8→3,0 · hacia Palma", 8.8 to 3.0, 5, 3))
             val viaje = Tramo("viaje-x", listOf(alEste(0.0), alEste(10_000.0)), 10_000.0)
             val unaPasada = Pasada("viaje-x", listOf(MarcaTiempo(0.0, 0L), MarcaTiempo(viaje.metaM, 1L)), 1L)
             base.tramosDao().crear(
@@ -555,13 +559,15 @@ class TramosViaTest {
     @Test
     fun `fundir otra vez reubica las pasadas de sector de un tramo ya unido y no pierde ninguna`() =
         runBlocking {
-            sembrarTramoVia("a", 0.0, 4_000.0, "Ma-15 · km 27,3→23,3 · hacia Palma", 27.3 to 23.3, 2, 1)
-            sembrarTramoVia("b", 4_100.0, 8_000.0, "Ma-15 · km 23,2→19,3 · hacia Palma", 23.2 to 19.3, 1, 2)
+            sembrarTramoVia(SemillaVia("a", 0.0, 4_000.0, "Ma-15 · km 27,3→23,3 · hacia Palma", 27.3 to 23.3, 2, 1))
+            sembrarTramoVia(SemillaVia("b", 4_100.0, 8_000.0, "Ma-15 · km 23,2→19,3 · hacia Palma", 23.2 to 19.3, 1, 2))
             migrador().migrar()
             val unido = tramosVia().single()
             assertEquals(3, base.tramosDao().pasadasSector(unido.id).size)
             // Un tramo nuevo a continuación del ya unido: se vuelve a fundir y las pasadas de sector se reubican.
-            sembrarTramoVia("c", 8_300.0, 12_000.0, "Ma-15 · km 19,0→15,3 · hacia Palma", 19.0 to 15.3, 1, 3)
+            sembrarTramoVia(
+                SemillaVia("c", 8_300.0, 12_000.0, "Ma-15 · km 19,0→15,3 · hacia Palma", 19.0 to 15.3, 1, 3),
+            )
 
             val resumen = migrador().migrar()
 

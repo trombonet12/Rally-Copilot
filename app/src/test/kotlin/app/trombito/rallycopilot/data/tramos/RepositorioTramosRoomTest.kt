@@ -205,7 +205,14 @@ class RepositorioTramosRoomTest {
             base.openHelper.writableDatabase.execSQL("UPDATE tramo SET tipo = 'VIA' WHERE id = 'via'")
 
             assertEquals(listOf("via"), repositorio.cronometrables().map { it.tramo.id })
-            assertEquals(setOf("viaje", "via"), repositorio.observarResumenes().first().map { it.id }.toSet())
+            assertEquals(
+                setOf("viaje", "via"),
+                repositorio
+                    .observarResumenes()
+                    .first()
+                    .map { it.id }
+                    .toSet(),
+            )
         }
 
     @Test

@@ -87,51 +87,28 @@ val LocalFinDeTramoM = staticCompositionLocalOf<State<Double?>?> { null }
 const val ETIQUETA_CRONO_DESTACADO = "crono-destacado"
 
 private const val OPACIDAD_FONDO = 0.94f
-private const val OPACIDAD_BORDE = 0.7f
 private const val OPACIDAD_VIA = 0.18f
 private const val OPACIDAD_MICRO = 0.55f
-private const val OPACIDAD_ETIQUETA = 0.85f
 private const val ESCALA_DESTACADO = 1.12f
 private const val PORCENTAJE = 100
 private val FONDO_PARCIAL = Color(0xFF22252A)
 
-/** Gris azulado de la media: el mismo que el del coche fantasma de la media en el mapa. */
-private val COLOR_MEDIA = Color(0xFF8FA6C4)
-
 /** Medidas del HUD en vertical y en horizontal compacto. */
 private class MedidasHud(
-    val tiempo: TextUnit,
-    val delta: TextUnit,
-    val deltaMedia: TextUnit,
-    val parcial: TextUnit,
-    val barra: Dp,
-    val sesgo: Dp,
     val compacto: Boolean,
 ) {
+    val tiempo: TextUnit get() = if (compacto) 30.sp else 40.sp
+    val delta: TextUnit get() = if (compacto) 22.sp else 28.sp
+    val deltaMedia: TextUnit get() = if (compacto) 12.sp else 14.sp
+    val parcial: TextUnit get() = if (compacto) 14.sp else 16.sp
+    val barra: Dp get() = if (compacto) 8.dp else 10.dp
+    val sesgo: Dp get() = if (compacto) 6.dp else 10.dp
     val anchoDelta: Dp get() = if (compacto) 76.dp else 104.dp
     val rotulo: TextUnit get() = if (compacto) 12.sp else 14.sp
 }
 
-private val NORMAL =
-    MedidasHud(
-        tiempo = 40.sp,
-        delta = 28.sp,
-        deltaMedia = 14.sp,
-        parcial = 16.sp,
-        barra = 10.dp,
-        sesgo = 10.dp,
-        compacto = false,
-    )
-private val COMPACTO =
-    MedidasHud(
-        tiempo = 30.sp,
-        delta = 22.sp,
-        deltaMedia = 12.sp,
-        parcial = 14.sp,
-        barra = 8.dp,
-        sesgo = 6.dp,
-        compacto = true,
-    )
+private val NORMAL = MedidasHud(compacto = false)
+private val COMPACTO = MedidasHud(compacto = true)
 
 internal fun estiloCifras(tamano: TextUnit) =
     TextStyle(
@@ -210,8 +187,7 @@ private fun ContenidoHud(
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             TiempoYDelta(
                 transcurrido,
-                segmento.deltaMs,
-                segmento.deltaMediaMs,
+                DeltasCrono(segmento.deltaMs, segmento.deltaMediaMs),
                 medidas,
                 if (compacto) Modifier else Modifier.weight(1f),
                 listo = listo,
@@ -233,8 +209,7 @@ private fun ContenidoHud(
 @Suppress("LongParameterList") // estado ya resuelto por el llamador
 private fun TiempoYDelta(
     transcurridoMs: () -> Long,
-    deltaMs: Long?,
-    deltaMediaMs: Long?,
+    deltas: DeltasCrono,
     medidas: MedidasHud,
     modifier: Modifier,
     listo: Boolean = false,
@@ -246,13 +221,13 @@ private fun TiempoYDelta(
         modifier =
             modifier.clearAndSetSemantics {
                 contentDescription =
-                    descripcionCronometro(recursos, transcurridoMs(), deltaMs, listo, distanciaSubtramo, deltaMediaMs)
+                    descripcionCronometro(recursos, transcurridoMs(), deltas, listo, distanciaSubtramo)
             },
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = if (medidas.compacto) Arrangement.spacedBy(10.dp) else Arrangement.SpaceBetween,
     ) {
         TiempoVivo(transcurridoMs, listo, medidas.tiempo, Modifier.alpha(alfa).testTag(ETIQUETA_CRONO_TIEMPO))
-        DeltasHud(deltaMs, deltaMediaMs, medidas)
+        DeltasHud(deltas, medidas)
     }
 }
 
@@ -262,13 +237,13 @@ private fun TiempoYDelta(
  */
 @Composable
 private fun DeltasHud(
-    deltaMs: Long?,
-    deltaMediaMs: Long?,
+    deltas: DeltasCrono,
     medidas: MedidasHud,
 ) {
     val principal: @Composable () -> Unit = {
-        PildoraDelta(deltaMs, medidas.delta, medidas.anchoDelta, medidas.sesgo / 2)
+        PildoraDelta(deltas.recordMs, medidas.delta, medidas.anchoDelta, medidas.sesgo / 2)
     }
+    val deltaMediaMs = deltas.mediaMs
     if (deltaMediaMs == null) {
         principal()
         return
@@ -284,44 +259,6 @@ private fun DeltasHud(
             principal()
             media()
         }
-    }
-}
-
-/**
- * El delta contra la pasada media, pequeño: «Ø» en el gris azulado de la media y el valor con su flecha en verde o rojo
- * (▼ más rápido que la media, ▲ más lento).
- */
-@Composable
-internal fun PildoraDeltaMedia(
-    deltaMs: Long,
-    tamano: TextUnit,
-    sesgo: Dp,
-) {
-    val color = colorDelta(deltaMs)
-    val forma = ParalelogramoShape(sesgo)
-    Row(
-        horizontalArrangement = Arrangement.spacedBy(4.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        modifier =
-            Modifier
-                .border(1.dp, COLOR_MEDIA.copy(OPACIDAD_BORDE), forma)
-                .padding(horizontal = 8.dp, vertical = 1.dp)
-                .testTag(ETIQUETA_CRONO_DELTA_MEDIA),
-    ) {
-        Text(
-            text = stringResource(R.string.crono_media_simbolo),
-            style = estiloCifras(tamano),
-            color = COLOR_MEDIA,
-            maxLines = 1,
-            softWrap = false,
-        )
-        Text(
-            text = "${flechaDelta(deltaMs)} ${formatearDelta(deltaMs)}".trim(),
-            style = estiloCifras(tamano),
-            color = color,
-            maxLines = 1,
-            softWrap = false,
-        )
     }
 }
 
@@ -341,45 +278,6 @@ private fun TiempoVivo(
         softWrap = false,
         modifier = modifier,
     )
-}
-
-/**
- * El delta como texto con signo y flecha (▼ a favor, ▲ en contra), en verde o rojo sin relleno; solo un borde fino del
- * mismo color. Sin delta, un guion neutro.
- */
-@Composable
-internal fun PildoraDelta(
-    deltaMs: Long?,
-    tamano: TextUnit,
-    anchoMinimo: Dp,
-    sesgo: Dp,
-    etiqueta: String = ETIQUETA_CRONO_DELTA,
-) {
-    val color = if (deltaMs == null) ColoresGuiado.Texto.copy(alpha = OPACIDAD_ETIQUETA) else colorDelta(deltaMs)
-    val forma = ParalelogramoShape(sesgo)
-    val texto =
-        if (deltaMs == null) {
-            stringResource(R.string.crono_sin_delta)
-        } else {
-            "${flechaDelta(deltaMs)} ${formatearDelta(deltaMs)}".trim()
-        }
-    Box(
-        contentAlignment = Alignment.Center,
-        modifier =
-            Modifier
-                .defaultMinSize(minWidth = anchoMinimo)
-                .border(1.dp, color.copy(OPACIDAD_BORDE), forma)
-                .padding(horizontal = 12.dp, vertical = 2.dp)
-                .testTag(etiqueta),
-    ) {
-        Text(
-            text = texto,
-            style = estiloCifras(tamano),
-            color = color,
-            maxLines = 1,
-            softWrap = false,
-        )
-    }
 }
 
 /** El parcial recién cortado, durante [DURACION_PARCIAL_DESTACADO_MS]; el que ya había al montar no se destaca. */

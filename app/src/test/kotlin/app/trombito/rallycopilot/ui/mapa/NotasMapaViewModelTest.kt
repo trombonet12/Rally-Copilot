@@ -97,7 +97,12 @@ class NotasMapaViewModelTest {
         runTest {
             val vm = crear(AjustesConduccion(avisarCruces = true, avisarRasantes = false))
             assertEquals(listOf(TipoAviso.CRUCE, TipoAviso.BACHE, TipoAviso.ESTRECHA), vm.tipos())
-            assertEquals("Derecha 3", vm.notasMapa.value.curvas.single().frase)
+            assertEquals(
+                "Derecha 3",
+                vm.notasMapa.value.curvas
+                    .single()
+                    .frase,
+            )
         }
 
     @Test
