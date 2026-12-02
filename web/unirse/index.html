@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
+<meta name="robots" content="noindex">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Invitación a un grupo · Rally Copilot</title>
+<link rel="stylesheet" href="estilo.css">
+</head>
+<body>
+<main>
+  <p class="marca">Rally Copilot</p>
+  <noscript><p>Esta página necesita JavaScript para leer la invitación. No envía nada a ningún servidor.</p></noscript>
+
+  <section id="valida" hidden>
+    <h1>Te invitan al grupo</h1>
+    <span id="nombre"></span>
+    <a id="abrir" class="boton" href="#">Abrir en Rally Copilot</a>
+  </section>
+
+  <section id="invalida" hidden>
+    <h1>Invitación no válida</h1>
+    <p id="motivo"></p>
+  </section>
+
+  <section id="instalar" hidden>
+    <p>¿No tienes la app?</p>
+    <ul>
+      <li><a href="https://play.google.com/store/apps/details?id=app.trombito.rallycopilot">Google Play</a></li>
+      <li><a href="obtainium://add/https://github.com/trombonet12/Rally-Copilot">Obtainium</a> o
+        <a href="https://github.com/trombonet12/Rally-Copilot/releases/latest">APK en GitHub</a></li>
+    </ul>
+    <p>La invitación viaja solo en este enlace, en tu móvil: no se envía ni se guarda en ningún servidor.</p>
+  </section>
+</main>
+<script type="module" src="pagina.js"></script>
+</body>
+</html>

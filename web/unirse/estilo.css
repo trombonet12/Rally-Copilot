@@ -1,0 +1,19 @@
+:root { color-scheme: dark; }
+* { box-sizing: border-box; }
+body {
+  margin: 0; min-height: 100vh; display: grid; place-items: center; padding: 24px;
+  background: #121212; color: #eee; font: 16px/1.5 system-ui, sans-serif;
+}
+main { width: 100%; max-width: 420px; border-top: 6px solid #d71920; background: #1b1b1b; padding: 28px 24px; }
+.marca { margin: 0 0 20px; font-size: 13px; letter-spacing: .2em; text-transform: uppercase; color: #d71920; font-weight: 700; }
+h1 { margin: 0 0 8px; font-size: 22px; }
+#nombre { display: block; margin: 8px 0 24px; font-size: 30px; font-weight: 800; overflow-wrap: anywhere; }
+.boton {
+  display: block; padding: 18px; text-align: center; text-decoration: none; font-weight: 800;
+  font-size: 18px; text-transform: uppercase; letter-spacing: .06em; background: #d71920; color: #fff;
+}
+.boton:focus-visible, a:focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
+#instalar { margin-top: 28px; padding-top: 16px; border-top: 1px solid #333; font-size: 14px; color: #bbb; }
+#instalar a { color: #fff; }
+ul { padding-left: 20px; }
+[hidden] { display: none; }
