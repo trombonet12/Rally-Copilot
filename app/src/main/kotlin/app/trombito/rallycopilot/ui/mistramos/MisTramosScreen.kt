@@ -72,7 +72,7 @@ data class AccionesMisTramos(
     val onCancelarImportacion: () -> Unit = {},
 )
 
-/** «Mis tramos»: viajes y tramos por último uso, filtro Todos/Favoritos, borrar deslizando con deshacer y renombrar. */
+/** «Mis tramos»: tramos por último uso, filtro Todos/Favoritos/Viajes (historial), borrar deslizando y renombrar. */
 @Composable
 fun MisTramosScreen(
     estado: MisTramosUiState,
@@ -171,17 +171,19 @@ private fun FiltrosTramos(
 }
 
 /** «Repetidos» no se enseña: casi ningún tramo tiene dos pasadas todavía. */
-private val FILTROS_VISIBLES = listOf(FiltroTramos.TODOS, FiltroTramos.FAVORITOS)
+private val FILTROS_VISIBLES = listOf(FiltroTramos.TODOS, FiltroTramos.FAVORITOS, FiltroTramos.VIAJES)
 
 private fun textoFiltro(filtro: FiltroTramos): Int =
     when (filtro) {
         FiltroTramos.FAVORITOS -> R.string.mistramos_filtro_favoritos
+        FiltroTramos.VIAJES -> R.string.mistramos_filtro_viajes
         else -> R.string.mistramos_filtro_todos
     }
 
 private fun iconoFiltro(filtro: FiltroTramos): ImageVector =
     when (filtro) {
         FiltroTramos.FAVORITOS -> Iconos.Estrella
+        FiltroTramos.VIAJES -> Iconos.Direcciones
         else -> Iconos.Capas
     }
 
@@ -194,13 +196,27 @@ private fun Cargando() {
 @Composable
 private fun VacioTramos(filtro: FiltroTramos) {
     val (titulo, texto) =
-        if (filtro == FiltroTramos.FAVORITOS) {
-            R.string.mistramos_vacio_favoritos_titulo to R.string.mistramos_vacio_favoritos_texto
-        } else {
-            R.string.mistramos_vacio_titulo to R.string.mistramos_vacio_texto
+        when (filtro) {
+            FiltroTramos.FAVORITOS -> {
+                R.string.mistramos_vacio_favoritos_titulo to
+                    R.string.mistramos_vacio_favoritos_texto
+            }
+
+            FiltroTramos.VIAJES -> {
+                R.string.mistramos_vacio_viajes_titulo to R.string.mistramos_vacio_viajes_texto
+            }
+
+            else -> {
+                R.string.mistramos_vacio_titulo to R.string.mistramos_vacio_texto
+            }
         }
     EstadoVacioWrc(
-        icono = if (filtro == FiltroTramos.FAVORITOS) Iconos.EstrellaVacia else Iconos.Bandera,
+        icono =
+            when (filtro) {
+                FiltroTramos.FAVORITOS -> Iconos.EstrellaVacia
+                FiltroTramos.VIAJES -> Iconos.Direcciones
+                else -> Iconos.Bandera
+            },
         titulo = stringResource(titulo),
         texto = stringResource(texto),
         etiqueta = ETIQUETA_TRAMOS_VACIO,

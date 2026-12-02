@@ -8,6 +8,7 @@ import app.trombito.rallycopilot.domain.edicion.NotaPorRevisar
 import app.trombito.rallycopilot.domain.edicion.TramoEditable
 import app.trombito.rallycopilot.domain.tramos.DatosVia
 import app.trombito.rallycopilot.domain.tramos.ExportaTramo
+import app.trombito.rallycopilot.domain.tramos.PasadaDeSector
 import app.trombito.rallycopilot.domain.tramos.SubtramoGuardado
 import app.trombito.rallycopilot.domain.tramos.TramoExportado
 import app.trombito.rallycopilot.motor.edicion.AccionEdicion
@@ -19,6 +20,7 @@ import app.trombito.rallycopilot.motor.vias.SentidoVia
 import app.trombito.rallycopilot.ui.comun.FalsoRepositorioDatosMapa
 import app.trombito.rallycopilot.ui.comun.FalsoRepositorioTramos
 import app.trombito.rallycopilot.ui.comun.detalladaFalsa
+import app.trombito.rallycopilot.ui.comun.pasadaFalsa
 import app.trombito.rallycopilot.ui.comun.resumenFalso
 import app.trombito.rallycopilot.ui.comun.tramoFalso
 import kotlinx.coroutines.Dispatchers
@@ -197,6 +199,58 @@ class DetalleTramoViewModelTest {
                     .single()
             assertEquals(21.0, fila.desdeKm!!, 1e-9)
             assertEquals(23.0, fila.hastaKm!!, 1e-9)
+        }
+
+    @Test
+    fun `un tramo que ha crecido ensena el record de cada sector y su ideal aunque no tenga pasada completa`() =
+        runTest {
+            val via = DatosVia("MA15", 20.0, 30.0, SentidoVia.CRECIENTE, "Manacor", null)
+            val crecido =
+                resumenFalso(
+                    "t1",
+                    "Ma-15",
+                    pasadas = 0,
+                    mejorMs = null,
+                    longitudM = 10_000.0,
+                    via = via,
+                    pasadasSector = 3,
+                    idealMs = 280_000L,
+                )
+            val repo =
+                FalsoRepositorioTramos(resumenes = listOf(crecido), trazas = mapOf("t1" to tramoFalso("t1")))
+            repo.sectoresPorTramo["t1"] =
+                listOf(
+                    PasadaDeSector(0.0, 4_000.0, pasadaFalsa("t1", 130_000L, 4_000.0)),
+                    PasadaDeSector(0.0, 4_000.0, pasadaFalsa("t1", 120_000L, 4_000.0)),
+                    PasadaDeSector(4_000.0, 10_000.0, pasadaFalsa("t1", 160_000L, 6_000.0)),
+                )
+            val vm =
+                DetalleTramoViewModel(
+                    SavedStateHandle(mapOf("tramoId" to "t1")),
+                    repo,
+                    datosMapa,
+                    exportador,
+                    revisar,
+                    editor,
+                )
+            backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { vm.uiState.collect {} }
+            val estado = vm.uiState.value
+            assertTrue(estado.pasadas.isEmpty())
+            assertEquals(280_000L, estado.tramo?.idealMs)
+            assertEquals(listOf(120_000L, 160_000L), estado.sectores.map { it.mejorMs })
+            assertEquals(listOf(2, 1), estado.sectores.map { it.pasadas })
+            // Los kilómetros de la carretera: el sector 4 000 m de 10 000 m va de 20 a 30 km.
+            assertEquals(24.0, estado.sectores.first().hastaKm!!, 1e-9)
+        }
+
+    @Test
+    fun `un tramo sin pasadas de sector no tiene seccion de sectores`() =
+        runTest {
+            assertTrue(
+                crear()
+                    .uiState.value.sectores
+                    .isEmpty(),
+            )
         }
 
     @Test

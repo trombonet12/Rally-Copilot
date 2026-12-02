@@ -7,6 +7,7 @@ import androidx.lifecycle.viewModelScope
 import app.trombito.rallycopilot.domain.tramos.FiltroTramos
 import app.trombito.rallycopilot.domain.tramos.RepositorioTramos
 import app.trombito.rallycopilot.domain.tramos.ResumenTramo
+import app.trombito.rallycopilot.domain.tramos.TipoTramo
 import app.trombito.rallycopilot.motor.geo.PuntoGeo
 import app.trombito.rallycopilot.ui.comun.PARADA_MS
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -25,7 +26,9 @@ import kotlinx.coroutines.launch
 import javax.inject.Inject
 
 /**
- * «Mis tramos»: viajes y tramos de carretera por último uso, con su filtro. Borrar es diferido: la fila
+ * «Mis tramos»: los tramos de carretera por último uso, con su filtro. Los viajes (tramos-viaje) son solo historial y
+ * van aparte, en el filtro «Viajes»: no salen en «Todos» ni en «Favoritos» salvo que el usuario marque uno como
+ * favorito (una marca expresa suya: entonces sale en «Favoritos» y en «Viajes»). Borrar es diferido: la fila
  * se oculta al momento y el tramo se borra de verdad al terminar el aviso de deshacer (o al borrar otro, o al salir
  * de la pantalla).
  */
@@ -47,8 +50,9 @@ class MisTramosViewModel
         @OptIn(ExperimentalCoroutinesApi::class)
         private val lista =
             filtro
-                .flatMapLatest { f -> repositorio.observarResumenes(f).map { ListaConFiltro(f, it) } }
-                .onEach { cargarTrazas(it.tramos) }
+                .flatMapLatest { f ->
+                    repositorio.observarResumenes(f).map { lista -> ListaConFiltro(f, lista.filter { f.admite(it) }) }
+                }.onEach { cargarTrazas(it.tramos) }
 
         private val base =
             combine(
@@ -156,6 +160,13 @@ class MisTramosViewModel
                 }
             }
         }
+
+        /** «Todos» y «Repetidos» son de carretera: un viaje solo sale en «Viajes» o, si es favorito, en «Favoritos». */
+        private fun FiltroTramos.admite(tramo: ResumenTramo): Boolean =
+            when (this) {
+                FiltroTramos.TODOS, FiltroTramos.REPETIDOS -> tramo.tipo == TipoTramo.VIA
+                FiltroTramos.FAVORITOS, FiltroTramos.VIAJES -> true
+            }
 
         /** Los tramos con el [filtro] con el que se pidieron. */
         private data class ListaConFiltro(

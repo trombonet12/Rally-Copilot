@@ -66,6 +66,7 @@ class DetalleTramoViewModel
             val subtramos: List<FilaSubtramo> = emptyList(),
             val porRevisar: List<FilaNotaPorRevisar> = emptyList(),
             val curvas: Int? = null,
+            val sectores: List<FilaSector> = emptyList(),
         )
 
         private val resumen: Flow<ResumenTramo?> =
@@ -75,12 +76,13 @@ class DetalleTramoViewModel
         @OptIn(ExperimentalCoroutinesApi::class)
         private val carga: Flow<Carga> =
             resumen
-                .map { it?.pasadas to it?.mejorTotalMs }
+                .map { listOf(it?.pasadas, it?.mejorTotalMs, it?.pasadasSector, it?.idealMs) }
                 .distinctUntilChanged()
                 .mapLatest {
                     Carga(
                         traza = repositorio.tramo(tramoId)?.traza.orEmpty(),
                         pasadas = filasDe(repositorio.pasadasDetalladas(tramoId)),
+                        sectores = sectoresDe(repositorio.pasadasDeSector(tramoId)),
                     )
                 }
 
@@ -96,7 +98,7 @@ class DetalleTramoViewModel
 
         private val datos: Flow<Carga> =
             combine(carga, subtramos, porRevisar, curvas) { cargada, filas, revisar, nCurvas ->
-                Carga(cargada.traza, cargada.pasadas, filas, revisar, nCurvas)
+                Carga(cargada.traza, cargada.pasadas, filas, revisar, nCurvas, cargada.sectores)
             }
 
         val uiState: StateFlow<DetalleTramoUiState> =
@@ -115,6 +117,7 @@ class DetalleTramoViewModel
                     pasadas = datos.pasadas,
                     curvas = datos.curvas,
                     subtramos = datos.subtramos.map { it.enKmDeCarretera(tramo) },
+                    sectores = datos.sectores.map { it.enKmDeCarretera(tramo) },
                     notasPorRevisar = datos.porRevisar,
                     renombrando = editando && tramo != null,
                     compartir = estadoCompartir,

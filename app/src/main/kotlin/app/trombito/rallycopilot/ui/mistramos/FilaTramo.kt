@@ -25,10 +25,13 @@ import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -46,6 +49,7 @@ import app.trombito.rallycopilot.ui.theme.Cuerpo
 import app.trombito.rallycopilot.ui.theme.Espacio
 import app.trombito.rallycopilot.ui.theme.Radios
 import app.trombito.rallycopilot.ui.theme.Rotulo
+import app.trombito.rallycopilot.ui.tramos.descripcionTiempo
 import app.trombito.rallycopilot.ui.tramos.formatearTiempo
 import app.trombito.rallycopilot.ui.tutorial.ConPista
 import app.trombito.rallycopilot.ui.tutorial.LadoPista
@@ -210,12 +214,18 @@ private fun DatosTramo(
     }
 }
 
-/** «12,3 km · 68 km/h»; sin ninguna pasada aún no hay velocidad y solo sale la distancia. */
+/**
+ * «12,3 km · 68 km/h»; sin ninguna pasada aún no hay velocidad y solo sale la distancia. Un tramo que ha crecido y solo
+ * tiene pasadas de sector añade «3 pasadas de sector» (la velocidad sale de su tiempo ideal).
+ */
 @Composable
 private fun textoMedidas(tramo: ResumenTramo): String {
     val distancia = formatearDistanciaTramo(tramo.longitudM)
-    val velocidad = tramo.velocidadMediaKmh()?.let { formatearVelocidadKmh(it) } ?: return distancia
-    return stringResource(R.string.mistramos_medidas, distancia, velocidad)
+    val velocidad = tramo.velocidadMediaKmh()?.let { formatearVelocidadKmh(it) }
+    val base = if (velocidad == null) distancia else stringResource(R.string.mistramos_medidas, distancia, velocidad)
+    if (!tramo.soloSectores()) return base
+    val sectores = pluralStringResource(R.plurals.mistramos_pasadas_sector, tramo.pasadasSector, tramo.pasadasSector)
+    return stringResource(R.string.mistramos_medidas, base, sectores)
 }
 
 /** «km 20,1→32,4» de un tramo de vía con hitos; sin ellos, null (el título es el nombre). */
@@ -237,7 +247,17 @@ private fun textoRangoVia(tramo: ResumenTramo): String? {
 @Composable
 private fun TiempoTramo(tramo: ResumenTramo) {
     val mejorMs = tramo.mejorTotalMs
-    val tiempo = mejorMs?.let { formatearTiempo(it) } ?: stringResource(R.string.mistramos_sin_tiempo)
+    // Sin pasada completa, el tiempo ideal de sus sectores va marcado con «≈» (y su descripción lo dice).
+    val ideal = tramo.idealMs.takeIf { mejorMs == null && tramo.soloSectores() }
+    val recursos = LocalContext.current.resources
+    val tiempo =
+        when {
+            mejorMs != null -> formatearTiempo(mejorMs)
+            ideal != null -> stringResource(R.string.mistramos_tiempo_ideal, formatearTiempo(ideal))
+            else -> stringResource(R.string.mistramos_sin_tiempo)
+        }
+    val descripcion =
+        ideal?.let { recursos.getString(R.string.mistramos_tiempo_ideal_descripcion, descripcionTiempo(recursos, it)) }
     val destacado = mejorMs != null && tramo.pasadas >= 2
     Text(
         text = tiempo,
@@ -249,7 +269,10 @@ private fun TiempoTramo(tramo: ResumenTramo) {
             },
         color = if (destacado) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
         maxLines = 1,
-        modifier = Modifier.testTag(ETIQUETA_TIEMPO_PREFIJO + tramo.id),
+        modifier =
+            Modifier.testTag(ETIQUETA_TIEMPO_PREFIJO + tramo.id).semantics {
+                if (descripcion != null) contentDescription = descripcion
+            },
     )
 }
 

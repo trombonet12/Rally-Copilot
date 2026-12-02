@@ -3,6 +3,13 @@
     <!-- Mis tramos -->
     <string name="mistramos_filtro_todos">Todos</string>
     <string name="mistramos_filtro_favoritos">Favoritos</string>
+    <string name="mistramos_filtro_viajes">Viajes</string>
+    <string name="mistramos_tiempo_ideal">≈ %1$s</string>
+    <string name="mistramos_tiempo_ideal_descripcion">Tiempo ideal, la suma de tus mejores sectores: %1$s</string>
+    <plurals name="mistramos_pasadas_sector">
+        <item quantity="one">%1$d pasada de sector</item>
+        <item quantity="other">%1$d pasadas de sector</item>
+    </plurals>
     <string name="mistramos_medidas">%1$s · %2$s</string>
     <string name="mistramos_mejor">Mejor</string>
     <string name="mistramos_sin_tiempo">—</string>
@@ -47,8 +54,10 @@
     <string name="dibujar_sin_estilo">Descarga el mapa de Mallorca para dibujar una ruta.</string>
 
     <!-- Estados vacíos -->
-    <string name="mistramos_vacio_titulo">Aún no tienes viajes</string>
-    <string name="mistramos_vacio_texto">Conduce al menos un kilómetro y el viaje quedará guardado aquí, con los tramos de carretera que recorras.</string>
+    <string name="mistramos_vacio_titulo">Aún no tienes tramos</string>
+    <string name="mistramos_vacio_texto">Conduce al menos un kilómetro y los tramos de carretera que recorras quedarán guardados aquí.</string>
+    <string name="mistramos_vacio_viajes_titulo">Aún no tienes viajes</string>
+    <string name="mistramos_vacio_viajes_texto">Cada trayecto que conduzcas quedará aquí como historial.</string>
     <string name="mistramos_vacio_favoritos_titulo">Sin favoritos</string>
     <string name="mistramos_vacio_favoritos_texto">Toca la estrella de un tramo para tenerlo siempre a mano.</string>
 
@@ -75,6 +84,11 @@
     <string name="detalle_evolucion_leyenda">El punto grande marca una pasada que mejoró el mejor tiempo hasta entonces.</string>
     <string name="detalle_pasadas_titulo">Pasadas</string>
     <string name="detalle_sin_pasadas">Este tramo aún no tiene ninguna pasada cronometrada.</string>
+    <string name="detalle_sin_pasada_completa">Este tramo ha crecido y aún no tiene una pasada completa. Sus récords están por sector, más abajo.</string>
+    <string name="detalle_ideal">Ideal</string>
+    <string name="detalle_pasadas_sector">Pasadas de sector</string>
+    <string name="detalle_sectores_titulo">Récords por sector</string>
+    <string name="detalle_sector_descripcion">Sector del kilómetro %1$s al %2$s. Récord: %3$s. %4$s.</string>
     <string name="detalle_ver_analisis">Ver análisis</string>
     <string name="detalle_compartir">Compartir el tramo con sus notas</string>
     <string name="detalle_compartir_selector">Compartir tramo</string>

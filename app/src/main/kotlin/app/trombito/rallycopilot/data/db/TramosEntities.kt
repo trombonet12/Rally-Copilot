@@ -202,6 +202,7 @@ data class FilaResumenTramo(
     val sentido: String? = null,
     val destino: String? = null,
     val recorridoOrigenId: Long? = null,
+    val pasadasSector: Int = 0,
 )
 
 /** Punto de un recorrido (consulta de recorte, sin el id del recorrido). */

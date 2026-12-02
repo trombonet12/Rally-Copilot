@@ -4,6 +4,7 @@ import app.trombito.rallycopilot.domain.tramos.DatosVia
 import app.trombito.rallycopilot.domain.tramos.EstadisticasPerfil
 import app.trombito.rallycopilot.domain.tramos.FiltroTramos
 import app.trombito.rallycopilot.domain.tramos.OrigenPasada
+import app.trombito.rallycopilot.domain.tramos.PasadaDeSector
 import app.trombito.rallycopilot.domain.tramos.PasadaDetallada
 import app.trombito.rallycopilot.domain.tramos.RepositorioTramos
 import app.trombito.rallycopilot.domain.tramos.ResumenTramo
@@ -33,6 +34,9 @@ fun resumenFalso(
     via: DatosVia? = null,
     mediaMs: Long? = null,
     carretera: String? = null,
+    tipo: TipoTramo = if (via != null) TipoTramo.VIA else TipoTramo.VIAJE,
+    pasadasSector: Int = 0,
+    idealMs: Long? = null,
 ) = ResumenTramo(
     id,
     nombre,
@@ -42,10 +46,12 @@ fun resumenFalso(
     mejorMs,
     ultimoUsoMs,
     favorito,
-    tipo = if (via != null) TipoTramo.VIA else TipoTramo.VIAJE,
+    tipo = tipo,
     via = via,
     mediaMs = mediaMs,
     carretera = carretera,
+    pasadasSector = pasadasSector,
+    idealMs = idealMs,
 )
 
 /** Pasada de prueba de [totalMs] sobre un tramo de [longitudM]. */
@@ -96,6 +102,9 @@ class FalsoRepositorioTramos(
     val resumenesMutable = MutableStateFlow(resumenes)
     val perfilMutable = MutableStateFlow(perfil)
     val pasadasPorTramo = pasadas.toMutableMap()
+
+    /** Lo que responde `pasadasDeSector` por tramo (vacío si no se indica). */
+    val sectoresPorTramo = mutableMapOf<String, List<PasadaDeSector>>()
     val tramos = trazas.toMutableMap()
 
     val borrados = mutableListOf<String>()
@@ -114,6 +123,7 @@ class FalsoRepositorioTramos(
                     FiltroTramos.TODOS -> true
                     FiltroTramos.REPETIDOS -> it.pasadas >= 2
                     FiltroTramos.FAVORITOS -> it.favorito
+                    FiltroTramos.VIAJES -> it.tipo == TipoTramo.VIAJE
                 }
             }
         }
@@ -125,6 +135,8 @@ class FalsoRepositorioTramos(
     override suspend fun cronometrables(): List<TramoCronometrable> = cronometrablesIniciales
 
     override suspend fun mejorPasada(tramoId: String): Pasada? = null
+
+    override suspend fun pasadasDeSector(tramoId: String): List<PasadaDeSector> = sectoresPorTramo[tramoId].orEmpty()
 
     override suspend fun pasadasParaSubtramos(): Map<String, List<Pasada>> = emptyMap()
 

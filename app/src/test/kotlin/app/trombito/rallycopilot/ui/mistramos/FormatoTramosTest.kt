@@ -3,6 +3,7 @@ package app.trombito.rallycopilot.ui.mistramos
 import app.trombito.rallycopilot.motor.geo.PuntoGeo
 import app.trombito.rallycopilot.ui.comun.resumenFalso
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -25,6 +26,24 @@ class FormatoTramosTest {
         assertEquals(50.0, soloMedia.velocidadMediaKmh()!!, 1e-9)
         assertNull(resumenFalso("c", mejorMs = null).velocidadMediaKmh())
         assertNull(resumenFalso("d", mejorMs = 0L).velocidadMediaKmh())
+    }
+
+    @Test
+    fun `un tramo solo con sectores usa su tiempo ideal para la velocidad y se detecta como tal`() {
+        val crecido =
+            resumenFalso(
+                "a",
+                pasadas = 0,
+                mejorMs = null,
+                longitudM = 10_000.0,
+                pasadasSector = 2,
+                idealMs = 720_000L,
+            )
+        assertTrue(crecido.soloSectores())
+        assertEquals(50.0, crecido.velocidadMediaKmh()!!, 1e-9)
+        assertFalse(resumenFalso("b", pasadas = 1, pasadasSector = 2).soloSectores())
+        assertFalse(resumenFalso("c", pasadas = 0, mejorMs = null).soloSectores())
+        assertNull(resumenFalso("d", pasadas = 0, mejorMs = null, pasadasSector = 1).velocidadMediaKmh())
     }
 
     @Test

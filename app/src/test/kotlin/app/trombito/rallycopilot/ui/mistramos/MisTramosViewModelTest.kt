@@ -3,6 +3,8 @@ package app.trombito.rallycopilot.ui.mistramos
 import android.database.sqlite.SQLiteException
 import app.trombito.rallycopilot.domain.tramos.DatosVia
 import app.trombito.rallycopilot.domain.tramos.FiltroTramos
+import app.trombito.rallycopilot.domain.tramos.TipoTramo
+import app.trombito.rallycopilot.domain.tramos.TipoTramo.VIA
 import app.trombito.rallycopilot.motor.vias.SentidoVia
 import app.trombito.rallycopilot.ui.comun.FalsoRepositorioTramos
 import app.trombito.rallycopilot.ui.comun.resumenFalso
@@ -29,9 +31,10 @@ import org.robolectric.RobolectricTestRunner
 @OptIn(ExperimentalCoroutinesApi::class)
 @RunWith(RobolectricTestRunner::class)
 class MisTramosViewModelTest {
-    private val a = resumenFalso("a", "Ma-2141 · Escorca", pasadas = 3, favorito = true, ultimoUsoMs = 3_000L)
-    private val b = resumenFalso("b", "Ma-10 · Valldemossa", pasadas = 1, ultimoUsoMs = 2_000L)
-    private val c = resumenFalso("c", "Ma-13 · Pollença", pasadas = 2, ultimoUsoMs = 1_000L)
+    private val a =
+        resumenFalso("a", "Ma-2141 · Escorca", pasadas = 3, favorito = true, ultimoUsoMs = 3_000L, tipo = VIA)
+    private val b = resumenFalso("b", "Ma-10 · Valldemossa", pasadas = 1, ultimoUsoMs = 2_000L, tipo = VIA)
+    private val c = resumenFalso("c", "Ma-13 · Pollença", pasadas = 2, ultimoUsoMs = 1_000L, tipo = VIA)
     private val repositorio = FalsoRepositorioTramos(listOf(a, b, c))
 
     @Before
@@ -292,27 +295,65 @@ class MisTramosViewModelTest {
             )
         }
 
+    private fun TestScope.crearCon(
+        vararg tramos: app.trombito.rallycopilot.domain.tramos.ResumenTramo,
+    ): MisTramosViewModel {
+        val vm = MisTramosViewModel(FalsoRepositorioTramos(tramos.toList()))
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { vm.uiState.collect {} }
+        return vm
+    }
+
+    private fun MisTramosViewModel.ids() = uiState.value.tramos.map { it.id }
+
     @Test
-    fun `viajes y tramos de via conviven en una lista y respetan el filtro`() =
+    fun `los viajes son solo historial y no salen en Todos`() =
+        runTest {
+            val via = DatosVia("MA15", 1.0, 9.0, SentidoVia.CRECIENTE, "Manacor", null)
+            val v1 = resumenFalso("v1", "Ma-15 · km 1,0→9,0", pasadas = 3, via = via, ultimoUsoMs = 5_000L)
+            val viaje = resumenFalso("j1", "Palma → Manacor", ultimoUsoMs = 9_000L)
+            val vm = crearCon(viaje, a, v1)
+            assertEquals(FiltroTramos.TODOS, vm.uiState.value.filtro)
+            assertEquals(listOf("a", "v1"), vm.ids())
+            assertEquals(TipoTramo.VIAJE, viaje.tipo)
+        }
+
+    @Test
+    fun `el filtro Viajes enseña solo los viajes`() =
+        runTest {
+            val viaje1 = resumenFalso("j1", "Palma → Manacor", ultimoUsoMs = 9_000L)
+            val viaje2 = resumenFalso("j2", "Sóller → Palma", ultimoUsoMs = 8_000L)
+            val vm = crearCon(viaje1, a, viaje2, b)
+            vm.onFiltro(FiltroTramos.VIAJES)
+            assertEquals(FiltroTramos.VIAJES, vm.uiState.value.filtro)
+            assertEquals(listOf("j1", "j2"), vm.ids())
+            vm.onFiltro(FiltroTramos.TODOS)
+            assertEquals(listOf("a", "b"), vm.ids())
+        }
+
+    @Test
+    fun `un viaje solo sale en Favoritos si el usuario lo marca`() =
+        runTest {
+            val viaje = resumenFalso("j1", "Palma → Manacor")
+            val vm = crearCon(viaje, a)
+            vm.onFiltro(FiltroTramos.FAVORITOS)
+            assertEquals(listOf("a"), vm.ids())
+            vm.onFavorito(viaje)
+            assertEquals(listOf("a", "j1"), vm.ids().sorted())
+            vm.onFiltro(FiltroTramos.VIAJES)
+            assertEquals(listOf("j1"), vm.ids())
+            vm.onFiltro(FiltroTramos.TODOS)
+            assertEquals(listOf("a"), vm.ids())
+        }
+
+    @Test
+    fun `un tramo de via se queda en Todos y favoritos como siempre`() =
         runTest {
             val via = DatosVia("MA15", 1.0, 9.0, SentidoVia.CRECIENTE, "Manacor", null)
             val v1 = resumenFalso("v1", "Ma-15 · km 1,0→9,0", pasadas = 3, via = via, favorito = true)
             val v2 = resumenFalso("v2", "Ma-15 · km 10,0→19,0", pasadas = 1, via = via)
-            val repo = FalsoRepositorioTramos(listOf(a, b, v1, v2))
-            val vm = MisTramosViewModel(repo)
-            backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { vm.uiState.collect {} }
-            // Ningún tramo se pierde: los viajes y los tramos de vía salen juntos, sin pestañas.
-            assertEquals(
-                setOf("a", "b", "v1", "v2"),
-                vm.uiState.value.tramos
-                    .map { it.id }
-                    .toSet(),
-            )
+            val vm = crearCon(a, b, v1, v2)
+            assertEquals(setOf("a", "b", "v1", "v2"), vm.ids().toSet())
             vm.onFiltro(FiltroTramos.FAVORITOS)
-            assertEquals(
-                listOf("a", "v1"),
-                vm.uiState.value.tramos
-                    .map { it.id },
-            )
+            assertEquals(listOf("a", "v1"), vm.ids())
         }
 }

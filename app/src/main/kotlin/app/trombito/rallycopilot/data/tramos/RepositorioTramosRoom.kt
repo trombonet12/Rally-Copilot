@@ -51,8 +51,9 @@ class RepositorioTramosRoom
                             FiltroTramos.TODOS -> true
                             FiltroTramos.REPETIDOS -> it.pasadas >= PASADAS_PARA_REPETIDO
                             FiltroTramos.FAVORITOS -> it.favorito
+                            FiltroTramos.VIAJES -> it.tipo != TIPO_VIA
                         }
-                    }.map { it.aResumen() }
+                    }.map { it.aResumen(idealDe(it)) }
             }
 
         override fun observarPerfil(): Flow<EstadisticasPerfil> =
@@ -270,7 +271,17 @@ class RepositorioTramosRoom
                 ).map { PuntoPasada(it.lat, it.lon, it.tiempoMs, it.velocidadMs) }
         }
 
-        private fun FilaResumenTramo.aResumen(): ResumenTramo {
+        /**
+         * El tiempo ideal de un tramo de vía que ha crecido y aún no tiene pasada completa (suma del mejor tiempo de
+         * cada sector); null en cualquier otro caso o si los sectores no cubren el tramo.
+         */
+        private suspend fun idealDe(fila: FilaResumenTramo): Long? {
+            if (fila.tipo != TIPO_VIA || fila.pasadas > 0 || fila.pasadasSector == 0) return null
+            val tramo = withContext(dispatcher) { dao.tramo(fila.id)?.aTramo() }
+            return tramo?.let { ReferenciaIdealSectores.de(it, pasadasDeSector(fila.id))?.totalMs }
+        }
+
+        private fun FilaResumenTramo.aResumen(idealMs: Long?): ResumenTramo {
             val propio = nombre?.takeIf { it.isNotBlank() }
             val automatico = nombreAutomatico?.takeIf { it.isNotBlank() }
             return ResumenTramo(
@@ -287,6 +298,8 @@ class RepositorioTramosRoom
                 via = aDatosVia(),
                 mediaMs = mediaMs,
                 carretera = carreteraDe(automatico),
+                pasadasSector = pasadasSector,
+                idealMs = idealMs,
             )
         }
 

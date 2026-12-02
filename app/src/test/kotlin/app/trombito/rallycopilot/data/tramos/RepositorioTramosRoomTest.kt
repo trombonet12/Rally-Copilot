@@ -3,10 +3,12 @@ package app.trombito.rallycopilot.data.tramos
 import android.content.Context
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
+import app.trombito.rallycopilot.data.db.PasadaSectorEntity
 import app.trombito.rallycopilot.data.db.RallyDatabase
 import app.trombito.rallycopilot.data.db.RecorridoEntity
 import app.trombito.rallycopilot.data.db.RecorridoPuntoEntity
 import app.trombito.rallycopilot.data.detalle.FalsaPrecarga
+import app.trombito.rallycopilot.domain.tramos.DatosVia
 import app.trombito.rallycopilot.domain.tramos.EstadisticasPerfil
 import app.trombito.rallycopilot.domain.tramos.FiltroTramos
 import app.trombito.rallycopilot.domain.tramos.NombreAutomatico
@@ -17,6 +19,7 @@ import app.trombito.rallycopilot.motor.tramos.MarcaTiempo
 import app.trombito.rallycopilot.motor.tramos.Pasada
 import app.trombito.rallycopilot.motor.tramos.SubtramoHecho
 import app.trombito.rallycopilot.motor.tramos.Tramo
+import app.trombito.rallycopilot.motor.vias.SentidoVia
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
@@ -285,6 +288,76 @@ class RepositorioTramosRoomTest {
             assertEquals(400L, tras.first().ultimoUsoMs)
             assertEquals(listOf("a", "c"), repositorio.observarResumenes(FiltroTramos.REPETIDOS).first().map { it.id })
         }
+
+    @Test
+    fun `el filtro Viajes deja solo los tramos-viaje`() =
+        runBlocking {
+            val viaje = tramo("j")
+            val deVia = tramo("v")
+            repositorio.crear(viaje, null, null, 1L, pasada(viaje, 100.0), OrigenPasada(100L))
+            base.tramosDao().insertarTramo(deVia.aEntidad(null, 2L, null, via = datosVia()))
+
+            assertEquals(listOf("j"), repositorio.observarResumenes(FiltroTramos.VIAJES).first().map { it.id })
+            assertEquals(
+                setOf("j", "v"),
+                repositorio
+                    .observarResumenes(FiltroTramos.TODOS)
+                    .first()
+                    .map { it.id }
+                    .toSet(),
+            )
+        }
+
+    @Test
+    fun `un tramo de via que ha crecido ensena el ideal de sus sectores y sus pasadas de sector`() =
+        runBlocking {
+            val t = tramo("v")
+            base.tramosDao().insertarTramo(t.aEntidad(null, 2L, null, via = datosVia()))
+            val mitad = t.longitudM / 2
+
+            suspend fun sector(
+                desdeM: Double,
+                hastaM: Double,
+                totalMs: Long,
+            ) = base.tramosDao().insertarPasadaSector(
+                PasadaSectorEntity(
+                    tramoId = "v",
+                    desdeM = desdeM,
+                    hastaM = hastaM,
+                    inicio = totalMs,
+                    totalMs = totalMs,
+                    marcas =
+                        CodecTramos.codificarMarcas(
+                            listOf(MarcaTiempo(0.0, 0L), MarcaTiempo(hastaM - desdeM, totalMs)),
+                        ),
+                ),
+            )
+            sector(0.0, mitad, 60_000L)
+            sector(0.0, mitad, 66_000L)
+            sector(mitad, t.longitudM, 70_000L)
+
+            val fila = repositorio.observarResumenes(FiltroTramos.TODOS).first().single()
+
+            assertEquals(0, fila.pasadas)
+            assertNull(fila.mejorTotalMs)
+            assertEquals(3, fila.pasadasSector)
+            assertEquals(130_000L, fila.idealMs)
+        }
+
+    @Test
+    fun `un tramo con pasada completa o sin sectores no lleva ideal`() =
+        runBlocking {
+            val t = tramo("j")
+            repositorio.crear(t, null, null, 1L, pasada(t, 100.0), OrigenPasada(100L))
+            val sin = tramo("v")
+            base.tramosDao().insertarTramo(sin.aEntidad(null, 2L, null, via = datosVia()))
+
+            val resumenes = repositorio.observarResumenes(FiltroTramos.TODOS).first()
+
+            assertTrue(resumenes.all { it.idealMs == null && it.pasadasSector == 0 })
+        }
+
+    private fun datosVia() = DatosVia("MA15", 1.0, 3.0, SentidoVia.CRECIENTE, "Manacor", null)
 
     @Test
     fun `el nombre automatico con carreteras separa titulo y subtitulo y el propio no los pisa`() =

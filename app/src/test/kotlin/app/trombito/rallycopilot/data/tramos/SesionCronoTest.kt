@@ -247,7 +247,8 @@ private class TramosEnMemoria : RepositorioTramos {
     override suspend fun pasadasParaSubtramos(): Map<String, List<Pasada>> =
         pasadas
             .sortedBy { it.totalMs }
-            // Como Room (`todasLasMarcasDePasadas`): sin tramo a mano, las marcas no se ajustan a cortes ni meta.
+            // Como Room (`todasLasMarcasDePasadas`): sin tramo a mano, las marcas no se ajustan
+            // a cortes ni meta.
             .mapNotNull { fila -> fila.aPasada(emptyList())?.let(::redondeada) }
             .groupBy { it.tramoId }
 

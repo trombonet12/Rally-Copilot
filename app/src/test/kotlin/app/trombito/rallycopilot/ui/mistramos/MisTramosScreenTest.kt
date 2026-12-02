@@ -64,6 +64,25 @@ class MisTramosScreenTest {
     }
 
     @Test
+    fun `un tramo que ha crecido ensena su tiempo ideal marcado y sus pasadas de sector`() {
+        val crecido =
+            resumenFalso(
+                "g",
+                "Ma-15 · km 1,0→9,0",
+                pasadas = 0,
+                mejorMs = null,
+                longitudM = 10_000.0,
+                pasadasSector = 3,
+                idealMs = 600_000L,
+            )
+        banco.poner { RallyCopilotTheme { MisTramosScreen(estado(crecido), AccionesMisTramos()) } }
+        val fila = banco.textos(banco.conEtiqueta("$ETIQUETA_FILA_PREFIJO${crecido.id}"))
+        assertTrue("≈ 10:00,0" in fila)
+        assertTrue("10,0 km · 60 km/h · 3 pasadas de sector" in fila)
+        assertFalse("—" in fila)
+    }
+
+    @Test
     fun `el tiempo pasa a segundo plano mientras solo hay una pasada`() {
         val una = resumenFalso("u", "Ma-10 · Deià", pasadas = 1, mejorMs = 600_000L, longitudM = 10_000.0)
         banco.poner { RallyCopilotTheme { MisTramosScreen(estado(escorca, una), AccionesMisTramos()) } }
@@ -144,14 +163,14 @@ class MisTramosScreenTest {
     }
 
     @Test
-    fun `hay dos filtros, sin Repetidos, y el actual va seleccionado`() {
+    fun `hay tres filtros, sin Repetidos, y el actual va seleccionado`() {
         banco.poner {
             RallyCopilotTheme {
                 MisTramosScreen(estado(escorca).copy(filtro = FiltroTramos.FAVORITOS), AccionesMisTramos())
             }
         }
         assertEquals(
-            listOf("tramos-filtro-todos", "tramos-filtro-favoritos"),
+            listOf("tramos-filtro-todos", "tramos-filtro-favoritos", "tramos-filtro-viajes"),
             banco.etiquetas(ETIQUETA_FILTRO_PREFIJO),
         )
         val seleccionado = banco.conEtiqueta("tramos-filtro-favoritos").config.getOrNull(SemanticsProperties.Selected)
@@ -229,10 +248,13 @@ class MisTramosScreenTest {
                 )
             }
         }
-        assertTrue("Aún no tienes viajes" in banco.todosLosTextos())
+        assertTrue("Aún no tienes tramos" in banco.todosLosTextos())
         filtro = FiltroTramos.FAVORITOS
         banco.reposo()
         assertTrue("Sin favoritos" in banco.todosLosTextos())
+        filtro = FiltroTramos.VIAJES
+        banco.reposo()
+        assertTrue("Aún no tienes viajes" in banco.todosLosTextos())
         assertTrue(banco.hay(ETIQUETA_TRAMOS_VACIO))
     }
 

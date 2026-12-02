@@ -85,6 +85,8 @@ data class DetalleTramoUiState(
     val curvas: Int? = null,
     /** Subtramos guardados de este tramo, el más reciente primero; vacío = no se enseña la sección. */
     val subtramos: List<FilaSubtramo> = emptyList(),
+    /** Récords por sector de un tramo de vía que ha crecido, por orden de salida; vacío = no se enseña la sección. */
+    val sectores: List<FilaSector> = emptyList(),
     /** Notas marcadas como mal cantadas, por posición; vacío = no se enseña la sección. */
     val notasPorRevisar: List<FilaNotaPorRevisar> = emptyList(),
     val renombrando: Boolean = false,

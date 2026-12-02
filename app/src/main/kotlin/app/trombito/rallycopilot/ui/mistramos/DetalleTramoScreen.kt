@@ -214,6 +214,7 @@ private fun ContenidoDetalle(
     ) {
         item { TrazaOMapa(estado, mapa) }
         item { MedidasTramo(tramo, estado.curvas) }
+        if (tramo.soloSectores()) item { MedidasSectores(tramo) }
         seccionEvolucion(estado.pasadas)
         item { AccionesNotasTramo(acciones) }
         item {
@@ -226,8 +227,10 @@ private fun ContenidoDetalle(
         }
         if (estado.pasadas.isEmpty()) {
             item {
+                val textoVacio =
+                    if (tramo.soloSectores()) R.string.detalle_sin_pasada_completa else R.string.detalle_sin_pasadas
                 Text(
-                    text = stringResource(R.string.detalle_sin_pasadas),
+                    text = stringResource(textoVacio),
                     style = Ayuda,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.testTag(ETIQUETA_PASADAS_VACIAS),
@@ -243,6 +246,7 @@ private fun ContenidoDetalle(
                 onVerResumen = pasada.recorridoId?.let { id -> { acciones.onVerResumen(id) } },
             )
         }
+        seccionSectores(estado.sectores)
         seccionSubtramos(estado.subtramos)
         seccionNotasPorRevisar(estado.notasPorRevisar)
     }

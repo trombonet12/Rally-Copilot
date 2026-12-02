@@ -41,9 +41,18 @@ fun formatearFechaCorta(
 
 private const val MS_POR_HORA = 3_600_000.0
 
-/** Velocidad media (km/h) de la mejor pasada, o de la media si falta; null sin pasadas o con un tiempo no válido. */
+/**
+ * Un tramo de vía que ha crecido y aún no tiene pasada completa, pero sí pasadas de sector: se enseña su tiempo ideal y
+ * sus pasadas de sector en lugar de «sin tiempo» y cero pasadas.
+ */
+fun ResumenTramo.soloSectores(): Boolean = pasadas == 0 && pasadasSector > 0
+
+/**
+ * Velocidad media (km/h) de la mejor pasada, o de la media si falta, o del tiempo ideal de sus sectores; null sin
+ * ninguno de ellos o con un tiempo no válido.
+ */
 fun ResumenTramo.velocidadMediaKmh(): Double? {
-    val tiempoMs = mejorTotalMs ?: mediaMs
+    val tiempoMs = mejorTotalMs ?: mediaMs ?: idealMs
     return if (tiempoMs == null || tiempoMs <= 0L || longitudM <= 0.0) {
         null
     } else {

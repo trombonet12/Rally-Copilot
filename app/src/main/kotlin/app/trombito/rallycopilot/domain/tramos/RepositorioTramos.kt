@@ -24,15 +24,21 @@ data class OrigenPasada(
     val puntosHastaMs: Long? = null,
 )
 
-/** Qué tramos muestra la lista: todos, los hechos al menos dos veces o los marcados como favoritos. */
-enum class FiltroTramos { TODOS, REPETIDOS, FAVORITOS }
+/**
+ * Qué tramos devuelve la lista: [TODOS] (de cualquier tipo, viajes incluidos: es lo que usan los cálculos), los
+ * hechos al menos dos veces ([REPETIDOS]), los marcados como favoritos ([FAVORITOS], de cualquier tipo) o solo los
+ * tramos-viaje ([VIAJES], el historial).
+ */
+enum class FiltroTramos { TODOS, REPETIDOS, FAVORITOS, VIAJES }
 
 /**
  * Fila de «Mis tramos». [nombre] es el efectivo (el del usuario o, si no lo hay, el automático) y [nombrePropio] el
  * que puso el usuario (null si no lo ha cambiado). [subtitulo] son las carreteras del nombre automático
  * ([NombreAutomatico]), si las hay. [ultimoUsoMs] es epoch. [tipo]: viaje entero o tramo de vía; [via] sitúa un tramo
  * `VIA` en su carretera (null en un viaje), [carretera] es cómo se escribe esa carretera («Ma-15»; null si no se sabe)
- * y [mediaMs] el tiempo medio de sus pasadas (null sin pasadas).
+ * y [mediaMs] el tiempo medio de sus pasadas (null sin pasadas). [pasadasSector] son las pasadas de trozo de un tramo
+ * de vía que ha crecido (no cuentan en [pasadas]); mientras no tenga pasada completa, [idealMs] es la suma del mejor
+ * tiempo de cada sector (null si no hay o si los sectores no cubren el tramo).
  */
 data class ResumenTramo(
     val id: String,
@@ -48,6 +54,8 @@ data class ResumenTramo(
     val via: DatosVia? = null,
     val mediaMs: Long? = null,
     val carretera: String? = null,
+    val pasadasSector: Int = 0,
+    val idealMs: Long? = null,
 )
 
 /** Punto grabado de una pasada; [tiempoMs] está en el reloj del recorrido (monótono, no epoch). */
