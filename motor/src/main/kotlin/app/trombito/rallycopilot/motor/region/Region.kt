@@ -29,8 +29,9 @@ data class ArchivoRegion(
 
 /**
  * Una comunidad autónoma (id `es-<ISO 3166-2 en minúsculas>`: `es-ib`, `es-an`, `es-cn`...), con su recuadro
- * [bbox] (oeste, sur, este, norte), sus [anillos] de contorno simplificados (uno por isla o parte; vacío si no se conoce) y los [archivos] de datos que
- * publica. [capital] es el punto de origen de los PK sin hitos (por defecto el centro del recuadro).
+ * [bbox] (oeste, sur, este, norte), sus [anillos] de contorno simplificados (uno por isla o parte; vacío si no se
+ * conoce) y los [archivos] de datos que publica. [capital] es el punto de origen de los PK sin hitos (por defecto
+ * el centro del recuadro).
  *
  * Todo lo que antes suponía Mallorca (escala del plano, filtro de incidencias, límite de teselas, zona horaria)
  * sale de aquí. Sin Android.

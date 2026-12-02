@@ -5,13 +5,21 @@
 | Campo | Valor |
 |---|---|
 | Hito | **H37–H47 · v2.0.0** (2026-12-02/03, noche desatendida): grupos serverless, sesión en vivo, walkie, España por regiones · antes: v1.9.0 (H33–H36) y Play activado (1.9.2 en interna y alpha) |
-| Estado | Todo H37–H47 implementado y commiteado en local (sin push). Gate de la v2.0 en curso: motor en verde; app pendiente de ktlint/detekt y pasada completa de tests. Faltan emulador, capturas, versionMajor=2 y push |
+| Estado | v2.0.0 publicada (GitHub + prueba interna de Play) con gate y scripts en verde y prueba en emulador ([capturas/v2/](capturas/v2/)). Pendientes de Joan en [QUESTIONS.md](../QUESTIONS.md#pendientes-tras-la-v20-2026-12-03-noche-desatendida) |
 | Último commit | ver `git log -1`. Push a `main` con todo en verde |
 
 ## Próxima acción
-0. **Cerrar la v2.0.0 (si el PC se apagó a mitad)**: `git status` y `git log`; pasar el gate completo (`-Pkotlin.incremental=false`; si el build/ está corrupto, `./gradlew clean`); arreglar lo rojo; prueba en emulador (grupos, sesión en vivo con dos emuladores si hay RAM, regiones, fantasmas); capturas sin datos cerca de casa; `versionMajor=2`, `versionMinor=0`; push → release GitHub + Play.
-   - Pendientes conocidos de la v2.0: rutas entre comunidades no calculables (Valhalla un solo `tile_extract`, ver investigacion/enrutado-offline.md § Varias regiones); incidencias SCT/Trafikoa sin coordenadas se descartan; relieve por trozos para regiones grandes sin cablear; retención de relays a días por medir (`node scripts/prueba-relays.mjs --verificar build/relays/estado-2d8b1657bf303285.json`); la release de datos por regiones (`datos.yml` con es-ib + es-base) estaba en curso en GitHub.
-1. **Joan prueba la v1.9.0 en el coche.** Qué mirar:
+1. **Joan, por la mañana** ([QUESTIONS.md](../QUESTIONS.md)):
+   - actualizar en Play Console «Seguridad de los datos», IARC y UGC con [play.md § 4](play.md) y decir a Claude que vuelva a `PLAY_PISTA_CERRADA=alpha` y promocione la 2.0;
+   - decidir si los grupos necesitan «Bloquear» y «Regenerar invitación»;
+   - si pasa de Obtainium a Play: exportar antes la copia de seguridad fuera de la carpeta de la app.
+2. **Probar la v2.0 en el coche**: bandera y cuenta atrás, menú sin cortes, grupo de prueba con un amigo (invitación por enlace, ranking, «Salir juntos», radio), Mapas offline > Regiones.
+3. **Pendientes técnicos de la 2.0**:
+   - la sesión en vivo con dos móviles solo se probó en tests (en el emulador no cupo un segundo AVD por RAM);
+   - rutas entre comunidades (Valhalla un solo `tile_extract`, investigacion/enrutado-offline.md § Varias regiones);
+   - pasadas duplicadas heredadas de la 1.8 (dos en la Ma-15 y dos en la Ma-3220 del 23-11): deduplicar en una migración;
+   - incidencias SCT/Trafikoa sin coordenadas, relieve por trozos de regiones grandes, retención de relays a días (`node scripts/prueba-relays.mjs --verificar build/relays/estado-2d8b1657bf303285.json`), generar el resto de comunidades en `rally-copilot-data` (variable `REGIONES`).
+4. **Joan prueba la v1.9.0 en el coche.** Qué mirar:
    - salida con el semáforo y cuenta atrás (en ruta sale sola);
    - dos fantasmas (dorado récord, gris media), sus bocadillos faltones y el delta «Ø»;
    - con ruta, tramos seguidos en una sola sección; la Ma-15 decreciente como un tramo con 3 sectores;
@@ -44,6 +52,12 @@
 5. Pendientes técnicos: las pistas de los km de tramo con «~» en la ficha de carretera (hace falta guardar `pkEstimado`).
 
 ## Completado
+- 2026-12-03 · **H37–H47** (v2.0.0), noche desatendida:
+  - Rejilla de tramos compartidos por región y celdas cronometradas por debajo, con barrido de los viajes antiguos.
+  - Grupos de amigos sin servidor: identidad con clave, invitación por QR y enlace (GitHub Pages), ranking por celda, sincronización por archivo, Wi-Fi local y Nostr (primal, nostr.net, nos.lol).
+  - Sesión en vivo de 2–4 coches con fila y avisos, puesto provisional en el HUD, fantasma del líder y walkie con notas de voz.
+  - España por comunidades: región como concepto, pipeline en matriz (es-ib y es-base publicados), mapa de España tocable, mapa multirregión, incidencias SCT y Trafikoa.
+  - Play activado (1.9.2 en interna y alpha); bandera de salida y menú sin cortes a 440 dpi.
 - 2026-12-02 · **H33–H36** (v1.9.0), tras la prueba de la v1.8.0 y la planificación colaborativa con Fable:
   - Salida siempre con semáforo de 5 luces y voz; el viaje se graba desde la salida; con ruta, cuenta atrás sola.
   - Dos fantasmas mini Trombito (récord y media sintética) con delta «Ø» y bocadillos faltones.
