@@ -6,18 +6,20 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.navigation.toRoute
-import app.trombito.rallycopilot.data.comunidad.wifi.EstadoSincroWifi
-import app.trombito.rallycopilot.data.comunidad.wifi.SincroWifi
+import app.trombito.rallycopilot.di.DispatcherIo
 import app.trombito.rallycopilot.domain.comunidad.EstadoSesion
+import app.trombito.rallycopilot.domain.comunidad.EstadoSincroWifi
 import app.trombito.rallycopilot.domain.comunidad.RepositorioComunidad
 import app.trombito.rallycopilot.domain.comunidad.ResumenGrupo
 import app.trombito.rallycopilot.domain.comunidad.SesionVivo
+import app.trombito.rallycopilot.domain.comunidad.SincroWifi
 import app.trombito.rallycopilot.domain.navegacion.ControlNavegacion
 import app.trombito.rallycopilot.domain.navegacion.EstadoNavegacion
 import app.trombito.rallycopilot.motor.ruta.Polyline6
 import app.trombito.rallycopilot.ui.RutaGrupo
 import app.trombito.rallycopilot.ui.comun.PARADA_MS
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -30,6 +32,7 @@ import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.io.IOException
 import java.text.Normalizer
 import javax.inject.Inject
@@ -130,6 +133,7 @@ class GrupoViewModel
         private val sincro: SincroWifi,
         private val sesion: SesionVivo,
         private val navegacion: ControlNavegacion,
+        @DispatcherIo private val io: CoroutineDispatcher,
     ) : ViewModel() {
         private val grupoId = guardado.toRoute<RutaGrupo>().grupoId
         private val local = MutableStateFlow(LocalGrupo())
@@ -251,6 +255,9 @@ class GrupoViewModel
 
         fun onAvisoVisto() = local.update { it.copy(aviso = null) }
 
+        /** Ejecuta [bloque] (leer o escribir un archivo del grupo) fuera del hilo principal, en el dispatcher de E/S. */
+        suspend fun <T> enSegundoPlano(bloque: () -> T): T = withContext(io) { bloque() }
+
         /** Enciende o apaga la sincronización por Wi-Fi local (apagada por defecto: nada sale sin pedirlo). */
         fun onAlternarWifi() {
             if (sincro.estado.value == EstadoSincroWifi.Inactivo) sincro.activar() else sincro.desactivar()
@@ -261,6 +268,5 @@ class GrupoViewModel
 
         override fun onCleared() {
             sincro.desactivar()
-            super.onCleared()
         }
     }

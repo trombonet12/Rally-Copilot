@@ -4,6 +4,7 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.navigation.toRoute
+import app.trombito.rallycopilot.domain.comunidad.CeldasCubiertas
 import app.trombito.rallycopilot.domain.comunidad.RepositorioComunidad
 import app.trombito.rallycopilot.domain.comunidad.RivalesFijados
 import app.trombito.rallycopilot.ui.RutaResumenViaje

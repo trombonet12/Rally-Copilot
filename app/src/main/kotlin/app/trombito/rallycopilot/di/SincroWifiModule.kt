@@ -5,9 +5,9 @@ import app.trombito.rallycopilot.data.comunidad.wifi.DescubridorNsd
 import app.trombito.rallycopilot.data.comunidad.wifi.DescubrimientoWifi
 import app.trombito.rallycopilot.data.comunidad.wifi.FuenteGruposRepositorio
 import app.trombito.rallycopilot.data.comunidad.wifi.FuenteGruposWifi
-import app.trombito.rallycopilot.data.comunidad.wifi.SincroWifi
 import app.trombito.rallycopilot.data.comunidad.wifi.SincroWifiLocal
 import app.trombito.rallycopilot.domain.comunidad.RepositorioComunidad
+import app.trombito.rallycopilot.domain.comunidad.SincroWifi
 import dagger.Module
 import dagger.Provides
 import dagger.hilt.InstallIn

@@ -2,10 +2,10 @@ package app.trombito.rallycopilot.data.rejilla
 
 import app.trombito.rallycopilot.data.db.RejillaDao
 import app.trombito.rallycopilot.di.DispatcherIo
+import app.trombito.rallycopilot.domain.comunidad.CeldasCubiertas
 import app.trombito.rallycopilot.domain.tramos.RepositorioTramos
 import app.trombito.rallycopilot.motor.tramos.Tramo
 import app.trombito.rallycopilot.motor.tramos.TramosEnCamino
-import app.trombito.rallycopilot.ui.comunidad.CeldasCubiertas
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock

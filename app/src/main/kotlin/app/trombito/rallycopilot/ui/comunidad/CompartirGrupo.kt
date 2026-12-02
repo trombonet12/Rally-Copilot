@@ -4,14 +4,14 @@ import android.content.ClipData
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
-import app.trombito.rallycopilot.data.comunidad.ProveedorInvitacionEntrante
+import app.trombito.rallycopilot.domain.comunidad.MIME_GRUPO
 import app.trombito.rallycopilot.ui.mistramos.uriParaCompartir
 import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.IOException
 
 /** Tipo del archivo `.rcgrupo` (JSON propio de la app) al compartirlo: el propio, para no confundirlo con un GPX. */
-const val TIPO_RCGRUPO = ProveedorInvitacionEntrante.MIME_GRUPO
+const val TIPO_RCGRUPO = MIME_GRUPO
 
 /** Tipo con el que se pide elegir el archivo `.rcgrupo` recibido (el sistema no conoce la extensión). */
 val TIPOS_RCGRUPO = arrayOf(TIPO_RCGRUPO, "application/octet-stream", "application/json", "text/plain", "*/*")

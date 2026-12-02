@@ -1,5 +1,7 @@
 package app.trombito.rallycopilot.data.comunidad.wifi
 
+import app.trombito.rallycopilot.domain.comunidad.EstadoSincroWifi
+import app.trombito.rallycopilot.domain.comunidad.SincroWifi
 import app.trombito.rallycopilot.motor.comunidad.ComunidadInvalida
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher

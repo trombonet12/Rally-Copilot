@@ -3,7 +3,7 @@ package app.trombito.rallycopilot.ui.comunidad
 import androidx.compose.runtime.Immutable
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import app.trombito.rallycopilot.data.comunidad.ProveedorInvitacionEntrante
+import app.trombito.rallycopilot.domain.comunidad.InvitacionesEntrantes
 import app.trombito.rallycopilot.domain.comunidad.RepositorioComunidad
 import app.trombito.rallycopilot.motor.comunidad.Invitacion
 import app.trombito.rallycopilot.motor.comunidad.InvitacionInvalida
@@ -46,7 +46,7 @@ data class UnirseUiState(
 
 /**
  * Unirse a un grupo desde cualquier sitio: el QR escaneado, el enlace pegado o un enlace abierto desde otra app llegan
- * a [recibir] (o, si los recibió [ProveedorInvitacionEntrante], por su invitación pendiente); la invitación espera a la
+ * a [recibir] (o, si los recibió [InvitacionesEntrantes], por su invitación pendiente); la invitación espera a la
  * confirmación del usuario ([confirmar]) y solo entonces se llama a [RepositorioComunidad.unirse]. Se comparte en toda
  * la actividad: la misma instancia sirve a la lista de grupos, al escáner y a los enlaces entrantes. Al entrar emite el
  * id del grupo en [unido].
@@ -56,7 +56,7 @@ class UnirseViewModel
     @Inject
     constructor(
         private val repositorio: RepositorioComunidad,
-        private val entrante: ProveedorInvitacionEntrante,
+        private val entrante: InvitacionesEntrantes,
     ) : ViewModel() {
         private val local = MutableStateFlow(UnirseUiState())
 

@@ -11,11 +11,11 @@ import app.trombito.rallycopilot.data.rejilla.MarcaBarridoCeldas
 import app.trombito.rallycopilot.data.rejilla.MarcaBarridoCeldasPreferencias
 import app.trombito.rallycopilot.data.rejilla.PuestoProvisionalEnVivo
 import app.trombito.rallycopilot.data.rejilla.RivalesFijadosPreferencias
+import app.trombito.rallycopilot.domain.comunidad.CeldasCubiertas
 import app.trombito.rallycopilot.domain.comunidad.ProveedorCeldaEnCurso
 import app.trombito.rallycopilot.domain.comunidad.ProveedorFantasmaAmigo
 import app.trombito.rallycopilot.domain.comunidad.ProveedorPuestoProvisional
 import app.trombito.rallycopilot.domain.comunidad.RivalesFijados
-import app.trombito.rallycopilot.ui.comunidad.CeldasCubiertas
 import dagger.Binds
 import dagger.Module
 import dagger.Provides

@@ -1,6 +1,7 @@
 package app.trombito.rallycopilot.ui.comunidad
 
 import androidx.lifecycle.SavedStateHandle
+import app.trombito.rallycopilot.domain.comunidad.CeldasCubiertas
 import app.trombito.rallycopilot.domain.comunidad.EstadoComunidad
 import app.trombito.rallycopilot.domain.comunidad.PuestoCelda
 import app.trombito.rallycopilot.domain.comunidad.claveRival

@@ -2,12 +2,13 @@ package app.trombito.rallycopilot.ui.mapa
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import app.trombito.rallycopilot.di.DispatcherDefault
 import app.trombito.rallycopilot.domain.region.EstadoRegion
 import app.trombito.rallycopilot.domain.region.GestorRegiones
 import app.trombito.rallycopilot.motor.geo.PuntoGeo
 import app.trombito.rallycopilot.ui.comun.PARADA_MS
 import dagger.hilt.android.lifecycle.HiltViewModel
-import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -49,6 +50,7 @@ class AvisoRegionesViewModel
     @Inject
     constructor(
         private val gestor: GestorRegiones,
+        @DispatcherDefault private val calculos: CoroutineDispatcher,
     ) : ViewModel() {
         private val ruta = MutableStateFlow<List<PuntoGeo>>(emptyList())
 
@@ -57,7 +59,7 @@ class AvisoRegionesViewModel
                 regionesSinDescargarEnRuta(puntos, estado.regiones)
                     .takeIf { it.isNotEmpty() }
                     ?.let(::AvisoRegiones)
-            }.flowOn(Dispatchers.Default)
+            }.flowOn(calculos)
                 .stateIn(viewModelScope, SharingStarted.WhileSubscribed(PARADA_MS), null)
 
         /** La ruta que se está viendo o siguiendo; vacía sin ruta. */

@@ -7,6 +7,7 @@ import android.util.Log
 import androidx.core.content.IntentCompat
 import app.trombito.rallycopilot.di.ApplicationScope
 import app.trombito.rallycopilot.di.DispatcherIo
+import app.trombito.rallycopilot.domain.comunidad.InvitacionesEntrantes
 import app.trombito.rallycopilot.domain.comunidad.RepositorioComunidad
 import app.trombito.rallycopilot.motor.comunidad.ComunidadInvalida
 import app.trombito.rallycopilot.motor.comunidad.Invitacion
@@ -49,7 +50,7 @@ class ProveedorInvitacionEntrante internal constructor(
     private val alcance: CoroutineScope,
     private val dispatcher: CoroutineDispatcher,
     private val lector: LectorUriEntrante,
-) {
+) : InvitacionesEntrantes {
     @Inject
     constructor(
         @ApplicationContext contexto: Context,
@@ -62,16 +63,16 @@ class ProveedorInvitacionEntrante internal constructor(
     private val _avisos = MutableStateFlow<String?>(null)
 
     /** La última invitación recibida y aún sin atender. */
-    val invitacion: StateFlow<Invitacion?> = _invitacion.asStateFlow()
+    override val invitacion: StateFlow<Invitacion?> = _invitacion.asStateFlow()
 
     /** Aviso pendiente para el usuario (resultado de importar un `.rcgrupo` o un error de lectura). */
-    val avisos: StateFlow<String?> = _avisos.asStateFlow()
+    override val avisos: StateFlow<String?> = _avisos.asStateFlow()
 
-    fun consumirInvitacion() {
+    override fun consumirInvitacion() {
         _invitacion.value = null
     }
 
-    fun consumirAviso() {
+    override fun consumirAviso() {
         _avisos.value = null
     }
 
@@ -152,8 +153,8 @@ class ProveedorInvitacionEntrante internal constructor(
     }
 
     companion object {
-        /** Tipo MIME propio para compartir un `.rcgrupo` (el contenido es JSON). */
-        const val MIME_GRUPO = "application/vnd.rallycopilot.grupo+json"
+        /** Tipo MIME propio para compartir un `.rcgrupo` (ver [app.trombito.rallycopilot.domain.comunidad.MIME_GRUPO]). */
+        const val MIME_GRUPO = app.trombito.rallycopilot.domain.comunidad.MIME_GRUPO
         const val EXTENSION = ".rcgrupo"
         const val MAX_ARCHIVO = 16 * 1024 * 1024
         private const val ESQUEMA = "rallycopilot"

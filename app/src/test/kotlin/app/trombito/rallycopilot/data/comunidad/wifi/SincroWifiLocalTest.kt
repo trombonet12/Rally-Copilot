@@ -1,5 +1,6 @@
 package app.trombito.rallycopilot.data.comunidad.wifi
 
+import app.trombito.rallycopilot.domain.comunidad.EstadoSincroWifi
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob

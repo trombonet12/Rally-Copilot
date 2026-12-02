@@ -88,7 +88,7 @@ class AvisoRegionesViewModelTest {
     fun `avisa de las comunidades sin descargar de la ruta y se apaga al instalarlas`() =
         runTest {
             val gestor = FalsoGestorRegiones(listOf(ARAGON, CATALUNA, BALEARES))
-            val vm = AvisoRegionesViewModel(gestor)
+            val vm = AvisoRegionesViewModel(gestor, Dispatchers.Unconfined)
             backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { vm.aviso.collect {} }
             assertNull(vm.aviso.value)
 
@@ -105,7 +105,7 @@ class AvisoRegionesViewModelTest {
     fun `descargar pide solo las que aun no bajan`() =
         runTest {
             val gestor = FalsoGestorRegiones(listOf(ARAGON.copy(progreso = 0.5f), CATALUNA))
-            val vm = AvisoRegionesViewModel(gestor)
+            val vm = AvisoRegionesViewModel(gestor, Dispatchers.Unconfined)
             backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { vm.aviso.collect {} }
             vm.onRuta(rutaAragonCataluna())
             vm.aviso.first { it != null }

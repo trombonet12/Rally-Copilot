@@ -6,9 +6,11 @@ import app.trombito.rallycopilot.data.comunidad.AlmacenIdentidad
 import app.trombito.rallycopilot.data.comunidad.AlmacenIdentidadArchivo
 import app.trombito.rallycopilot.data.comunidad.CifradorKeystore
 import app.trombito.rallycopilot.data.comunidad.CifradorLocal
+import app.trombito.rallycopilot.data.comunidad.ProveedorInvitacionEntrante
 import app.trombito.rallycopilot.data.comunidad.RepositorioComunidadImpl
 import app.trombito.rallycopilot.data.db.ComunidadDao
 import app.trombito.rallycopilot.data.db.RallyDatabase
+import app.trombito.rallycopilot.domain.comunidad.InvitacionesEntrantes
 import app.trombito.rallycopilot.domain.comunidad.RepositorioComunidad
 import dagger.Binds
 import dagger.Module
@@ -23,6 +25,9 @@ import javax.inject.Singleton
 abstract class ComunidadModule {
     @Binds
     abstract fun repositorioComunidad(implementacion: RepositorioComunidadImpl): RepositorioComunidad
+
+    @Binds
+    abstract fun invitacionesEntrantes(implementacion: ProveedorInvitacionEntrante): InvitacionesEntrantes
 
     @Binds
     abstract fun almacenIdentidad(implementacion: AlmacenIdentidadArchivo): AlmacenIdentidad

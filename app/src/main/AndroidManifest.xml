@@ -97,19 +97,6 @@
                 <data android:pathPattern=".*\\.gpx" />
                 <data android:pathPattern=".*\\.kml" />
             </intent-filter>
-            <!--
-                Invitación a un grupo con el enlace https de la página de invitación (la invitación va en el fragmento).
-                El esquema propio rallycopilot://unirse se declara más abajo. Sin autoVerify: el dominio es una página de
-                proyecto de GitHub.
-            -->
-            <intent-filter>
-                <action android:name="android.intent.action.VIEW" />
-                <category android:name="android.intent.category.DEFAULT" />
-                <category android:name="android.intent.category.BROWSABLE" />
-                <data android:scheme="https" />
-                <data android:host="trombonet12.github.io" />
-                <data android:pathPrefix="/Rally-Copilot/unirse" />
-            </intent-filter>
             <intent-filter>
                 <action android:name="android.intent.action.SEND" />
                 <category android:name="android.intent.category.DEFAULT" />

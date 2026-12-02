@@ -1,7 +1,7 @@
 package app.trombito.rallycopilot.ui.comunidad
 
-import app.trombito.rallycopilot.data.comunidad.wifi.EstadoSincroWifi
-import app.trombito.rallycopilot.data.comunidad.wifi.SincroWifi
+import app.trombito.rallycopilot.domain.comunidad.EstadoSincroWifi
+import app.trombito.rallycopilot.domain.comunidad.SincroWifi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 

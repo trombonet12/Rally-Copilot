@@ -1,8 +1,8 @@
 package app.trombito.rallycopilot.ui.comunidad
 
 import androidx.lifecycle.SavedStateHandle
-import app.trombito.rallycopilot.data.comunidad.wifi.EstadoSincroWifi
 import app.trombito.rallycopilot.domain.comunidad.EstadoComunidad
+import app.trombito.rallycopilot.domain.comunidad.EstadoSincroWifi
 import app.trombito.rallycopilot.domain.comunidad.ResumenGrupo
 import app.trombito.rallycopilot.domain.navegacion.Destino
 import app.trombito.rallycopilot.domain.ruta.PerfilRuta
@@ -51,7 +51,7 @@ class GrupoViewModelTest {
     private val navegacion = FalsoControlNavegacion()
 
     private fun TestScope.vm(repositorio: FalsoRepositorioComunidad): GrupoViewModel {
-        val vm = GrupoViewModel(SavedStateHandle(mapOf("grupoId" to grupo.id)), repositorio, sincro, sesion, navegacion)
+        val vm = GrupoViewModel(SavedStateHandle(mapOf("grupoId" to grupo.id)), repositorio, sincro, sesion, navegacion, Dispatchers.Unconfined)
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { vm.uiState.collect {} }
         return vm
     }
