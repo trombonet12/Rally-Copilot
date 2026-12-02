@@ -51,8 +51,8 @@ private val ALTO_BOTON_SALIDA = 56.dp
  * con las notas). Va en el panel inferior, junto a la velocidad; usa los colores del tema del panel. Sin región viva:
  * TalkBack lo lee solo si se enfoca. Mientras la conducción está lista (sin salida aún, [CronoEnCurso.enMarcha] false)
  * muestra «LISTO» con un pulso suave de alfa en vez de 00:00. Si además la salida es manual
- * ([CronoEnCurso.esperaSalidaManual]) y hay [onSalida], a su lado va el botón de icono rojo con el semáforo de
- * salida (56 dp de alto).
+ * ([CronoEnCurso.esperaSalidaManual]) y hay [onSalida], a su lado va el botón de icono rojo con el
+ * semáforo de salida (56 dp de alto).
  */
 @Composable
 fun CronometroMini(
