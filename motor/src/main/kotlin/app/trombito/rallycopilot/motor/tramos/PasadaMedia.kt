@@ -24,7 +24,8 @@ object PasadaMedia {
     /**
      * Media de las [pasadas] de [tramo] (las de otro `tramoId` se ignoran). Solo cuentan las pasadas que cubren de la
      * salida a la meta ([cubreTodoElTramo], con [TOLERANCIA_COBERTURA_M] de holgura en cada extremo): una pasada
-     * parcial sesgaría la media a la baja en la parte que no cubre. La rejilla es una distancia cada [pasoM] m, los cortes de sectores y microsectores del
+     * parcial sesgaría la media a la baja en la parte que no cubre. La rejilla es una distancia cada [pasoM] m, los
+     * cortes de sectores y microsectores del
      * tramo (para que la media pase exacta por ellos) y la meta; el tiempo de cada punto es la media de
      * `tiempoEn(d)` de las pasadas, redondeada a ms. La media de funciones crecientes es creciente, y el redondeo
      * conserva el orden: la curva es monótona por construcción.
@@ -60,7 +61,7 @@ object PasadaMedia {
             ultima.distanciaM >= tramo.metaM - TOLERANCIA_COBERTURA_M
     }
 
-    /** Tiempo de [pasada] en [distanciaM], acotado a lo que cubre (la holgura de [cubreTodoElTramo] se extrapola plana). */
+    /** Tiempo de [pasada] en [distanciaM], acotado a lo que cubre (la holgura de [cubreTodoElTramo] va plana). */
     private fun tiempoAcotado(
         pasada: Pasada,
         distanciaM: Double,
