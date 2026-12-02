@@ -26,7 +26,7 @@ internal enum class GrupoVoz(
                 is Orden.Pregunta -> RUTA
 
                 is Orden.Modo, Orden.Silencio, is Orden.Volumen, is Orden.NotasSimplificadas, is Orden.Avisar,
-                is Orden.Confirma, Orden.Ayuda,
+                is Orden.Confirma, Orden.Ayuda, Orden.Radio,
                 -> CONTROL
 
                 is Orden.IrA, is Orden.ParadaEn, Orden.VolverACasa, Orden.CancelarRuta, is Orden.MasCercano,

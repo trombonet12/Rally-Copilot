@@ -1,6 +1,7 @@
 package app.trombito.rallycopilot.data.escucha
 
 import app.trombito.rallycopilot.domain.ajustes.AjustesConduccion
+import app.trombito.rallycopilot.domain.comunidad.RadioGrupo
 import app.trombito.rallycopilot.domain.escucha.ContextoConduccion
 import app.trombito.rallycopilot.domain.escucha.MarcaConPosicion
 import app.trombito.rallycopilot.domain.escucha.ProveedorContextoConduccion
@@ -136,6 +137,7 @@ class BancoOrdenes(
     ambito: CoroutineScope,
     inicial: AjustesConduccion = AjustesConduccion(voz = VozCopiloto.DAVEFX),
     pasoCuentaAtrasMs: Long = ConduccionPorVoz.PASO_CUENTA_ATRAS_MS,
+    radio: RadioGrupo? = null,
 ) {
     val ajustes = FalsoRepositorioAjustesConduccion(inicial)
     val locutor = LocutorGrabador()
@@ -194,5 +196,6 @@ class BancoOrdenes(
             preguntas,
             conduccion,
             navegacion,
+            radio,
         )
 }

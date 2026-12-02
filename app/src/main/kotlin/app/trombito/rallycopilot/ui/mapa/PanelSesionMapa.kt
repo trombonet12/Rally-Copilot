@@ -44,18 +44,23 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import app.trombito.rallycopilot.R
 import app.trombito.rallycopilot.domain.comunidad.AvisoSesion
+import app.trombito.rallycopilot.domain.comunidad.EstadoRadio
 import app.trombito.rallycopilot.domain.comunidad.EstadoSesion
 import app.trombito.rallycopilot.ui.comun.BotonIcono
 import app.trombito.rallycopilot.ui.comun.EstadoBotonIcono
 import app.trombito.rallycopilot.ui.comun.Iconos
 import app.trombito.rallycopilot.ui.comun.TarjetaWrc
 import app.trombito.rallycopilot.ui.comun.VarianteTarjeta
+import app.trombito.rallycopilot.ui.comunidad.AccionesRadio
+import app.trombito.rallycopilot.ui.comunidad.AvisoRadio
+import app.trombito.rallycopilot.ui.comunidad.BotonRadio
 import app.trombito.rallycopilot.ui.comunidad.DialogoTerminarSesion
 import app.trombito.rallycopilot.ui.comunidad.FlechaMiembro
 import app.trombito.rallycopilot.ui.comunidad.IconosComunidad
 import app.trombito.rallycopilot.ui.comunidad.ParticipanteSesion
 import app.trombito.rallycopilot.ui.comunidad.filaDeSesion
 import app.trombito.rallycopilot.ui.comunidad.filaMovida
+import app.trombito.rallycopilot.ui.comunidad.textoFalloRadio
 import app.trombito.rallycopilot.ui.theme.AmbarSobreCarbon
 import app.trombito.rallycopilot.ui.theme.Ayuda
 import app.trombito.rallycopilot.ui.theme.Espacio
@@ -75,6 +80,7 @@ const val ETIQUETA_PANEL_SESION_SUBIR = "mapa-sesion-subir-"
 const val ETIQUETA_PANEL_SESION_BAJAR = "mapa-sesion-bajar-"
 const val ETIQUETA_PANEL_SESION_TERMINAR = "mapa-sesion-terminar"
 const val ETIQUETA_PANEL_SESION_ORDEN_PARADO = "mapa-sesion-orden-parado"
+const val ETIQUETA_PANEL_RADIO_FALLO = "mapa-radio-fallo"
 
 private val ANCHO_PANEL = 264.dp
 private val ALTO_MAX_LISTA = 232.dp
@@ -96,6 +102,8 @@ internal fun BoxScope.PanelSesionDelMapa(
     parado: Boolean,
     fallo: Boolean,
     acciones: AccionesPanelSesion,
+    radio: EstadoRadio = EstadoRadio(),
+    accionesRadio: AccionesRadio = AccionesRadio(),
 ) {
     if (activa == null) return
     PanelSesion(
@@ -103,6 +111,8 @@ internal fun BoxScope.PanelSesionDelMapa(
         parado = parado,
         fallo = fallo,
         acciones = acciones,
+        radio = radio,
+        accionesRadio = accionesRadio,
         modifier =
             Modifier
                 .align(Alignment.CenterStart)
@@ -124,6 +134,8 @@ internal fun PanelSesion(
     fallo: Boolean,
     acciones: AccionesPanelSesion,
     modifier: Modifier = Modifier,
+    radio: EstadoRadio = EstadoRadio(),
+    accionesRadio: AccionesRadio = AccionesRadio(),
 ) {
     var abierto by rememberSaveable { mutableStateOf(false) }
     var confirmando by rememberSaveable { mutableStateOf(false) }
@@ -189,6 +201,7 @@ internal fun PanelSesion(
                 etiqueta = ETIQUETA_PANEL_SESION_FALLO,
             )
         }
+        RadioDelPanel(radio, accionesRadio)
     }
     if (confirmando) {
         DialogoTerminarSesion(
@@ -244,6 +257,23 @@ private fun Cabecera(
             tint = TextoSecundarioSobreCarbon,
             modifier = Modifier.size(ICONO_PANEL),
         )
+    }
+}
+
+/**
+ * La radio del grupo (H47) bajo el panel, solo con una salida activa: el aviso de quién habla mientras suena su nota,
+ * el botón de mantener para hablar y, unos segundos, el último fallo («No se ha podido enviar»).
+ */
+@Composable
+private fun RadioDelPanel(
+    radio: EstadoRadio,
+    acciones: AccionesRadio,
+) {
+    if (!radio.disponible) return
+    radio.hablando?.let { AvisoRadio(it) }
+    BotonRadio(radio, acciones)
+    radio.fallo?.let {
+        LineaDeEstado(texto = textoFalloRadio(it), color = RojoAcento, etiqueta = ETIQUETA_PANEL_RADIO_FALLO)
     }
 }
 

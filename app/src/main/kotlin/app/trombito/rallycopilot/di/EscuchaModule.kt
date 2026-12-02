@@ -25,6 +25,7 @@ import app.trombito.rallycopilot.data.escucha.FocoAudioExclusivo
 import app.trombito.rallycopilot.data.escucha.LugaresPronunciables
 import app.trombito.rallycopilot.data.escucha.MemoriaFrases
 import app.trombito.rallycopilot.data.escucha.NavegacionPorVoz
+import app.trombito.rallycopilot.data.escucha.PausaMicrofono
 import app.trombito.rallycopilot.data.escucha.RepositorioEdicionesRoom
 import app.trombito.rallycopilot.data.escucha.RepositorioMarcasRoom
 import app.trombito.rallycopilot.data.escucha.ReproductorTic
@@ -32,6 +33,7 @@ import app.trombito.rallycopilot.data.escucha.RespondedorPreguntas
 import app.trombito.rallycopilot.data.escucha.fabricaAudioCasco
 import app.trombito.rallycopilot.domain.ajustes.RepositorioAjustesConduccion
 import app.trombito.rallycopilot.domain.busqueda.Buscador
+import app.trombito.rallycopilot.domain.comunidad.RadioGrupo
 import app.trombito.rallycopilot.domain.escucha.AnotadorNotaMal
 import app.trombito.rallycopilot.domain.escucha.ControlOrdenes
 import app.trombito.rallycopilot.domain.escucha.Escucha
@@ -143,6 +145,7 @@ abstract class EscuchaModule {
             buscador: Buscador,
             enrutador: Enrutador,
             perfilRitmo: ProveedorPerfilRitmo,
+            radio: RadioGrupo,
             @ApplicationScope ambito: CoroutineScope,
         ): ControlOrdenes {
             val preguntas =
@@ -189,6 +192,7 @@ abstract class EscuchaModule {
                         preguntas,
                         conduccion,
                         navegacionPorVoz,
+                        radio,
                     ),
                 locutor = locutor,
                 ambito = ambito,
@@ -204,6 +208,7 @@ abstract class EscuchaModule {
             reconocedores: FabricaReconocedor,
             ajustes: RepositorioAjustesConduccion,
             control: ControlOrdenes,
+            pausa: PausaMicrofono,
             @DispatcherIo dispatcher: CoroutineDispatcher,
         ): EscuchaContinua =
             EscuchaContinua(
@@ -215,6 +220,7 @@ abstract class EscuchaModule {
                 dispatcher = dispatcher,
                 tic = ReproductorTic(ruta)::sonar,
                 cascoActivo = ruta.modo.map { it == ModoAudio.CASCO },
+                pausa = pausa.pausada,
             )
 
         private fun tienePermisoMicrofono(contexto: Context): Boolean =

@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Radio del grupo (H47): notas de voz cortas dentro de la salida en vivo. -->
+    <string name="radio_etiqueta">Radio</string>
+    <string name="radio_descripcion">Radio del grupo. Mantén pulsado para hablar y suelta para enviar.</string>
+    <string name="radio_descripcion_accion_hablar">Empezar a grabar una nota para el grupo</string>
+    <string name="radio_descripcion_accion_enviar">Enviar la nota al grupo</string>
+    <string name="radio_estado_grabando">Grabando</string>
+    <string name="radio_estado_enviando">Enviando</string>
+    <string name="radio_estado_libre">Lista</string>
+    <string name="radio_habla">Habla %1$s</string>
+    <string name="radio_fallo_sin_sesion">No hay salida en grupo</string>
+    <string name="radio_fallo_sin_microfono">No se puede usar el micrófono</string>
+    <string name="radio_fallo_sin_audio">No se ha grabado nada</string>
+    <string name="radio_fallo_sin_conexion">No se ha podido enviar</string>
+</resources>

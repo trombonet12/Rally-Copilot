@@ -326,6 +326,15 @@ class InterpreteOrdenesTest {
     }
 
     @Test
+    fun `radio del grupo`() {
+        comprobarTodas(Orden.Radio, "radio", "copiloto radio", "oye copiloto, radio", "radio del grupo")
+        comprobarTodas(Orden.Radio, "mensaje de radio")
+        // Mezclada con otra orden o con una nota es contradicción, no una nota de radio.
+        comprobar("radio derecha tres", null)
+        comprobar("radio ayuda", null)
+    }
+
+    @Test
     fun `las ordenes nuevas no se mezclan con notas ni entre si`() {
         comprobar("cuánto falta derecha tres", null)
         comprobar("cuánto falta cómo voy", null)

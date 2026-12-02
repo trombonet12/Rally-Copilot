@@ -1,6 +1,7 @@
 package app.trombito.rallycopilot.data.escucha
 
 import app.trombito.rallycopilot.domain.ajustes.RepositorioAjustesConduccion
+import app.trombito.rallycopilot.domain.comunidad.RadioGrupo
 import app.trombito.rallycopilot.domain.escucha.AnotadorNotaMal
 import app.trombito.rallycopilot.domain.escucha.EdicionPendiente
 import app.trombito.rallycopilot.domain.escucha.ProveedorContextoConduccion
@@ -102,6 +103,8 @@ class AnotadorNotaMalImpl(
  *   [NavegacionPorVoz] (ir a un lugar, casa, paradas, cancelar la ruta, lo más cercano); sus preguntas de sí o no
  *   también dejan [esperaConfirmacion].
  * - [Orden.Ayuda]: lee las cinco órdenes más útiles.
+ * - [Orden.Radio]: graba una nota de voz para el grupo (hasta 10 s o hasta silencio) y la envía por [RadioGrupo]; sin
+ *   una salida en grupo activa dice «no hay salida en grupo».
  */
 @Suppress("LongParameterList") // colaboradores de las órdenes: ajustes, voz, ediciones, marcas, contexto y respuestas
 class EjecutorOrdenes(
@@ -115,6 +118,8 @@ class EjecutorOrdenes(
     private val preguntas: RespondedorPreguntas,
     private val conduccion: ConduccionPorVoz,
     private val navegacion: NavegacionPorVoz,
+    /** La radio del grupo (H47) para «Copiloto, radio»; sin ella la orden no hace nada. */
+    private val radio: RadioGrupo? = null,
 ) {
     private val controles = AjustesPorVoz(ajustes)
     private val notaMal = AnotadorNotaMalImpl(memoria, marcas, contexto, ahoraMs)
@@ -168,7 +173,16 @@ class EjecutorOrdenes(
             Orden.CancelarRuta -> navegacion.cancelarRuta()
             is Orden.MasCercano -> navegacion.masCercano(orden.tipo)
             Orden.Otro -> navegacion.otro()
+            Orden.Radio -> radioPorVoz()
         }
+
+    /** Graba y envía la nota (la escucha de «Copiloto» ya soltó el micrófono); `null` si va bien o no hay radio. */
+    private suspend fun radioPorVoz(): String? {
+        val grupo = radio ?: return null
+        if (!grupo.estado.value.disponible) return SIN_SALIDA_EN_GRUPO
+        grupo.grabarPorVoz()
+        return null
+    }
 
     /** Anula la pregunta de sí o no pendiente (la escucha de la respuesta ya pasó). */
     fun descartarConfirmacion() {
@@ -214,5 +228,6 @@ class EjecutorOrdenes(
         const val SIN_CONDUCCION = "no hay conducción"
         const val ANOTADO = "anotado"
         const val SIN_NOTA = "no hay nota"
+        const val SIN_SALIDA_EN_GRUPO = "no hay salida en grupo"
     }
 }

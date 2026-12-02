@@ -42,6 +42,11 @@ class EscuchaContinua(
      * del micrófono. Sin casco, o con el audio por el casco apagado, la escucha sigue por el móvil.
      */
     private val cascoActivo: Flow<Boolean> = flowOf(false),
+    /**
+     * `true` mientras otro módulo necesita el micrófono (la radio del grupo graba una nota, ver [PausaMicrofono]): se
+     * suelta ya y no se vuelve a abrir hasta que vuelva a `false`.
+     */
+    private val pausa: Flow<Boolean> = flowOf(false),
 ) {
     /**
      * Escucha hasta que se cancele; sigue los cambios del ajuste y del permiso. [hablando] dice si el copiloto está
@@ -65,10 +70,14 @@ class EscuchaContinua(
         }
     }
 
-    /** Si hay que escuchar la palabra sin parar: «Copiloto» activo y, con casco, solo si se pidió escuchar siempre. */
+    /**
+     * Si hay que escuchar la palabra sin parar: «Copiloto» activo y, con casco, solo si se pidió escuchar siempre; y
+     * nadie más con el micrófono reservado ([pausa]).
+     */
     private fun escuchaSinParar(): Flow<Boolean> =
-        combine(ajustes, cascoActivo) { a, casco -> a.activarConCopiloto && (a.escuchaCascoSiempre || !casco) }
-            .distinctUntilChanged()
+        combine(ajustes, cascoActivo, pausa) { a, casco, pausada ->
+            a.activarConCopiloto && (a.escuchaCascoSiempre || !casco) && !pausada
+        }.distinctUntilChanged()
 
     /** `true` si se oyó la palabra; `false` si el micrófono o el modelo no están disponibles. */
     private suspend fun esperarPalabra(

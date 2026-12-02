@@ -14,10 +14,12 @@ import app.trombito.rallycopilot.data.tramos.MigradorTramosVia
 import app.trombito.rallycopilot.data.voz.LiberadorModelos
 import app.trombito.rallycopilot.di.ApplicationScope
 import app.trombito.rallycopilot.di.DispatcherIo
+import app.trombito.rallycopilot.domain.comunidad.RadioGrupo
 import app.trombito.rallycopilot.domain.comunidad.RepositorioComunidad
 import app.trombito.rallycopilot.domain.copia.CopiaAutomaticaDatos
 import app.trombito.rallycopilot.domain.diagnostico.RegistroDiagnostico
 import app.trombito.rallycopilot.ui.mapa.precargarBibliotecaMapa
+import dagger.Lazy
 import dagger.hilt.android.HiltAndroidApp
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
@@ -44,6 +46,9 @@ class RallyCopilotApplication :
     @Inject lateinit var barridoCeldas: BarridoCeldas
 
     @Inject lateinit var comunidad: RepositorioComunidad
+
+    /** Perezosa: crearla trae el copiloto y la ruta de audio, y se arranca en segundo plano. */
+    @Inject lateinit var radio: Lazy<RadioGrupo>
 
     @Inject lateinit var registro: RegistroDiagnostico
 
@@ -91,6 +96,8 @@ class RallyCopilotApplication :
             // Grupos (H38): con las normas aceptadas, los récords propios aún sin publicar se firman y se guardan.
             comunidad.publicarRecords()
         }
+        // Radio del grupo (H47): vigila la salida en vivo para recibir notas de voz aunque el mapa no esté abierto.
+        segundoPlano.launch(dispatcherIo) { radio.get().arrancar() }
         // La biblioteca nativa del mapa se carga ya, fuera del hilo principal (el primer mapa no la espera).
         segundoPlano.launch(dispatcherIo) { precargarBibliotecaMapa() }
     }

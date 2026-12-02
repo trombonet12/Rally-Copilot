@@ -114,6 +114,7 @@ object FrasesOrdenes {
             Orden.Confirma(true) to listOf("sí", "confirmo", "afirmativo"),
             Orden.Confirma(false) to listOf("no", "cancela", "olvídalo", "negativo"),
             Orden.Ayuda to listOf("ayuda", "ayúdame", "qué puedo decir", "qué órdenes hay"),
+            Orden.Radio to listOf("radio", "radio del grupo", "mensaje de radio"),
         ) + TipoLugar.entries.map { Orden.MasCercano(it) to it.frases() }
 
     /** Todas las frases, sin repetir, tal como se escriben aquí (para la gramática del reconocedor). */

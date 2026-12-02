@@ -155,6 +155,11 @@ sealed interface Orden {
 
     /** Pedir las órdenes más útiles. */
     data object Ayuda : Orden
+
+    // --- Radio del grupo ----------------------------------------------------------------------------------------
+
+    /** «Copiloto, radio»: grabar una nota de voz para el grupo (hasta 10 s o hasta que se calle) y enviarla (H47). */
+    data object Radio : Orden
 }
 
 /** Lo que se puede preguntar al copiloto. */
