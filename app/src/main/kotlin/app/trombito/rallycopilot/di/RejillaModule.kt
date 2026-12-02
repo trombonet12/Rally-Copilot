@@ -4,6 +4,8 @@ import app.trombito.rallycopilot.data.db.RallyDatabase
 import app.trombito.rallycopilot.data.db.RejillaDao
 import app.trombito.rallycopilot.data.rejilla.CargadorRejilla
 import app.trombito.rallycopilot.data.rejilla.FuenteRejilla
+import app.trombito.rallycopilot.data.rejilla.MarcaBarridoCeldas
+import app.trombito.rallycopilot.data.rejilla.MarcaBarridoCeldasPreferencias
 import dagger.Binds
 import dagger.Module
 import dagger.Provides
@@ -16,6 +18,9 @@ import dagger.hilt.components.SingletonComponent
 abstract class RejillaModule {
     @Binds
     abstract fun fuenteRejilla(implementacion: CargadorRejilla): FuenteRejilla
+
+    @Binds
+    abstract fun marcaBarridoCeldas(implementacion: MarcaBarridoCeldasPreferencias): MarcaBarridoCeldas
 
     companion object {
         @Provides

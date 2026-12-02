@@ -9,6 +9,7 @@ import app.trombito.rallycopilot.data.diagnostico.ManejadorCrashes
 import app.trombito.rallycopilot.data.diagnostico.ObservadorDiagnostico
 import app.trombito.rallycopilot.data.escucha.FabricaReconocedor
 import app.trombito.rallycopilot.data.navegacion.AjusteCopilotoEnArranque
+import app.trombito.rallycopilot.data.rejilla.BarridoCeldas
 import app.trombito.rallycopilot.data.tramos.MigradorTramosVia
 import app.trombito.rallycopilot.data.voz.LiberadorModelos
 import app.trombito.rallycopilot.di.ApplicationScope
@@ -38,6 +39,8 @@ class RallyCopilotApplication :
     @Inject lateinit var copiaAutomatica: CopiaAutomaticaDatos
 
     @Inject lateinit var migradorTramosVia: MigradorTramosVia
+
+    @Inject lateinit var barridoCeldas: BarridoCeldas
 
     @Inject lateinit var registro: RegistroDiagnostico
 
@@ -77,6 +80,11 @@ class RallyCopilotApplication :
         segundoPlano.launch(dispatcherIo) {
             siembra.listo.first { it }
             migradorTramosVia.migrar()
+        }
+        // Rejilla (H37): los viajes antiguos aportan sus pasadas por celda, una vez por versión de la rejilla.
+        segundoPlano.launch(dispatcherIo) {
+            siembra.listo.first { it }
+            barridoCeldas.barrer()
         }
         // La biblioteca nativa del mapa se carga ya, fuera del hilo principal (el primer mapa no la espera).
         segundoPlano.launch(dispatcherIo) { precargarBibliotecaMapa() }

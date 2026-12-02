@@ -20,7 +20,21 @@ import javax.inject.Singleton
 /** Celdas de `rejilla-mallorca.tsv.gz` ya leídas. Inmutable y compartido por quien lo pida. */
 class DatosRejilla(
     val celdas: List<CeldaRejilla>,
-)
+) {
+    /**
+     * Huella de la versión del archivo: cambia si cambian las celdas o la huella de alguna (no depende de la fecha del
+     * archivo). Sirve para recordar con qué rejilla se barrieron los viajes antiguos.
+     */
+    val version: String by lazy {
+        val hash = celdas.fold(SEMILLA) { h, c -> (h * PRIMO + c.id.hashCode()) * PRIMO + c.huella.hashCode() }
+        "${celdas.size}-${java.lang.Long.toHexString(hash)}"
+    }
+
+    private companion object {
+        const val SEMILLA = 17L
+        const val PRIMO = 1_000_003L
+    }
+}
 
 /** Da las [DatosRejilla] de los datos instalados, o null si no hay rejilla (sin descargar o ilegible). */
 interface FuenteRejilla {
