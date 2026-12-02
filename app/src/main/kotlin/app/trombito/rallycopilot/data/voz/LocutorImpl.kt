@@ -6,6 +6,7 @@ import app.trombito.rallycopilot.domain.voz.Locutor
 import app.trombito.rallycopilot.domain.voz.PrioridadVoz
 import app.trombito.rallycopilot.domain.voz.VelocidadHabla
 import app.trombito.rallycopilot.domain.voz.VozCopiloto
+import app.trombito.rallycopilot.motor.voz.LlamadasNotas
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
@@ -45,6 +46,11 @@ private const val NS_POR_MS = 1_000_000L
  *   `false`.
  *   Una frase [PrioridadVoz.URGENTE] vacía las que esperan sin haber empezado y pasa la primera (la que ya suena no se
  *   corta); una con `caducaMs` se descarta si su plazo (del [reloj] monótono) llega antes de empezar a sonar.
+ * - **Conectores colgantes**: antes de sintetizar, [LlamadasNotas.sinConectorColgante] quita del final de cada texto
+ *   («… y», «, e», «luego») para que la voz nunca acabe en «y» y se quede callada; el texto de [decir], [preparar] y
+ *   [duracionEstimadaS] es el mismo ya limpio (misma clave de caché).
+ * - **Registro**: cada frase pedida deja `voz dice=<texto> prioridad=<…>` y cada una que no llega a sonar entera
+ *   (vaciada por una urgente, caducada, sin foco) `voz cortada=<texto> motivo=<…>` (sin datos personales).
  * - **Caché**: las lecturas solo actualizan el orden LRU en memoria; la fecha de los archivos se vuelca tras
  *   [INACTIVIDAD_CACHE_MS] sin hablar y al [cerrar] ([CacheFrases.persistirUso]).
  */
@@ -126,6 +132,7 @@ class LocutorImpl(
         val velocidadActual = velocidad
         val nuevas =
             textos
+                .map(LlamadasNotas::sinConectorColgante)
                 .filter { it.isNotBlank() }
                 .distinct()
                 .filterNot { cache.contiene(vozActual, it, velocidadActual) }
@@ -146,7 +153,11 @@ class LocutorImpl(
         prioridad: PrioridadVoz,
         caducaMs: Long?,
     ) {
-        if (texto.isNotBlank()) encolar(Peticion(vozDisponible(voz), texto, velocidad, caducaMs), prioridad)
+        val limpio = LlamadasNotas.sinConectorColgante(texto)
+        if (limpio.isBlank()) return
+        if (limpio != texto.trimEnd()) registro.info(ETIQUETA, "voz conector colgante quitado original=$texto")
+        registro.info(ETIQUETA, "voz dice=$limpio prioridad=${prioridad.name.lowercase()}")
+        encolar(Peticion(vozDisponible(voz), limpio, velocidad, caducaMs), prioridad)
     }
 
     private fun encolar(
@@ -154,7 +165,10 @@ class LocutorImpl(
         prioridad: PrioridadVoz = PrioridadVoz.NORMAL,
     ) {
         synchronized(lockTurnos) {
-            if (prioridad == PrioridadVoz.URGENTE) esperaDeVoz.clear()
+            if (prioridad == PrioridadVoz.URGENTE) {
+                esperaDeVoz.forEach { registrarCortada(it, "urgente") }
+                esperaDeVoz.clear()
+            }
             esperaDeVoz.addLast(peticion)
             // Ocupado desde ya: entre este aviso y el sonido hay sintesis, y el copiloto no debe encolar otra frase.
             estaHablando.value = true
@@ -163,13 +177,14 @@ class LocutorImpl(
     }
 
     override fun duracionEstimadaS(texto: String): Double {
+        val limpio = LlamadasNotas.sinConectorColgante(texto)
         val vozActual = vozDisponible(voz)
         val velocidadActual = velocidad
-        val bytes = cache.bytes(vozActual, texto, velocidadActual)
+        val bytes = cache.bytes(vozActual, limpio, velocidadActual)
         return if (bytes != null) {
             bytes / BYTES_POR_MUESTRA / sintetizador.frecuenciaHz(vozActual).toDouble()
         } else {
-            texto.length * SEGUNDOS_POR_CARACTER / velocidadActual.factor
+            limpio.length * SEGUNDOS_POR_CARACTER / velocidadActual.factor
         }
     }
 
@@ -260,11 +275,22 @@ class LocutorImpl(
 
     /** El PCM de [peticion], o `null` si caducó (antes o mientras se sintetizaba) o no se pudo sintetizar. */
     private suspend fun muestrasVigentes(peticion: Peticion): ShortArray? {
-        if (caducada(peticion)) return null
+        if (caducada(peticion)) {
+            registrarCortada(peticion, "caducada")
+            return null
+        }
         val muestras = cache.leer(peticion.voz, peticion.texto, peticion.velocidad) ?: sintetizar(peticion)
         // Sintetizar puede tardar: si mientras tanto caducó, ya no vale.
-        return muestras?.takeUnless { caducada(peticion) }
+        val vigentes = muestras?.takeUnless { caducada(peticion) }
+        if (muestras != null && vigentes == null) registrarCortada(peticion, "caducada")
+        return vigentes
     }
+
+    /** Anota que [peticion] no llegó a sonar entera (solo el texto, sin coordenadas ni datos propios). */
+    private fun registrarCortada(
+        peticion: Peticion,
+        motivo: String,
+    ) = registro.info(ETIQUETA, "voz cortada=${peticion.texto} motivo=$motivo")
 
     /** Una frase de punta a punta; al acabar (suene o se descarte) [hablando] solo baja si no queda nada esperando. */
     private suspend fun hablar(peticion: Peticion) {
@@ -281,10 +307,13 @@ class LocutorImpl(
             if (foco.pedir()) {
                 val conGanancia = GananciaPcm.aplicar(muestras, volumenPorcentaje)
                 reproductor.reproducir(conGanancia, sintetizador.frecuenciaHz(peticion.voz))
+            } else {
+                registrarCortada(peticion, "sin_foco")
             }
         } catch (e: ErrorSintesis) {
             Log.w(TAG, "No se pudo reproducir la frase", e)
             registro.error(TAG, "voz error reproduccion tipo=${e.javaClass.simpleName}")
+            registrarCortada(peticion, "error_reproduccion")
         } finally {
             foco.soltar()
             programarPersistenciaDeCache()
@@ -295,6 +324,7 @@ class LocutorImpl(
         /** Silencio del copiloto tras el que se guarda el orden de uso de la caché. */
         const val INACTIVIDAD_CACHE_MS = 60_000L
         private const val TAG = "Locutor"
+        private const val ETIQUETA = "Diagnostico"
         private const val SEGUNDOS_POR_CARACTER = 0.07
         private const val BYTES_POR_MUESTRA = 2
         private const val FRASE_PRUEBA = "Atención: izquierda cuatro, cien metros, y después derecha seis."

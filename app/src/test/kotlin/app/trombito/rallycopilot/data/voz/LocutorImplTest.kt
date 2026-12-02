@@ -1,5 +1,7 @@
 package app.trombito.rallycopilot.data.voz
 
+import app.trombito.rallycopilot.domain.diagnostico.NivelRegistro
+import app.trombito.rallycopilot.domain.diagnostico.RegistroDiagnostico
 import app.trombito.rallycopilot.domain.voz.PrioridadVoz
 import app.trombito.rallycopilot.domain.voz.VelocidadHabla
 import app.trombito.rallycopilot.domain.voz.VozCopiloto
@@ -79,6 +81,25 @@ private class FocoFalso(
     override fun soltar() {
         soltados++
     }
+}
+
+/** Guarda las líneas del registro de diagnóstico (`etiqueta mensaje`). */
+private class RegistroFalso : RegistroDiagnostico {
+    val lineas = mutableListOf<String>()
+
+    override fun registrar(
+        nivel: NivelRegistro,
+        etiqueta: String,
+        mensaje: String,
+    ) {
+        lineas += "$etiqueta $mensaje"
+    }
+
+    override fun registrarSincrono(
+        nivel: NivelRegistro,
+        etiqueta: String,
+        mensaje: String,
+    ) = registrar(nivel, etiqueta, mensaje)
 }
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -496,6 +517,78 @@ class LocutorImplTest {
             locutor.usarVelocidad(VelocidadHabla.RAPIDA)
 
             assertEquals(normal / VelocidadHabla.RAPIDA.factor, locutor.duracionEstimadaS("hola"), 1e-6)
+        }
+
+    private fun TestScope.locutorConRegistro(registro: RegistroDiagnostico): LocutorImpl {
+        val dispatcher = StandardTestDispatcher(testScheduler)
+        return LocutorImpl(
+            CacheFrases(carpeta.root),
+            sint,
+            repro,
+            foco,
+            CoroutineScope(dispatcher),
+            dispatcher,
+            { ahoraMs },
+            registro = registro,
+        )
+    }
+
+    @Test
+    fun `una frase que acaba en y se dice sin la y colgante y se registra`() =
+        runTest {
+            val registro = RegistroFalso()
+            val locutor = locutorConRegistro(registro)
+
+            locutor.decir("izquierda tres y")
+            advanceUntilIdle()
+
+            assertEquals(listOf(VozCopiloto.DAVEFX to "izquierda tres"), sint.llamadas)
+            assertTrue(registro.lineas.contains("Diagnostico voz dice=izquierda tres prioridad=normal"))
+            assertTrue(registro.lineas.any { it.startsWith("Diagnostico voz conector colgante quitado") })
+        }
+
+    @Test
+    fun `preparar y la duracion estimada usan el texto sin la y colgante`() =
+        runTest {
+            val locutor = locutorConRegistro(RegistroFalso())
+
+            locutor.preparar(listOf("derecha cuatro y", "y"))
+            advanceUntilIdle()
+            locutor.decir("derecha cuatro y")
+            advanceUntilIdle()
+
+            assertEquals(
+                "solo se sintetiza una vez, ya limpia",
+                listOf(VozCopiloto.DAVEFX to "derecha cuatro"),
+                sint.llamadas,
+            )
+            assertEquals(
+                locutor.duracionEstimadaS("derecha cuatro"),
+                locutor.duracionEstimadaS("derecha cuatro y"),
+                0.0,
+            )
+        }
+
+    @Test
+    fun `lo que una urgente vacia o caduca queda registrado como cortada`() =
+        runTest {
+            val registro = RegistroFalso()
+            val locutor = locutorConRegistro(registro)
+            repro.puerta = CompletableDeferred()
+            locutor.decir("uno")
+            runCurrent()
+
+            locutor.decir("dos tres", PrioridadVoz.NORMAL)
+            locutor.decir("alerta", PrioridadVoz.URGENTE)
+            locutor.decir("tarde", caducaMs = ahoraMs + 1_000)
+            runCurrent()
+            ahoraMs += 2_000
+            repro.puerta?.complete(Unit)
+            advanceUntilIdle()
+
+            assertTrue(registro.lineas.contains("Diagnostico voz dice=alerta prioridad=urgente"))
+            assertTrue(registro.lineas.contains("Diagnostico voz cortada=dos tres motivo=urgente"))
+            assertTrue(registro.lineas.contains("Diagnostico voz cortada=tarde motivo=caducada"))
         }
 
     private fun TestScope.locutorSinSharvard(): LocutorImpl {

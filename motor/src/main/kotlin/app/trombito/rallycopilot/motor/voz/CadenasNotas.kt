@@ -135,8 +135,9 @@ internal object CadenasNotas {
 
     /**
      * Frase de la última nota de una llamada: si la racha sigue tras ella (la llamada se cortó por el tope) o la nota
-     * va unida a un aviso suelto, termina en « y»; si la siguiente nota de la hoja no se canta, la distancia es hasta
-     * la siguiente que sí se canta (nada si no hay o si queda a menos de 10 m); en el resto, su frase.
+     * va unida a un aviso suelto que sí se canta, termina en « y» (con un aviso que no se canta no: nada seguiría); si
+     * la siguiente nota de la hoja no se canta, la distancia es hasta la siguiente que sí se canta (nada si no hay o
+     * si queda a menos de 10 m); en el resto, su frase.
      */
     private fun cola(
         elementos: List<ElementoHoja>,
@@ -148,7 +149,7 @@ internal object CadenasNotas {
         val nota = elementos[indice] as ElementoHoja.DeNota
         val siguiente = elementos.getOrNull(indice + 1)
         return when {
-            i < carrera.lastIndex || (nota.nota.unidaConSiguiente && siguiente is ElementoHoja.DeAviso) -> {
+            i < carrera.lastIndex || avisoCantadoDetras(nota, siguiente, simplificada) -> {
                 nota.frase(simplificada) + " y"
             }
 
@@ -164,6 +165,16 @@ internal object CadenasNotas {
             }
         }
     }
+
+    /** `true` si [nota] va unida al aviso suelto [siguiente] y ese aviso se canta (si no, la «y» quedaría colgando). */
+    private fun avisoCantadoDetras(
+        nota: ElementoHoja.DeNota,
+        siguiente: ElementoHoja?,
+        simplificada: Boolean,
+    ): Boolean =
+        nota.nota.unidaConSiguiente &&
+            siguiente is ElementoHoja.DeAviso &&
+            CandidatasNotas.seCanta(siguiente, simplificada)
 
     /** La siguiente nota de la hoja tras [indice] que se canta (los avisos no cuentan), o `null`. */
     private fun siguienteCantada(

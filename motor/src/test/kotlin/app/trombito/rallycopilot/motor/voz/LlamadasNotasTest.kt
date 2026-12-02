@@ -312,6 +312,62 @@ class LlamadasNotasTest {
     }
 
     @Test
+    fun `una nota unida a un aviso que no se canta no termina en y`() {
+        // En el simplificado el puente no se canta: la nota no puede quedar esperando un aviso que nunca suena.
+        val hoja =
+            HojaNotas(
+                listOf(
+                    nota(300.0, 3, unida = true),
+                    ElementoHoja.DeAviso(Aviso(320.0, TipoAviso.PUENTE)),
+                    nota(340.0, 4),
+                ),
+            )
+        val salen = llamadas(hoja, simplificada = true)
+        assertEquals("izquierda tres", salen.first().frase.texto)
+        assertTrue(salen.none { it.frase.texto.endsWith(" y") })
+    }
+
+    @Test
+    fun `una nota unida a un aviso que si se canta sigue terminando en y`() {
+        val hoja =
+            HojaNotas(
+                listOf(
+                    nota(300.0, 3, unida = true),
+                    ElementoHoja.DeAviso(Aviso(320.0, TipoAviso.STOP)),
+                    nota(340.0, 4),
+                ),
+            )
+        assertEquals("izquierda tres y", llamadas(hoja, simplificada = true).first().frase.texto)
+    }
+
+    @Test
+    fun `sinConectorColgante quita y, e, luego y comas del final`() {
+        assertEquals("izquierda tres", LlamadasNotas.sinConectorColgante("izquierda tres y"))
+        assertEquals("izquierda tres", LlamadasNotas.sinConectorColgante("izquierda tres, y"))
+        assertEquals("izquierda tres", LlamadasNotas.sinConectorColgante("izquierda tres y,"))
+        assertEquals("izquierda tres", LlamadasNotas.sinConectorColgante("izquierda tres y luego "))
+        assertEquals("derecha dos", LlamadasNotas.sinConectorColgante("derecha dos, e"))
+        assertEquals("derecha dos", LlamadasNotas.sinConectorColgante("derecha dos,"))
+        assertEquals("derecha dos", LlamadasNotas.sinConectorColgante("derecha dos Y"))
+        assertEquals("", LlamadasNotas.sinConectorColgante(" y "))
+    }
+
+    @Test
+    fun `sinConectorColgante no toca lo que no es un conector colgante`() {
+        val intactas =
+            listOf(
+                "izquierda tres y derecha cuatro",
+                "izquierda tres, cincuenta",
+                "cuidado, resalto",
+                "treinta y cuatro",
+                "rotonda, tercera salida.",
+                "yeso",
+                "izquierda tres sobre puente",
+            )
+        intactas.forEach { assertEquals(it, LlamadasNotas.sinConectorColgante(it)) }
+    }
+
+    @Test
     fun `el margen de espera es el maximo entre 80 m y la velocidad por el tiempo del nivel`() {
         fun margen(
             vMs: Double,

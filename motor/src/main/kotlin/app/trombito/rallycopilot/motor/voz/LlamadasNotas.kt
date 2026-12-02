@@ -46,6 +46,26 @@ object LlamadasNotas {
     /** Margen mínimo (m): dentro de esta distancia una llamada ya no espera (el doble de la anticipación mínima). */
     const val MARGEN_ESPERA_M = 80.0
 
+    /** Conectores que no pueden ser lo último que se dice (minúsculas). */
+    private val CONECTORES_COLGANTES = setOf("y", "e", "luego", "entonces", "después", "despues")
+
+    /**
+     * Salvaguarda antes de hablar: quita del final de [texto] los conectores colgantes («y», «e», «luego»…) y las
+     * comas, repetidamente («… tres, y luego» → «… tres»). Una llamada cortada que termina en « y» solo vale si la
+     * siguiente suena justo detrás; si esa se descarta (llega tarde, el modo la calla) la voz acabaría en «y» y se
+     * quedaría callada. Solo cuenta la palabra entera: «yeso» o «treinta y cuatro» no se tocan.
+     */
+    fun sinConectorColgante(texto: String): String {
+        var actual = texto.trimEnd(*SEPARADORES_FINALES)
+        while (true) {
+            val palabra = actual.substringAfterLast(' ')
+            if (palabra.lowercase() !in CONECTORES_COLGANTES) return actual
+            actual = actual.dropLast(palabra.length).trimEnd(*SEPARADORES_FINALES)
+        }
+    }
+
+    private val SEPARADORES_FINALES = charArrayOf(' ', ',', ';', ':')
+
     /**
      * Llamadas que ya se pueden cantar entre las [visibles] de [hoja] según el [estado].
      *
@@ -53,8 +73,9 @@ object LlamadasNotas {
      *   forman una llamada de como mucho [MAX_NOTAS_POR_LLAMADA] notas y [MAX_PALABRAS_POR_LLAMADA] palabras; una
      *   cadena más larga se parte desde su primera nota (la 4.ª abre la siguiente llamada), también si la ventana de
      *   [visibles] empieza a mitad de cadena. Una llamada cortada con la siguiente nota aún unida termina en « y».
-     *   Un aviso suelto en medio corta la cadena. El texto une las frases de cada nota con « y » (con sus avisos
-     *   unidos y la distancia final).
+     *   Un aviso suelto en medio corta la cadena (la «y» solo se pone si ese aviso se canta; al hablar,
+     *   [sinConectorColgante] quita igualmente cualquier «y» final). El texto une las frases de cada nota con « y »
+     *   (con sus avisos unidos y la distancia final).
      * - Con [EstadoLlamadas.simplificada] (y siempre con la casi recta, ver [CandidatasNotas.esCasiRecta]) las notas
      *   que no se cantan cortan la cadena: la nota cantada anterior da la distancia hasta la siguiente nota que sí se
      *   canta (nunca una «y» por encima de una curva callada ni la distancia hasta ella). Si queda una sola, es una
