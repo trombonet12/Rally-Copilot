@@ -31,6 +31,37 @@ Lo que choca con decisiones anteriores:
 - **Sesión en vivo**: un grupo «en directo». Sus tiempos son las mismas pasadas, entregadas al momento.
 - **Pasada de una versión de datos distinta**: si la huella de la celda no coincide, queda en espera hasta que se actualicen los datos.
 
+## Contrato v1 (H38–H41)
+Fijado por el agente principal (2026-12-02) para que motor, app, página de invitación y relays encajen. Todo en UTF-8 y base64url sin relleno (`b64u`).
+
+**Invitación**:
+- Texto: `rc1.` seguido de `b64u(JSON {"v":1,"grupo":"<16 hex>","nombre":"…","clave":"<b64u 32 bytes>"})`.
+- Enlace: `https://trombonet12.github.io/Rally-Copilot/unirse/#<texto>`. La invitación va en el fragmento, así que nunca llega a ningún servidor.
+- Esquema propio: `rallycopilot://unirse#<texto>`. Es el que abre la página.
+- QR: el mismo enlace.
+
+**Identidad**:
+- Par de claves ECDSA P-256. La clave pública se publica como SPKI X.509 en `b64u`.
+- `autor` = 16 hex del SHA-256 de la clave pública.
+- Se añaden un `seudonimo` (1–20 caracteres) y un `color` (ARGB, de una paleta de 8).
+- En la app, la clave vive en el Keystore y viaja en la copia de seguridad: la copia lleva el par exportable cifrado con la clave de la copia.
+
+**Pasada compartida**:
+- Cuerpo canónico: JSON con las claves en este orden fijo, sin espacios: `{"v":1,"celda":…,"huella":…,"dia":"AAAA-MM-DD","totalMs":…,"marcas":[[dM,tMs],…],"autor":…,"seudonimo":…,"color":…}`.
+- Las `marcas` llevan distancia y tiempo cada ~50 m y nunca coordenadas.
+- La pasada firmada es `{"cuerpo":<cuerpo>,"clave":"<SPKI b64u>","firma":"<b64u ECDSA-SHA256 DER sobre los bytes del cuerpo>"}`.
+- Se rechaza si la firma no valida, si `autor` no coincide con la clave o si las marcas no son monótonas.
+
+**Mensaje de grupo**:
+- Formato: `b64u(nonce 12 bytes ‖ AES-256-GCM(clave = HKDF-SHA256(clave del grupo, info "rallycopilot-grupo-v1"), JSON {"tipo":"pasada"|"miembro","contenido":…}))`.
+- Un mensaje `miembro` lleva `{autor, clave, seudonimo, color}` firmado como una pasada.
+
+**Paquete de sincronización** (archivo `.rcgrupo`, también lo que viaja por Wi-Fi local):
+- Formato: `{"v":1,"grupo":"<16 hex>","mensajes":["<mensaje>",…]}`.
+- Fusionar es unir conjuntos: un mensaje repetido se ignora.
+
+**Ranking**: por celda (con la misma `huella`), la mejor pasada de cada autor, ordenada por `totalMs`. Lo recibido se queda para siempre.
+
 ## Alternativas
 | Transporte | Para | Pros | Contras |
 |---|---|---|---|
