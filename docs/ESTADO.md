@@ -18,6 +18,7 @@
    - la sesión en vivo con dos móviles solo se probó en tests (en el emulador no cupo un segundo AVD por RAM);
    - rutas entre comunidades (Valhalla un solo `tile_extract`, investigacion/enrutado-offline.md § Varias regiones);
    - pasadas duplicadas heredadas de la 1.8 (dos en la Ma-15 y dos en la Ma-3220 del 23-11): deduplicar en una migración;
+   - Dependabot avisa de 3 vulnerabilidades (crítica `cross-spawn`, alta `ws`, media `terser`), todas en `video/package-lock.json` (herramienta del vídeo promocional, no va en la app): actualizar con `npm audit fix` en `video/`;
    - incidencias SCT/Trafikoa sin coordenadas, relieve por trozos de regiones grandes, retención de relays a días (`node scripts/prueba-relays.mjs --verificar build/relays/estado-2d8b1657bf303285.json`), generar el resto de comunidades en `rally-copilot-data` (variable `REGIONES`).
 4. **Joan prueba la v1.9.0 en el coche.** Qué mirar:
    - salida con el semáforo y cuenta atrás (en ruta sale sola);
