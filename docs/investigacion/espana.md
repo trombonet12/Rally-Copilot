@@ -31,6 +31,31 @@ Análisis de Fable 5.2 (2026-12-02), resumido. Los tamaños de Mallorca están m
 - El CI es gratis en un repo público: unas 30 horas de runner al mes, dentro de los límites.
 - Las notas, el cronometraje, el fantasma y el TTS no dependen de la isla.
 
+## Contrato de regiones v1 (H42–H45)
+Fijado por el agente principal (2026-12-02) para que el pipeline de datos y la app encajen.
+
+**Región**
+- Es una comunidad autónoma con id `es-<código ISO 3166-2 sin «ES-» en minúsculas>`: `es-ib` (Illes Balears), `es-an`, `es-ct`, `es-pv`, `es-cn`…
+- Baleares es una sola región, con Mallorca, Menorca, Ibiza y Formentera.
+- El pack base nacional se llama `es-base`.
+
+**Índice**
+- Archivo `regiones.json` en cada release de datos, publicado junto al `manifest.json` antiguo, que no se toca.
+- Contenido: `{"v":1,"base":{"archivos":[…]},"regiones":[{"id","nombre","bbox":[oeste,sur,este,norte],"contorno":"<polyline 1e5 simplificado>","archivos":[…]}]}`.
+- Cada archivo: `{"id","nombre","bytes","sha256","opcional":bool}`.
+- Los ids de dato son los de hoy sin sufijo: `mapa`, `valhalla`, `vias`, `vias-notas`, `busqueda`, `pk`, `rejilla`, `cinemometros`, `relieve`, `curvas`, `relays`…
+- El nombre de archivo lleva la región: `vias-es-ib.tsv.gz`, `mapa-es-ib.pmtiles`.
+- Si un archivo supera 2 GiB, se parte en `<nombre>.part1…N` con un `sha256` por parte.
+
+**Ids con región**
+- Los de carretera y celda llevan el prefijo de provincia INE: `es.07.ma-10.c.012`.
+- Una carretera que cruza provincias se corta en el límite.
+
+**Compatibilidad**
+- Las apps antiguas siguen usando `manifest.json` y los archivos `*-mallorca.*` mientras se publiquen.
+- La app nueva usa `regiones.json` y trata a Mallorca como parte de `es-ib`.
+- Al actualizar, los datos de Mallorca ya descargados se reaprovechan o se sustituyen por `es-ib` sin perder tramos, viajes ni grupos.
+
 ## Alternativas
 | Alternativa | Pros | Contras |
 |---|---|---|
