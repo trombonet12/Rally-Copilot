@@ -42,5 +42,7 @@ las contradicciones se reescriben, no se acumulan. Se mantiene con la skill `rec
 
 - 2026-11-01 · interfaz · Los ajustes tienen que ser claros y enseñar en vivo cómo cambia cada cosa (vista previa al tocar), y lo que se toca conduciendo debe poder cambiarse desde el mapa · la pantalla de Ajustes de H4 le pareció «tétrica y poco intuitiva»; aplicarlo a cualquier ajuste nuevo.
 
+- 2026-12-02 · interfaz · En el móvil de Joan (Poco F3, ~440 dpi, letra normal) se cortaban textos que en el emulador no · antes de cerrar algo de interfaz, probarlo a 440 dpi (`adb shell wm density 440` o tests con esa densidad) además del emulador por defecto.
+
 ## Correcciones
 - 2026-10-28 · git · «El push no es que esté prohibido» · no bloquear el push con deny ni hooks (cuándo se hace: ver la entrada de permisos del 2026-11-01).
