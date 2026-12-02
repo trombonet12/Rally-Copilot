@@ -1,6 +1,8 @@
-Rally Copilot 1.2
-• Interfaz nueva estilo WRC: mapa con maniobra y carrete de notas, píldora de velocidad, botones que se esconden y hoja compacta.
-• Más curvas cantadas, rotondas con la salida correcta, sin cruces en autovía ni en puentes.
-• Radares siempre visibles, aviso antes y velocidad de paso.
-• Di «Copiloto» y pregunta: cuánto falta, llévame a…, modo notas, satélite.
-• Salida manual con cuenta atrás, copia de seguridad, tutorial y ayuda.
+Rally Copilot 1.9
+• Salida con 5 luces: el crono espera a la salida (con ruta, sale sola).
+• Dos fantasmas, récord y media, que te vacilan por el camino.
+• Con ruta, los tramos seguidos son una sola sección.
+• Tramos que crecen: sin trozos ni solapes.
+• Interruptores de resaltos y rasantes; lo apagado no sale en el mapa.
+• Sin rasantes falsos bajo puentes ni «y» colgando.
+• Incidencias DGT cada 10 min.
