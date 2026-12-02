@@ -392,6 +392,33 @@ val MIGRATION_23_24: Migration =
     }
 
 /**
+ * v24 -> v25 (H37, rejilla de tramos compartidos): tabla nueva `pasada_celda` con las pasadas propias por celda de la
+ * rejilla. No se toca ninguna tabla ni fila existente. El SQL es el `createSql` de `schemas/.../25.json`.
+ */
+val MIGRATION_24_25: Migration =
+    object : Migration(24, 25) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            db.execSQL(
+                "CREATE TABLE IF NOT EXISTS `pasada_celda` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, " +
+                    "`celdaId` TEXT NOT NULL, `huella` TEXT NOT NULL, `inicio` INTEGER NOT NULL, " +
+                    "`totalMs` INTEGER NOT NULL, `marcas` TEXT NOT NULL, `recorridoId` INTEGER, " +
+                    "FOREIGN KEY(`recorridoId`) REFERENCES `recorrido`(`id`) ON UPDATE NO ACTION ON DELETE SET NULL )",
+            )
+            db.execSQL(
+                "CREATE INDEX IF NOT EXISTS `index_pasada_celda_celdaId_totalMs` ON `pasada_celda` " +
+                    "(`celdaId`, `totalMs`)",
+            )
+            db.execSQL(
+                "CREATE UNIQUE INDEX IF NOT EXISTS `index_pasada_celda_celdaId_inicio` ON `pasada_celda` " +
+                    "(`celdaId`, `inicio`)",
+            )
+            db.execSQL(
+                "CREATE INDEX IF NOT EXISTS `index_pasada_celda_recorridoId` ON `pasada_celda` (`recorridoId`)",
+            )
+        }
+    }
+
+/**
  * Todas las migraciones, en orden, de la v1 a la versión actual de [RallyDatabase]. Es la única lista: la usan la base
  * de producción y los tests; una migración nueva se añade aquí y `MigracionRoomTest` vigila que la cadena no tenga
  * huecos hasta `RallyDatabase.version`.
@@ -421,4 +448,5 @@ val TODAS_LAS_MIGRACIONES: Array<Migration> =
         MIGRATION_21_22,
         MIGRATION_22_23,
         MIGRATION_23_24,
+        MIGRATION_24_25,
     )

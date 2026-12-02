@@ -1,6 +1,7 @@
 package app.trombito.rallycopilot.data.tramos
 
 import android.util.Log
+import app.trombito.rallycopilot.data.rejilla.GuardadorCeldas
 import app.trombito.rallycopilot.domain.escucha.RepositorioEdiciones
 import app.trombito.rallycopilot.domain.tramos.RepositorioTramos
 import javax.inject.Inject
@@ -16,6 +17,7 @@ class FabricaCronoSesion
         private val nombrador: NombradorTramos,
         private val ediciones: RepositorioEdiciones,
         private val tramosVia: GuardadorTramosVia,
+        private val celdas: GuardadorCeldas,
     ) {
         fun crear(): SesionCrono =
             salida.enlazar { publicar ->
@@ -26,7 +28,11 @@ class FabricaCronoSesion
                     nombrar = nombrador::nombrar,
                     anclarEdiciones = ediciones::anclarPendientes,
                     alFallar = { Log.w("SesionCrono", "Fallo en el cronometraje: ${it.javaClass.simpleName}") },
-                    trocear = { id, puntos -> tramosVia.trocearYMarcar(id, puntos) },
+                    trocear = { id, puntos ->
+                        // Las celdas de la rejilla (H37) se cronometran por debajo y no dependen de las vías.
+                        celdas.guardar(id, puntos)
+                        tramosVia.trocearYMarcar(id, puntos)
+                    },
                 )
             }
     }

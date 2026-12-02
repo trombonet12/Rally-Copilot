@@ -98,6 +98,7 @@ internal object EstructuraRoom {
             "guiado_pendiente",
             "marca",
             "pasada",
+            "pasada_celda",
             "pasada_sector",
             "recorrido",
             "recorrido_punto",
@@ -110,6 +111,9 @@ internal object EstructuraRoom {
         setOf(
             "index_edicion_nota_tramoId",
             "index_marca_tramoId",
+            "index_pasada_celda_celdaId_inicio",
+            "index_pasada_celda_celdaId_totalMs",
+            "index_pasada_celda_recorridoId",
             "index_pasada_recorridoId",
             "index_pasada_sector_recorridoId",
             "index_pasada_sector_tramoId_desdeM",

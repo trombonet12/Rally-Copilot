@@ -1,0 +1,24 @@
+package app.trombito.rallycopilot.di
+
+import app.trombito.rallycopilot.data.db.RallyDatabase
+import app.trombito.rallycopilot.data.db.RejillaDao
+import app.trombito.rallycopilot.data.rejilla.CargadorRejilla
+import app.trombito.rallycopilot.data.rejilla.FuenteRejilla
+import dagger.Binds
+import dagger.Module
+import dagger.Provides
+import dagger.hilt.InstallIn
+import dagger.hilt.components.SingletonComponent
+
+/** Rejilla de tramos compartidos (H37): su archivo de datos y la tabla de pasadas por celda. */
+@Module
+@InstallIn(SingletonComponent::class)
+abstract class RejillaModule {
+    @Binds
+    abstract fun fuenteRejilla(implementacion: CargadorRejilla): FuenteRejilla
+
+    companion object {
+        @Provides
+        fun rejillaDao(base: RallyDatabase): RejillaDao = base.rejillaDao()
+    }
+}
