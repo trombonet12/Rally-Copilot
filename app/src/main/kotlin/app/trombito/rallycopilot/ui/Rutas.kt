@@ -88,3 +88,21 @@ data object RutaPerfil
 data class RutaResumenViaje(
     val recorridoId: Long,
 )
+
+/** Normas de la comunidad y elección de seudónimo y color: pantalla única al activar los grupos. */
+@Serializable
+data object RutaNormasComunidad
+
+/** Lista de grupos de amigos, con «Crear grupo» y «Unirse». */
+@Serializable
+data object RutaGrupos
+
+/** Un grupo: miembros, líderes por tramo, últimos récords, invitar y sincronizar. */
+@Serializable
+data class RutaGrupo(
+    val grupoId: String,
+)
+
+/** Escáner de QR de invitación a un grupo. */
+@Serializable
+data object RutaEscanearInvitacion

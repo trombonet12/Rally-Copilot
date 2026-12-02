@@ -31,6 +31,13 @@ import app.trombito.rallycopilot.ui.ajustes.AyudaVozScreen
 import app.trombito.rallycopilot.ui.analisis.AnalisisRoute
 import app.trombito.rallycopilot.ui.comun.TransicionesWrc
 import app.trombito.rallycopilot.ui.comun.rememberReducirMovimiento
+import app.trombito.rallycopilot.ui.comunidad.AccionesUnirse
+import app.trombito.rallycopilot.ui.comunidad.DialogosUnirse
+import app.trombito.rallycopilot.ui.comunidad.EscanearRoute
+import app.trombito.rallycopilot.ui.comunidad.GrupoRoute
+import app.trombito.rallycopilot.ui.comunidad.GruposRoute
+import app.trombito.rallycopilot.ui.comunidad.NormasRoute
+import app.trombito.rallycopilot.ui.comunidad.UnirseViewModel
 import app.trombito.rallycopilot.ui.mapa.MapaRoute
 import app.trombito.rallycopilot.ui.mapa.MapaViewModel
 import app.trombito.rallycopilot.ui.mapasoffline.MapasOfflineRoute
@@ -136,10 +143,12 @@ fun AppNavHost(
     tutorial: TutorialViewModel = hiltViewModel(),
     atajos: AtajosViewModel = hiltViewModel(),
     resumenes: ResumenPendienteViewModel = hiltViewModel(),
+    unirse: UnirseViewModel = hiltViewModel(),
 ) {
     val nav = rememberNavController()
     NavegarAlImportarDeFuera(importacion, nav)
     NavegarAlResumen(resumenes, nav)
+    NavegarAlUnirse(unirse, nav)
     var atajoPendiente by remember { mutableStateOf<Destino?>(null) }
     NavegarAlAtajo(atajos, nav) { atajoPendiente = it }
     val vistas by tutorial.pistasVistas.collectAsStateWithLifecycle()
@@ -157,7 +166,9 @@ fun AppNavHost(
             popExitTransition = { TransicionesWrc.salidaAtras(reducir) },
         ) {
             destinos(nav, importacion, tutorial, atajos, atajoPendiente, resumenes, reducir) { atajoPendiente = null }
+            destinosComunidad(nav, unirse)
         }
+        DialogosDeUnirse(unirse)
     }
 }
 
@@ -219,7 +230,65 @@ private fun NavGraphBuilder.destinos(
             onVerViaje = { nav.navigate(RutaResumenViaje(it)) },
             onVerViajes = { nav.navigate(RutaMisTramos) },
             onVerCarreteras = { nav.navigate(RutaMisCarreteras) },
+            onVerGrupos = { nav.navigate(RutaGrupos) },
         )
+    }
+}
+
+/** Normas, lista de grupos, un grupo y el escáner de QR; [unirse] es el ViewModel compartido de toda la actividad. */
+private fun NavGraphBuilder.destinosComunidad(
+    nav: NavHostController,
+    unirse: UnirseViewModel,
+) {
+    composable<RutaNormasComunidad> { NormasRoute(onVolver = { nav.popBackStack() }) }
+    composable<RutaGrupos> {
+        GruposRoute(
+            unirse = unirse,
+            onVolver = { nav.popBackStack() },
+            onVerNormas = { nav.navigate(RutaNormasComunidad) },
+            onEscanear = { nav.navigate(RutaEscanearInvitacion) },
+            onAbrirGrupo = { nav.navigate(RutaGrupo(it)) },
+        )
+    }
+    composable<RutaGrupo> { GrupoRoute(onVolver = { nav.popBackStack() }, onSalido = { nav.popBackStack() }) }
+    composable<RutaEscanearInvitacion> { EscanearRoute(unirse, onVolver = { nav.popBackStack() }) }
+}
+
+/** La confirmación «Unirte a <nombre>» (o el aviso de invitación no válida), encima de la pantalla en que estés. */
+@Composable
+private fun DialogosDeUnirse(unirse: UnirseViewModel) {
+    val estado by unirse.uiState.collectAsStateWithLifecycle()
+    DialogosUnirse(
+        estado = estado,
+        acciones =
+            AccionesUnirse(
+                onConfirmar = unirse::confirmar,
+                onDescartar = unirse::descartar,
+                onInvalidaVista = unirse::invalidaVista,
+                onAvisoVisto = unirse::avisoVisto,
+            ),
+    )
+}
+
+/**
+ * Una invitación que llega (QR, enlace pegado o enlace abierto desde otra app) sin normas aceptadas lleva primero a las
+ * normas; al unirse, abre el grupo.
+ */
+@Composable
+private fun NavegarAlUnirse(
+    unirse: UnirseViewModel,
+    nav: NavHostController,
+) {
+    val estado by unirse.uiState.collectAsStateWithLifecycle()
+    val entrada by nav.currentBackStackEntryAsState()
+    // Solo reacciona a que haya invitación sin normas y a que el grafo esté listo, no a cada cambio de pantalla.
+    val grafoListo = entrada != null
+    LaunchedEffect(estado.faltanNormas, grafoListo) {
+        val yaEsta = nav.currentDestination?.hasRoute<RutaNormasComunidad>() == true
+        if (estado.faltanNormas && grafoListo && !yaEsta) nav.navigate(RutaNormasComunidad) { launchSingleTop = true }
+    }
+    LaunchedEffect(unirse, nav) {
+        unirse.unido.collect { grupoId -> nav.navigate(RutaGrupo(grupoId)) { launchSingleTop = true } }
     }
 }
 

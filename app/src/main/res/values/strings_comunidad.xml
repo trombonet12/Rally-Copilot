@@ -1,0 +1,145 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Perfil: entrada a los grupos. -->
+    <string name="comunidad_acceso">Grupos de amigos</string>
+
+    <!-- Normas (pantalla única al activar la comunidad). -->
+    <string name="comunidad_normas_titulo">Grupos</string>
+    <string name="comunidad_normas_cabecera">Antes de empezar</string>
+    <string name="comunidad_norma_trafico_titulo">Respeta el tráfico</string>
+    <string name="comunidad_norma_trafico">Cumple siempre las normas de tráfico. La vía pública no es un tramo cerrado: los tiempos son solo una referencia entre amigos.</string>
+    <string name="comunidad_norma_datos_titulo">Qué se comparte</string>
+    <string name="comunidad_norma_datos">Tu mejor tiempo en cada tramo de la rejilla, con su curva de tiempos. Nunca coordenadas ni tu recorrido. Además, tu seudónimo y tu color.</string>
+    <string name="comunidad_norma_quien_titulo">Con quién</string>
+    <string name="comunidad_norma_quien">Solo con los miembros de tus grupos. Nadie más lo ve.</string>
+    <string name="comunidad_norma_movil_titulo">Dónde se queda</string>
+    <string name="comunidad_norma_movil">No hay servidor: lo que envías se guarda en los móviles de tu grupo y no se puede retirar de ellos.</string>
+    <string name="comunidad_normas_aceptar">Entiendo y acepto</string>
+
+    <!-- Identidad. -->
+    <string name="comunidad_identidad_titulo">Tu seudónimo y tu color</string>
+    <string name="comunidad_identidad_ayuda">Así te verán tus amigos en los grupos. No uses tu nombre real si no quieres.</string>
+    <string name="comunidad_identidad_campo">Seudónimo</string>
+    <string name="comunidad_identidad_contador">%1$d de %2$d</string>
+    <string name="comunidad_identidad_color">Color</string>
+    <string name="comunidad_identidad_previa">Así saldrás: %1$s</string>
+    <string name="comunidad_identidad_empezar">Empezar</string>
+    <string name="comunidad_identidad_fallo">No se ha podido guardar. Inténtalo otra vez.</string>
+    <string-array name="comunidad_colores">
+        <item>Rojo</item>
+        <item>Naranja</item>
+        <item>Mostaza</item>
+        <item>Verde</item>
+        <item>Turquesa</item>
+        <item>Azul</item>
+        <item>Violeta</item>
+        <item>Rosa</item>
+    </string-array>
+
+    <!-- Lista de grupos. -->
+    <string name="comunidad_grupos_titulo">Grupos</string>
+    <string name="comunidad_grupos_sin_normas_titulo">Corre con tus amigos</string>
+    <string name="comunidad_grupos_sin_normas_texto">Crea un grupo o únete a uno y compara tus tiempos en los mismos tramos. Primero, las normas.</string>
+    <string name="comunidad_grupos_ver_normas">Ver las normas</string>
+    <string name="comunidad_grupos_vacio_titulo">Aún no estás en ningún grupo</string>
+    <string name="comunidad_grupos_vacio_texto">Crea uno y enseña el QR a tus amigos, o únete al suyo.</string>
+    <string name="comunidad_grupos_yo">Tú: %1$s</string>
+    <plurals name="comunidad_miembros">
+        <item quantity="one">%d miembro</item>
+        <item quantity="other">%d miembros</item>
+    </plurals>
+    <string name="comunidad_grupo_fila">Grupo %1$s, %2$s</string>
+    <string name="comunidad_crear">Crear grupo</string>
+    <string name="comunidad_crear_titulo">Nuevo grupo</string>
+    <string name="comunidad_crear_campo">Nombre del grupo</string>
+    <string name="comunidad_crear_boton">Crear</string>
+    <string name="comunidad_crear_fallo">No se ha podido crear el grupo. Inténtalo otra vez.</string>
+    <string name="comunidad_cancelar">Cancelar</string>
+
+    <!-- Unirse. -->
+    <string name="comunidad_unirse">Unirse a un grupo</string>
+    <string name="comunidad_unirse_titulo">Unirte a un grupo</string>
+    <string name="comunidad_unirse_escanear">Escanear el QR</string>
+    <string name="comunidad_unirse_o_pegar">o pega el enlace de invitación</string>
+    <string name="comunidad_unirse_campo">Enlace de invitación</string>
+    <string name="comunidad_unirse_boton">Continuar</string>
+    <string name="comunidad_confirmar_titulo">Unirte a %1$s</string>
+    <string name="comunidad_confirmar_texto">Verás los tiempos de sus miembros y ellos verán los tuyos en los tramos que compartís.</string>
+    <string name="comunidad_confirmar_boton">Unirme</string>
+    <string name="comunidad_confirmar_uniendo">Entrando en el grupo</string>
+    <string name="comunidad_confirmar_fallo">No se ha podido entrar en el grupo. Inténtalo otra vez.</string>
+    <string name="comunidad_invitacion_invalida_titulo">Invitación no válida</string>
+    <string name="comunidad_invitacion_invalida_texto">Este texto no es una invitación de Rally Copilot.</string>
+    <string name="comunidad_aviso_titulo">Grupos</string>
+    <string name="comunidad_entendido">Entendido</string>
+
+    <!-- Escáner de QR. -->
+    <string name="comunidad_escanear_titulo">Escanear invitación</string>
+    <string name="comunidad_escanear_ayuda">Apunta la cámara al QR del grupo</string>
+    <string name="comunidad_escanear_vista">Vista de la cámara para escanear el QR</string>
+    <string name="comunidad_camara_titulo">Hace falta la cámara</string>
+    <string name="comunidad_camara_texto">Solo se usa para leer el QR de un grupo. No se guarda ninguna imagen.</string>
+    <string name="comunidad_camara_permitir">Permitir la cámara</string>
+    <string name="comunidad_camara_denegada_titulo">La cámara está desactivada</string>
+    <string name="comunidad_camara_denegada_texto">Actívala en los ajustes de la app, o vuelve y pega el enlace de invitación.</string>
+    <string name="comunidad_camara_ajustes">Abrir los ajustes</string>
+    <string name="comunidad_camara_fallo">No se ha podido abrir la cámara. Vuelve y pega el enlace de invitación.</string>
+
+    <!-- Pantalla de un grupo. -->
+    <string name="comunidad_grupo_cargando">Cargando el grupo</string>
+    <string name="comunidad_grupo_no_existe_titulo">Este grupo ya no está</string>
+    <string name="comunidad_grupo_no_existe_texto">Puede que hayas salido de él. Vuelve a la lista de grupos.</string>
+    <string name="comunidad_grupo_error_titulo">No se ha podido abrir el grupo</string>
+    <string name="comunidad_grupo_error_texto">Cierra la pantalla y vuelve a abrirla.</string>
+    <string name="comunidad_invitar">Invitar con QR o enlace</string>
+    <string name="comunidad_sincronizar_enviar">Compartir el archivo del grupo</string>
+    <string name="comunidad_sincronizar_recibir">Importar un archivo del grupo</string>
+    <string name="comunidad_corto_invitar">Invitar</string>
+    <string name="comunidad_corto_enviar">Enviar</string>
+    <string name="comunidad_corto_recibir">Recibir</string>
+    <string name="comunidad_salir_juntos_pronto">Pronto</string>
+    <string name="comunidad_salir_juntos_descripcion">Salir juntos, disponible pronto</string>
+    <string name="comunidad_miembros_titulo">Miembros</string>
+    <string name="comunidad_miembro_yo">%1$s (tú)</string>
+    <string name="comunidad_lideres_titulo">Líderes por tramo</string>
+    <string name="comunidad_lideres_vacio">Aún no hay tiempos en el grupo. Cuando alguien complete un tramo de la rejilla, saldrá aquí.</string>
+    <string name="comunidad_ultimos_titulo">Últimos récords</string>
+    <string name="comunidad_ultimo_fila">%1$s · %2$s · %3$s</string>
+    <string name="comunidad_salir_grupo">Salir del grupo</string>
+    <string name="comunidad_salir_titulo">¿Salir de %1$s?</string>
+    <string name="comunidad_salir_texto">Dejarás de ver y de enviar tiempos en este grupo. Para volver necesitarás otra invitación.</string>
+    <string name="comunidad_salir_confirmar">Salir</string>
+    <string name="comunidad_tramo_sin_nombre">Tramo sin nombre</string>
+
+    <!-- Invitar. -->
+    <string name="comunidad_invitar_titulo">Invitar a %1$s</string>
+    <string name="comunidad_invitar_texto">Que tu amigo escanee este QR desde Unirse a un grupo, o mándale el enlace.</string>
+    <string name="comunidad_invitar_aviso">Quien tenga el QR o el enlace puede unirse al grupo. Compártelo solo con tu gente.</string>
+    <string name="comunidad_invitar_qr">QR de invitación al grupo %1$s</string>
+    <string name="comunidad_invitar_compartir">Compartir el enlace</string>
+    <string name="comunidad_invitar_selector">Invitación a un grupo de Rally Copilot</string>
+    <string name="comunidad_invitar_mensaje">Únete a mi grupo «%1$s» en Rally Copilot: %2$s</string>
+    <string name="comunidad_cerrar">Cerrar</string>
+
+    <!-- Sincronizar. -->
+    <string name="comunidad_sync_selector">Archivo de un grupo de Rally Copilot</string>
+    <string name="comunidad_sync_importado">Tiempos nuevos: %1$d</string>
+    <string name="comunidad_sync_importado_rechazados">Tiempos nuevos: %1$d · descartados por no válidos: %2$d</string>
+    <string name="comunidad_sync_fallo_importar">No se ha podido importar ese archivo. Comprueba que es del mismo grupo.</string>
+    <string name="comunidad_sync_fallo_leer">No se ha podido leer el archivo.</string>
+    <string name="comunidad_sync_fallo_exportar">No se ha podido preparar el archivo para compartir.</string>
+    <string name="comunidad_fallo_salir">No se ha podido salir del grupo. Inténtalo otra vez.</string>
+
+    <!-- Clasificación en la ficha del tramo y en el resumen del viaje. -->
+    <string name="comunidad_ficha_titulo">Grupo</string>
+    <string name="comunidad_ficha_sin_rejilla">La rejilla de tramos no está descargada, así que no sé qué tramos has recorrido. Descárgala en Ajustes, Datos.</string>
+    <string name="comunidad_ficha_grupo">Grupo %1$s</string>
+    <string name="comunidad_ficha_fila_puesto">Puesto %1$d, %2$s, %3$s, %4$s</string>
+    <string name="comunidad_ficha_lider">líder</string>
+    <string name="comunidad_ficha_a_segundos">a %1$s s del líder</string>
+    <string name="comunidad_puesto">%d.º</string>
+    <string name="comunidad_resumen_titulo">Tu puesto en el grupo</string>
+    <string name="comunidad_resumen_total">Líder en %1$d de %2$d tramos</string>
+    <string name="comunidad_resumen_descripcion">Grupo %1$s. %2$s</string>
+
+</resources>

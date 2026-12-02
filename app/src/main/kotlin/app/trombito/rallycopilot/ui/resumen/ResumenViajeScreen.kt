@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -58,7 +59,7 @@ private const val SEGUNDOS_MINUTO = 60L
  * Resumen del viaje al terminar un recorrido (o al reabrirlo desde la lista de viajes): el mapa coloreado por
  * velocidad, los datos del viaje, la llegada frente a lo previsto, las conclusiones, los tramos cronometrados y las
  * carreteras frente a tu media. Sin lógica: estado inmutable y un callback; el mapa lo pone [mapa] para poder probar
- * la pantalla sin MapLibre.
+ * la pantalla sin MapLibre. [seccionGrupo] añade, si la hay, tu puesto en el grupo.
  */
 @Composable
 fun ResumenViajeScreen(
@@ -66,6 +67,7 @@ fun ResumenViajeScreen(
     onVolver: () -> Unit,
     mapa: MapaDelResumen,
     modifier: Modifier = Modifier,
+    seccionGrupo: LazyListScope.() -> Unit = {},
 ) {
     val viaje = estado.viaje
     PantallaWrc(
@@ -101,7 +103,7 @@ fun ResumenViajeScreen(
             }
 
             else -> {
-                ContenidoResumen(viaje.resumen, estado.estiloMapaJson, mapa, Modifier.weight(1f))
+                ContenidoResumen(viaje.resumen, estado.estiloMapaJson, mapa, Modifier.weight(1f), seccionGrupo)
             }
         }
     }
@@ -121,6 +123,7 @@ private fun ContenidoResumen(
     estiloMapaJson: String?,
     mapa: MapaDelResumen,
     modifier: Modifier = Modifier,
+    seccionGrupo: LazyListScope.() -> Unit = {},
 ) {
     LazyColumn(
         modifier = modifier.fillMaxWidth().testTag(ETIQUETA_RESUMEN_LISTA),
@@ -141,6 +144,7 @@ private fun ContenidoResumen(
                 modifier = Modifier.fillMaxWidth().testTag(ETIQUETA_RESUMEN_CONCLUSION_PREFIJO + i),
             )
         }
+        seccionGrupo()
         if (resumen.tramos.isNotEmpty()) {
             item(key = "tramos") { SeccionTramos(resumen) }
         }

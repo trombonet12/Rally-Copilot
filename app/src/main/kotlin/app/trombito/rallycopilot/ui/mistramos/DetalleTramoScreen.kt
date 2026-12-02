@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -116,6 +117,7 @@ fun DetalleTramoScreen(
     acciones: AccionesDetalleTramo,
     modifier: Modifier = Modifier,
     mapa: MapaDelTramo? = null,
+    seccionGrupo: LazyListScope.() -> Unit = {},
 ) {
     val avisos = remember { SnackbarHostState() }
     AvisoCompartir(estado.compartir, avisos, acciones.onCompartirVisto)
@@ -130,7 +132,7 @@ fun DetalleTramoScreen(
         },
     ) {
         Box(Modifier.weight(1f).fillMaxWidth()) {
-            CuerpoDetalle(estado, acciones, mapa)
+            CuerpoDetalle(estado, acciones, mapa, seccionGrupo)
             SnackbarHost(avisos, Modifier.align(Alignment.BottomCenter).padding(Espacio.l))
         }
     }
@@ -144,6 +146,7 @@ private fun CuerpoDetalle(
     estado: DetalleTramoUiState,
     acciones: AccionesDetalleTramo,
     mapa: MapaDelTramo?,
+    seccionGrupo: LazyListScope.() -> Unit,
 ) {
     val tramo = estado.tramo
     when {
@@ -162,7 +165,7 @@ private fun CuerpoDetalle(
         }
 
         else -> {
-            ContenidoDetalle(tramo, estado, acciones, mapa)
+            ContenidoDetalle(tramo, estado, acciones, mapa, seccionGrupo)
         }
     }
 }
@@ -206,6 +209,7 @@ private fun ContenidoDetalle(
     estado: DetalleTramoUiState,
     acciones: AccionesDetalleTramo,
     mapa: MapaDelTramo?,
+    seccionGrupo: LazyListScope.() -> Unit,
 ) {
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
@@ -216,6 +220,7 @@ private fun ContenidoDetalle(
         item { MedidasTramo(tramo, estado.curvas) }
         if (tramo.soloSectores()) item { MedidasSectores(tramo) }
         seccionEvolucion(estado.pasadas)
+        seccionGrupo()
         item { AccionesNotasTramo(acciones) }
         item {
             Text(

@@ -1,8 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
     Único sitio desde el que se comparten archivos con otras apps: los GPX de los tramos que Joan exporta, en
-    `cache/compartir/`. El FileProvider no está exportado: solo da acceso por permiso temporal a cada archivo compartido.
+    `cache/compartir/`, y los paquetes `.rcgrupo` de sus grupos, en `cache/grupos/`. El FileProvider no está exportado:
+    solo da acceso por permiso temporal a cada archivo compartido.
 -->
 <paths>
     <cache-path name="compartir" path="compartir/" />
+    <cache-path name="grupos" path="grupos/" />
 </paths>

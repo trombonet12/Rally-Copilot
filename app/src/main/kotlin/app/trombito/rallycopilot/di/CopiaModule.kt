@@ -2,6 +2,7 @@ package app.trombito.rallycopilot.di
 
 import android.content.Context
 import androidx.core.content.pm.PackageInfoCompat
+import app.trombito.rallycopilot.data.comunidad.GestorIdentidad
 import app.trombito.rallycopilot.data.copia.CopiaAutomatica
 import app.trombito.rallycopilot.data.copia.CopiaSeguridad
 import app.trombito.rallycopilot.data.copia.InfoApp
@@ -28,6 +29,7 @@ object CopiaModule {
         @ApplicationContext contexto: Context,
         base: RallyDatabase,
         @DispatcherIo dispatcher: CoroutineDispatcher,
+        identidad: GestorIdentidad,
     ): CopiaDatos {
         val paquete = runCatching { contexto.packageManager.getPackageInfo(contexto.packageName, 0) }.getOrNull()
         val info =
@@ -35,7 +37,7 @@ object CopiaModule {
                 versionName = paquete?.versionName ?: "0",
                 versionCode = paquete?.let(PackageInfoCompat::getLongVersionCode) ?: 0L,
             )
-        return CopiaSeguridad(base, contexto.getDatabasePath(RallyDatabase.NOMBRE), info, dispatcher)
+        return CopiaSeguridad(base, contexto.getDatabasePath(RallyDatabase.NOMBRE), info, dispatcher, identidad = identidad)
     }
 
     @Provides

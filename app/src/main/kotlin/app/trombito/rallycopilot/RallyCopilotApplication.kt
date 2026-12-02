@@ -14,6 +14,7 @@ import app.trombito.rallycopilot.data.tramos.MigradorTramosVia
 import app.trombito.rallycopilot.data.voz.LiberadorModelos
 import app.trombito.rallycopilot.di.ApplicationScope
 import app.trombito.rallycopilot.di.DispatcherIo
+import app.trombito.rallycopilot.domain.comunidad.RepositorioComunidad
 import app.trombito.rallycopilot.domain.copia.CopiaAutomaticaDatos
 import app.trombito.rallycopilot.domain.diagnostico.RegistroDiagnostico
 import app.trombito.rallycopilot.ui.mapa.precargarBibliotecaMapa
@@ -41,6 +42,8 @@ class RallyCopilotApplication :
     @Inject lateinit var migradorTramosVia: MigradorTramosVia
 
     @Inject lateinit var barridoCeldas: BarridoCeldas
+
+    @Inject lateinit var comunidad: RepositorioComunidad
 
     @Inject lateinit var registro: RegistroDiagnostico
 
@@ -85,6 +88,8 @@ class RallyCopilotApplication :
         segundoPlano.launch(dispatcherIo) {
             siembra.listo.first { it }
             barridoCeldas.barrer()
+            // Grupos (H38): con las normas aceptadas, los récords propios aún sin publicar se firman y se guardan.
+            comunidad.publicarRecords()
         }
         // La biblioteca nativa del mapa se carga ya, fuera del hilo principal (el primer mapa no la espera).
         segundoPlano.launch(dispatcherIo) { precargarBibliotecaMapa() }

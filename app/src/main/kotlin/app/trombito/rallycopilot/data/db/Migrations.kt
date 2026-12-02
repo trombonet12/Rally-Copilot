@@ -419,6 +419,50 @@ val MIGRATION_24_25: Migration =
     }
 
 /**
+ * v25 -> v26 (H38, grupos de amigos): tablas nuevas `grupo`, `miembro`, `mensaje_grupo`, `pasada_grupo` e
+ * `identidad_respaldo` (siempre vacía en la base viva: solo la rellena la copia exportada). No se toca ninguna tabla
+ * ni fila existente. El SQL es el `createSql` de `schemas/.../26.json`.
+ */
+val MIGRATION_25_26: Migration =
+    object : Migration(25, 26) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            db.execSQL(
+                "CREATE TABLE IF NOT EXISTS `grupo` (`id` TEXT NOT NULL, `nombre` TEXT NOT NULL, " +
+                    "`invitacion` TEXT NOT NULL, `creadoEn` INTEGER NOT NULL, PRIMARY KEY(`id`))",
+            )
+            db.execSQL(
+                "CREATE TABLE IF NOT EXISTS `miembro` (`grupoId` TEXT NOT NULL, `autor` TEXT NOT NULL, " +
+                    "`seudonimo` TEXT NOT NULL, `color` INTEGER NOT NULL, `clave` TEXT NOT NULL, " +
+                    "PRIMARY KEY(`grupoId`, `autor`), FOREIGN KEY(`grupoId`) REFERENCES `grupo`(`id`) " +
+                    "ON UPDATE NO ACTION ON DELETE CASCADE )",
+            )
+            db.execSQL(
+                "CREATE TABLE IF NOT EXISTS `mensaje_grupo` (`grupoId` TEXT NOT NULL, `clave` TEXT NOT NULL, " +
+                    "`texto` TEXT NOT NULL, `recibidoEn` INTEGER NOT NULL, PRIMARY KEY(`grupoId`, `clave`), " +
+                    "FOREIGN KEY(`grupoId`) REFERENCES `grupo`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE )",
+            )
+            db.execSQL(
+                "CREATE TABLE IF NOT EXISTS `pasada_grupo` (`grupoId` TEXT NOT NULL, `autor` TEXT NOT NULL, " +
+                    "`celdaId` TEXT NOT NULL, `huella` TEXT NOT NULL, `dia` TEXT NOT NULL, " +
+                    "`totalMs` INTEGER NOT NULL, `marcas` TEXT NOT NULL, `seudonimo` TEXT NOT NULL, " +
+                    "`color` INTEGER NOT NULL, `firmaOk` INTEGER NOT NULL, `recibidoEn` INTEGER NOT NULL, " +
+                    "PRIMARY KEY(`grupoId`, `autor`, `celdaId`, `dia`, `totalMs`), " +
+                    "FOREIGN KEY(`grupoId`) REFERENCES `grupo`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE )",
+            )
+            db.execSQL(
+                "CREATE INDEX IF NOT EXISTS `index_pasada_grupo_grupoId_celdaId_huella` ON `pasada_grupo` " +
+                    "(`grupoId`, `celdaId`, `huella`)",
+            )
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_pasada_grupo_celdaId` ON `pasada_grupo` (`celdaId`)")
+            db.execSQL(
+                "CREATE TABLE IF NOT EXISTS `identidad_respaldo` (`id` INTEGER NOT NULL, " +
+                    "`clavePublica` TEXT NOT NULL, `clavePrivada` TEXT NOT NULL, `seudonimo` TEXT NOT NULL, " +
+                    "`color` INTEGER NOT NULL, PRIMARY KEY(`id`))",
+            )
+        }
+    }
+
+/**
  * Todas las migraciones, en orden, de la v1 a la versión actual de [RallyDatabase]. Es la única lista: la usan la base
  * de producción y los tests; una migración nueva se añade aquí y `MigracionRoomTest` vigila que la cadena no tenga
  * huecos hasta `RallyDatabase.version`.
@@ -449,4 +493,5 @@ val TODAS_LAS_MIGRACIONES: Array<Migration> =
         MIGRATION_22_23,
         MIGRATION_23_24,
         MIGRATION_24_25,
+        MIGRATION_25_26,
     )

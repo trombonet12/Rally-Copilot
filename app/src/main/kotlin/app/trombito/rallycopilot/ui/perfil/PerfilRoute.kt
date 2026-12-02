@@ -30,17 +30,18 @@ private fun abrirCompartir(
     }
 
 /**
- * Conecta el perfil del piloto con su ViewModel. [onVerViaje] abre el resumen del viaje con ese id; [onVerViajes] y
- * [onVerCarreteras] abren «Mis tramos» (viajes) y «Mis carreteras». Compartir el resumen del mes dibuja la imagen fuera
- * del hilo principal y abre el menú Compartir de Android.
+ * Conecta el perfil del piloto con su ViewModel. [onVerViaje] abre el resumen del viaje con ese id; [onVerViajes],
+ * [onVerCarreteras] y [onVerGrupos] abren «Mis tramos» (viajes), «Mis carreteras» y los grupos de amigos. Compartir
+ * el resumen del mes dibuja la imagen fuera del hilo principal y abre el menú Compartir de Android.
  */
-@Suppress("LongParameterList") // cuatro destinos de navegación, el modificador y el ViewModel inyectado
+@Suppress("LongParameterList") // cinco destinos de navegación, el modificador y el ViewModel inyectado
 @Composable
 fun PerfilRoute(
     onVolver: () -> Unit,
     onVerViaje: (recorridoId: Long) -> Unit,
     onVerViajes: () -> Unit,
     onVerCarreteras: () -> Unit,
+    onVerGrupos: () -> Unit,
     modifier: Modifier = Modifier,
     viewModel: PerfilViewModel = hiltViewModel(),
 ) {
@@ -56,6 +57,7 @@ fun PerfilRoute(
                 onVerViaje = onVerViaje,
                 onVerViajes = onVerViajes,
                 onVerCarreteras = onVerCarreteras,
+                onVerGrupos = onVerGrupos,
                 onCompartirMes = { resumen ->
                     alcance.launch {
                         val archivo = viewModel.escribirPosterMes(contexto, resumen)

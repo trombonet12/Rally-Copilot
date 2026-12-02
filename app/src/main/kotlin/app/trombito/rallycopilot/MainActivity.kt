@@ -14,11 +14,14 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.lifecycle.lifecycleScope
+import app.trombito.rallycopilot.data.comunidad.ProveedorInvitacionEntrante
 import app.trombito.rallycopilot.domain.ajustes.RepositorioAjustesConduccion
 import app.trombito.rallycopilot.domain.ajustes.Tema
 import app.trombito.rallycopilot.domain.alertas.RepositorioIncidencias
 import app.trombito.rallycopilot.ui.ActualizacionDatosViewModel
 import app.trombito.rallycopilot.ui.AppNavHost
+import app.trombito.rallycopilot.ui.comunidad.UnirseViewModel
+import app.trombito.rallycopilot.ui.comunidad.textoDeEnlaceWeb
 import app.trombito.rallycopilot.ui.mistramos.ImportarViewModel
 import app.trombito.rallycopilot.ui.mistramos.uriDeImportacion
 import app.trombito.rallycopilot.ui.theme.RallyCopilotTheme
@@ -40,9 +43,13 @@ class MainActivity : ComponentActivity() {
 
     private val atajos: AtajosViewModel by viewModels()
 
+    private val unirse: UnirseViewModel by viewModels()
+
     @Inject lateinit var incidencias: RepositorioIncidencias
 
     @Inject lateinit var ajustes: RepositorioAjustesConduccion
+
+    @Inject lateinit var entranteComunidad: ProveedorInvitacionEntrante
 
     /**
      * Tema elegido en Ajustes. Arranca con la copia que se guardó en `SharedPreferences` (lectura síncrona de ~1 ms,
@@ -68,7 +75,7 @@ class MainActivity : ComponentActivity() {
         actualizacion.comprobarActualizacion()
         // Al recrear la actividad (giro) el intent llega otra vez: ya se importó.
         if (savedInstanceState == null) {
-            intent.uriDeImportacion()?.let(importar::importarEntrante)
+            recibirDeFuera(intent)
             // Atajo del icono o botón del widget con la app fría; con la app viva llega por onNewIntent.
             intent.atajo()?.let(atajos::pedir)
         }
@@ -82,15 +89,27 @@ class MainActivity : ComponentActivity() {
                 onDispose {}
             }
             RallyCopilotTheme(darkTheme = oscuro) {
-                Surface { AppNavHost(importacion = importar) }
+                Surface { AppNavHost(importacion = importar, unirse = unirse) }
             }
         }
     }
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
-        intent.uriDeImportacion()?.let(importar::importarEntrante)
+        recibirDeFuera(intent)
         intent.atajo()?.let(atajos::pedir)
+    }
+
+    /**
+     * Primero lo de los grupos (el enlace web de invitación, o la invitación con esquema propio y los `.rcgrupo` que
+     * atiende [entranteComunidad]); si no, un GPX o KML se importa como tramo.
+     */
+    private fun recibirDeFuera(intent: Intent) {
+        val enlaceWeb = intent.textoDeEnlaceWeb()
+        when {
+            enlaceWeb != null -> unirse.recibir(enlaceWeb)
+            !entranteComunidad.recibir(intent) -> intent.uriDeImportacion()?.let(importar::importarEntrante)
+        }
     }
 
     /** Al salir de la app se repinta el widget «Última salida» (puede haberse guardado una pasada). */

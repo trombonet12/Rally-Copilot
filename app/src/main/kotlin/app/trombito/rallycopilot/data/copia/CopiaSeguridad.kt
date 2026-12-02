@@ -1,5 +1,6 @@
 package app.trombito.rallycopilot.data.copia
 
+import android.util.Log
 import app.trombito.rallycopilot.data.db.RallyDatabase
 import app.trombito.rallycopilot.domain.copia.CopiaDatos
 import app.trombito.rallycopilot.domain.copia.CopiaInvalidaException
@@ -30,6 +31,9 @@ data class InfoApp(
  * identidad de Room), que no tenga triggers, vistas ni tablas ajenas a Room y, con la misma versión, que las columnas
  * casen con las de la base actual, antes de sustituir la real; si el esquema es menor, Room migra al volver a abrir.
  * Tras importar la Room queda cerrada: hay que reiniciar el proceso.
+ *
+ * Si hay [identidad] (comunidad, H38), el par de claves del móvil viaja en la tabla `identidad_respaldo` del zip, en
+ * claro (la copia no está cifrada; ver [TablaIdentidadCopia]) y al importar se vuelca al Keystore del móvil nuevo.
  */
 class CopiaSeguridad(
     private val base: RallyDatabase,
@@ -38,6 +42,7 @@ class CopiaSeguridad(
     private val dispatcher: CoroutineDispatcher,
     private val ahora: () -> Long = System::currentTimeMillis,
     private val maxBytes: Long = MAX_BYTES,
+    private val identidad: IdentidadCopiable? = null,
 ) : CopiaDatos {
     // Nombres cortos: SQLite les añade -journal/-wal y en Windows (tests) la ruta total tiene un límite.
     private val temporalExportar get() = File(archivoBase.parentFile, "exp.tmp")
@@ -48,6 +53,8 @@ class CopiaSeguridad(
             val copia = temporalExportar
             try {
                 copiarBaseConsistente(copia)
+                // El par de claves de comunidad (el Keystore no es exportable) viaja solo dentro del zip.
+                identidad?.paraCopia()?.let { TablaIdentidadCopia.escribir(copia, it) }
                 val manifiesto = manifiestoDe(copia)
                 escribirZip(salida, copia, manifiesto)
                 manifiesto.resumen()
@@ -111,12 +118,24 @@ class CopiaSeguridad(
                 val manifiesto = LectorZipCopia(maxBytes).leer(entrada, temporal)
                 validar(manifiesto, temporal)
                 RegistrosDelDispositivo.conservar(temporal, base.openHelper.writableDatabase)
+                // La clave privada no debe quedar en la base viva: se saca del temporal y se guarda en el Keystore.
+                val identidadCopia = TablaIdentidadCopia.extraer(temporal)
                 sustituirBase(temporal)
+                identidadCopia?.let(::restaurarIdentidad)
                 manifiesto.resumen()
             } finally {
                 borrarConAcompanantes(temporal)
             }
         }
+
+    @Suppress("TooGenericExceptionCaught") // accesorio: sin la identidad la copia sigue siendo útil
+    private fun restaurarIdentidad(datos: DatosIdentidadCopia) {
+        try {
+            identidad?.restaurar(datos)
+        } catch (e: RuntimeException) {
+            Log.w("CopiaSeguridad", "Identidad de comunidad de la copia sin restaurar: ${e.javaClass.simpleName}")
+        }
+    }
 
     private fun validar(
         manifiesto: ManifiestoCopia,

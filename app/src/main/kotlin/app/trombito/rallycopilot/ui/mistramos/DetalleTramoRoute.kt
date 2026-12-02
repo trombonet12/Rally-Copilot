@@ -9,8 +9,13 @@ import androidx.compose.ui.res.stringResource
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.trombito.rallycopilot.R
+import app.trombito.rallycopilot.ui.comunidad.GrupoTramoViewModel
+import app.trombito.rallycopilot.ui.comunidad.seccionGrupoTramo
 
-/** Conecta el detalle de un tramo con su ViewModel; «Ver análisis» entrega el número de la pasada. */
+/**
+ * Conecta el detalle de un tramo con su ViewModel; «Ver análisis» entrega el número de la pasada. [grupo] aporta la
+ * sección «Grupo»: la clasificación de las celdas de la rejilla que cubre el tramo.
+ */
 @Composable
 @Suppress("LongParameterList") // un callback por destino que abre el detalle
 fun DetalleTramoRoute(
@@ -21,8 +26,10 @@ fun DetalleTramoRoute(
     onVerResumen: (recorridoId: Long) -> Unit,
     modifier: Modifier = Modifier,
     viewModel: DetalleTramoViewModel = hiltViewModel(),
+    grupo: GrupoTramoViewModel = hiltViewModel(),
 ) {
     val estado by viewModel.uiState.collectAsStateWithLifecycle()
+    val clasificacion by grupo.uiState.collectAsStateWithLifecycle()
     val contexto = LocalContext.current
     val tituloCompartir = stringResource(R.string.detalle_compartir_selector)
     LaunchedEffect(viewModel, contexto) {
@@ -48,5 +55,6 @@ fun DetalleTramoRoute(
             ),
         modifier = modifier,
         mapa = MapaTramoReal,
+        seccionGrupo = { seccionGrupoTramo(clasificacion) },
     )
 }

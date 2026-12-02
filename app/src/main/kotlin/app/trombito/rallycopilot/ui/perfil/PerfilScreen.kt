@@ -41,6 +41,7 @@ import app.trombito.rallycopilot.ui.comun.PantallaWrc
 import app.trombito.rallycopilot.ui.comun.SelectorSegmentadoWrc
 import app.trombito.rallycopilot.ui.comun.TarjetaWrc
 import app.trombito.rallycopilot.ui.comun.VarianteVacio
+import app.trombito.rallycopilot.ui.comunidad.IconosComunidad
 import app.trombito.rallycopilot.ui.mistramos.formatearDistanciaTramo
 import app.trombito.rallycopilot.ui.mistramos.formatearFechaCorta
 import app.trombito.rallycopilot.ui.mistramos.formatearFechaHora
@@ -61,6 +62,7 @@ const val ETIQUETA_PERFIL_ULTIMO_VIAJE = "perfil-ultimo-viaje"
 const val ETIQUETA_PERFIL_SIN_CONCLUSIONES = "perfil-sin-conclusiones"
 const val ETIQUETA_PERFIL_VER_VIAJES = "perfil-ver-viajes"
 const val ETIQUETA_PERFIL_VER_CARRETERAS = "perfil-ver-carreteras"
+const val ETIQUETA_PERFIL_VER_GRUPOS = "perfil-ver-grupos"
 
 /** Las dos pestañas del perfil: el tablero de conclusiones y la temporada (modo carrera). */
 enum class PestanaPerfil { TABLERO, TEMPORADA }
@@ -68,14 +70,15 @@ enum class PestanaPerfil { TABLERO, TEMPORADA }
 const val ETIQUETA_PERFIL_PESTANAS = "perfil-pestanas"
 
 /**
- * Callbacks del perfil: abrir el resumen de un viaje, la lista de viajes y las carreteras, y compartir como imagen el
- * resumen del mes ([onCompartirMes]).
+ * Callbacks del perfil: abrir el resumen de un viaje, la lista de viajes, las carreteras y los grupos de amigos, y
+ * compartir como imagen el resumen del mes ([onCompartirMes]).
  */
 data class AccionesPerfil(
     val onVolver: () -> Unit = {},
     val onVerViaje: (recorridoId: Long) -> Unit = {},
     val onVerViajes: () -> Unit = {},
     val onVerCarreteras: () -> Unit = {},
+    val onVerGrupos: () -> Unit = {},
     val onCompartirMes: (ResumenMes) -> Unit = {},
 )
 
@@ -117,8 +120,9 @@ fun PerfilScreen(
                     titulo = stringResource(R.string.perfil_vacio_titulo),
                     texto = stringResource(R.string.perfil_vacio_texto),
                     etiqueta = ETIQUETA_PERFIL_VACIO,
-                    modifier = Modifier.fillMaxSize(),
+                    modifier = Modifier.weight(1f),
                 )
+                EnlaceGrupos(acciones.onVerGrupos, Modifier.padding(Espacio.l))
             }
 
             else -> {
@@ -195,6 +199,23 @@ private fun TableroPerfil(
                 onClick = acciones.onVerCarreteras,
             )
         }
+        item { EnlaceGrupos(acciones.onVerGrupos) }
+    }
+}
+
+/** «Grupos de amigos»: la entrada a los grupos, también para quien aún no ha hecho ningún viaje. */
+@Composable
+private fun EnlaceGrupos(
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Box(modifier) {
+        EnlacePerfil(
+            icono = IconosComunidad.Grupo,
+            texto = stringResource(R.string.comunidad_acceso),
+            etiqueta = ETIQUETA_PERFIL_VER_GRUPOS,
+            onClick = onClick,
+        )
     }
 }
 

@@ -22,12 +22,32 @@
          en tiempo de ejecución desde Android 12; si se deniega, todo sigue por el altavoz y el micrófono del móvil. -->
     <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
     <uses-permission android:name="android.permission.BLUETOOTH_CONNECT" />
+    <!-- Cámara: solo para leer el QR de invitación a un grupo (se pide al tocar «Escanear»; no se guarda ninguna imagen). -->
+    <uses-permission android:name="android.permission.CAMERA" />
+
+    <!-- Grupos sin internet (H40): sincronización por Wi-Fi local con NsdManager (anuncio y descubrimiento de
+         _rallycopilot._tcp) y TCP con los compañeros. Solo se activa en primer plano desde la pantalla de un grupo.
+         El bloqueo multicast mantiene vivo el mDNS mientras está activa. NEARBY_WIFI_DEVICES (Android 13+) se
+         declara «neverForLocation»: no se deduce la posición de las redes. ACCESS_LOCAL_NETWORK es el permiso de
+         red local de Android 17+ (solo se exige al apuntar a la API 37). -->
+    <uses-permission android:name="android.permission.CHANGE_WIFI_MULTICAST_STATE" />
+    <uses-permission
+        android:name="android.permission.NEARBY_WIFI_DEVICES"
+        android:usesPermissionFlags="neverForLocation"
+        tools:targetApi="s" />
+    <uses-permission android:name="android.permission.ACCESS_LOCAL_NETWORK" />
 
     <uses-feature
         android:name="android.hardware.location.gps"
         android:required="false" />
     <uses-feature
         android:name="android.hardware.microphone"
+        android:required="false" />
+    <uses-feature
+        android:name="android.hardware.camera"
+        android:required="false" />
+    <uses-feature
+        android:name="android.hardware.camera.autofocus"
         android:required="false" />
 
     <application
@@ -77,12 +97,59 @@
                 <data android:pathPattern=".*\\.gpx" />
                 <data android:pathPattern=".*\\.kml" />
             </intent-filter>
+            <!--
+                Invitación a un grupo con el enlace https de la página de invitación (la invitación va en el fragmento).
+                El esquema propio rallycopilot://unirse se declara más abajo. Sin autoVerify: el dominio es una página de
+                proyecto de GitHub.
+            -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="https" />
+                <data android:host="trombonet12.github.io" />
+                <data android:pathPrefix="/Rally-Copilot/unirse" />
+            </intent-filter>
             <intent-filter>
                 <action android:name="android.intent.action.SEND" />
                 <category android:name="android.intent.category.DEFAULT" />
                 <data android:mimeType="application/gpx+xml" />
                 <data android:mimeType="application/vnd.google-earth.kml+xml" />
                 <data android:mimeType="application/octet-stream" />
+            </intent-filter>
+
+            <!--
+                Grupos de amigos (H38): la invitación llega como rallycopilot://unirse#rc1.… (la abre la página
+                de invitación y los QR) y los paquetes de sincronización como archivos .rcgrupo (JSON). El
+                contenido se valida al leerlo: lo que no sea un paquete de un grupo propio se rechaza.
+            -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="rallycopilot" />
+                <data android:host="unirse" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:scheme="content" />
+                <data android:mimeType="application/json" />
+                <data android:mimeType="application/vnd.rallycopilot.grupo+json" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:scheme="content" />
+                <data android:mimeType="application/octet-stream" />
+                <data android:host="*" />
+                <data android:pathPattern=".*\\.rcgrupo" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.SEND" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="application/json" />
+                <data android:mimeType="application/vnd.rallycopilot.grupo+json" />
             </intent-filter>
         </activity>
 

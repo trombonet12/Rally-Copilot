@@ -21,6 +21,11 @@ import androidx.room.RoomDatabase
             SubtramoEntity::class,
             PasadaSectorEntity::class,
             PasadaCeldaEntity::class,
+            GrupoEntity::class,
+            MiembroEntity::class,
+            MensajeGrupoEntity::class,
+            PasadaGrupoEntity::class,
+            IdentidadRespaldoEntity::class,
         ],
     version = RallyDatabase.VERSION,
     exportSchema = true,
@@ -46,10 +51,12 @@ abstract class RallyDatabase : RoomDatabase() {
 
     abstract fun rejillaDao(): RejillaDao
 
+    abstract fun comunidadDao(): ComunidadDao
+
     companion object {
         const val NOMBRE = "rally.db"
 
         /** Versión del esquema; `TODAS_LAS_MIGRACIONES` tiene que llegar hasta aquí. */
-        const val VERSION = 25
+        const val VERSION = 26
     }
 }

@@ -2,6 +2,7 @@ package app.trombito.rallycopilot.data.tramos
 
 import android.util.Log
 import app.trombito.rallycopilot.data.rejilla.GuardadorCeldas
+import app.trombito.rallycopilot.domain.comunidad.RepositorioComunidad
 import app.trombito.rallycopilot.domain.escucha.RepositorioEdiciones
 import app.trombito.rallycopilot.domain.tramos.RepositorioTramos
 import javax.inject.Inject
@@ -18,6 +19,7 @@ class FabricaCronoSesion
         private val ediciones: RepositorioEdiciones,
         private val tramosVia: GuardadorTramosVia,
         private val celdas: GuardadorCeldas,
+        private val comunidad: RepositorioComunidad,
     ) {
         fun crear(): SesionCrono =
             salida.enlazar { publicar ->
@@ -31,6 +33,8 @@ class FabricaCronoSesion
                     trocear = { id, puntos ->
                         // Las celdas de la rejilla (H37) se cronometran por debajo y no dependen de las vías.
                         celdas.guardar(id, puntos)
+                        // Los récords nuevos de las celdas se firman y se guardan en cada grupo (H38; no falla).
+                        comunidad.publicarRecords()
                         tramosVia.trocearYMarcar(id, puntos)
                     },
                 )
