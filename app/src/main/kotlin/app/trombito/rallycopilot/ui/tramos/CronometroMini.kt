@@ -160,7 +160,7 @@ private fun Cifras(
     }
 }
 
-/** Botón de salida: el semáforo de rally en una cápsula roja WRC de 56 dp; abre la cuenta atrás de la salida manual. */
+/** Botón de salida: la bandera verde de rally en una cápsula roja WRC de 56 dp; abre la cuenta atrás de la salida. */
 @Composable
 private fun BotonSalida(onSalida: () -> Unit) {
     val descripcion = stringResource(R.string.crono_salida_descripcion)
@@ -180,7 +180,7 @@ private fun BotonSalida(onSalida: () -> Unit) {
             painter = painterResource(R.drawable.ic_salida),
             contentDescription = null,
             tint = Color.Unspecified,
-            modifier = Modifier.size(width = 40.dp, height = 24.dp),
+            modifier = Modifier.size(32.dp),
         )
     }
 }

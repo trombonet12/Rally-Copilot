@@ -1,12 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Semáforo de salida de rally: bloque carbón con cinco luces rojas con brillo. Icono a color (no se tiñe): úsese con tint Unspecified. -->
+<!-- Bandera de salida de rally: asta blanca y bandera verde ondeando con borde blanco, legible a 24-32 dp sobre rojo. Icono a color (no se tiñe): úsese con tint Unspecified. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
-    android:width="40dp"
-    android:height="24dp"
-    android:viewportWidth="60"
-    android:viewportHeight="36">
-    <path android:pathData="M10,2 H50 A8,8 0 0 1 58,10 V26 A8,8 0 0 1 50,34 H10 A8,8 0 0 1 2,26 V10 A8,8 0 0 1 10,2 Z" android:fillColor="#0E0F12" android:strokeColor="#FFFFFF" android:strokeWidth="2" android:strokeLineJoin="round" />
-    <path android:pathData="M4.2,18 a6.4,6.4 0 1 0 12.8,0 a6.4,6.4 0 1 0 -12.8,0 Z M14.2,18 a6.4,6.4 0 1 0 12.8,0 a6.4,6.4 0 1 0 -12.8,0 Z M24.2,18 a6.4,6.4 0 1 0 12.8,0 a6.4,6.4 0 1 0 -12.8,0 Z M34.2,18 a6.4,6.4 0 1 0 12.8,0 a6.4,6.4 0 1 0 -12.8,0 Z M44.2,18 a6.4,6.4 0 1 0 12.8,0 a6.4,6.4 0 1 0 -12.8,0 Z" android:fillColor="#59E02A32" />
-    <path android:pathData="M10,18 m-4.4,0 a4.4,4.4 0 1 0 8.8,0 a4.4,4.4 0 1 0 -8.8,0 Z M20,18 m-4.4,0 a4.4,4.4 0 1 0 8.8,0 a4.4,4.4 0 1 0 -8.8,0 Z M30,18 m-4.4,0 a4.4,4.4 0 1 0 8.8,0 a4.4,4.4 0 1 0 -8.8,0 Z M40,18 m-4.4,0 a4.4,4.4 0 1 0 8.8,0 a4.4,4.4 0 1 0 -8.8,0 Z M50,18 m-4.4,0 a4.4,4.4 0 1 0 8.8,0 a4.4,4.4 0 1 0 -8.8,0 Z" android:fillColor="#FF3B3B" />
-    <path android:pathData="M8.4,16.2 a1.6,1.6 0 1 0 3.2,0 a1.6,1.6 0 1 0 -3.2,0 Z M18.4,16.2 a1.6,1.6 0 1 0 3.2,0 a1.6,1.6 0 1 0 -3.2,0 Z M28.4,16.2 a1.6,1.6 0 1 0 3.2,0 a1.6,1.6 0 1 0 -3.2,0 Z M38.4,16.2 a1.6,1.6 0 1 0 3.2,0 a1.6,1.6 0 1 0 -3.2,0 Z M48.4,16.2 a1.6,1.6 0 1 0 3.2,0 a1.6,1.6 0 1 0 -3.2,0 Z" android:fillColor="#99FFD0CC" />
+    android:width="32dp"
+    android:height="32dp"
+    android:viewportWidth="48"
+    android:viewportHeight="48">
+    <path android:pathData="M8,4 h4.4 v40 h-4.4 Z" android:fillColor="#FFFFFF" />
+    <path android:pathData="M12.4,7 C18,3.6 23,11.4 29,8 C34,5.2 38.5,6 44,8.4 V28.6 C38.5,26.2 34,25.4 29,28.2 C23,31.6 18,23.8 12.4,27.2 Z" android:fillColor="#2FD17A" android:strokeColor="#FFFFFF" android:strokeWidth="2.6" android:strokeLineJoin="round" />
+    <path android:pathData="M15,12.5 C19,11 22,15.5 27,13.2" android:strokeColor="#B8F5D2" android:strokeWidth="2" android:strokeLineCap="round" android:fillColor="#00000000" />
 </vector>

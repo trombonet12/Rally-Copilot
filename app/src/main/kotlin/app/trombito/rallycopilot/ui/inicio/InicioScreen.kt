@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -34,6 +35,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -66,6 +68,9 @@ private val ICONO_CONDUCIR = 56.dp
 private val ICONO_MENU = 32.dp
 private val LADO_MASCOTA = 120.dp
 private val ANCHO_FRANJA = 96.dp
+private const val ESCALA_FILA_MENU_MAX = 1.15f
+private val TAMANO_ETIQUETA_MIN = 11.sp
+private val TAMANO_ETIQUETA_MAX = 14.sp
 private const val RETARDO_ESCALON_MS = 70L
 private const val DESPLAZAMIENTO_ENTRADA_DP = 24f
 private const val ESCALONES_MAX = 6
@@ -111,7 +116,7 @@ fun InicioScreen(
                             .fillMaxWidth()
                             .heightIn(min = maxHeight)
                             .verticalScroll(rememberScrollState())
-                            .padding(horizontal = Espacio.xl, vertical = Espacio.xl),
+                            .padding(horizontal = Espacio.l, vertical = Espacio.xl),
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.spacedBy(Espacio.l),
                 ) {
@@ -179,10 +184,16 @@ private fun HuecoTemporada() = Unit
 @Composable
 private fun FilaMenu(onEntrada: (EntradaInicio) -> Unit) {
     Aparece(2) {
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Espacio.m)) {
-            EntradaInicio.entries
-                .filter { it != EntradaInicio.CONDUCIR }
-                .forEach { TarjetaMenu(it, Modifier.weight(1f)) { onEntrada(it) } }
+        val entradas = EntradaInicio.entries.filter { it != EntradaInicio.CONDUCIR }
+        // Con la letra del sistema grande, cuatro tarjetas en fila dejan palabras de 10 letras sin sitio: 2 × 2.
+        val filas =
+            if (LocalDensity.current.fontScale > ESCALA_FILA_MENU_MAX) entradas.chunked(2) else listOf(entradas)
+        Column(verticalArrangement = Arrangement.spacedBy(Espacio.s)) {
+            filas.forEach { fila ->
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Espacio.s)) {
+                    fila.forEach { TarjetaMenu(it, Modifier.weight(1f)) { onEntrada(it) } }
+                }
+            }
         }
     }
 }
@@ -273,11 +284,11 @@ private fun TarjetaMenu(
 ) {
     TarjetaWrc(
         modifier = modifier.height(ALTO_TARJETA_MENU).testTag("inicio-${entrada.name.lowercase()}"),
-        relleno = Espacio.s,
+        relleno = Espacio.xs,
         onClick = onClick,
     ) {
         Column(
-            modifier = Modifier.fillMaxWidth().height(ALTO_TARJETA_MENU - Espacio.l),
+            modifier = Modifier.fillMaxWidth().height(ALTO_TARJETA_MENU - Espacio.s),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center,
         ) {
@@ -289,10 +300,16 @@ private fun TarjetaMenu(
             )
             Text(
                 text = stringResource(entrada.titulo),
-                style = EtiquetaIcono.copy(fontSize = 14.sp, lineHeight = 18.sp),
+                style = EtiquetaIcono.copy(fontSize = TAMANO_ETIQUETA_MAX, lineHeight = 18.sp),
                 color = MaterialTheme.colorScheme.onSurface,
                 textAlign = TextAlign.Center,
                 maxLines = 2,
+                autoSize =
+                    TextAutoSize.StepBased(
+                        minFontSize = TAMANO_ETIQUETA_MIN,
+                        maxFontSize = TAMANO_ETIQUETA_MAX,
+                        stepSize = 0.5.sp,
+                    ),
                 modifier = Modifier.padding(top = Espacio.xs),
             )
         }
