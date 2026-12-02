@@ -19,6 +19,7 @@ import androidx.room.RoomDatabase
             EdicionNotaEntity::class,
             CalibracionEntity::class,
             SubtramoEntity::class,
+            PasadaSectorEntity::class,
         ],
     version = RallyDatabase.VERSION,
     exportSchema = true,
@@ -46,6 +47,6 @@ abstract class RallyDatabase : RoomDatabase() {
         const val NOMBRE = "rally.db"
 
         /** Versión del esquema; `TODAS_LAS_MIGRACIONES` tiene que llegar hasta aquí. */
-        const val VERSION = 23
+        const val VERSION = 24
     }
 }

@@ -1,9 +1,8 @@
 package app.trombito.rallycopilot.data.tramos
 
 import android.util.Log
-import app.trombito.rallycopilot.data.db.PasadaEntity
+import app.trombito.rallycopilot.data.db.PasadaSectorEntity
 import app.trombito.rallycopilot.data.db.RecorridosDao
-import app.trombito.rallycopilot.data.db.TramoEntity
 import app.trombito.rallycopilot.data.db.TramosDao
 import app.trombito.rallycopilot.data.recorridos.PuntoRecorrido
 import app.trombito.rallycopilot.di.DispatcherIo
@@ -11,13 +10,12 @@ import app.trombito.rallycopilot.domain.tramos.DatosVia
 import app.trombito.rallycopilot.domain.tramos.OrigenPasada
 import app.trombito.rallycopilot.domain.tramos.RecorteTraza
 import app.trombito.rallycopilot.motor.geo.PuntoGeo
+import app.trombito.rallycopilot.motor.geo.TrazaMetros
 import app.trombito.rallycopilot.motor.tramos.Tramo
 import app.trombito.rallycopilot.motor.tramos.TramoDesdeRecorrido
 import app.trombito.rallycopilot.motor.vias.EmparejadorTramosVia
-import app.trombito.rallycopilot.motor.vias.ResultadoEmparejo
-import app.trombito.rallycopilot.motor.vias.SentidoVia
+import app.trombito.rallycopilot.motor.vias.GrupoFusionVia
 import app.trombito.rallycopilot.motor.vias.TramoVia
-import app.trombito.rallycopilot.motor.vias.TramoViaGuardado
 import app.trombito.rallycopilot.motor.vias.nombreTramoVia
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.sync.Mutex
@@ -45,13 +43,18 @@ enum class ResultadoTroceado {
  * [nombreTramoVia]. El
  * tiempo de cada pasada es relativo al inicio del trozo.
  *
+ * Tramos que crecen (H34, [FusionadorTramosVia]): si el trozo alarga un tramo guardado de la misma carretera y sentido
+ * (solape o hueco de hasta 500 m) o une varios, se funden en uno y el trozo se guarda ahí; si solo cubre parte de un
+ * tramo, se guarda como pasada de sector de ese tramo. Las pasadas de sector viven en `pasada_sector` y nunca cuentan
+ * como pasadas del tramo entero.
+ *
  * Es idempotente: un tramo que ya tiene esa pasada del recorrido (p. ej. la detectó la conducción en vivo, mismo
- * intervalo de puntos) no recibe otra; si se pasó dos veces por el trozo, se guardan las dos pasadas. Lo que no se
- * puede guardar (trozo que no cruza la salida y la meta) se registra con su motivo. Se serializa con un candado para
- * que dos recorridos no creen a la vez el mismo tramo. Nunca registra coordenadas.
+ * intervalo de puntos), completa o de sector, no recibe otra; si se pasó dos veces por el trozo, se guardan las dos
+ * pasadas. Lo que no se puede guardar (un trozo que no cruza ni su propia salida y meta) se registra con su motivo. Se
+ * serializa con un candado para que dos recorridos no creen a la vez el mismo tramo. Nunca registra coordenadas.
  */
 @Singleton
-@Suppress("LongParameterList") // los colaboradores de guardado más el reloj y el generador de ids de las pruebas
+@Suppress("LongParameterList", "TooManyFunctions") // colaboradores, reloj e ids de las pruebas; troceado y fusión
 class GuardadorTramosVia
     internal constructor(
         private val tramos: TramosDao,
@@ -81,6 +84,7 @@ class GuardadorTramosVia
 
         private val candado = Mutex()
         private val emparejador = EmparejadorTramosVia()
+        private val fusionador = FusionadorTramosVia(tramos, lugares)
 
         /** Trocea [puntos] (los del recorrido [recorridoId], en orden) y guarda lo que sale; no marca el recorrido. */
         suspend fun trocear(
@@ -118,14 +122,24 @@ class GuardadorTramosVia
             if (idVia == null || trozo.size < 2) return
             try {
                 val conDestino = tramo.copy(destino = destinoDe(tramo))
-                val emparejo = anadirAExistente(recorridoId, idVia, conDestino, trozo)
-                if (emparejo.coincidencias.isEmpty()) {
-                    crearNuevo(recorridoId, idVia, conDestino.copy(sentido = emparejo.sentido), trozo)
+                val cargados = TramosViaCargados.de(tramos.tramosViaDeCualquierSentido(idVia))
+                val unido = fusionador.plan(cargados, conDestino).grupoDelNuevo
+                val grupo = unido?.takeIf { fusionador.hayQueFundir(it, cargados) }
+                if (grupo != null) {
+                    fundirYAnadir(recorridoId, grupo, cargados, trozo)
+                } else {
+                    anadirOCrear(recorridoId, idVia, conDestino, cargados, trozo)
                 }
             } catch (e: IllegalArgumentException) {
                 Log.w(ETIQUETA, "Trozo de vía descartado: ${e.javaClass.simpleName}")
             }
         }
+
+        /**
+         * Une los tramos de vía ya guardados que se solapan o están a ≤ 500 m (la migración de los datos anteriores a
+         * la H34, ver [FusionadorTramosVia]); devuelve cuántos se fundieron en otro. Idempotente.
+         */
+        suspend fun unirExistentes(): Int = candado.withLock { withContext(dispatcher) { fusionador.unirExistentes() } }
 
         /** Hacia dónde va el trozo: el pueblo más cercano a su meta o, si no hay, el rumbo ([LugaresCercanos]). */
         private suspend fun destinoDe(tramo: TramoVia): String? {
@@ -135,56 +149,57 @@ class GuardadorTramosVia
         }
 
         /**
-         * Empareja el trozo por geometría con los tramos `VIA` guardados de esta carretera, de cualquier sentido
-         * ([EmparejadorTramosVia]): el eje de la carretera cambia con los datos de OSM, así que ni el sentido ni los PK
-         * deciden la identidad. Si coincide con alguno, el trozo se añade como pasada de cada uno que cruce entero (el
-         * cronómetro de la repetición recorta la pasada a su salida y meta). Devuelve el emparejo: sin
-         * coincidencias, su sentido es con el que debe crearse el tramo nuevo (el coherente con los guardados).
+         * El trozo alarga o une tramos guardados: se funden ([FusionadorTramosVia]) y la pasada del trozo se guarda en
+         * el tramo unido: completa si cruza su salida y su meta (el trozo cubre el tramo unido entero) y, si no, como
+         * pasada de sector en el lugar que ocupa el trozo (nunca cuenta como pasada del tramo entero).
          */
-        private suspend fun anadirAExistente(
+        private suspend fun fundirYAnadir(
+            recorridoId: Long,
+            grupo: GrupoFusionVia,
+            cargados: TramosViaCargados,
+            trozo: List<PuntoRecorrido>,
+        ) {
+            val fundido = fusionador.fundir(grupo, cargados)
+            if (anadirSiCabe(recorridoId, fundido.entidad.id, fundido.tramo, trozo)) return
+            val lugar = fundido.nuevo ?: return
+            anadirComoSector(recorridoId, fundido.entidad.id, lugar.desplazamientoM, lugar.hastaM, trozo)
+        }
+
+        /**
+         * Sin fundir nada: empareja el trozo por geometría con los tramos `VIA` guardados de esta carretera, de
+         * cualquier sentido ([EmparejadorTramosVia]): el eje de la carretera cambia con los datos de OSM, así que ni el
+         * sentido ni los PK deciden la identidad. Si coincide con alguno, el trozo se añade como pasada de cada uno que
+         * cruce entero (el cronómetro de la repetición recorta la pasada a su salida y meta) y como pasada de sector de
+         * los que cubre solo en parte (un trozo que cae dentro de un tramo ya no se pierde). Sin coincidencias, es un
+         * tramo nuevo con el sentido coherente con los guardados.
+         */
+        private suspend fun anadirOCrear(
             recorridoId: Long,
             idVia: String,
             tramo: TramoVia,
+            cargados: TramosViaCargados,
             trozo: List<PuntoRecorrido>,
-        ): ResultadoEmparejo {
-            val filas = tramos.tramosViaDeCualquierSentido(idVia)
-            val porId = HashMap<String, Tramo>()
-            val guardados =
-                filas.mapNotNull { fila ->
-                    fila.aTramo()?.let { guardado ->
-                        porId[fila.id] = guardado
-                        TramoViaGuardado(fila.id, fila.comoTramoVia(guardado))
-                    }
-                }
-            val emparejo = emparejador.emparejar(tramo, guardados)
-            for (coincidencia in emparejo.coincidencias) {
-                porId[coincidencia.id]?.let { anadirSiCabe(recorridoId, coincidencia.id, it, trozo) }
+        ) {
+            val emparejo = emparejador.emparejar(tramo, cargados.guardados)
+            if (emparejo.coincidencias.isEmpty()) {
+                crearNuevo(recorridoId, idVia, tramo.copy(sentido = emparejo.sentido), trozo)
+                return
             }
-            return emparejo
-        }
-
-        /** El tramo `VIA` guardado como [TramoVia], con lo justo para emparejarlo por geometría. */
-        private fun TramoEntity.comoTramoVia(guardado: Tramo): TramoVia {
-            // Una vía sin ref se identifica por su nombre con prefijo «~»: se devuelve a nombre para el mismo id.
-            val nombre = viaRef?.takeIf { it.startsWith(PREFIJO_NOMBRE) }?.removePrefix(PREFIJO_NOMBRE)
-            return TramoVia(
-                ref = if (nombre == null) viaRef else null,
-                nombreVia = nombre,
-                desdeM = 0.0,
-                hastaM = guardado.longitudM,
-                pkDesde = pkDesde,
-                pkHasta = pkHasta,
-                sentido = SentidoVia.entries.firstOrNull { it.name == sentido } ?: SentidoVia.DESCONOCIDO,
-                destino = null,
-                trazado = guardado.traza,
-            )
+            for (coincidencia in emparejo.coincidencias) {
+                val guardado = cargados.tramos[coincidencia.id] ?: continue
+                if (anadirSiCabe(recorridoId, coincidencia.id, guardado, trozo)) continue
+                val sobre = TrazaMetros(guardado.traza)
+                val desde = sobre.proyectar(PuntoGeo(trozo.first().lat, trozo.first().lon))?.metros
+                val hasta = sobre.proyectar(PuntoGeo(trozo.last().lat, trozo.last().lon))?.metros
+                if (desde != null && hasta != null) anadirComoSector(recorridoId, coincidencia.id, desde, hasta, trozo)
+            }
         }
 
         /**
          * Verdadero si el tramo ya tenía esta pasada o se le ha añadido; falso si el trozo no cruza su salida y su meta
-         * (y entonces se registra el motivo: el trozo no se pierde en silencio). Una pasada es la misma si es del mismo
-         * recorrido y ocupa casi el mismo intervalo de sus puntos (la conducción en vivo o un troceado anterior ya la
-         * guardaron); otra pasada del mismo recorrido por el mismo trozo (se pasó dos veces) sí se guarda.
+         * (y entonces el llamante lo guarda como pasada de sector). Una pasada es la misma si es del mismo recorrido y
+         * ocupa casi el mismo intervalo de sus puntos (la conducción en vivo o un troceado anterior ya la guardaron);
+         * otra pasada del mismo recorrido por el mismo trozo (se pasó dos veces) sí se guarda.
          */
         private suspend fun anadirSiCabe(
             recorridoId: Long,
@@ -192,24 +207,68 @@ class GuardadorTramosVia
             guardado: Tramo,
             trozo: List<PuntoRecorrido>,
         ): Boolean {
-            val repetida = RepeticionPasada.repetir(guardado, trozo)
-            if (repetida == null) {
-                Log.w(ETIQUETA, "Trozo de vía sin añadir a un tramo guardado: no cruza su salida y su meta")
-                return false
-            }
-            val yaGuardada =
-                tramos.pasadas(tramoId).any { it.recorridoId == recorridoId && it.esLaMisma(repetida) }
-            if (!yaGuardada) {
+            val repetida = RepeticionPasada.repetir(guardado, trozo) ?: return false
+            if (!yaGuardada(tramoId, recorridoId, repetida)) {
                 val origen = OrigenPasada(repetida.desdeMs, recorridoId, repetida.desdeMs, repetida.hastaMs)
                 tramos.anadirPasada(repetida.pasada.aEntidad(origen, guardado.cortesExactosM()))
             }
             return true
         }
 
+        /**
+         * Guarda el [trozo] como pasada de sector del tramo [tramoId]: ocupa [desdeM]..[hastaM] metros de su traza y
+         * sus marcas van en la distancia propia del trozo (cronometrado con un tramo hecho del propio trozo). No se
+         * guarda dos veces la misma pasada ([yaGuardada]). Un trozo sin kilómetro útil o que no cruza su propia salida
+         * y meta se registra (sin coordenadas) y no se guarda.
+         */
+        private suspend fun anadirComoSector(
+            recorridoId: Long,
+            tramoId: String,
+            desdeM: Double,
+            hastaM: Double,
+            trozo: List<PuntoRecorrido>,
+        ) {
+            val propio = TramoDesdeRecorrido.crear(ID_TROZO, trozo.map { PuntoGeo(it.lat, it.lon) })
+            val repetida = propio?.let { RepeticionPasada.repetir(it, trozo) }
+            if (propio == null || repetida == null) {
+                Log.w(ETIQUETA, "Trozo de vía sin añadir como sector: no cruza su propia salida y su meta")
+                return
+            }
+            if (yaGuardada(tramoId, recorridoId, repetida)) return
+            tramos.anadirPasadaSector(
+                PasadaSectorEntity(
+                    tramoId = tramoId,
+                    desdeM = desdeM,
+                    hastaM = if (hastaM > desdeM) hastaM else desdeM + propio.longitudM,
+                    inicio = repetida.desdeMs,
+                    totalMs = repetida.pasada.totalMs,
+                    marcas = CodecTramos.codificarMarcas(CodecTramos.compactar(repetida.pasada.tiempos, emptyList())),
+                    recorridoId = recorridoId,
+                    puntosDesdeMs = repetida.desdeMs,
+                    puntosHastaMs = repetida.hastaMs,
+                ),
+            )
+        }
+
+        /** El tramo ya tiene esta pasada, completa o de sector: mismo recorrido y casi el mismo intervalo de puntos. */
+        private suspend fun yaGuardada(
+            tramoId: String,
+            recorridoId: Long,
+            repetida: PasadaRepetida,
+        ): Boolean =
+            tramos.pasadas(tramoId).any {
+                it.recorridoId == recorridoId && esLaMisma(it.puntosDesdeMs, it.puntosHastaMs, repetida)
+            } ||
+                tramos.pasadasSector(tramoId).any {
+                    it.recorridoId == recorridoId && esLaMisma(it.puntosDesdeMs, it.puntosHastaMs, repetida)
+                }
+
         /** Misma pasada: intervalos de puntos que solapan la mitad del más corto (sin intervalo, siempre la misma). */
-        private fun PasadaEntity.esLaMisma(otra: PasadaRepetida): Boolean {
-            val desde = puntosDesdeMs
-            val hasta = puntosHastaMs
+        private fun esLaMisma(
+            desde: Long?,
+            hasta: Long?,
+            otra: PasadaRepetida,
+        ): Boolean {
             if (desde == null || hasta == null) return true // pasada antigua sin intervalo: una por recorrido
             val comun = minOf(hasta, otra.hastaMs) - maxOf(desde, otra.desdeMs)
             val corto = minOf(hasta - desde, otra.hastaMs - otra.desdeMs)
@@ -243,7 +302,7 @@ class GuardadorTramosVia
         companion object {
             /** Solape (respecto al más corto) con un tramo `VIA` guardado a partir del cual es el mismo tramo. */
             const val UMBRAL_SOLAPE = 0.5
-            private const val PREFIJO_NOMBRE = "~"
+            private const val ID_TROZO = "trozo"
             private const val ETIQUETA = "GuardadorTramosVia"
         }
     }

@@ -365,6 +365,33 @@ val MIGRATION_22_23: Migration =
     }
 
 /**
+ * v23 -> v24 (H34, tramos de vía que crecen): tabla nueva `pasada_sector` para las pasadas de los trozos que pasan a
+ * ser sectores de un tramo unido (o que cubren solo parte de un tramo). No se toca ninguna tabla ni fila existente: la
+ * unión de los tramos ya guardados la hace después `MigradorTramosVia`, que mueve las pasadas a esta tabla. El SQL es
+ * el `createSql` de `schemas/.../24.json`.
+ */
+val MIGRATION_23_24: Migration =
+    object : Migration(23, 24) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            db.execSQL(
+                "CREATE TABLE IF NOT EXISTS `pasada_sector` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, " +
+                    "`tramoId` TEXT NOT NULL, `desdeM` REAL NOT NULL, `hastaM` REAL NOT NULL, " +
+                    "`inicio` INTEGER NOT NULL, `totalMs` INTEGER NOT NULL, `marcas` TEXT NOT NULL, " +
+                    "`recorridoId` INTEGER, `puntosDesdeMs` INTEGER, `puntosHastaMs` INTEGER, " +
+                    "FOREIGN KEY(`tramoId`) REFERENCES `tramo`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE , " +
+                    "FOREIGN KEY(`recorridoId`) REFERENCES `recorrido`(`id`) ON UPDATE NO ACTION ON DELETE SET NULL )",
+            )
+            db.execSQL(
+                "CREATE INDEX IF NOT EXISTS `index_pasada_sector_tramoId_desdeM` ON `pasada_sector` " +
+                    "(`tramoId`, `desdeM`)",
+            )
+            db.execSQL(
+                "CREATE INDEX IF NOT EXISTS `index_pasada_sector_recorridoId` ON `pasada_sector` (`recorridoId`)",
+            )
+        }
+    }
+
+/**
  * Todas las migraciones, en orden, de la v1 a la versión actual de [RallyDatabase]. Es la única lista: la usan la base
  * de producción y los tests; una migración nueva se añade aquí y `MigracionRoomTest` vigila que la cadena no tenga
  * huecos hasta `RallyDatabase.version`.
@@ -393,4 +420,5 @@ val TODAS_LAS_MIGRACIONES: Array<Migration> =
         MIGRATION_20_21,
         MIGRATION_21_22,
         MIGRATION_22_23,
+        MIGRATION_23_24,
     )

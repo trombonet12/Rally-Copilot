@@ -445,7 +445,7 @@ class TramosViaTest {
             // El tramo es el mismo (conserva su id) y ha crecido hasta cubrir los cuatro kilómetros.
             assertEquals(antes.id, ma15.id)
             assertTrue(ma15.longitudM > antes.longitudM + 900.0)
-            // La pasada nueva cubre el tramo unido entero: es la única completa; la antigua queda como pasada de sector.
+            // La pasada nueva cubre el tramo unido entero: es la única completa; la antigua queda como de sector.
             assertEquals(listOf(id2), base.tramosDao().pasadas(ma15.id).map { it.recorridoId })
             val sectores = base.tramosDao().pasadasSector(ma15.id)
             assertEquals(listOf(id1), sectores.map { it.recorridoId })

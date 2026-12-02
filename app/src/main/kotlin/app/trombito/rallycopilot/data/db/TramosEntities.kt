@@ -80,6 +80,59 @@ data class PasadaEntity(
 )
 
 /**
+ * Pasada de sector: la que hizo un trozo de un tramo de vía unido (H34, ver `FusionadorTramosVia`) o un trozo que cubre
+ * solo parte de un tramo guardado. Vive en su propia tabla y no en [PasadaEntity] a propósito: así ninguna consulta de
+ * pasadas completas (récord, media, contadores, lista de pasadas, `mejoresPasadas`) la puede contar por error como
+ * pasada del tramo entero, y el récord total del tramo unido solo existe cuando se completa entero.
+ *
+ * [desdeM]..[hastaM] son los metros del trozo sobre la traza del tramo (el trozo original, ya reubicado) y [marcas] la
+ * curva distancia-tiempo codificada en la distancia propia del trozo (0 es [desdeM]; la marca se sitúa en el tramo
+ * sumándole [desdeM]), como las marcas de [PasadaEntity]. El resto de campos son los de [PasadaEntity]. Se borra en
+ * cascada con su tramo.
+ */
+@Entity(
+    tableName = "pasada_sector",
+    foreignKeys = [
+        ForeignKey(
+            entity = TramoEntity::class,
+            parentColumns = ["id"],
+            childColumns = ["tramoId"],
+            onDelete = ForeignKey.CASCADE,
+        ),
+        ForeignKey(
+            entity = RecorridoEntity::class,
+            parentColumns = ["id"],
+            childColumns = ["recorridoId"],
+            onDelete = ForeignKey.SET_NULL,
+        ),
+    ],
+    indices = [Index(value = ["tramoId", "desdeM"]), Index(value = ["recorridoId"])],
+)
+data class PasadaSectorEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val tramoId: String,
+    val desdeM: Double,
+    val hastaM: Double,
+    val inicio: Long,
+    val totalMs: Long,
+    val marcas: String,
+    val recorridoId: Long? = null,
+    val puntosDesdeMs: Long? = null,
+    val puntosHastaMs: Long? = null,
+)
+
+/**
+ * Dónde cae sobre la traza unida un tramo que se funde en otro: [desplazamientoM] es dónde empieza y [hastaM] dónde
+ * acaba (lo que da `FusionTramosVia`). Lo que está en su distancia propia (pasadas, subtramos, marcas, ediciones) se
+ * reubica sumando [desplazamientoM].
+ */
+data class TrozoFusionado(
+    val tramoId: String,
+    val desplazamientoM: Double,
+    val hastaM: Double,
+)
+
+/**
  * Resultado de un trozo cronometrado de un tramo guardado durante una conducción (subtramo). [desdeM]..[hastaM] son
  * metros sobre la traza del tramo de referencia [tramoRefId] y [longitudM] su longitud; [inicio] es la entrada (epoch
  * ms), [tiempoMs] lo que se tardó y [mejorMs] el mejor tiempo previo en ese trozo (null si era el primero). Las cuatro

@@ -8,6 +8,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -71,12 +72,12 @@ class MigracionRoomV23Test {
         }
 
     @Test
-    fun `la base queda en la v23`() =
+    fun `la base migrada llega a la version actual`() =
         runBlocking {
             sembrarV22()
             val db = migrar().openHelper.writableDatabase
 
             assertEquals(RallyDatabase.VERSION, db.version)
-            assertEquals(23, db.version)
+            assertTrue(db.version >= 23)
         }
 }

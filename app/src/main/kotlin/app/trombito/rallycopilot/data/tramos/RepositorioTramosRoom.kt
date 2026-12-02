@@ -69,10 +69,15 @@ class RepositorioTramosRoom
         override fun observarMejorPasada(tramoId: String): Flow<Pasada?> =
             dao.observarMejorPasada(tramoId).map { fila -> fila?.let { leer(it) } }
 
+        /**
+         * Los tramos que se cronometran y se pintan en vivo: solo los de vía (`VIA`). Los tramos-viaje (`VIAJE`) son
+         * solo historial desde la H34 y no salen aquí (Mis tramos > Viajes los sigue mostrando, por
+         * [observarResumenes]).
+         */
         override suspend fun cronometrables(): List<TramoCronometrable> =
             withContext(dispatcher) {
                 val mejores = dao.mejoresPasadas().associateBy { it.tramoId }
-                dao.tramos().mapNotNull { fila ->
+                dao.tramosPorTipo(TIPO_VIA).mapNotNull { fila ->
                     fila.aTramo()?.let { t ->
                         TramoCronometrable(t, mejores[fila.id]?.aPasada(t.cortesExactosM()), fila.aTipo())
                     }

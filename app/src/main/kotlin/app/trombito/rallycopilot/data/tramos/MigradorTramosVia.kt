@@ -18,11 +18,15 @@ import kotlinx.coroutines.withContext
 import javax.inject.Inject
 import javax.inject.Singleton
 
-/** Lo que hizo una ejecución del [MigradorTramosVia]: recorridos troceados, subtramos situados y si quedó pendiente. */
+/**
+ * Lo que hizo una ejecución del [MigradorTramosVia]: recorridos troceados, subtramos situados, si quedó pendiente y
+ * cuántos tramos de vía se fundieron en otro ([fundidos], H34).
+ */
 data class ResumenMigracionVias(
     val recorridos: Int,
     val subtramos: Int,
     val pendiente: Boolean,
+    val fundidos: Int = 0,
 )
 
 /**
@@ -32,6 +36,10 @@ data class ResumenMigracionVias(
  * que caen en un solo tramo de vía. Los tramos-viaje, sus pasadas y los subtramos no se borran ni se modifican (los
  * subtramos solo ganan carretera, kilómetros y sentido; los que no caen en una sola carretera se marcan como
  * intentados y no se reintentan).
+ *
+ * Desde la H34 también une los tramos de vía «que crecen» ya guardados ([GuardadorTramosVia.unirExistentes]): los de la
+ * misma carretera y sentido que se solapan o están a ≤ 500 m pasan a ser sectores de un solo tramo, y sus pasadas, a
+ * pasadas de sector (ninguna se pierde ni cuenta como pasada del tramo entero).
  *
  * Es idempotente y reanudable: cada recorrido se marca al acabar y un tramo no recibe dos veces la pasada del mismo
  * recorrido, así que repetirlo (o continuar tras cortarlo) deja el mismo resultado. Sin vías instaladas no hace nada y
@@ -56,6 +64,7 @@ class MigradorTramosVia
         suspend fun migrar(): ResumenMigracionVias {
             var hechos = 0
             var situados = 0
+            var fundidos = 0
             var pendiente = false
             try {
                 val cronometrados = CronometradosPorRecorrido()
@@ -66,6 +75,8 @@ class MigradorTramosVia
                     if (pendiente) break
                     if (resultado == ResultadoTroceado.HECHO) hechos++
                 }
+                // Los tramos de vía que se solapan o están a ≤ 500 m se unen aunque no haya vías (es geometría).
+                fundidos = guardador.unirExistentes()
                 if (!pendiente) situados = situarSubtramos()
                 if (!pendiente) ponerDestinos()
             } catch (e: CancellationException) {
@@ -81,7 +92,7 @@ class MigradorTramosVia
                 Log.w(ETIQUETA, "Migración de tramos de vía interrumpida: ${e.javaClass.simpleName}")
                 pendiente = true
             }
-            return ResumenMigracionVias(hechos, situados, pendiente)
+            return ResumenMigracionVias(hechos, situados, pendiente, fundidos)
         }
 
         /** Trocea un recorrido cronometrado; los demás solo se marcan. Null si no se troceó (marcado, sin tramos). */

@@ -4,6 +4,7 @@ import androidx.room.Dao
 import androidx.room.Insert
 import androidx.room.Query
 import androidx.room.Transaction
+import androidx.room.Update
 import kotlinx.coroutines.flow.Flow
 
 /** Resultados de los subtramos cronometrados durante las conducciones. */
@@ -182,6 +183,111 @@ abstract class TramosDao {
     ): Long {
         insertarTramo(tramo)
         return anadirPasada(primera.copy(tramoId = tramo.id))
+    }
+
+    @Insert
+    abstract suspend fun insertarPasadaSector(pasada: PasadaSectorEntity): Long
+
+    /** Las pasadas de sector de un tramo (nunca cuentan como pasadas del tramo entero), por trozo y tiempo. */
+    @Query("SELECT * FROM pasada_sector WHERE tramoId = :tramoId ORDER BY desdeM, totalMs, id")
+    abstract suspend fun pasadasSector(tramoId: String): List<PasadaSectorEntity>
+
+    @Query("SELECT COUNT(*) FROM pasada_sector")
+    abstract suspend fun contarPasadasSector(): Int
+
+    @Update
+    abstract suspend fun actualizarTramo(tramo: TramoEntity): Int
+
+    @Query("DELETE FROM pasada WHERE tramoId = :tramoId")
+    abstract suspend fun borrarPasadas(tramoId: String): Int
+
+    /** Pasa lo que cuelga de [origen] a [destino] sumando [desplazamientoM] a sus metros (también si son el mismo). */
+    @Query(
+        "UPDATE pasada_sector SET tramoId = :destino, desdeM = desdeM + :desplazamientoM, " +
+            "hastaM = hastaM + :desplazamientoM WHERE tramoId = :origen",
+    )
+    abstract suspend fun moverPasadasSector(
+        origen: String,
+        destino: String,
+        desplazamientoM: Double,
+    ): Int
+
+    @Query(
+        "UPDATE subtramo SET tramoRefId = :destino, desdeM = desdeM + :desplazamientoM, " +
+            "hastaM = hastaM + :desplazamientoM WHERE tramoRefId = :origen",
+    )
+    abstract suspend fun moverSubtramos(
+        origen: String,
+        destino: String,
+        desplazamientoM: Double,
+    ): Int
+
+    @Query(
+        "UPDATE marca SET tramoId = :destino, posicionM = posicionM + :desplazamientoM WHERE tramoId = :origen",
+    )
+    abstract suspend fun moverMarcas(
+        origen: String,
+        destino: String,
+        desplazamientoM: Double,
+    ): Int
+
+    @Query(
+        "UPDATE edicion_nota SET tramoId = :destino, posicionM = posicionM + :desplazamientoM " +
+            "WHERE tramoId = :origen",
+    )
+    abstract suspend fun moverEdiciones(
+        origen: String,
+        destino: String,
+        desplazamientoM: Double,
+    ): Int
+
+    /**
+     * Funde los [trozos] (los tramos de vía que se unen, incluido el [superviviente] con su propio desplazamiento) en
+     * el [superviviente], que llega ya con la traza, longitud, cortes y nombre del tramo unido, en una transacción.
+     * Las pasadas completas de cada trozo pasan a ser pasadas de sector del superviviente (con el trozo como rango:
+     * ya no son pasadas del tramo entero y nunca cuentan como tales); las pasadas de sector, los subtramos, las marcas
+     * y las ediciones se reubican sumando el desplazamiento, y los tramos absorbidos se borran. Una pasada de sector
+     * nunca se pierde: ni el superviviente ni lo absorbido se borran antes de haberla movido.
+     */
+    @Transaction
+    open suspend fun fusionar(
+        superviviente: TramoEntity,
+        trozos: List<TrozoFusionado>,
+    ) {
+        actualizarTramo(superviviente)
+        // El superviviente primero: su contenido ya está en el tramo y solo cambia de sitio.
+        for (t in trozos.sortedByDescending { it.tramoId == superviviente.id }) {
+            val d = t.desplazamientoM
+            moverPasadasSector(t.tramoId, superviviente.id, d)
+            moverSubtramos(t.tramoId, superviviente.id, d)
+            moverMarcas(t.tramoId, superviviente.id, d)
+            moverEdiciones(t.tramoId, superviviente.id, d)
+            for (p in pasadas(t.tramoId)) {
+                insertarPasadaSector(
+                    PasadaSectorEntity(
+                        tramoId = superviviente.id,
+                        desdeM = d,
+                        hastaM = t.hastaM,
+                        inicio = p.inicio,
+                        totalMs = p.totalMs,
+                        marcas = p.marcas,
+                        recorridoId = p.recorridoId,
+                        puntosDesdeMs = p.puntosDesdeMs,
+                        puntosHastaMs = p.puntosHastaMs,
+                    ),
+                )
+            }
+            borrarPasadas(t.tramoId)
+            if (t.tramoId != superviviente.id) borrar(t.tramoId)
+        }
+    }
+
+    /** Guarda la pasada de sector y adelanta el último uso de su tramo a su salida. */
+    @Transaction
+    open suspend fun anadirPasadaSector(pasada: PasadaSectorEntity): Long {
+        val id = insertarPasadaSector(pasada)
+        registrarUso(pasada.tramoId, pasada.inicio)
+        return id
     }
 
     /** Guarda la pasada y adelanta el último uso de su tramo a su salida. */

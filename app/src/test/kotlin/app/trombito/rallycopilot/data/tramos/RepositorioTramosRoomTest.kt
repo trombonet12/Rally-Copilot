@@ -182,6 +182,8 @@ class RepositorioTramosRoomTest {
             repositorio.crear(b, null, null, 2L, pasada(b, 90.0), OrigenPasada(10L))
             repositorio.guardarPasada(pasada(a, 100.0), OrigenPasada(99L))
             repositorio.guardarPasada(pasada(a, 95.0), OrigenPasada(100L))
+            // Solo los tramos de vía se cronometran en vivo: los dos pasan a ser de vía.
+            base.openHelper.writableDatabase.execSQL("UPDATE tramo SET tipo = 'VIA'")
 
             val lista = repositorio.cronometrables().associateBy { it.tramo.id }
 
@@ -191,6 +193,19 @@ class RepositorioTramosRoomTest {
             // El de uso más reciente primero en el flujo de la lista.
             val ids = repositorio.observarResumenes().first().map { it.id }
             assertEquals(listOf("a", "b"), ids)
+        }
+
+    @Test
+    fun `los tramos viaje son solo historial: no se cronometran pero siguen en la lista`() =
+        runBlocking {
+            val viaje = tramo("viaje")
+            val via = tramo("via")
+            repositorio.crear(viaje, null, null, 1L, pasada(viaje, 100.0), OrigenPasada(10L))
+            repositorio.crear(via, null, null, 2L, pasada(via, 90.0), OrigenPasada(11L))
+            base.openHelper.writableDatabase.execSQL("UPDATE tramo SET tipo = 'VIA' WHERE id = 'via'")
+
+            assertEquals(listOf("via"), repositorio.cronometrables().map { it.tramo.id })
+            assertEquals(setOf("viaje", "via"), repositorio.observarResumenes().first().map { it.id }.toSet())
         }
 
     @Test
@@ -215,9 +230,10 @@ class RepositorioTramosRoomTest {
             val t = tramo()
             repositorio.crear(t, null, null, 1L, pasada(t, 100.0), OrigenPasada(10L))
             val bd = base.openHelper.writableDatabase
+            bd.execSQL("UPDATE tramo SET tipo = 'VIA'")
             bd.execSQL(
-                "INSERT INTO tramo (id, nombre, traza, longitudM, sectores, microsectores, creadoEn) " +
-                    "VALUES ('malo', NULL, '!!', 1000.0, 'x', '', 2)",
+                "INSERT INTO tramo (id, nombre, traza, longitudM, sectores, microsectores, creadoEn, tipo) " +
+                    "VALUES ('malo', NULL, '!!', 1000.0, 'x', '', 2, 'VIA')",
             )
 
             assertEquals(listOf(t.id), repositorio.cronometrables().map { it.tramo.id })

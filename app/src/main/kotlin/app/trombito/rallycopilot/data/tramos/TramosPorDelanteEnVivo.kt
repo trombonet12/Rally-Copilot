@@ -32,6 +32,9 @@ private const val ETIQUETA = "TramosPorDelante"
  * guardados y se rehacen solo cuando cambia el conjunto de tramos (no por cada pasada nueva); la búsqueda, en
  * [CalculadorTramosPorDelante], corre fuera del hilo principal y se repite como mucho cada 200 m recorridos.
  *
+ * Solo los tramos de vía: `cronometrables()` ya no devuelve los tramos-viaje (solo historial desde la H34), así que
+ * ninguno se pinta ni se cronometra en vivo.
+ *
  * Sin tramos guardados, sin conducción o con la base caída, emite vacío.
  */
 @Singleton
