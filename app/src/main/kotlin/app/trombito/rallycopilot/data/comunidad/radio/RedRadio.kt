@@ -1,8 +1,8 @@
 package app.trombito.rallycopilot.data.comunidad.radio
 
-import android.util.Log
 import app.trombito.rallycopilot.data.comunidad.nostr.AbridorRelay
 import app.trombito.rallycopilot.data.comunidad.nostr.EnlaceRelay
+import app.trombito.rallycopilot.domain.diagnostico.RegistroDiagnostico
 import app.trombito.rallycopilot.motor.comunidad.nostr.EventoNostr
 import app.trombito.rallycopilot.motor.comunidad.nostr.FiltroNostr
 import app.trombito.rallycopilot.motor.comunidad.nostr.MensajeCliente
@@ -37,6 +37,7 @@ class ConexionRadio(
     private val alEvento: (EventoNostr) -> Unit,
     private val esperar: suspend (Long) -> Unit = { delay(it) },
     private val plazoOkMs: Long = PLAZO_OK_MS,
+    private val registro: RegistroDiagnostico = RegistroDiagnostico.Nulo,
 ) {
     private val _conectada = MutableStateFlow(false)
 
@@ -119,7 +120,7 @@ class ConexionRadio(
     }
 
     private fun traza(texto: String) {
-        Log.i(ETIQUETA, "radio ${hostDe(url)} $texto")
+        registro.info(ETIQUETA, "radio ${hostDe(url)} $texto")
     }
 
     private fun retardo(intento: Int): Long =
@@ -147,9 +148,10 @@ class RedRadio(
     urls: List<String>,
     abridor: AbridorRelay,
     filtro: FiltroNostr,
+    registro: RegistroDiagnostico,
     alEvento: (EventoNostr) -> Unit,
 ) {
-    private val conexiones = urls.map { ConexionRadio(it, abridor, filtro, alEvento) }
+    private val conexiones = urls.map { ConexionRadio(it, abridor, filtro, alEvento, registro = registro) }
 
     /** `true` si al menos un relay está conectado. */
     val conectada: Flow<Boolean> =

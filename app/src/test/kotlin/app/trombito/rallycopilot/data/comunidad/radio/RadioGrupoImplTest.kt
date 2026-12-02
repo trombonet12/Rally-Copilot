@@ -22,7 +22,6 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceTimeBy
-import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.currentTime
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
@@ -35,6 +34,7 @@ import org.junit.Test
 private const val ID_GRUPO = "00112233445566aa"
 private const val SESION_ID = "0123456789abcdef"
 private const val RELOJ_BASE_MS = 1_700_000_000_000L
+private const val ASENTAR_MS = 20_000L
 private val URLS = listOf("wss://a.test", "wss://b.test", "wss://c.test")
 
 /** El móvil de un piloto de pruebas: su identidad, su sesión, su micrófono, su altavoz y su [RadioGrupoImpl]. */
@@ -109,6 +109,16 @@ class RadioGrupoImplTest {
         sesionId: String = SESION_ID,
     ) = Movil(this, nombre, color, red, clave, sesionId)
 
+    /**
+     * Deja que acabe todo lo pendiente de la radio. No vale `advanceUntilIdle()`: la radio vive en `backgroundScope` y
+     * esa función solo espera al trabajo de primer plano (aquí, ninguno), así que no movería nada; se deja pasar un
+     * rato de reloj virtual (más que cualquier plazo de la radio salvo las reconexiones, que no acaban nunca).
+     */
+    private fun TestScope.asentar() {
+        advanceTimeBy(ASENTAR_MS)
+        runCurrent()
+    }
+
     /** Joan y Ana en la misma salida, con la radio arrancada y conectada. */
     private suspend fun TestScope.pareja(): Pair<Movil, Movil> {
         val joan = movil("Joan", PaletaMiembros.colores[5])
@@ -129,7 +139,7 @@ class RadioGrupoImplTest {
         runCurrent()
         advanceTimeBy(ms)
         movil.radio.terminarDeGrabar()
-        advanceUntilIdle()
+        asentar()
     }
 
     @Test
@@ -219,7 +229,7 @@ class RadioGrupoImplTest {
             assertTrue("el copiloto habla: la radio calla", ana.salida.iniciadas.isEmpty())
             assertEquals(1, ana.estado.pendientes)
             ana.copiloto.value = false
-            advanceUntilIdle()
+            asentar()
             assertEquals(1, ana.salida.completas.size)
             assertEquals(0, ana.estado.pendientes)
         }
@@ -242,7 +252,7 @@ class RadioGrupoImplTest {
             runCurrent()
             assertEquals("el copiloto habla: no se reintenta", 1, ana.salida.iniciadas.size)
             ana.copiloto.value = false
-            advanceUntilIdle()
+            asentar()
             assertEquals(2, ana.salida.iniciadas.size)
             assertEquals("suena entera cuando calla", 1, ana.salida.completas.size)
         }
@@ -255,7 +265,7 @@ class RadioGrupoImplTest {
             val inicio = currentTime
             joan.grabador.amplitud = { if (currentTime - inicio < 800) GrabadorFalso.VOZ else 0 }
             val resultado = async { joan.radio.grabarPorVoz() }
-            advanceUntilIdle()
+            asentar()
             assertTrue(resultado.await())
             assertEquals("el tic de inicio suena una vez", 1, joan.senales)
             assertEquals(1, a.publicados.size)
@@ -270,7 +280,7 @@ class RadioGrupoImplTest {
             val (joan, ana) = pareja()
             joan.grabador.amplitud = { 0 }
             val resultado = async { joan.radio.grabarPorVoz() }
-            advanceUntilIdle()
+            asentar()
             assertFalse(resultado.await())
             assertEquals(listOf(FalloRadio.SIN_AUDIO), joan.fallos)
             assertTrue(a.publicados.isEmpty())
@@ -283,7 +293,7 @@ class RadioGrupoImplTest {
         runTest {
             val (joan, ana) = pareja()
             val resultado = async { joan.radio.grabarPorVoz() }
-            advanceUntilIdle()
+            asentar()
             assertTrue(resultado.await())
             assertTrue(ana.salida.notas.single().duracionMs in 9_900..10_200)
         }
@@ -295,7 +305,7 @@ class RadioGrupoImplTest {
             joan.radio.empezarAGrabar()
             advanceTimeBy(15_000)
             runCurrent()
-            advanceUntilIdle()
+            asentar()
             assertTrue(ana.salida.notas.single().duracionMs in 9_900..10_200)
         }
 
@@ -363,7 +373,7 @@ class RadioGrupoImplTest {
             runCurrent()
             advanceTimeBy(1_000)
             joan.salirDeLaSalida()
-            advanceUntilIdle()
+            asentar()
             assertTrue(a.publicados.isEmpty())
             assertTrue(ana.salida.notas.isEmpty())
             assertEquals(0, joan.microfono.abiertas)
@@ -378,7 +388,7 @@ class RadioGrupoImplTest {
             runCurrent()
             advanceTimeBy(1_000)
             joan.radio.cancelarGrabacion()
-            advanceUntilIdle()
+            asentar()
             assertTrue(a.publicados.isEmpty())
             assertTrue(ana.salida.notas.isEmpty())
             assertTrue(joan.fallos.isEmpty())
@@ -394,7 +404,7 @@ class RadioGrupoImplTest {
             assertEquals(1, joan.microfono.reservas)
             assertFalse("por voz tampoco mientras ya graba", async { joan.radio.grabarPorVoz() }.await())
             joan.radio.terminarDeGrabar()
-            advanceUntilIdle()
+            asentar()
         }
 
     @Test
@@ -415,7 +425,7 @@ class RadioGrupoImplTest {
             val ahoraS = (RELOJ_BASE_MS + currentTime) / 1_000
             val basura = NostrRadio(ByteArray(32) { it.toByte() }).evento("QUJDREVGR0g", ahoraS)
             a.inyectar(basura)
-            advanceUntilIdle()
+            asentar()
             assertTrue(ana.salida.notas.isEmpty())
         }
 

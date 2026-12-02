@@ -139,8 +139,8 @@ class RadioGrupoImpl(
         val cifrado = CifradoRadio(clave)
         val urls = relays.urls().take(MAX_RELAYS)
         lateinit var ctx: ContextoSesion
-        val red =
-            RedRadio(urls, abridor, nostr.filtro(ahoraMs() / MS_POR_S - ATRAS_S)) { evento -> alRecibir(ctx, evento) }
+        val filtro = nostr.filtro(ahoraMs() / MS_POR_S - ATRAS_S)
+        val red = RedRadio(urls, abridor, filtro, registro = registro) { evento -> alRecibir(ctx, evento) }
         ctx = ContextoSesion(activa.sesionId, activa.yo, nostr, cifrado, red)
         contexto = ctx
         _estado.update { it.copy(disponible = true, fallo = null) }
