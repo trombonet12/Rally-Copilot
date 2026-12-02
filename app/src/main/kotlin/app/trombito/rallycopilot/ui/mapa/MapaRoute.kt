@@ -90,6 +90,7 @@ fun MapaRoute(
     sesionViewModel: SesionViewModel = hiltViewModel(),
     radioViewModel: RadioViewModel = hiltViewModel(),
     puestoViewModel: PuestoProvisionalViewModel = hiltViewModel(),
+    amigoViewModel: FantasmaAmigoViewModel = hiltViewModel(),
 ) {
     val estadoBase by viewModel.uiState.collectAsStateWithLifecycle()
     val calor by calorViewModel.estado.collectAsStateWithLifecycle()
@@ -120,6 +121,7 @@ fun MapaRoute(
     val banderas = tramosViewModel.banderas.collectAsStateWithLifecycle()
     // Sin `by`: solo el HUD lo lee (con el estado, no el valor) y cambia con cada fijación.
     val puestoProvisional = puestoViewModel.puesto.collectAsStateWithLifecycle()
+    val fantasmaAmigo = amigoViewModel.fantasma.collectAsStateWithLifecycle()
     // El bocadillo de una curva, un aviso o una bandera tocados lo monta el ViewModel de alertas con lo pintado.
     LaunchedEffect(alertasViewModel, notasMapa, banderas) {
         snapshotFlow { notasMapa.value to banderas.value }
@@ -185,7 +187,7 @@ fun MapaRoute(
                         preferenciasVista(estado, ruta, alertas, edicion.value.marcadores, estela.value)
                             .copy(
                                 reservaPuntoPx = reservaPuntoPx.intValue,
-                                fantasmas = fantasmasDelCrono(crono),
+                                fantasmas = fantasmasConAmigo(fantasmasDelCrono(crono), fantasmaAmigo.value),
                                 charlaFantasma = charlaFantasma.value,
                                 calor = datosCalor,
                                 notasMapa = notasMapa.value,

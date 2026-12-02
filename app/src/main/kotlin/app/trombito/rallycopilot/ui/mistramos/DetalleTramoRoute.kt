@@ -55,6 +55,6 @@ fun DetalleTramoRoute(
             ),
         modifier = modifier,
         mapa = MapaTramoReal,
-        seccionGrupo = { seccionGrupoTramo(clasificacion) },
+        seccionGrupo = { seccionGrupoTramo(clasificacion, grupo::onCorrerContra) },
     )
 }

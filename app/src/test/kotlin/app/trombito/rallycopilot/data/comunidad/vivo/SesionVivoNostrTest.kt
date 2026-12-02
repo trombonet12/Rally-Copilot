@@ -10,6 +10,9 @@ import app.trombito.rallycopilot.domain.comunidad.Miembro
 import app.trombito.rallycopilot.domain.navegacion.EstadoNavegacion
 import app.trombito.rallycopilot.motor.comunidad.Invitacion
 import app.trombito.rallycopilot.motor.comunidad.nostr.NostrDeGrupo
+import app.trombito.rallycopilot.motor.comunidad.vivo.CeldaParcial
+import app.trombito.rallycopilot.motor.comunidad.vivo.CifradoVivo
+import app.trombito.rallycopilot.motor.comunidad.vivo.PosicionCompartida
 import app.trombito.rallycopilot.motor.geo.PuntoGeo
 import app.trombito.rallycopilot.motor.ruta.Polyline6
 import app.trombito.rallycopilot.ui.comunidad.EjemploComunidad
@@ -61,6 +64,7 @@ class SesionVivoNostrTest {
         grupos: List<Grupo> = listOf(grupo),
         normas: Boolean = true,
         tiemposMovil: TiemposVivo = tiempos,
+        celdaEnCurso: () -> CeldaParcial? = { null },
     ) {
         val repositorio = FalsoRepositorioComunidad(EstadoComunidad(normas, yo), grupos)
         val ubicacion = UbicacionFalsa()
@@ -78,6 +82,7 @@ class SesionVivoNostrTest {
                 tiempos = tiemposMovil,
                 ahoraMs = { reloj.ms },
                 monotonicoMs = { reloj.ms },
+                celdaEnCurso = celdaEnCurso,
             )
 
         /** Escucha las convocatorias, como hace la interfaz mientras la app está visible. */
@@ -108,12 +113,13 @@ class SesionVivoNostrTest {
     /** Joan convoca, Ana se une y ambos se ven; deja las dos sesiones en marcha. */
     private fun salidaDeDos(
         ruta: String? = null,
+        celdaDeJoan: () -> CeldaParcial? = { null },
         alMover: (Movil, Movil) -> Unit = { a, b ->
             a.posicionar(LAT, LON)
             b.posicionar(LAT + DELTA, LON + DELTA)
         },
     ): Pair<Movil, Movil> {
-        val a = Movil(joan)
+        val a = Movil(joan, celdaEnCurso = celdaDeJoan)
         val b = Movil(ana)
         val oyente = b.oirConvocatorias()
         runBlocking { a.sesion.convocar(grupo.id, ruta) }
@@ -167,6 +173,29 @@ class SesionVivoNostrTest {
             assertTrue(e.valido())
             assertFalse("el contenido va cifrado", e.content.contains("lat") || e.content.contains("\"k\""))
         }
+    }
+
+    @Test
+    fun `la posicion publicada lleva la celda en curso con su tiempo parcial y sin celda no lleva nada`() {
+        var celda: CeldaParcial? = CeldaParcial("es.07.ma-10.c.001", 4_200L)
+        val (a, _) = salidaDeDos(celdaDeJoan = { celda })
+        val nostr = NostrDeGrupo(grupo.invitacion.clave)
+        val cifrado = CifradoVivo(grupo.invitacion.clave)
+
+        fun posicionesDeJoan() =
+            relay.publicados
+                .toList()
+                .mapNotNull { e -> nostr.contenidoVivo(e)?.let { cifrado.descifrar(it) } }
+                .filterIsInstance<PosicionCompartida>()
+                .filter { it.autor == joan.autor }
+
+        esperar(paso = { a.posicionar(LAT, LON); reloj.ms += AVANCE_MS }) {
+            posicionesDeJoan().any { it.celdaActual == CeldaParcial("es.07.ma-10.c.001", 4_200L) }
+        }
+        celda = null
+        val antes = posicionesDeJoan().size
+        esperar(paso = { a.posicionar(LAT, LON); reloj.ms += AVANCE_MS }) { posicionesDeJoan().size > antes }
+        assertNull(posicionesDeJoan().last().celdaActual)
     }
 
     @Test

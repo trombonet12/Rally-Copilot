@@ -62,6 +62,10 @@ class SeguimientoRegiones
         @Synchronized
         fun ultimaPosicion(): PuntoGeo? = ultimaPosicion
 
+        /** Los puntos de la ruta guiada en curso, o null si no hay ninguna. */
+        @Synchronized
+        fun rutaActual(): List<PuntoGeo>? = ultimaRuta
+
         /** Una fijación nueva. Barata: solo evalúa si se movió lo bastante desde la última vez. */
         @Synchronized
         fun alPosicion(punto: PuntoGeo) {

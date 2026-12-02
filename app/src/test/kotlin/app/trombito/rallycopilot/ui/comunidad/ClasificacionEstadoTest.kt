@@ -3,6 +3,7 @@ package app.trombito.rallycopilot.ui.comunidad
 import androidx.lifecycle.SavedStateHandle
 import app.trombito.rallycopilot.domain.comunidad.EstadoComunidad
 import app.trombito.rallycopilot.domain.comunidad.PuestoCelda
+import app.trombito.rallycopilot.domain.comunidad.claveRival
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.first
@@ -108,8 +109,9 @@ class ClasificacionEstadoTest {
     private fun TestScope.conTramo(
         repositorio: FalsoRepositorioComunidad,
         celdas: CeldasFalsas,
+        rivales: FalsoRivalesFijados = FalsoRivalesFijados(),
     ): GrupoTramoViewModel {
-        val vm = GrupoTramoViewModel(SavedStateHandle(mapOf("tramoId" to "t1")), repositorio, celdas)
+        val vm = GrupoTramoViewModel(SavedStateHandle(mapOf("tramoId" to "t1")), repositorio, celdas, rivales)
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { vm.uiState.collect {} }
         return vm
     }
@@ -129,6 +131,21 @@ class ClasificacionEstadoTest {
             assertEquals(yo.autor, estado.yoAutor)
             assertEquals(listOf(celdaA, celdaB), estado.grupos.single().celdas.map { it.celdaId })
             assertTrue(estado.visible)
+        }
+
+    @Test
+    fun `correr contra un miembro lo fija como rival de esa celda y del grupo y quitarlo lo suelta`() =
+        runTest {
+            val rivales = FalsoRivalesFijados()
+            val vm = conTramo(repositorio(), CeldasFalsas(deTramo = listOf(celdaA)), rivales)
+            assertTrue(vm.uiState.value.rivales.isEmpty())
+
+            vm.onCorrerContra(celdaA, grupo.id, ana.autor)
+            assertEquals(ana.autor, vm.uiState.value.rivales[claveRival(celdaA, grupo.id)])
+            assertEquals(ana.autor, rivales.fijados.value[claveRival(celdaA, grupo.id)])
+
+            vm.onCorrerContra(celdaA, grupo.id, null)
+            assertTrue(vm.uiState.value.rivales.isEmpty())
         }
 
     @Test

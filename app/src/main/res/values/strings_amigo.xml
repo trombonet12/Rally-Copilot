@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- H46: fantasma de un amigo. Rival fijo en la ficha del tramo (pestaña Grupo). -->
+    <string name="rival_correr_contra">Correr contra él</string>
+    <string name="rival_quitar">Es tu rival · Quitar</string>
+    <string name="rival_descripcion_correr">Correr contra %1$s</string>
+    <string name="rival_descripcion_quitar">Dejar de correr contra %1$s</string>
+</resources>

@@ -25,6 +25,7 @@ import app.trombito.rallycopilot.motor.comunidad.nostr.MensajeRelay
 import app.trombito.rallycopilot.motor.comunidad.nostr.NostrDeGrupo
 import app.trombito.rallycopilot.motor.comunidad.nostr.NostrInvalido
 import app.trombito.rallycopilot.motor.comunidad.vivo.AvisosFila
+import app.trombito.rallycopilot.motor.comunidad.vivo.CeldaParcial
 import app.trombito.rallycopilot.motor.comunidad.vivo.CifradoVivo
 import app.trombito.rallycopilot.motor.comunidad.vivo.EstadoCoches
 import app.trombito.rallycopilot.motor.comunidad.vivo.Fin
@@ -92,7 +93,8 @@ data class TiemposVivo(
  * - **Conexión**: persistente, con reconexión y backoff, solo mientras hay una salida en marcha o alguien recoge
  *   [convocatorias] (la interfaz lo hace mientras la app está visible); si no, no hay ninguna conexión abierta.
  * - **Posición propia**: del flujo de ubicación compartido, publicada con el [RitmoEnvio]; con ruta, el progreso se
- *   mide sobre la ruta del líder ([ProgresoEnRuta]). La salida termina al terminar quien la convocó, con [terminar] o
+ *   mide sobre la ruta del líder ([ProgresoEnRuta]); con una celda de la rejilla en curso ([celdaEnCurso]), su id y
+ *   el tiempo parcial (los demás lo usan para su puesto en vivo). La salida termina al terminar quien la convocó, con [terminar] o
  *   al acabar la conducción de este móvil.
  * - Solo con las normas aceptadas. Los mensajes en vivo no se guardan en ningún sitio y el registro de diagnóstico
  *   solo lleva contadores.
@@ -112,6 +114,7 @@ class SesionVivoNostr(
     private val ahoraMs: () -> Long = System::currentTimeMillis,
     private val monotonicoMs: () -> Long = SystemClock::elapsedRealtime,
     private val azar: (Int) -> ByteArray = { ByteArray(it).also(SecureRandom()::nextBytes) },
+    private val celdaEnCurso: () -> CeldaParcial? = { null },
 ) : SesionVivo {
     private class GrupoVivo(
         val grupo: Grupo,
@@ -324,6 +327,7 @@ class SesionVivoNostr(
                 rumboGrados = rumbo,
                 kmh = velocidad,
                 progresoM = actual.progreso?.progreso(fijacion.punto),
+                celdaActual = celdaEnCurso(),
             )
         cerrojo.withLock { actual.coches.recibir(compartida, ahora) }
         if (actual.ritmo.debePublicar(ahora, rumbo.toDouble(), velocidad.toDouble())) {

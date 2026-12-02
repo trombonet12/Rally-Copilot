@@ -2,6 +2,9 @@ package app.trombito.rallycopilot.ui.comunidad
 
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
+import app.trombito.rallycopilot.domain.comunidad.claveRival
+import app.trombito.rallycopilot.motor.tramos.MarcaTiempo
+import app.trombito.rallycopilot.motor.tramos.Pasada
 import app.trombito.rallycopilot.ui.comun.BancoCompose
 import app.trombito.rallycopilot.ui.comun.LimpiezaCompose
 import app.trombito.rallycopilot.ui.theme.RallyCopilotTheme
@@ -67,6 +70,57 @@ class SeccionesGrupoTest {
         assertEquals("Puesto 2, Joan, 01:01,5, a 1,5 s del líder", banco.descripcion(fila))
         val lider = banco.conEtiqueta(ETIQUETA_PUESTO_PREFIJO + 1)
         assertEquals("Puesto 1, Ana, 01:00,0, líder", banco.descripcion(lider))
+    }
+
+    private val curvaAna = Pasada(celdaA, listOf(MarcaTiempo(0.0, 0), MarcaTiempo(2_000.0, 60_000L)), 60_000L)
+    private val conCurvas =
+        conTiempos.copy(
+            grupos =
+                listOf(
+                    GrupoConClasificacion(
+                        grupo,
+                        listOf(
+                            EjemploComunidad.clasificacion(
+                                celdaA,
+                                "Ma-10 Sóller",
+                                EjemploComunidad.puesto(1, ana, 60_000L).copy(curva = curvaAna),
+                                EjemploComunidad.puesto(2, yo, 61_500L).copy(curva = curvaAna),
+                            ),
+                        ),
+                    ),
+                ),
+        )
+
+    @Test
+    fun `cada miembro con curva ofrece correr contra el y yo no`() {
+        val elegidos = mutableListOf<Triple<String, String, String?>>()
+        poner { seccionGrupoTramo(conCurvas) { celda, g, autor -> elegidos += Triple(celda, g, autor) } }
+        val etiquetaAna = ETIQUETA_RIVAL_PREFIJO + celdaA + "-" + ana.autor
+        assertTrue(banco.hay(etiquetaAna))
+        assertFalse(banco.hay(ETIQUETA_RIVAL_PREFIJO + celdaA + "-" + yo.autor))
+        assertTrue(banco.textos(banco.conEtiqueta(etiquetaAna)).contains("Correr contra él"))
+        assertEquals("Correr contra Ana", banco.descripcion(banco.conEtiqueta(etiquetaAna)))
+        banco.pulsar(banco.conEtiqueta(etiquetaAna))
+        assertEquals(listOf(Triple(celdaA, grupo.id, ana.autor)), elegidos)
+    }
+
+    @Test
+    fun `el rival fijado ofrece quitarlo y pulsarlo lo suelta`() {
+        val elegidos = mutableListOf<Triple<String, String, String?>>()
+        val fijado = conCurvas.copy(rivales = mapOf(claveRival(celdaA, grupo.id) to ana.autor))
+        poner { seccionGrupoTramo(fijado) { celda, g, autor -> elegidos += Triple(celda, g, autor) } }
+        val etiquetaAna = ETIQUETA_RIVAL_PREFIJO + celdaA + "-" + ana.autor
+        assertTrue(banco.textos(banco.conEtiqueta(etiquetaAna)).contains("Es tu rival · Quitar"))
+        banco.pulsar(banco.conEtiqueta(etiquetaAna))
+        assertEquals(listOf(Triple(celdaA, grupo.id, null)), elegidos)
+    }
+
+    @Test
+    fun `sin curva o sin accion no hay botones de rival`() {
+        poner { seccionGrupoTramo(conTiempos) { _, _, _ -> } }
+        assertFalse(banco.etiquetas(ETIQUETA_RIVAL_PREFIJO).isNotEmpty())
+        poner { seccionGrupoTramo(conCurvas) }
+        assertFalse(banco.etiquetas(ETIQUETA_RIVAL_PREFIJO).isNotEmpty())
     }
 
     @Test

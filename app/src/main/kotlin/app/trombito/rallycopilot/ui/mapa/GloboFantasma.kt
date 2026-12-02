@@ -31,6 +31,9 @@ private const val COLOR_HALO_FANTASMA = 0xFFF1F3F6.toInt()
 internal const val COLOR_FANTASMA_RECORD = 0xFFE8B730.toInt()
 internal const val COLOR_FANTASMA_MEDIA = 0xFF8FA6C4.toInt()
 
+/** Color de un fantasma de amigo sin color conocido (no debería pasar: lleva el del miembro). */
+internal const val COLOR_FANTASMA_AMIGO_SUPLENTE = 0xFFF1F3F6.toInt()
+
 private const val FONDO_GLOBO = 0xF2101114.toInt()
 private const val COLOR_TEXTO_GLOBO = 0xFFFFFFFF.toInt()
 
@@ -64,11 +67,18 @@ private const val LUM_B = 0.114f
 
 /** Nombre de la imagen del bocadillo en el estilo: cambia con el fantasma y el texto. */
 internal fun nombreImagenCharla(charla: CharlaEnMapa): String =
-    "fantasma-charla-${charla.tipo.name.lowercase()}-${charla.texto.hashCode()}"
+    "fantasma-charla-${charla.tipo.name.lowercase()}-${charla.color ?: 0}-${charla.texto.hashCode()}"
 
-/** Color de un fantasma: dorado el RÉCORD y gris azulado la MEDIA. */
-internal fun colorDeFantasma(tipo: TipoFantasma): Int =
-    if (tipo == TipoFantasma.RECORD) COLOR_FANTASMA_RECORD else COLOR_FANTASMA_MEDIA
+/** Color de un fantasma: dorado el RÉCORD, gris azulado la MEDIA y, el AMIGO, el de su miembro ([colorAmigo]). */
+internal fun colorDeFantasma(
+    tipo: TipoFantasma,
+    colorAmigo: Int? = null,
+): Int =
+    when (tipo) {
+        TipoFantasma.RECORD -> COLOR_FANTASMA_RECORD
+        TipoFantasma.MEDIA -> COLOR_FANTASMA_MEDIA
+        TipoFantasma.AMIGO -> colorAmigo ?: COLOR_FANTASMA_AMIGO_SUPLENTE
+    }
 
 /**
  * Bocadillo de un fantasma: cuerpo carbón con borde del color del fantasma, texto blanco en negrita (hasta
@@ -116,7 +126,7 @@ internal fun imagenCharla(
     trazo.style = Paint.Style.STROKE
     trazo.strokeWidth = borde
     trazo.strokeJoin = Paint.Join.ROUND
-    trazo.color = colorDeFantasma(charla.tipo)
+    trazo.color = colorDeFantasma(charla.tipo, charla.color)
     lienzo.drawPath(forma, trazo)
     lienzo.save()
     lienzo.translate(RELLENO_X_DP * dp, RELLENO_Y_DP * dp)
@@ -127,12 +137,13 @@ internal fun imagenCharla(
 
 /**
  * El mini Trombito de un fantasma: la mascota con casco (`mascota_rally`) pasada a grises y teñida del dorado del
- * RÉCORD o del gris azulado de la MEDIA, con contorno carbón y un halo claro fino fuera (se lee sobre mapa claro,
- * oscuro y satélite). Solo se recorta a la parte con dibujo; mide [ANCHO_TROMBITO_DP] dp de ancho.
+ * RÉCORD, del gris azulado de la MEDIA o del color del miembro ([colorAmigo]) del AMIGO, con contorno carbón y un halo
+ * claro fino fuera (se lee sobre mapa claro, oscuro y satélite). Solo se recorta a la parte con dibujo; mide [ANCHO_TROMBITO_DP] dp de ancho.
  */
 internal fun trombitoFantasma(
     contexto: Context,
     tipo: TipoFantasma,
+    colorAmigo: Int? = null,
 ): Bitmap {
     val dp = contexto.resources.displayMetrics.density
     val escala = ANCHO_TROMBITO_DP * dp / CAJA_ANCHO
@@ -165,15 +176,18 @@ internal fun trombitoFantasma(
         }
     }
     dibujo.setTintList(null)
-    dibujo.colorFilter = filtroTinte(tipo)
+    dibujo.colorFilter = filtroTinte(tipo, colorAmigo)
     pintar(0f, 0f)
     return bitmap
 }
 
 /** Filtro de color: grises (luminancia) por el tinte del fantasma, para que la mascota conserve su detalle. */
-private fun filtroTinte(tipo: TipoFantasma): ColorMatrixColorFilter {
-    val tinte = if (tipo == TipoFantasma.RECORD) listOf(1.25f, 1.0f, 0.35f) else listOf(0.9f, 1.0f, 1.12f)
-    val sesgo = if (tipo == TipoFantasma.RECORD) 0f else SESGO_GRIS
+private fun filtroTinte(
+    tipo: TipoFantasma,
+    colorAmigo: Int?,
+): ColorMatrixColorFilter {
+    val tinte = tinteDe(tipo, colorAmigo)
+    val sesgo = if (tipo == TipoFantasma.MEDIA) SESGO_GRIS else 0f
     val pesos = listOf(LUM_R, LUM_G, LUM_B)
     // Matriz 4×5 por filas (R, G, B, A): cada color de salida es la luminancia por su tinte, más el sesgo.
     val matriz = FloatArray(MATRIZ_TAMANO)
@@ -184,6 +198,26 @@ private fun filtroTinte(tipo: TipoFantasma): ColorMatrixColorFilter {
     matriz[MATRIZ_TAMANO - 2] = 1f
     return ColorMatrixColorFilter(ColorMatrix(matriz))
 }
+
+/** Factores (R, G, B) por los que se multiplica la luminancia: fijos para el récord y la media, del miembro en el amigo. */
+internal fun tinteDe(
+    tipo: TipoFantasma,
+    colorAmigo: Int?,
+): List<Float> =
+    when (tipo) {
+        TipoFantasma.RECORD -> listOf(1.25f, 1.0f, 0.35f)
+        TipoFantasma.MEDIA -> listOf(0.9f, 1.0f, 1.12f)
+        TipoFantasma.AMIGO -> {
+            val color = colorAmigo ?: COLOR_FANTASMA_AMIGO_SUPLENTE
+            listOf(color shr 16 and 0xFF, color shr 8 and 0xFF, color and 0xFF)
+                .map { canal -> BASE_TINTE_AMIGO + AMPLITUD_TINTE_AMIGO * canal / MAX_CANAL }
+        }
+    }
+
+/** El tinte del amigo parte de un mínimo (los colores oscuros no apagan la mascota) y sube con cada canal del color. */
+private const val BASE_TINTE_AMIGO = 0.35f
+private const val AMPLITUD_TINTE_AMIGO = 1.0f
+private const val MAX_CANAL = 255f
 
 private const val SESGO_GRIS = 10f
 private const val COLUMNAS_MATRIZ = 5

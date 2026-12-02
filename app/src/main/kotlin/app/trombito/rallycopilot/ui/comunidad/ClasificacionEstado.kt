@@ -11,6 +11,7 @@ import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import java.io.IOException
 
@@ -41,8 +42,9 @@ data class GrupoConClasificacion(
 
 /**
  * La clasificación de un grupo en las celdas de un tramo o de un viaje. [sinRejilla] es verdad si no se puede saber qué
- * celdas son (rejilla sin descargar); [yoAutor] es el piloto de este móvil, para resaltar su fila. Sin grupos o sin
- * tiempos, [grupos] queda vacío y no hay nada que enseñar ([visible]).
+ * celdas son (rejilla sin descargar); [yoAutor] es el piloto de este móvil, para resaltar su fila. [rivales] son los
+ * rivales fijados («Correr contra él»): el autor de cada [claveRival]. Sin grupos o sin tiempos, [grupos] queda vacío y
+ * no hay nada que enseñar ([visible]).
  */
 @Immutable
 data class ClasificacionUiState(
@@ -50,6 +52,7 @@ data class ClasificacionUiState(
     val sinRejilla: Boolean = false,
     val yoAutor: String? = null,
     val grupos: List<GrupoConClasificacion> = emptyList(),
+    val rivales: Map<String, String> = emptyMap(),
 ) {
     /** Hay algo que enseñar: el aviso de rejilla sin descargar o alguna clasificación. */
     val visible: Boolean get() = !cargando && (sinRejilla || grupos.isNotEmpty())
@@ -115,6 +118,7 @@ private fun esFalloDeLectura(fallo: Throwable) =
  */
 internal fun clasificacionDe(
     repositorio: RepositorioComunidad,
+    rivales: Flow<Map<String, String>> = flowOf(emptyMap()),
     celdas: suspend () -> List<String>?,
 ): Flow<ClasificacionUiState> =
     flow {
@@ -132,8 +136,13 @@ internal fun clasificacionDe(
                 val porCelda = combine(ids.map { repositorio.clasificacion(it) }) { it.toList() }
                 val yo = repositorio.estado.map { it.yo?.autor }
                 emitAll(
-                    combine(yo, porCelda) { autor, lista ->
-                        ClasificacionUiState(cargando = false, yoAutor = autor, grupos = agruparPorGrupo(lista))
+                    combine(yo, porCelda, rivales) { autor, lista, fijados ->
+                        ClasificacionUiState(
+                            cargando = false,
+                            yoAutor = autor,
+                            grupos = agruparPorGrupo(lista),
+                            rivales = fijados,
+                        )
                     },
                 )
             }

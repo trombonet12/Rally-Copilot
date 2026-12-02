@@ -5,12 +5,16 @@ import app.trombito.rallycopilot.data.db.RejillaDao
 import app.trombito.rallycopilot.data.rejilla.CargadorRejilla
 import app.trombito.rallycopilot.data.rejilla.CeldasCubiertasRejilla
 import app.trombito.rallycopilot.data.rejilla.CeldasEnVivo
+import app.trombito.rallycopilot.data.rejilla.FantasmaAmigoEnVivo
 import app.trombito.rallycopilot.data.rejilla.FuenteRejilla
 import app.trombito.rallycopilot.data.rejilla.MarcaBarridoCeldas
 import app.trombito.rallycopilot.data.rejilla.MarcaBarridoCeldasPreferencias
 import app.trombito.rallycopilot.data.rejilla.PuestoProvisionalEnVivo
+import app.trombito.rallycopilot.data.rejilla.RivalesFijadosPreferencias
 import app.trombito.rallycopilot.domain.comunidad.ProveedorCeldaEnCurso
+import app.trombito.rallycopilot.domain.comunidad.ProveedorFantasmaAmigo
 import app.trombito.rallycopilot.domain.comunidad.ProveedorPuestoProvisional
+import app.trombito.rallycopilot.domain.comunidad.RivalesFijados
 import app.trombito.rallycopilot.ui.comunidad.CeldasCubiertas
 import dagger.Binds
 import dagger.Module
@@ -36,6 +40,12 @@ abstract class RejillaModule {
 
     @Binds
     abstract fun proveedorPuestoProvisional(implementacion: PuestoProvisionalEnVivo): ProveedorPuestoProvisional
+
+    @Binds
+    abstract fun proveedorFantasmaAmigo(implementacion: FantasmaAmigoEnVivo): ProveedorFantasmaAmigo
+
+    @Binds
+    abstract fun rivalesFijados(implementacion: RivalesFijadosPreferencias): RivalesFijados
 
     companion object {
         @Provides

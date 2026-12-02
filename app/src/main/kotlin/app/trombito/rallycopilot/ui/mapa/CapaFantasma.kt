@@ -24,18 +24,26 @@ private const val ID_CAPA = "fantasma-capa"
 private const val ID_CAPA_CHARLA = "fantasma-charla-capa"
 private const val ID_IMAGEN_RECORD = "fantasma-icono-record"
 private const val ID_IMAGEN_MEDIA = "fantasma-icono-media"
+private const val PREFIJO_IMAGEN_AMIGO = "fantasma-icono-amigo-"
 internal const val PROPIEDAD_RUMBO_FANTASMA = "rumbo"
 
-/** Propiedad de cada punto con su tipo ([VALOR_TIPO_RECORD] o [VALOR_TIPO_MEDIA]): elige el icono de la capa. */
+/** Propiedad de cada punto con su tipo ([VALOR_TIPO_RECORD], [VALOR_TIPO_MEDIA] o [VALOR_TIPO_AMIGO]). */
 internal const val PROPIEDAD_TIPO_FANTASMA = "tipo"
 
-/** Orden de dibujo de cada punto: el de mayor valor queda encima (el récord sobre la media). */
+/** Propiedad de cada punto con el nombre de su imagen en el estilo: elige el icono de la capa. */
+internal const val PROPIEDAD_ICONO_FANTASMA = "icono"
+
+/** Propiedad con el nombre corto del amigo, que se escribe bajo su mini Trombito (solo en los de tipo amigo). */
+internal const val PROPIEDAD_NOMBRE_FANTASMA = "nombre"
+
+/** Orden de dibujo de cada punto: el de mayor valor queda encima (el amigo sobre el récord y este sobre la media). */
 internal const val PROPIEDAD_ORDEN_FANTASMA = "orden"
 
 /** Propiedad con el nombre de la imagen del bocadillo del fantasma (solo si está hablando). */
 internal const val PROPIEDAD_CHARLA_FANTASMA = "charla"
 internal const val VALOR_TIPO_RECORD = "record"
 internal const val VALOR_TIPO_MEDIA = "media"
+internal const val VALOR_TIPO_AMIGO = "amigo"
 
 /** Opacidad de los fantasmas: algo translúcidos (se lee el mapa) pero visibles en mapa claro, oscuro y satélite. */
 internal const val OPACIDAD_FANTASMA = 0.75f
@@ -48,17 +56,27 @@ internal const val AMPLITUD_BALANCEO_GRADOS = 4f
 private const val MEDIO_PERIODO_BALANCEO_MS = 500L
 internal const val INTERVALO_BALANCEO_MS = 66L
 
+/** Nombre del amigo bajo su mini Trombito: mismo estilo que el de los coches del grupo. */
+private const val COLOR_TEXTO_AMIGO = "#F2EDE0"
+private const val COLOR_HALO_AMIGO = "#0E0F12"
+private const val HALO_AMIGO_DP = 2.5f
+private const val TEXTO_AMIGO_SP = 12f
+private const val SEPARACION_TEXTO_AMIGO_EM = 1.5f
+private val FUENTE_TEXTO_AMIGO = arrayOf("Noto Sans Medium")
+
 /**
  * Fantasmas: dónde iban a este mismo instante del tramo el RÉCORD (mini Trombito dorado) y la MEDIA (mini Trombito gris
- * azulado). Un punto por fantasma en una `SymbolLayer` con la mascota (con contorno carbón y halo claro, al 75 %),
- * siempre de pie y con un leve balanceo; el icono se elige por la propiedad `tipo` y el récord se dibuja sobre la media
- * (`symbol-sort-key`). Cuando un fantasma «habla» (ver [CharlaEnMapa]) su punto lleva además el nombre de la imagen de
- * su bocadillo, que dibuja otra capa justo encima, anclada al punto: se desliza con él.
+ * azulado) y, en la celda de la rejilla en curso, un AMIGO (mini Trombito del color de su miembro con su nombre corto
+ * debajo). Un punto por fantasma en una `SymbolLayer` con la mascota (con contorno carbón y halo claro, al 75 %),
+ * siempre de pie y con un leve balanceo; el icono se elige por la propiedad `icono` y el amigo se dibuja sobre el
+ * récord y este sobre la media (`symbol-sort-key`). Cuando un fantasma «habla» (ver [CharlaEnMapa]) su punto lleva
+ * además el nombre de la imagen de su bocadillo, que dibuja otra capa justo encima, anclada al punto: se desliza con él.
  * Se instala justo antes de activar la ubicación, así queda por debajo del coche real. Sin fantasmas (sin tramo vivo o
  * sin mejor pasada) la fuente queda vacía y no se ve nada. Una instancia por mapa: recuerda lo dibujado.
  */
 internal class CapaFantasma {
     private var imagenesDibujadas = false
+    private val imagenesAmigo = mutableSetOf<String>()
 
     /** Dónde están pintados ahora (a mitad de una animación, las posiciones intermedias). */
     private var mostrados: List<FantasmaEnCurso> = emptyList()
@@ -76,22 +94,17 @@ internal class CapaFantasma {
     ) {
         detener()
         imagenesDibujadas = false
+        imagenesAmigo.clear()
         imagenCharla = null
         mostrados = fantasmas
         charlaVigente = charla
-        dibujarImagenes(estilo, contexto)
+        dibujarImagenes(estilo, contexto, fantasmas)
         ponerImagenCharla(estilo, contexto, charla)
         estilo.addSource(GeoJsonSource(ID_FUENTE, fantasmasGeoJson(fantasmas, charla)))
         val iconos =
             SymbolLayer(ID_CAPA, ID_FUENTE)
                 .withProperties(
-                    PropertyFactory.iconImage(
-                        Expression.match(
-                            Expression.get(PROPIEDAD_TIPO_FANTASMA),
-                            Expression.literal(ID_IMAGEN_MEDIA),
-                            Expression.stop(VALOR_TIPO_RECORD, ID_IMAGEN_RECORD),
-                        ),
-                    ),
+                    PropertyFactory.iconImage(Expression.get(PROPIEDAD_ICONO_FANTASMA)),
                     PropertyFactory.symbolSortKey(Expression.get(PROPIEDAD_ORDEN_FANTASMA)),
                     PropertyFactory.iconRotate(0f),
                     // Siempre de pie respecto a la pantalla, aunque el mapa gire o se incline.
@@ -99,6 +112,17 @@ internal class CapaFantasma {
                     PropertyFactory.iconOpacity(OPACIDAD_FANTASMA),
                     PropertyFactory.iconAllowOverlap(true),
                     PropertyFactory.iconIgnorePlacement(true),
+                    // El nombre corto del amigo bajo su mini Trombito; los demás no llevan la propiedad y no escriben.
+                    PropertyFactory.textField(Expression.get(PROPIEDAD_NOMBRE_FANTASMA)),
+                    PropertyFactory.textFont(FUENTE_TEXTO_AMIGO),
+                    PropertyFactory.textSize(TEXTO_AMIGO_SP),
+                    PropertyFactory.textColor(COLOR_TEXTO_AMIGO),
+                    PropertyFactory.textHaloColor(COLOR_HALO_AMIGO),
+                    PropertyFactory.textHaloWidth(HALO_AMIGO_DP),
+                    PropertyFactory.textAnchor(Property.TEXT_ANCHOR_TOP),
+                    PropertyFactory.textOffset(arrayOf(0f, SEPARACION_TEXTO_AMIGO_EM)),
+                    PropertyFactory.textAllowOverlap(true),
+                    PropertyFactory.textIgnorePlacement(true),
                 ).withFilter(Expression.has(PROPIEDAD_TIPO_FANTASMA))
         capaIconos = iconos
         estilo.addLayer(iconos)
@@ -121,7 +145,7 @@ internal class CapaFantasma {
         fantasmas: List<FantasmaEnCurso>,
         charla: CharlaEnMapa?,
     ) {
-        dibujarImagenes(estilo, contexto)
+        dibujarImagenes(estilo, contexto, fantasmas)
         val fuente = estilo.getSourceAs<GeoJsonSource>(ID_FUENTE) ?: return
         val origen = mostrados
         val imagenAnterior = imagenCharla
@@ -205,15 +229,26 @@ internal class CapaFantasma {
             }
     }
 
-    /** Los mini Trombitos se dibujan una vez por estilo (y se vuelven a añadir si el estilo se recarga). */
+    /**
+     * Los mini Trombitos del récord y la media se dibujan una vez por estilo (y se vuelven a añadir si el estilo se
+     * recarga); el de cada amigo, la primera vez que aparece con su color.
+     */
     private fun dibujarImagenes(
         estilo: Style,
         contexto: Context,
+        fantasmas: List<FantasmaEnCurso>,
     ) {
-        if (imagenesDibujadas) return
-        imagenesDibujadas = true
-        estilo.addImage(ID_IMAGEN_RECORD, trombitoFantasma(contexto, TipoFantasma.RECORD))
-        estilo.addImage(ID_IMAGEN_MEDIA, trombitoFantasma(contexto, TipoFantasma.MEDIA))
+        if (!imagenesDibujadas) {
+            imagenesDibujadas = true
+            estilo.addImage(ID_IMAGEN_RECORD, trombitoFantasma(contexto, TipoFantasma.RECORD))
+            estilo.addImage(ID_IMAGEN_MEDIA, trombitoFantasma(contexto, TipoFantasma.MEDIA))
+        }
+        fantasmas.filter { it.tipo == TipoFantasma.AMIGO }.forEach { amigo ->
+            val nombre = nombreImagenFantasma(amigo)
+            if (imagenesAmigo.add(nombre)) {
+                estilo.addImage(nombre, trombitoFantasma(contexto, TipoFantasma.AMIGO, amigo.amigo?.color))
+            }
+        }
     }
 
     /** Añade la imagen del bocadillo si es nueva; la anterior se retira al terminar de actualizar la fuente. */
@@ -275,7 +310,9 @@ internal fun puedeAnimarFantasmas(
 ): Boolean =
     desde.isNotEmpty() &&
         desde.size == hasta.size &&
-        desde.zip(hasta).all { (a, b) -> a.tipo == b.tipo && debeAnimarFantasma(a.posicion, b.posicion) }
+        desde.zip(hasta).all { (a, b) ->
+            a.tipo == b.tipo && a.amigo?.autor == b.amigo?.autor && debeAnimarFantasma(a.posicion, b.posicion)
+        }
 
 /** Cada fantasma de [desde] interpolado hacia el de [hasta] del mismo tipo y orden (ver [interpolarFantasma]). */
 internal fun interpolarFantasmas(
@@ -283,7 +320,7 @@ internal fun interpolarFantasmas(
     hasta: List<FantasmaEnCurso>,
     fraccion: Double,
 ): List<FantasmaEnCurso> =
-    desde.zip(hasta).map { (a, b) -> FantasmaEnCurso(b.tipo, interpolarFantasma(a.posicion, b.posicion, fraccion)) }
+    desde.zip(hasta).map { (a, b) -> b.copy(posicion = interpolarFantasma(a.posicion, b.posicion, fraccion)) }
 
 /**
  * Posición a la [fraccion] (0 = [desde], 1 = [hasta]; se acota a 0..1) del deslizamiento: coordenadas y distancia en
@@ -307,11 +344,33 @@ internal fun interpolarFantasma(
     )
 }
 
+/** Nombre de la imagen de un fantasma en el estilo: una por tipo y, en los amigos, una por color. */
+internal fun nombreImagenFantasma(fantasma: FantasmaEnCurso): String =
+    when (fantasma.tipo) {
+        TipoFantasma.RECORD -> ID_IMAGEN_RECORD
+        TipoFantasma.MEDIA -> ID_IMAGEN_MEDIA
+        TipoFantasma.AMIGO -> PREFIJO_IMAGEN_AMIGO + Integer.toHexString(fantasma.amigo?.color ?: 0)
+    }
+
+private fun valorTipo(tipo: TipoFantasma): String =
+    when (tipo) {
+        TipoFantasma.RECORD -> VALOR_TIPO_RECORD
+        TipoFantasma.MEDIA -> VALOR_TIPO_MEDIA
+        TipoFantasma.AMIGO -> VALOR_TIPO_AMIGO
+    }
+
+private fun ordenDeDibujo(tipo: TipoFantasma): Int =
+    when (tipo) {
+        TipoFantasma.MEDIA -> 0
+        TipoFantasma.RECORD -> 1
+        TipoFantasma.AMIGO -> 2
+    }
+
 /**
- * Los fantasmas como puntos con su rumbo (grados desde el norte), su tipo y su orden de dibujo (el récord encima de la
- * media); sin fantasmas, ninguno. Con una [charla], el punto de ese fantasma lleva el nombre de la imagen de su
- * bocadillo; si el fantasma no está (la meta, o aún no salió) pero se conoce su ancla, un punto aparte lleva solo el
- * bocadillo.
+ * Los fantasmas como puntos con su rumbo (grados desde el norte), su tipo, su imagen y su orden de dibujo (el amigo
+ * encima del récord y este encima de la media); el amigo lleva además su nombre corto. Sin fantasmas, ninguno. Con una
+ * [charla], el punto de ese fantasma lleva el nombre de la imagen de su bocadillo; si el fantasma no está (la meta, o
+ * aún no salió) pero se conoce su ancla, un punto aparte lleva solo el bocadillo.
  */
 internal fun fantasmasGeoJson(
     fantasmas: List<FantasmaEnCurso>,
@@ -322,11 +381,12 @@ internal fun fantasmasGeoJson(
     val puntos =
         fantasmas.map { fantasma ->
             val posicion = fantasma.posicion
-            val record = fantasma.tipo == TipoFantasma.RECORD
             Feature.fromGeometry(Point.fromLngLat(posicion.punto.lon, posicion.punto.lat)).also { f ->
                 f.addNumberProperty(PROPIEDAD_RUMBO_FANTASMA, posicion.rumboGrados)
-                f.addStringProperty(PROPIEDAD_TIPO_FANTASMA, if (record) VALOR_TIPO_RECORD else VALOR_TIPO_MEDIA)
-                f.addNumberProperty(PROPIEDAD_ORDEN_FANTASMA, if (record) 1 else 0)
+                f.addStringProperty(PROPIEDAD_TIPO_FANTASMA, valorTipo(fantasma.tipo))
+                f.addStringProperty(PROPIEDAD_ICONO_FANTASMA, nombreImagenFantasma(fantasma))
+                f.addNumberProperty(PROPIEDAD_ORDEN_FANTASMA, ordenDeDibujo(fantasma.tipo))
+                fantasma.amigo?.let { f.addStringProperty(PROPIEDAD_NOMBRE_FANTASMA, it.nombre) }
                 if (nombreCharla != null && tipoCharla == fantasma.tipo) {
                     f.addStringProperty(PROPIEDAD_CHARLA_FANTASMA, nombreCharla)
                 }

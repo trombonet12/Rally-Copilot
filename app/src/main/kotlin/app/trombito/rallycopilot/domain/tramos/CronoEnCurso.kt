@@ -13,13 +13,27 @@ data class TramoCronometrado(
     val microsectoresM: List<Double>,
 )
 
-/** Qué pasada recorre el coche fantasma: el RÉCORD (la mejor, dorado) o la MEDIA de todas (gris azulado). */
-enum class TipoFantasma { RECORD, MEDIA }
+/**
+ * Qué pasada recorre el coche fantasma: el RÉCORD (la mejor, dorado), la MEDIA de todas (gris azulado) o la de un AMIGO
+ * del grupo en la celda de la rejilla que se recorre (con su color y su nombre, ver [AmigoFantasma]).
+ */
+enum class TipoFantasma { RECORD, MEDIA, AMIGO }
 
-/** Un coche fantasma del mapa: su [tipo] y dónde iba a este mismo instante del cronómetro. */
+/** Quién es el fantasma de tipo [TipoFantasma.AMIGO]: su [autor] (16 hex), su [nombre] corto y el [color] ARGB. */
+data class AmigoFantasma(
+    val autor: String,
+    val nombre: String,
+    val color: Int,
+)
+
+/**
+ * Un coche fantasma del mapa: su [tipo] y dónde iba a este mismo instante del cronómetro. Solo el de tipo AMIGO lleva
+ * [amigo].
+ */
 data class FantasmaEnCurso(
     val tipo: TipoFantasma,
     val posicion: PosicionFantasma,
+    val amigo: AmigoFantasma? = null,
 )
 
 /** Tipo de corte de un tramo. */

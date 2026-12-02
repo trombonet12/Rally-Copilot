@@ -1,5 +1,6 @@
 package app.trombito.rallycopilot.ui.mapa
 
+import app.trombito.rallycopilot.domain.tramos.AmigoFantasma
 import app.trombito.rallycopilot.domain.tramos.CronoEnCurso
 import app.trombito.rallycopilot.domain.tramos.FantasmaEnCurso
 import app.trombito.rallycopilot.domain.tramos.ResultadoCrono
@@ -215,5 +216,88 @@ class CapaFantasmaTest {
         val delTramo = PosicionFantasma(PuntoGeo(39.8, 2.8), 10.0, 300.0)
         val ambos = crono(fantasma = delTramo).copy(subtramo = cronoConSubtramo().subtramo)
         assertEquals(listOf(FantasmaEnCurso(TipoFantasma.RECORD, delTramo)), fantasmasDelCrono(ambos))
+    }
+
+    // --- Fantasma de un amigo ----------------------------------------------------------------------------------------
+
+    private val azul = 0xFF3366CC.toInt()
+    private val rojo = 0xFFCC3333.toInt()
+
+    private fun amigo(
+        autor: String = "bbbbbbbbbbbbbbbb",
+        nombre: String = "Pep",
+        color: Int = azul,
+        posicion: PosicionFantasma = PosicionFantasma(PuntoGeo(39.69, 2.89), 130.0, 1_100.0),
+    ) = FantasmaEnCurso(TipoFantasma.AMIGO, posicion, AmigoFantasma(autor, nombre, color))
+
+    @Test
+    fun `el amigo es un punto con su tipo, su icono por color y su nombre, y se dibuja encima del record`() {
+        val delAmigo = amigo()
+        val features =
+            fantasmasGeoJson(listOf(FantasmaEnCurso(TipoFantasma.RECORD, fantasma), delAmigo)).features().orEmpty()
+        val (record, conAmigo) = features
+        assertEquals(VALOR_TIPO_AMIGO, conAmigo.getStringProperty(PROPIEDAD_TIPO_FANTASMA))
+        assertEquals("Pep", conAmigo.getStringProperty(PROPIEDAD_NOMBRE_FANTASMA))
+        assertEquals(nombreImagenFantasma(delAmigo), conAmigo.getStringProperty(PROPIEDAD_ICONO_FANTASMA))
+        assertEquals(130.0, conAmigo.getNumberProperty(PROPIEDAD_RUMBO_FANTASMA).toDouble(), 0.0)
+        assertFalse(record.hasProperty(PROPIEDAD_NOMBRE_FANTASMA))
+        assertTrue(
+            conAmigo.getNumberProperty(PROPIEDAD_ORDEN_FANTASMA).toInt() >
+                record.getNumberProperty(PROPIEDAD_ORDEN_FANTASMA).toInt(),
+        )
+    }
+
+    @Test
+    fun `cada tipo y cada color de amigo tiene su propio icono`() {
+        val iconos =
+            listOf(
+                nombreImagenFantasma(FantasmaEnCurso(TipoFantasma.RECORD, fantasma)),
+                nombreImagenFantasma(FantasmaEnCurso(TipoFantasma.MEDIA, fantasma)),
+                nombreImagenFantasma(amigo(color = azul)),
+                nombreImagenFantasma(amigo(color = rojo)),
+            )
+        assertEquals(4, iconos.toSet().size)
+        assertEquals(nombreImagenFantasma(amigo(autor = "otro", color = azul)), nombreImagenFantasma(amigo()))
+    }
+
+    @Test
+    fun `el amigo se desliza solo si es el mismo amigo y no salta`() {
+        val antes = amigo(posicion = PosicionFantasma(PuntoGeo(39.690, 2.890), 90.0, 1_000.0))
+        val despues = amigo(posicion = PosicionFantasma(PuntoGeo(39.691, 2.890), 90.0, 1_010.0))
+        assertTrue(puedeAnimarFantasmas(listOf(antes), listOf(despues)))
+        val otroAmigo = despues.copy(amigo = AmigoFantasma("otro", "Ana", rojo))
+        assertFalse(puedeAnimarFantasmas(listOf(antes), listOf(otroAmigo)))
+        val medio = interpolarFantasmas(listOf(antes), listOf(despues), 0.5).single()
+        assertEquals(TipoFantasma.AMIGO, medio.tipo)
+        assertEquals("Pep", medio.amigo?.nombre)
+        assertEquals(39.6905, medio.posicion.punto.lat, 1e-9)
+    }
+
+    @Test
+    fun `el amigo se suma a los fantasmas del tramo y se dibuja el ultimo`() {
+        val delTramo = listOf(FantasmaEnCurso(TipoFantasma.RECORD, fantasma))
+        val delAmigo = amigo()
+        assertEquals(delTramo + delAmigo, fantasmasConAmigo(delTramo, delAmigo))
+        assertEquals(delTramo, fantasmasConAmigo(delTramo, null))
+        assertEquals(listOf(delAmigo), fantasmasConAmigo(emptyList(), delAmigo))
+    }
+
+    @Test
+    fun `el bocadillo del amigo lleva su color en el nombre de la imagen`() {
+        val azulCharla = CharlaEnMapa(TipoFantasma.AMIGO, "¡Vamos! —Pep", null, azul)
+        val rojaCharla = azulCharla.copy(color = rojo)
+        assertTrue(nombreImagenCharla(azulCharla) != nombreImagenCharla(rojaCharla))
+        assertEquals(azul, colorDeFantasma(TipoFantasma.AMIGO, azul))
+        assertEquals(COLOR_FANTASMA_RECORD, colorDeFantasma(TipoFantasma.RECORD, azul))
+    }
+
+    @Test
+    fun `el tinte del amigo sigue a su color y los tres canales quedan por encima de un minimo`() {
+        val (r, g, b) = tinteDe(TipoFantasma.AMIGO, rojo)
+        assertTrue(r > g && r > b)
+        assertTrue(listOf(r, g, b).all { it >= 0.35f })
+        val (r2, g2, b2) = tinteDe(TipoFantasma.AMIGO, azul)
+        assertTrue(b2 > r2 && b2 > g2)
+        assertEquals(listOf(1.25f, 1.0f, 0.35f), tinteDe(TipoFantasma.RECORD, azul))
     }
 }

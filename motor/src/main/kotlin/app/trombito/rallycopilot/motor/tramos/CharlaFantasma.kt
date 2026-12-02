@@ -7,7 +7,8 @@ import kotlin.random.Random
  * cambiar, la charla empieza de cero); [tiempoMs] es el del cronómetro del tramo y [recorridoM] los metros hechos.
  * [hayRecord] y [hayMedia] dicen si hay pasada con la que correr (existe ese fantasma); los deltas son negativos si el
  * jugador va más rápido que esa pasada (null sin ella). [sectoresCerrados] cuenta los sectores ya cerrados y [meta]
- * indica que se cruzó la meta (los deltas son entonces los finales).
+ * indica que se cruzó la meta (los deltas son entonces los finales). [hayAmigo] y [deltaAmigoMs] son lo mismo para el
+ * fantasma de un amigo del grupo (la celda de la rejilla que recorres, con su propio reloj).
  */
 data class SituacionCharla(
     val clave: String,
@@ -20,6 +21,8 @@ data class SituacionCharla(
     val deltaMediaMs: Long?,
     val sectoresCerrados: Int = 0,
     val meta: Boolean = false,
+    val hayAmigo: Boolean = false,
+    val deltaAmigoMs: Long? = null,
 )
 
 /** Lo que dice un fantasma: [quien], [motivo], el [texto] y lo que dura el bocadillo. */
@@ -208,6 +211,16 @@ class CharlaFantasma(
     }
 }
 
-private fun SituacionCharla.hay(quien: QuienHabla) = if (quien == QuienHabla.RECORD) hayRecord else hayMedia
+private fun SituacionCharla.hay(quien: QuienHabla) =
+    when (quien) {
+        QuienHabla.RECORD -> hayRecord
+        QuienHabla.MEDIA -> hayMedia
+        QuienHabla.AMIGO -> hayAmigo
+    }
 
-private fun SituacionCharla.delta(quien: QuienHabla) = if (quien == QuienHabla.RECORD) deltaRecordMs else deltaMediaMs
+private fun SituacionCharla.delta(quien: QuienHabla) =
+    when (quien) {
+        QuienHabla.RECORD -> deltaRecordMs
+        QuienHabla.MEDIA -> deltaMediaMs
+        QuienHabla.AMIGO -> deltaAmigoMs
+    }

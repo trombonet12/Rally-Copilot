@@ -1,7 +1,10 @@
 package app.trombito.rallycopilot.motor.tramos
 
-/** Quién habla: el fantasma del RÉCORD (el chulo) o el de la MEDIA (vacila, pero de buen rollo). */
-enum class QuienHabla { RECORD, MEDIA }
+/**
+ * Quién habla: el fantasma del RÉCORD (el chulo), el de la MEDIA (vacila, pero de buen rollo) o el de un AMIGO del grupo
+ * (pique entre colegas; quien lo muestra le añade su nombre).
+ */
+enum class QuienHabla { RECORD, MEDIA, AMIGO }
 
 /** Por qué habla un fantasma. */
 enum class MotivoCharla {
@@ -38,6 +41,7 @@ object FrasesCharla {
         when (quien) {
             QuienHabla.RECORD -> record(motivo, tuFavor)
             QuienHabla.MEDIA -> media(motivo, tuFavor)
+            QuienHabla.AMIGO -> amigo(motivo, tuFavor)
         }
 
     private fun record(
@@ -64,6 +68,19 @@ object FrasesCharla {
             MotivoCharla.LO_ADELANTAS -> MEDIA_LO_ADELANTAS
             MotivoCharla.SECTOR -> if (tuFavor) MEDIA_SECTOR_PIERDE else MEDIA_SECTOR_GANA
             MotivoCharla.RELLENO -> MEDIA_RELLENO
+        }
+
+    private fun amigo(
+        motivo: MotivoCharla,
+        tuFavor: Boolean,
+    ): List<String> =
+        when (motivo) {
+            MotivoCharla.SALIDA -> AMIGO_SALIDA
+            MotivoCharla.META -> if (tuFavor) AMIGO_META_PIERDE else AMIGO_META_GANA
+            MotivoCharla.TE_ADELANTA -> AMIGO_TE_ADELANTA
+            MotivoCharla.LO_ADELANTAS -> AMIGO_LO_ADELANTAS
+            MotivoCharla.SECTOR -> if (tuFavor) AMIGO_SECTOR_PIERDE else AMIGO_SECTOR_GANA
+            MotivoCharla.RELLENO -> AMIGO_RELLENO
         }
 
     private val RECORD_SALIDA =
@@ -239,5 +256,86 @@ object FrasesCharla {
             "Yo, ni prisa ni pausa.",
             "Hoy hace un día para correr.",
             "Aquí estoy, haciéndote compañía.",
+        )
+
+    // Las frases del amigo son cortas (≤ 26 caracteres): el bocadillo lleva además su nombre, «¡Vamos! —Pep».
+    private val AMIGO_SALIDA =
+        listOf(
+            "¡Te espero en la meta!",
+            "¡Vamos, que te pillo!",
+            "Sígueme si puedes.",
+            "Hoy te gano, ya verás.",
+            "¡Allá voy, colega!",
+            "A ver quién llega antes.",
+        )
+
+    private val AMIGO_META_GANA =
+        listOf(
+            "¡Te he ganado, colega!",
+            "Llegué antes. Otra vez será.",
+            "Te invito a un café.",
+            "Casi, pero no.",
+            "¡Revancha cuando quieras!",
+            "Hoy me ha salido redonda.",
+        )
+
+    private val AMIGO_META_PIERDE =
+        listOf(
+            "¡Me has ganado, crack!",
+            "Hoy no era mi día.",
+            "Bien hecho, colega.",
+            "Revancha ya mismo.",
+            "Me he despistado, lo juro.",
+            "Vaya ritmo llevas, colega.",
+        )
+
+    private val AMIGO_TE_ADELANTA =
+        listOf(
+            "¡Por la izquierda!",
+            "Ahí te quedas, colega.",
+            "Con permiso, voy pasando.",
+            "¡Te veo en la meta!",
+            "Venga, que me escapo.",
+            "Me toca mandar un rato.",
+        )
+
+    private val AMIGO_LO_ADELANTAS =
+        listOf(
+            "¡Eh, qué ritmo!",
+            "Ahora te cojo, ya verás.",
+            "¡Vaya, me pasas!",
+            "Anda, que no vas fino.",
+            "Disfruta mientras dure.",
+            "Me has pillado de siesta.",
+        )
+
+    private val AMIGO_SECTOR_PIERDE =
+        listOf(
+            "¡Vas por delante!",
+            "Buen sector, colega.",
+            "Así se hace, sigue.",
+            "Qué fino vas hoy.",
+            "Cuidado, que me dejas.",
+            "Me estás sacando tiempo.",
+        )
+
+    private val AMIGO_SECTOR_GANA =
+        listOf(
+            "Aprieta un poquito.",
+            "Voy delante, ¿eh?",
+            "Ánimo, que aún llegas.",
+            "Ese sector, mejorable.",
+            "Te espero, que me da pena.",
+            "No te quedes atrás.",
+        )
+
+    private val AMIGO_RELLENO =
+        listOf(
+            "¿Todo bien por ahí?",
+            "Qué carretera, colega.",
+            "Voy a mi ritmo.",
+            "¡Sigue, que vas bien!",
+            "Aquí sigo, haciéndote hueco.",
+            "Qué paisaje, ¿eh?",
         )
 }

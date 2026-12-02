@@ -5,6 +5,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.navigation.toRoute
 import app.trombito.rallycopilot.domain.comunidad.RepositorioComunidad
+import app.trombito.rallycopilot.domain.comunidad.RivalesFijados
 import app.trombito.rallycopilot.ui.RutaResumenViaje
 import app.trombito.rallycopilot.ui.RutaTramo
 import app.trombito.rallycopilot.ui.comun.PARADA_MS
@@ -16,7 +17,8 @@ import javax.inject.Inject
 
 /**
  * La pestaña «Grupo» de la ficha de un tramo: la clasificación, en cada uno de mis grupos, de las celdas de la rejilla
- * que cubre el tramo. Sin rejilla descargada avisa de ello; sin grupos o sin tiempos, no hay nada que enseñar.
+ * que cubre el tramo. Sin rejilla descargada avisa de ello; sin grupos o sin tiempos, no hay nada que enseñar. Desde
+ * ella se fija el rival contra el que correr en cada celda ([onCorrerContra], H46).
  */
 @HiltViewModel
 class GrupoTramoViewModel
@@ -25,12 +27,20 @@ class GrupoTramoViewModel
         guardado: SavedStateHandle,
         repositorio: RepositorioComunidad,
         celdas: CeldasCubiertas,
+        private val rivales: RivalesFijados,
     ) : ViewModel() {
         private val tramoId = guardado.toRoute<RutaTramo>().tramoId
 
         val uiState: StateFlow<ClasificacionUiState> =
-            clasificacionDe(repositorio) { celdas.deTramo(tramoId) }
+            clasificacionDe(repositorio, rivales.fijados) { celdas.deTramo(tramoId) }
                 .stateIn(viewModelScope, SharingStarted.WhileSubscribed(PARADA_MS), ClasificacionUiState())
+
+        /** Fija a [autor] como rival en la celda [celdaId] del grupo [grupoId]; con null se vuelve al líder. */
+        fun onCorrerContra(
+            celdaId: String,
+            grupoId: String,
+            autor: String?,
+        ) = rivales.fijar(celdaId, grupoId, autor)
     }
 
 /**

@@ -69,6 +69,53 @@ class CharlaFantasmaTest {
         assertEquals(QuienHabla.MEDIA, dicha?.quien)
     }
 
+    /** Solo el fantasma de un amigo (la celda de la rejilla): sin récord ni media. */
+    private fun conAmigo(
+        tiempoMs: Long = 10_000L,
+        deltaAmigoMs: Long? = -1_000L,
+        enMarcha: Boolean = true,
+        meta: Boolean = false,
+    ) = SituacionCharla(
+        clave = "celda-1",
+        enMarcha = enMarcha,
+        tiempoMs = tiempoMs,
+        recorridoM = tiempoMs / 100.0,
+        hayRecord = false,
+        hayMedia = false,
+        deltaRecordMs = null,
+        deltaMediaMs = null,
+        meta = meta,
+        hayAmigo = true,
+        deltaAmigoMs = deltaAmigoMs,
+    )
+
+    @Test
+    fun `el amigo habla solo en la salida con sus frases`() {
+        val c = charla()
+        val lista = conAmigo(tiempoMs = 0L, enMarcha = false)
+        c.decidir(null, lista)
+        val dicha = c.decidir(lista, conAmigo(tiempoMs = 0L))
+        assertEquals(QuienHabla.AMIGO, dicha?.quien)
+        assertEquals(MotivoCharla.SALIDA, dicha?.motivo)
+        assertTrue(dicha!!.texto in FrasesCharla.de(QuienHabla.AMIGO, MotivoCharla.SALIDA, false))
+    }
+
+    @Test
+    fun `el amigo respeta el ritmo y vacila al pasarte y en la meta`() {
+        val c = charla()
+        val delante = conAmigo(deltaAmigoMs = -800L)
+        c.decidir(null, delante)
+        // Pasados 20 s sin hablar el amigo puede volver a hacerlo: al cruzar su delta, te adelanta.
+        val detras = conAmigo(tiempoMs = 30_000L, deltaAmigoMs = 600L)
+        assertNull(c.decidir(delante, conAmigo(tiempoMs = 11_000L, deltaAmigoMs = -800L)))
+        val adelanta = c.decidir(delante, detras)
+        assertEquals(MotivoCharla.TE_ADELANTA, adelanta?.motivo)
+        assertTrue(adelanta!!.texto in FrasesCharla.de(QuienHabla.AMIGO, MotivoCharla.TE_ADELANTA, false))
+        val meta = c.decidir(detras, conAmigo(tiempoMs = 31_000L, deltaAmigoMs = -300L, meta = true))
+        assertEquals(MotivoCharla.META, meta?.motivo)
+        assertTrue(meta!!.texto in FrasesCharla.de(QuienHabla.AMIGO, MotivoCharla.META, true))
+    }
+
     @Test
     fun `el fantasma que te pasa dice una frase de te adelanta`() {
         val c = charla()
