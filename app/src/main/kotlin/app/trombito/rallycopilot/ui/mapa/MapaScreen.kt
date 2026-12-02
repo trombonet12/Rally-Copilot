@@ -186,6 +186,7 @@ fun MapaScreen(
     alertas: AlertasUiState = AlertasUiState(),
     crono: CronoEnCurso? = null,
     enMarcha: Boolean = rememberMarchaRapida(estado.velocidadKmh),
+    sesion: SesionEnMapa = SesionEnMapa(),
     superposicion: @Composable BoxScope.() -> Unit = {},
 ) {
     // Solo conduciendo: en reposo la pantalla se apaga con el tiempo normal del móvil.
@@ -201,7 +202,7 @@ fun MapaScreen(
     LaunchedEffect(rapido) { if (rapido && abierto == MenuMapa.CAPAS) abierto = MenuMapa.NINGUNO }
     val botones =
         if (estado.hayDatos || copiloto.estado.notasGrandes) {
-            botonesDeLaColumna(estado, vista, acciones, navegacion, copiloto, menu, modoAnterior)
+            botonesDeLaColumna(estado, vista, acciones, navegacion, copiloto, menu, modoAnterior, sesion)
         } else {
             BotonesMapa()
         }
@@ -217,6 +218,7 @@ fun MapaScreen(
             crono,
             botones,
             enMarcha = rapido,
+            sesion = sesion,
         )
     val tactilesVisibles = !rapido || copiloto.estado.notasGrandes
     // El mapa coloca el coche por encima de la zona inferior; la medida baja solo si se mantiene (ver [sinRebotes]).
@@ -258,6 +260,8 @@ internal class ZonaMapaContenido(
     val tactilesVisibles: Boolean = true,
     /** Se va en marcha (el único estado de la pantalla; ver [rememberMarchaRapida]). */
     val enMarcha: Boolean = false,
+    /** La salida en vivo: con notas grandes va compacta arriba del roadbook y la radio en la columna de botones. */
+    val sesion: SesionEnMapa = SesionEnMapa(),
 ) {
     /** El mismo contenido con la zona en vertical o en apaisado. */
     fun orientada(
@@ -275,6 +279,7 @@ internal class ZonaMapaContenido(
         botones,
         tactilesVisibles,
         enMarcha,
+        sesion,
     )
 }
 
@@ -378,6 +383,7 @@ private fun RoadbookEnZona(
                 guiando = navegacion.estado.control as? EstadoNavegacion.Guiando,
                 alertas = contenido.alertas,
                 crono = contenido.crono,
+                sesion = contenido.sesion,
             ),
             horizontal = vista.horizontal,
             modifier = Modifier.windowInsetsPadding(insetsSinTeclado().only(lados)),

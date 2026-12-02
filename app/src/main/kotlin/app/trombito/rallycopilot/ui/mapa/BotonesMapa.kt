@@ -21,6 +21,7 @@ import app.trombito.rallycopilot.R
 import app.trombito.rallycopilot.domain.navegacion.EstadoNavegacion
 import app.trombito.rallycopilot.motor.voz.ModoCopiloto
 import app.trombito.rallycopilot.ui.comun.ConLadoBotonMapa
+import app.trombito.rallycopilot.ui.comunidad.BotonRadio
 import app.trombito.rallycopilot.ui.copiloto.BotonMicrofono
 import app.trombito.rallycopilot.ui.copiloto.BotonModoCopiloto
 import app.trombito.rallycopilot.ui.copiloto.BotonSilencio
@@ -67,6 +68,7 @@ internal fun botonesDeLaColumna(
     copiloto: CopilotoEnMapa,
     menu: MenuAbierto,
     modoAnterior: ModoCopiloto,
+    sesion: SesionEnMapa = SesionEnMapa(),
 ): BotonesMapa {
     val control = navegacion.estado.control
     val grandes = copiloto.estado.notasGrandes
@@ -82,6 +84,8 @@ internal fun botonesDeLaColumna(
         listOf(
             if (grandes) null else ({ BotonCapas(menu.actual == MenuMapa.CAPAS, { menu.alternar(MenuMapa.CAPAS) }) }),
             if (hablar) null else notasGrandes,
+            // Con notas grandes el panel de la salida no existe (taparía la distancia): la radio va en esta columna.
+            if (grandes && sesion.conRadio) ({ BotonRadio(sesion.radio, sesion.accionesRadio) }) else null,
         )
     // Sin navegación no hay hueco reservado para las notas grandes (van entre los táctiles).
     val fijos: List<(@Composable () -> Unit)?> =

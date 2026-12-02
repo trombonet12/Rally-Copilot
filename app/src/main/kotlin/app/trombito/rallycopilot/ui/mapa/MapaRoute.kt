@@ -203,6 +203,7 @@ fun MapaRoute(
             copiloto = copilotoEnMapa,
             alertas = alertas,
             crono = crono,
+            sesion = SesionEnMapa(sesionActiva.value, radio.value, accionesRadio),
             superposicion = {
                 SuperposicionDelMapa(
                     UiSuperposicion(copiloto, crono, edicion.value, navegacion.control),
@@ -227,6 +228,7 @@ fun MapaRoute(
                     acciones = accionesSesion,
                     radio = radio.value,
                     accionesRadio = accionesRadio,
+                    notasGrandes = copiloto.notasGrandes,
                 )
             },
         )

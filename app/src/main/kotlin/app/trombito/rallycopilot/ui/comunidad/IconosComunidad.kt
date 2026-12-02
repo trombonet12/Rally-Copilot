@@ -94,6 +94,11 @@ internal object IconosComunidad {
         )
     }
 
+    /** Bandera de salida (Material «flag», monocromo para teñirla): «Salir juntos», como la bandera del cronómetro. */
+    val Bandera: ImageVector by lazy {
+        icono("Bandera", "M14.4 6L14 4H5v17h2v-7h5.6l.4 2h7V6z")
+    }
+
     /** Candado (Material «lock»): lo que se queda en los móviles. */
     val Candado: ImageVector by lazy {
         icono(

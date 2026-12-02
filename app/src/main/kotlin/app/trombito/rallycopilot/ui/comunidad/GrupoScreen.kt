@@ -326,7 +326,7 @@ private fun AccionesDelGrupo(
             onClick = onWifi,
         )
         AccionIcono(
-            Iconos.Semaforo,
+            IconosComunidad.Bandera,
             if (sesionActiva) {
                 R.string.comunidad_terminar_sesion_descripcion
             } else {

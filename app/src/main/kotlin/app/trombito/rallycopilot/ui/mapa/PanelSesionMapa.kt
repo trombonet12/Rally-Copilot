@@ -59,6 +59,7 @@ import app.trombito.rallycopilot.ui.comunidad.BotonRadio
 import app.trombito.rallycopilot.ui.comunidad.DialogoTerminarSesion
 import app.trombito.rallycopilot.ui.comunidad.FlechaMiembro
 import app.trombito.rallycopilot.ui.comunidad.IconosComunidad
+import app.trombito.rallycopilot.ui.comunidad.IndicadorSesion
 import app.trombito.rallycopilot.ui.comunidad.ParticipanteSesion
 import app.trombito.rallycopilot.ui.comunidad.filaDeSesion
 import app.trombito.rallycopilot.ui.comunidad.filaMovida
@@ -83,6 +84,7 @@ const val ETIQUETA_PANEL_SESION_BAJAR = "mapa-sesion-bajar-"
 const val ETIQUETA_PANEL_SESION_TERMINAR = "mapa-sesion-terminar"
 const val ETIQUETA_PANEL_SESION_ORDEN_PARADO = "mapa-sesion-orden-parado"
 const val ETIQUETA_PANEL_RADIO_FALLO = "mapa-radio-fallo"
+const val ETIQUETA_SESION_COMPACTA = "mapa-sesion-compacta"
 
 private val ANCHO_PANEL = 264.dp
 private val ALTO_MAX_LISTA = 232.dp
@@ -94,9 +96,41 @@ class AccionesPanelSesion(
     val onReordenar: (List<String>) -> Unit = {},
 )
 
+/** La salida en vivo y su radio, tal como los necesita [MapaScreen] en el modo de notas grandes. */
+class SesionEnMapa(
+    val activa: EstadoSesion.Activa? = null,
+    val radio: EstadoRadio = EstadoRadio(),
+    val accionesRadio: AccionesRadio = AccionesRadio(),
+) {
+    /** El botón de la radio va en la columna de botones fijos (notas grandes) solo con salida y radio disponibles. */
+    val conRadio: Boolean get() = activa != null && radio.disponible
+}
+
+/**
+ * La salida en el modo de notas grandes, donde el panel del borde izquierdo taparía la distancia de la nota: una
+ * pastilla compacta de una línea («Compartiendo posición con <grupo>») arriba del roadbook, con debajo los avisos de la
+ * fila, quién habla por la radio y su último fallo. El botón de la radio va en la columna de botones.
+ */
+@Composable
+internal fun SesionCompacta(
+    sesion: SesionEnMapa,
+    modifier: Modifier = Modifier,
+) {
+    val activa = sesion.activa ?: return
+    Column(modifier.testTag(ETIQUETA_SESION_COMPACTA), verticalArrangement = Arrangement.spacedBy(Espacio.xs)) {
+        IndicadorSesion(activa.grupo.nombre)
+        EstadosDeSesion(activa, fallo = false)
+        sesion.radio.hablando?.let { AvisoRadio(it) }
+        sesion.radio.fallo?.let {
+            LineaDeEstado(texto = textoFalloRadio(it), color = RojoAcento, etiqueta = ETIQUETA_PANEL_RADIO_FALLO)
+        }
+    }
+}
+
 /**
  * El panel de la salida colocado en el borde izquierdo del mapa, a media altura (entre la cabecera de arriba y la
- * píldora de velocidad de abajo), respetando los márgenes del sistema. Solo existe con una salida activa.
+ * píldora de velocidad de abajo), respetando los márgenes del sistema. Solo existe con una salida activa y sin las
+ * notas grandes, que llevan la salida compacta ([SesionCompacta]) y la radio en su columna.
  */
 @Composable
 @Suppress("LongParameterList") // estado de la salida, los dos grupos de callbacks y el estado de la radio
@@ -107,8 +141,9 @@ internal fun BoxScope.PanelSesionDelMapa(
     acciones: AccionesPanelSesion,
     radio: EstadoRadio = EstadoRadio(),
     accionesRadio: AccionesRadio = AccionesRadio(),
+    notasGrandes: Boolean = false,
 ) {
-    if (activa == null) return
+    if (activa == null || notasGrandes) return
     PanelSesion(
         activa = activa,
         parado = parado,
