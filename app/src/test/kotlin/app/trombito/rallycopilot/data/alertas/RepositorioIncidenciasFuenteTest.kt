@@ -5,6 +5,9 @@ import app.trombito.rallycopilot.data.datosmapa.ConfigDatosMapa
 import app.trombito.rallycopilot.data.datosmapa.EntornoDatosMapa
 import app.trombito.rallycopilot.data.datosmapa.ServidorFalso
 import app.trombito.rallycopilot.domain.alertas.ErrorIncidencias
+import app.trombito.rallycopilot.motor.alertas.CajaGeo
+import app.trombito.rallycopilot.motor.alertas.LectorDatex
+import app.trombito.rallycopilot.motor.alertas.TipoIncidencia
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runTest
@@ -74,7 +77,7 @@ internal fun gzip(texto: String): ByteArray {
 
 @OptIn(ExperimentalCoroutinesApi::class)
 @RunWith(RobolectricTestRunner::class)
-class RepositorioIncidenciasDgtTest {
+class RepositorioIncidenciasFuenteTest {
     @get:Rule val carpeta = TemporaryFolder()
 
     private lateinit var entorno: EntornoDatosMapa
@@ -93,15 +96,19 @@ class RepositorioIncidenciasDgtTest {
     fun cerrar() = entorno.close()
 
     private fun repositorio(
-        topeBytes: Long = RepositorioIncidenciasDgt.TOPE_BYTES,
+        topeBytes: Long = RepositorioIncidenciasFuente.TOPE_BYTES,
         config: ConfigDatosMapa = entorno.config,
-    ) = RepositorioIncidenciasDgt(
+        fuente: FuenteIncidencias = FuenteIncidencias.DGT,
+        zonas: () -> List<CajaGeo> = { listOf(LectorDatex.MALLORCA) },
+    ) = RepositorioIncidenciasFuente(
         ClienteHttp.paraDgt(config),
-        URL_DATEX_DGT,
+        fuente.url,
         directorio,
         { ahoraMs },
         UnconfinedTestDispatcher(),
         topeBytes,
+        zonas,
+        fuente,
     )
 
     private fun servir(
@@ -116,7 +123,7 @@ class RepositorioIncidenciasDgtTest {
 
     private fun peticiones() = entorno.servidor.peticionesA(rutaDgt).size
 
-    private fun ids(repo: RepositorioIncidenciasDgt) =
+    private fun ids(repo: RepositorioIncidenciasFuente) =
         repo.incidencias.value.incidencias
             .map { it.id }
 
@@ -317,6 +324,74 @@ class RepositorioIncidenciasDgtTest {
         assertThrows(IOException::class.java) { cliente.flujo("https://nap.dgt.es.evil.example/x.xml", 100) }
         assertEquals(0, entorno.servidor.peticiones.size)
     }
+
+    /** Un DATEX II v1.0 mínimo como el del SCT: una retención lineal en Barcelona y otra sin coordenadas. */
+    private fun datexSct() =
+        """<?xml version="1.0" encoding="UTF-8"?>
+        <d2LogicalModel xmlns="http://datex2.eu/schema/1_0/1_0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
+        <payloadPublication xsi:type="_0:SituationPublication" xmlns:_0="http://datex2.eu/schema/1_0/1_0">
+        <_0:publicationTime>2026-12-02T19:40:38.627+01:00</_0:publicationTime>
+        <_0:situation id="GUID-1">
+          <_0:headerInformation><_0:informationStatus>real</_0:informationStatus></_0:headerInformation>
+          <_0:situationRecord xsi:type="_0:AbnormalTraffic" id="GUID-1-1">
+            <_0:validity><_0:validityStatus>active</_0:validityStatus></_0:validity>
+            <_0:groupOfLocations><_0:locationContainedInGroup xsi:type="_0:Linear">
+              <_0:tpeglinearLocation>
+                <_0:tpegDirection>southBound</_0:tpegDirection>
+                <_0:to xsi:type="_0:TPEGNonJunctionPoint"><_0:pointCoordinates>
+                  <_0:latitude>41.518024</_0:latitude><_0:longitude>2.1498814</_0:longitude>
+                </_0:pointCoordinates></_0:to>
+                <_0:from xsi:type="_0:TPEGNonJunctionPoint"><_0:pointCoordinates>
+                  <_0:latitude>41.511967</_0:latitude><_0:longitude>2.1409872</_0:longitude>
+                </_0:pointCoordinates></_0:from>
+              </_0:tpeglinearLocation>
+            </_0:locationContainedInGroup></_0:groupOfLocations>
+          </_0:situationRecord>
+        </_0:situation>
+        <_0:situation id="GUID-2">
+          <_0:headerInformation><_0:informationStatus>real</_0:informationStatus></_0:headerInformation>
+          <_0:situationRecord xsi:type="_0:MaintenanceWorks" id="GUID-2-1">
+            <_0:validity><_0:validityStatus>active</_0:validityStatus></_0:validity>
+            <_0:groupOfLocations><_0:locationContainedInGroup xsi:type="_0:Linear">
+              <_0:referencePointLinear/>
+            </_0:locationContainedInGroup></_0:groupOfLocations>
+          </_0:situationRecord>
+        </_0:situation>
+        </payloadPublication>
+        </d2LogicalModel>"""
+
+    private val cataluna = CajaGeo(latMin = 40.5, lonMin = 0.15, latMax = 42.9, lonMax = 3.35)
+
+    @Test
+    fun `una fuente autonomica marca el id y la fuente, tiene su propia copia y descarta lo que no se puede situar`() =
+        runTest {
+            entorno.servidor.servir(
+                URL(FuenteIncidencias.SCT.url).path,
+                ServidorFalso.Recurso(datexSct().toByteArray()),
+            )
+            val repo = repositorio(fuente = FuenteIncidencias.SCT, zonas = { listOf(cataluna) })
+
+            repo.refrescar()
+
+            val incidencias = repo.incidencias.value.incidencias
+            assertEquals(listOf("sct:GUID-1"), incidencias.map { it.id })
+            assertEquals("SCT", incidencias.single().fuente)
+            assertEquals(TipoIncidencia.RETENCION, incidencias.single().tipo)
+            assertTrue(File(directorio, "incidencias-sct.xml.gz").isFile)
+            assertFalse(File(directorio, "incidencias-dgt.xml.gz").exists())
+        }
+
+    @Test
+    fun `la DGT conserva el id tal cual y se identifica como DGT`() =
+        runTest {
+            servir(datex("77" to null))
+            val repo = repositorio()
+
+            repo.refrescar()
+
+            assertEquals(listOf("77"), ids(repo))
+            assertEquals("DGT", repo.incidencias.value.incidencias.single().fuente)
+        }
 
     private companion object {
         const val AHORA_MS = 1_793_000_000_000L

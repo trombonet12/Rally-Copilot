@@ -3,10 +3,12 @@ package app.trombito.rallycopilot.di
 import android.content.Context
 import app.trombito.rallycopilot.data.alertas.AlertasEnVivoImpl
 import app.trombito.rallycopilot.data.alertas.CargadorRadares
+import app.trombito.rallycopilot.data.alertas.FuenteActivable
+import app.trombito.rallycopilot.data.alertas.FuenteIncidencias
 import app.trombito.rallycopilot.data.alertas.FuenteRadares
 import app.trombito.rallycopilot.data.alertas.RadaresParaMapa
-import app.trombito.rallycopilot.data.alertas.RepositorioIncidenciasDgt
-import app.trombito.rallycopilot.data.alertas.URL_DATEX_DGT
+import app.trombito.rallycopilot.data.alertas.RepositorioIncidenciasCompuesto
+import app.trombito.rallycopilot.data.alertas.RepositorioIncidenciasFuente
 import app.trombito.rallycopilot.data.datosmapa.ClienteHttp
 import app.trombito.rallycopilot.data.datosmapa.ConfigDatosMapa
 import app.trombito.rallycopilot.data.region.RegionActiva
@@ -36,6 +38,11 @@ abstract class AlertasModule {
     abstract fun proveedorRadaresMapa(implementacion: RadaresParaMapa): ProveedorRadaresMapa
 
     companion object {
+        /**
+         * DGT siempre; SCT y Trafikoa solo si su región (`es-ct`, `es-pv`) está instalada. Las regiones se consultan
+         * en cada refresco, así que instalar o quitar una cambia las fuentes sin reiniciar. Sin regiones instaladas
+         * cuenta la activa (Mallorca).
+         */
         @Provides
         @Singleton
         fun repositorioIncidencias(
@@ -43,14 +50,27 @@ abstract class AlertasModule {
             config: ConfigDatosMapa,
             region: RegionActiva,
             @DispatcherIo dispatcher: CoroutineDispatcher,
-        ): RepositorioIncidencias =
-            RepositorioIncidenciasDgt(
-                ClienteHttp.paraDgt(config),
-                URL_DATEX_DGT,
-                File(contexto.filesDir, "alertas"),
-                System::currentTimeMillis,
-                dispatcher,
-                zona = { region.region().cajaGeo() },
+        ): RepositorioIncidencias {
+            val http = ClienteHttp.paraDgt(config)
+            val directorio = File(contexto.filesDir, "alertas")
+            val regiones = { region.instaladas().ifEmpty { listOf(region.region()) } }
+            return RepositorioIncidenciasCompuesto(
+                FuenteIncidencias.entries.map { fuente ->
+                    FuenteActivable(
+                        fuente,
+                        RepositorioIncidenciasFuente(
+                            http,
+                            fuente.url,
+                            directorio,
+                            System::currentTimeMillis,
+                            dispatcher,
+                            zonas = { fuente.zonasPara(regiones()) },
+                            fuente = fuente,
+                        ),
+                        activa = { fuente.activaPara(regiones()) },
+                    )
+                },
             )
+        }
     }
 }

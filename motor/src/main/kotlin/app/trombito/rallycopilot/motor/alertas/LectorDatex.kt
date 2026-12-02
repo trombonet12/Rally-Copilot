@@ -5,9 +5,12 @@ import java.io.CharConversionException
 import java.io.IOException
 
 /**
- * Lee en streaming el XML DATEX II v3.7 de incidencias de la DGT (NAP) y devuelve las de Mallorca. Recibe un
- * [LectorXml] sobre el flujo ya descomprimido; no toca disco ni red y no carga el documento entero en memoria
- * (≈ 6 MB sin comprimir).
+ * Lee en streaming el XML DATEX II de incidencias del NAP y devuelve las de la zona pedida (Mallorca por defecto).
+ * Entiende los dos dialectos que publica el NAP: el v3.7 de la DGT (`locationReference`, `kilometerPoint`,
+ * `municipality`...) y el v1.0 del SCT y de Trafikoa (`groupOfLocations`, `referencePoint`, `roadNumber`, nombres
+ * TPEG de población...). Recibe un [LectorXml] sobre el flujo ya descomprimido; no toca disco ni red y no carga el
+ * documento entero en memoria (≈ 6 MB sin comprimir). Los registros del dialecto v1 sin coordenadas (solo carretera
+ * y PK) no se pueden situar en el mapa y se descartan.
  *
  * - Una [Incidencia] por `situation`; sus registros se fusionan: el tipo es el más grave, los puntos son la unión
  *   (desde, puntuales, hasta), la gravedad la mayor y el fin solo existe si todos los registros lo traen.
@@ -33,6 +36,17 @@ object LectorDatex {
     fun leer(
         xml: LectorXml,
         zona: CajaGeo = MALLORCA,
+    ): ResultadoDatex = leer(xml, zona::contiene)
+
+    /** Como [leer] pero con varias zonas: se queda lo que caiga en cualquiera de ellas. */
+    fun leer(
+        xml: LectorXml,
+        zonas: List<CajaGeo>,
+    ): ResultadoDatex = leer(xml) { punto -> zonas.any { it.contiene(punto) } }
+
+    private fun leer(
+        xml: LectorXml,
+        zona: (PuntoGeo) -> Boolean,
     ): ResultadoDatex =
         try {
             xml.use { Lectura(it, zona).ejecutar() }
@@ -48,7 +62,7 @@ object LectorDatex {
     /** Máquina de estados sobre los eventos del lector; cada hoja se procesa al cerrar su elemento. */
     private class Lectura(
         private val xml: LectorXml,
-        private val zona: CajaGeo,
+        private val zona: (PuntoGeo) -> Boolean,
     ) {
         private val incidencias = ArrayList<Incidencia>()
         private var leidas = 0
@@ -58,6 +72,9 @@ object LectorDatex {
         private var enLocalizacion = false
         private var rol: String? = null
         private var enComentario = false
+        private var enDescriptor = false
+        private var enCausa = false
+        private var valorDescriptor: String? = null
         private var idiomaValor: String? = null
         private var lat: Double? = null
         private var lon: Double? = null
@@ -114,7 +131,7 @@ object LectorDatex {
                     if (situacion != null) registro = RegistroDatex(tipo)
                 }
 
-                "locationReference" -> {
+                "locationReference", "groupOfLocations" -> {
                     enLocalizacion = true
                 }
 
@@ -129,6 +146,15 @@ object LectorDatex {
 
                 "generalPublicComment" -> {
                     enComentario = true
+                }
+
+                "descriptor" -> {
+                    enDescriptor = true
+                    valorDescriptor = null
+                }
+
+                "causeDescription" -> {
+                    enCausa = true
                 }
 
                 "value" -> {
@@ -147,7 +173,7 @@ object LectorDatex {
                 "longitude" -> lon = valor.toDoubleOrNull()
                 "pointCoordinates" -> registro?.punto(rol, lat, lon)
                 "from", "to", "point" -> rol = null
-                "locationReference" -> enLocalizacion = false
+                "locationReference", "groupOfLocations" -> enLocalizacion = false
                 "situationRecord" -> cerrarRegistro()
                 "situation" -> cerrarSituacion()
                 else -> cerrarDatoSituacion(nombre, valor)
@@ -163,9 +189,29 @@ object LectorDatex {
                 "informationStatus" -> situacion?.prueba = valor == "test"
                 "overallSeverity" -> if (registro == null) situacion?.gravedad = valor
                 "generalPublicComment" -> enComentario = false
-                "value", "comment" -> if (enComentario) registro?.comentario(idiomaValor, valor)
+                "causeDescription" -> enCausa = false
+                "descriptor" -> enDescriptor = false
+                "tpegDescriptorType" -> alTipoDeNombre(valor)
+                "value" -> alValor(valor)
+                "comment" -> if (enComentario) registro?.comentario(idiomaValor, valor)
                 else -> registro?.hoja(nombre, valor)
             }
+        }
+
+        /** Un `value`: comentario público, nombre TPEG (se espera a su tipo) o texto de la causa (dialecto v1). */
+        private fun alValor(valor: String) {
+            when {
+                enComentario -> registro?.comentario(idiomaValor, valor)
+                enDescriptor -> valorDescriptor = valor
+                enCausa -> if (registro?.xsiTipo != "AbnormalTraffic") registro?.comentario(idiomaValor, aFrase(valor))
+            }
+        }
+
+        /** Un nombre TPEG `townName` es el municipio; el resto (carretera, provincia) ya viene por otro lado. */
+        private fun alTipoDeNombre(tipo: String) {
+            val nombre = valorDescriptor
+            valorDescriptor = null
+            if (tipo == "townName" && nombre != null) registro?.hoja("municipality", aNombrePropio(nombre))
         }
 
         private fun cerrarRegistro() {
@@ -182,7 +228,7 @@ object LectorDatex {
     /** Una `situation` en construcción. */
     private class SituacionDatex(
         val id: String?,
-        private val zona: CajaGeo,
+        private val zona: (PuntoGeo) -> Boolean,
     ) {
         var prueba = false
         var gravedad: String? = null
@@ -191,7 +237,7 @@ object LectorDatex {
         private fun sirve(
             vigentes: List<RegistroDatex>,
             puntos: List<PuntoGeo>,
-        ): Boolean = !prueba && vigentes.isNotEmpty() && puntos.any(zona::contiene)
+        ): Boolean = !prueba && vigentes.isNotEmpty() && puntos.any(zona)
 
         /** `null` si no sirve: de prueba, sin registros vigentes, sin id o sin ningún punto en Mallorca. */
         fun aIncidencia(): Incidencia? {
@@ -204,13 +250,14 @@ object LectorDatex {
             val inicios = vigentes.mapNotNull { ClasificadorDatex.instante(it.hojas["overallStartTime"]) }
             val fines = vigentes.map { ClasificadorDatex.instante(it.hojas["overallEndTime"]) }
             val gravedades =
-                (vigentes.map { it.hojas["severity"] } + gravedad).mapNotNull(ClasificadorDatex::gravedad)
+                (vigentes.map { it.hojas["severity"] } + gravedad).mapNotNull(ClasificadorDatex::gravedad) +
+                    vigentes.mapNotNull { ClasificadorDatex.gravedadDelImpacto(it.hojas["impactOnTraffic"]) }
             val extra = DetallesDatex.de(vigentes)
             return Incidencia(
                 id = id,
                 tipo = tipo,
                 puntos = puntos,
-                carretera = vigentes.firstNotNullOfOrNull { it.hojas["roadName"] },
+                carretera = vigentes.firstNotNullOfOrNull { ClasificadorDatex.carretera(it.hojas) },
                 descripcion = ClasificadorDatex.descripcion(principal, tipo),
                 inicio = inicios.minOrNull(),
                 fin = if (fines.all { it != null }) fines.filterNotNull().maxOrNull() else null,

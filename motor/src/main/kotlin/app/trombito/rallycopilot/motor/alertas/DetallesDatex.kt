@@ -59,7 +59,7 @@ internal data class DetallesDatex(
 
         /** Combina los registros vigentes de una situación sin repetir valores. */
         fun de(registros: List<RegistroDatex>): DetallesDatex {
-            val pks = registros.flatMap { it.listas["kilometerPoint"].orEmpty() }.mapNotNull { it.toDoubleOrNull() }
+            val pks = registros.flatMap(::kilometros)
             val pkDesde = pks.minOrNull()
             val pkHasta = pks.maxOrNull()?.takeIf { it != pkDesde }
             val limites = registros.mapNotNull { limite(it.hojas["temporarySpeedLimit"]) }
@@ -78,6 +78,16 @@ internal data class DetallesDatex(
                         .ifEmpty { null },
             )
         }
+
+        /** PK del registro: `kilometerPoint` (v3.7) o, en el dialecto v1, la distancia (m) al punto de referencia. */
+        private fun kilometros(r: RegistroDatex): List<Double> {
+            val km = r.listas["kilometerPoint"].orEmpty().mapNotNull { it.toDoubleOrNull() }
+            return km.ifEmpty {
+                r.listas["referencePointDistance"].orEmpty().mapNotNull { it.toDoubleOrNull()?.div(METROS_POR_KM) }
+            }
+        }
+
+        private const val METROS_POR_KM = 1000.0
 
         /** Destino de la vía (tiene prioridad) o, si no, el sentido de la marcha en español. */
         private fun sentido(r: RegistroDatex): String? =

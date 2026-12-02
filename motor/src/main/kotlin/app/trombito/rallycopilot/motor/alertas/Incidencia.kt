@@ -29,7 +29,8 @@ enum class GravedadIncidencia {
  * kilométrico menor y mayor (`pkHasta` solo si hay dos distintos); [sentido] es el destino de la vía o, si no hay, el
  * sentido de la marcha en español («este», «suroeste», «ambos sentidos»); [municipio] el o los municipios;
  * [carrilesAfectados] un resumen («carril derecho», «arcén», «todos los carriles»); [limiteTemporalKmh] el límite
- * temporal de velocidad y [comentario] el comentario público de la DGT.
+ * temporal de velocidad y [comentario] el comentario público de la DGT. [fuente] es quien publica el dato («DGT»,
+ * «SCT», «Trafikoa»); la pone el repositorio, no el lector.
  */
 data class Incidencia(
     val id: String,
@@ -47,6 +48,7 @@ data class Incidencia(
     val carrilesAfectados: String? = null,
     val limiteTemporalKmh: Int? = null,
     val comentario: String? = null,
+    val fuente: String? = null,
 ) {
     /** `true` si tiene fecha de fin y [ahora] ya la alcanzó (el feed puede tardar en retirarla). */
     fun caducadaEn(ahora: Instant): Boolean = fin != null && !ahora.isBefore(fin)

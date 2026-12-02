@@ -26,16 +26,28 @@ internal class RegistroDatex(
     val puntos: List<PuntoGeo> get() = desde + puntuales + hasta
 
     fun hoja(
-        nombre: String,
+        nombreOriginal: String,
         texto: String,
     ) {
+        // El dialecto v1 (SCT, Trafikoa) llama distinto a lo mismo: se lleva a los nombres del v3.7.
+        val nombre = ALIAS[nombreOriginal] ?: nombreOriginal
         // `roadOrCarriagewayOrLaneManagementType` sale dos veces: «other» en la causa y el real en el registro.
         val sustituible = nombre !in hojas || hojas[nombre] == "other"
         when {
             texto.isEmpty() -> Unit
-            nombre in MULTIPLES -> listas.getOrPut(nombre) { ArrayList() }.add(texto)
+            nombre in MULTIPLES -> listas.getOrPut(nombre) { ArrayList() }.add(valorDe(nombreOriginal, texto))
             nombre in HOJAS && sustituible -> hojas[nombre] = texto
         }
+    }
+
+    /** El destino del dialecto v1 (`directionNamed`) viene en mayúsculas; Trafikoa pone «AMBOS» si va en los dos. */
+    private fun valorDe(
+        nombreOriginal: String,
+        texto: String,
+    ) = when {
+        nombreOriginal != "directionNamed" -> texto
+        texto.equals("AMBOS", ignoreCase = true) -> "ambos sentidos"
+        else -> aNombrePropio(texto)
     }
 
     fun comentario(
@@ -90,10 +102,29 @@ internal class RegistroDatex(
                 "tpegDirection",
                 "carriageway",
                 "temporarySpeedLimit",
+                // Dialecto v1 (SCT y Trafikoa).
+                "roadNumber",
+                "impactOnTraffic",
+                "constructionWorkType",
+                "trafficRestrictionType",
+                "publicEventType",
+                "roadsideAssistanceType",
             )
 
-        /** Hojas que pueden salir varias veces (un registro lineal trae un punto kilométrico por extremo). */
-        val MULTIPLES = setOf("kilometerPoint", "municipality", "laneUsage", "roadDestination")
+        /**
+         * Hojas que pueden salir varias veces (un registro lineal trae un punto kilométrico por extremo). En el
+         * dialecto v1 la distancia al punto de referencia (`referencePointDistance`, en metros) hace de PK.
+         */
+        val MULTIPLES =
+            setOf("kilometerPoint", "municipality", "laneUsage", "roadDestination", "referencePointDistance")
+
+        /** Nombres del dialecto v1 y su equivalente del v3.7. */
+        val ALIAS =
+            mapOf(
+                "effectOnRoadLayout" to "roadOrCarriagewayOrLaneManagementType",
+                "lanes" to "laneUsage",
+                "directionNamed" to "roadDestination",
+            )
     }
 }
 
@@ -110,6 +141,8 @@ internal object ClasificadorDatex {
             "speedManagementType",
             "nonWeatherRelatedRoadConditionType",
             "generalInstructionToRoadUsersType",
+            "publicEventType",
+            "roadsideAssistanceType",
         )
 
     /** De más a menos grave: el tipo de una situación con varios registros es el primero de esta lista que aparezca. */
@@ -139,6 +172,10 @@ internal object ClasificadorDatex {
     private val BASE_OTRA =
         mapOf(
             "vehicleStuck" to "Vehículo detenido",
+            "brokenDownVehicle" to "Vehículo averiado",
+            "vehicleRecovery" to "Retirada de vehículo",
+            "athleticsMeeting" to "Prueba atlética",
+            "motorSportRaceMeeting" to "Prueba de motor",
             "vehicleOnFire" to "Vehículo en llamas",
             "vehicleWithOverwideLoad" to "Vehículo con carga ancha",
             "objectOnTheRoad" to "Objeto en la calzada",
@@ -159,7 +196,27 @@ internal object ClasificadorDatex {
             "queuingTraffic" to "Cola",
             "stationaryTraffic" to "Tráfico detenido",
             "heavyTraffic" to "Tráfico denso",
+            "stopAndGo" to "Tráfico con paradas",
         )
+
+    /** Dialecto v1 (Trafikoa): qué parte de la calzada queda inutilizada. */
+    private val RESTRICCION =
+        mapOf(
+            "lanesBlocked" to "carriles cortados",
+            "roadPartiallyObstructed" to "calzada parcialmente obstruida",
+        )
+
+    /** Gravedad según el impacto en el tráfico del dialecto v1 (`freeFlow` y `unknown` no dicen nada). */
+    fun gravedadDelImpacto(texto: String?): GravedadIncidencia? =
+        when (texto) {
+            "heavy" -> GravedadIncidencia.BAJA
+            "congested" -> GravedadIncidencia.MEDIA
+            "impossible" -> GravedadIncidencia.ALTA
+            else -> null
+        }
+
+    /** La carretera: `roadName` (v3.7) o, en el dialecto v1, `roadNumber`. */
+    fun carretera(hojas: Map<String, String>): String? = hojas["roadName"] ?: hojas["roadNumber"]
 
     /** Tipo de un registro. */
     fun tipo(registro: RegistroDatex): TipoIncidencia {
@@ -167,10 +224,12 @@ internal object ClasificadorDatex {
         val causa = h["causeType"]
         return when {
             h["roadOrCarriagewayOrLaneManagementType"] == "roadClosed" -> TipoIncidencia.CORTE
+            h["trafficRestrictionType"] == "roadBlocked" -> TipoIncidencia.CORTE
             registro.xsiTipo == "AbnormalTraffic" || "abnormalTrafficType" in h -> TipoIncidencia.RETENCION
             causa == "accident" || "accidentType" in h -> TipoIncidencia.ACCIDENTE
             esMeteo(h) -> TipoIncidencia.METEO
-            causa == "roadMaintenance" || "roadMaintenanceType" in h -> TipoIncidencia.OBRAS
+            causa == "roadMaintenance" || "roadMaintenanceType" in h || "constructionWorkType" in h ->
+                TipoIncidencia.OBRAS
             else -> TipoIncidencia.OTRA
         }
     }
@@ -187,7 +246,7 @@ internal object ClasificadorDatex {
         tipo: TipoIncidencia,
     ): String {
         val h = registro.hojas
-        val via = h["roadName"]?.let { " en $it" } ?: ""
+        val via = carretera(h)?.let { " en $it" } ?: ""
         val matiz = if (tipo == TipoIncidencia.CORTE) null else matiz(h)
         return base(h, tipo) + via + (matiz?.let { ", $it" } ?: "")
     }
@@ -207,6 +266,7 @@ internal object ClasificadorDatex {
 
     private fun matiz(h: Map<String, String>): String? =
         GESTION[h["roadOrCarriagewayOrLaneManagementType"]]
+            ?: RESTRICCION[h["trafficRestrictionType"]]
             ?: if ("speedManagementType" in h) "limitación de velocidad" else null
 
     /** El tipo más grave de entre los [tipos]. */

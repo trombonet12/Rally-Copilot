@@ -24,28 +24,29 @@ import java.time.Instant
 import java.util.zip.GZIPInputStream
 import java.util.zip.GZIPOutputStream
 
-/** Feed DATEX II v3.7 de situaciones de tráfico del NAP de la DGT (sin autenticación). */
-const val URL_DATEX_DGT = "https://nap.dgt.es/datex2/v3/dgt/SituationPublication/datex2_v37.xml"
-
 /**
- * Incidencias de la DGT: descarga [url] con [http] (solo https a `nap.dgt.es`, gzip, tope de [TOPE_BYTES]), la lee en
- * streaming en [dispatcher] y guarda la última copia buena en [directorio] (`incidencias-dgt.xml.gz` más el instante en
- * `incidencias-dgt.instante`). Si la descarga o la lectura fallan, la copia anterior sigue siendo la vigente y el error
- * queda en [IncidenciasVigentes.errorUltimo]; sin red se usa la copia con su antigüedad. Las caducadas se descartan al
- * cargar. Es la única llamada de red de las alertas y nunca registra coordenadas.
+ * Incidencias de una fuente ([fuente]: DGT, SCT o Trafikoa; las tres salen del NAP): descarga [url] con [http] (solo
+ * https a `nap.dgt.es`, gzip, tope de [TOPE_BYTES]), la lee en streaming en [dispatcher] y guarda la última copia buena
+ * en [directorio] (`incidencias-<clave>.xml.gz` más el instante en `incidencias-<clave>.instante`). Si la descarga o la
+ * lectura fallan, la copia anterior sigue siendo la vigente y el error queda en [IncidenciasVigentes.errorUltimo]; sin
+ * red se usa la copia con su antigüedad. Las caducadas se descartan al cargar. Son las únicas llamadas de red de las
+ * alertas y nunca registran coordenadas. Cada incidencia sale con su [Incidencia.fuente] y, salvo las de la DGT, con
+ * el id prefijado ([FuenteIncidencias.prefijoId]) para que los ids de fuentes distintas no choquen.
  *
  * [reloj] da ms epoch. Tras un intento terminado no se vuelve a pedir hasta pasados
  * [INTERVALO_MS] (o [INTERVALO_TRAS_ERROR_MS] si falló); un intento cancelado no cuenta.
  */
-class RepositorioIncidenciasDgt internal constructor(
+@Suppress("LongParameterList") // las piezas se inyectan para sustituirlas en las pruebas
+class RepositorioIncidenciasFuente internal constructor(
     private val http: ClienteHttp,
     private val url: String,
     private val directorio: File,
     private val reloj: () -> Long,
     private val dispatcher: CoroutineDispatcher,
     private val topeBytes: Long = TOPE_BYTES,
-    /** Caja en la que se aceptan incidencias: la de la región activa (Mallorca por defecto). */
-    private val zona: () -> CajaGeo = { LectorDatex.MALLORCA },
+    /** Cajas en las que se aceptan incidencias: las de las regiones que sirve la fuente (Mallorca por defecto). */
+    private val zonas: () -> List<CajaGeo> = { listOf(LectorDatex.MALLORCA) },
+    private val fuente: FuenteIncidencias = FuenteIncidencias.DGT,
 ) : RepositorioIncidencias {
     private val estado = MutableStateFlow(IncidenciasVigentes())
     override val incidencias: StateFlow<IncidenciasVigentes> = estado.asStateFlow()
@@ -55,9 +56,10 @@ class RepositorioIncidenciasDgt internal constructor(
     private var ultimoIntentoMs: Long? = null
     private var ultimoFallo = false
 
-    private val copia get() = File(directorio, NOMBRE_COPIA)
-    private val instante get() = File(directorio, NOMBRE_INSTANTE)
-    private val temporal get() = File(directorio, "$NOMBRE_COPIA.tmp")
+    private val nombreCopia = "incidencias-${fuente.clave}.xml.gz"
+    private val copia get() = File(directorio, nombreCopia)
+    private val instante get() = File(directorio, "incidencias-${fuente.clave}.instante")
+    private val temporal get() = File(directorio, "$nombreCopia.tmp")
 
     override suspend fun refrescar() {
         if (!ocupado.tryLock()) return
@@ -93,7 +95,7 @@ class RepositorioIncidenciasDgt internal constructor(
                 null
             } else {
                 try {
-                    abrirCopia(copia).use { LectorDatex.leer(LectorXmlAndroid(it), zona()) }
+                    abrirCopia(copia).use { LectorDatex.leer(LectorXmlAndroid(it), zonas()) }
                 } catch (e: IOException) {
                     Log.w(ETIQUETA, "Copia de incidencias ilegible: ${e.javaClass.simpleName}")
                     null
@@ -131,24 +133,28 @@ class RepositorioIncidenciasDgt internal constructor(
         }
 
     private fun sinCaducadas(resultado: ResultadoDatex.Ok) =
-        Instant.ofEpochMilli(reloj()).let { ahora -> resultado.incidencias.filterNot { it.caducadaEn(ahora) } }
+        Instant.ofEpochMilli(reloj()).let { ahora ->
+            resultado.incidencias
+                .filterNot { it.caducadaEn(ahora) }
+                .map { it.copy(id = fuente.prefijoId + it.id, fuente = fuente.nombre) }
+        }
 
     private fun descargar() {
         val error =
             try {
                 if (descargarYGuardar()) null else ErrorIncidencias.DATOS
             } catch (e: TopeExcedidoException) {
-                Log.w(ETIQUETA, "Incidencias: ${e.javaClass.simpleName}")
+                Log.w(ETIQUETA, "Incidencias ${fuente.nombre}: ${e.javaClass.simpleName}")
                 ErrorIncidencias.DEMASIADO_GRANDE
             } catch (e: RespuestaHttpException) {
-                Log.w(ETIQUETA, "Incidencias: HTTP ${e.codigo}")
+                Log.w(ETIQUETA, "Incidencias ${fuente.nombre}: HTTP ${e.codigo}")
                 ErrorIncidencias.SERVIDOR
             } catch (e: IOException) {
-                Log.w(ETIQUETA, "No se pudieron descargar las incidencias: ${e.javaClass.simpleName}")
+                Log.w(ETIQUETA, "No se pudieron descargar las incidencias ${fuente.nombre}: ${e.javaClass.simpleName}")
                 ErrorIncidencias.SIN_RED
             } catch (e: OutOfMemoryError) {
                 // Un Error no capturado cierra la app; un feed hostil o enorme es un fallo de descarga más.
-                Log.w(ETIQUETA, "Incidencias: sin memoria al leer el feed", e)
+                Log.w(ETIQUETA, "Incidencias ${fuente.nombre}: sin memoria al leer el feed", e)
                 ErrorIncidencias.DEMASIADO_GRANDE
             } finally {
                 temporal.delete()
@@ -165,16 +171,16 @@ class RepositorioIncidenciasDgt internal constructor(
         http.flujo(url, topeBytes).use { entrada ->
             GZIPOutputStream(temporal.outputStream().buffered()).use { entrada.copyTo(it) }
         }
-        val resultado = abrirCopia(temporal).use { LectorDatex.leer(LectorXmlAndroid(it), zona()) }
+        val resultado = abrirCopia(temporal).use { LectorDatex.leer(LectorXmlAndroid(it), zonas()) }
         if (resultado !is ResultadoDatex.Ok) {
-            Log.w(ETIQUETA, "Incidencias no válidas: ${(resultado as ResultadoDatex.Error).motivo}")
+            Log.w(ETIQUETA, "Incidencias ${fuente.nombre} no válidas: ${(resultado as ResultadoDatex.Error).motivo}")
             return false
         }
         val obtenidas = Instant.ofEpochMilli(reloj())
         Files.move(temporal.toPath(), copia.toPath(), StandardCopyOption.REPLACE_EXISTING)
         instante.writeText(obtenidas.toEpochMilli().toString())
         estado.value = IncidenciasVigentes(sinCaducadas(resultado), obtenidas, null)
-        Log.i(ETIQUETA, "Incidencias descargadas: ${resultado.incidencias.size} de ${resultado.situacionesLeidas}")
+        Log.i(ETIQUETA, "Incidencias ${fuente.nombre}: ${resultado.incidencias.size} de ${resultado.situacionesLeidas}")
         return true
     }
 
@@ -183,8 +189,6 @@ class RepositorioIncidenciasDgt internal constructor(
         const val TOPE_BYTES = 20L * 1024 * 1024
         const val INTERVALO_MS = 5 * 60_000L
         const val INTERVALO_TRAS_ERROR_MS = 60_000L
-        private const val NOMBRE_COPIA = "incidencias-dgt.xml.gz"
-        private const val NOMBRE_INSTANTE = "incidencias-dgt.instante"
         private const val ETIQUETA = "RepositorioIncidencias"
     }
 }

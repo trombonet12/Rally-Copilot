@@ -42,3 +42,57 @@ Sí → entradas en QUESTIONS.md: § Radares móviles (¿mostrar "zona probable"
 - https://www.dgt.es/contenido/aviso-legal/ (2026-10-28; no trata reutilización)
 - Descargas directas: https://nap.dgt.es/datex2/v3/dgt/SituationPublication/datex2_v37.xml y https://nap.dgt.es/datex2/dgt/PredefinedLocationsPublication/radares/content.xml (2026-10-28); Overpass API https://overpass-api.de/api/interpreter (consulta propia, 2026-10-28)
 - No verificadas (prensa): https://www.mallorcadiario.com/carreteras-serra-tramuntana-al-limite-problematicas; https://www.mallorcadiario.com/cuatro-nuevos-radares-de-la-dgt-en-mallorca; https://www.mallorca.com/es/magazin/mallorca-servicio/trafico-en-mallorca (2026-10-28)
+
+## Incidencias de Cataluña (SCT) y Euskadi (Trafikoa), y Navarra
+Consultado el 2026-12-02 (descargas y ficha del NAP; medido con los ficheros de ese día). Hallazgo: **las dos
+comunidades publican DATEX II en el mismo NAP de la DGT**, en el dialecto v1.0 (no el v3.7 de Mallorca), así que se
+reutiliza `LectorDatex` con soporte para ese dialecto y no hace falta cliente HTTP nuevo (mismo host `nap.dgt.es`).
+
+| Fuente | URL | Formato | Licencia / condiciones | Frecuencia |
+|---|---|---|---|---|
+| SCT (Servei Català de Trànsit) | `https://nap.dgt.es/datex2/sct/SituationPublication/all/content.xml` (ficha https://nap.dgt.es/en/dataset/incidencias-sct) | DATEX II v1.0, gzip, 1,3 MB (≈ 41 KB gzip), 245 situaciones, sin autenticación | La ficha dice «No licence · No contract». Los datos son del SCT (Departament d'Interior i Seguretat Pública): sus conjuntos en Dades obertes Gencat llevan la «Llicència oberta d'ús d'informació - Catalunya» (reutilización libre, **sin alterar el contenido ni desnaturalizar su sentido, citando la fuente** «Generalitat de Catalunya. Departament d'Interior i Seguretat Pública. Servei Català de Trànsit» e **informando de la última actualización**). VERIFICAR con el SCT (civicat@gencat.cat) | 5 min (ficha); `publicationTime` de hoy dentro de los 10 min |
+| Trafikoa (Dirección de Tráfico, Gobierno Vasco) | `https://nap.dgt.es/datex2/dt-gv/SituationPublication/all/content.xml` (ficha https://nap.dgt.es/en/dataset/incidencias-dt-gv) | DATEX II v1.0, gzip, 0,7 MB (≈ 25 KB gzip), 138 situaciones, sin autenticación | Creative Commons Attribution (CC BY) según la ficha del NAP | 9 min (ficha) |
+| Navarra | Dentro del feed v3.7 de la DGT | — | Como la DGT | 1 min |
+
+Navarra **sí está en la DGT**: el feed v3.7 trae 21 situaciones con `lse:province = Navarra` (más La Rioja 18) y 47 puntos
+dentro de su recuadro; no hace falta fuente propia. Ojo: el feed de la DGT trae también algunas situaciones de
+Barcelona/Tarragona/Lleida (18 de 884) que pueden solaparse con el SCT; no se deduplican.
+
+**Dialecto v1.0 frente al v3.7** (lo que añade el lector): localización en `groupOfLocations` (`tpeglinearLocation` /
+`tpegpointLocation` con `pointCoordinates`) en vez de `locationReference`; carretera en `roadNumber`; PK como
+`referencePointDistance` en metros; destino en `directionNamed` (MAYÚSCULAS; Trafikoa pone `AMBOS`); municipio en los
+nombres TPEG `townName`; carriles en `lanes`; gestión de calzada en `effectOnRoadLayout`; gravedad por
+`impactOnTraffic` (`heavy` baja, `congested` media, `impossible` alta); obras en `ConstructionWorks` además de
+`MaintenanceWorks`; cortes como `trafficRestrictionType = roadBlocked`; texto de la causa (`causeDescription`, en
+Trafikoa) como comentario. Sin `generalPublicComment`.
+
+**Limitación medida**: algunas situaciones traen solo carretera + PK + puntos de referencia (AlertC) y **ninguna
+coordenada**: SCT 27 de 245 (11 %) y Trafikoa 59 de 138 (43 %, incluidos accidentes recién publicados). No se pueden
+dibujar ni avisar y el lector las descarta (la DGT v3.7 no tiene este problema). Mejora posible: situarlas por
+carretera + PK con la red de vías y PK de la región (`es-pv` aún sin datos) o completar con la API REST de Euskadi.
+
+**Alternativas descartadas**
+- SCT, `https://www.gencat.cat/transit/opendata/incidenciesGML.xml` (WFS GML 1.0, 208 KB, 227 puntos, también RSS
+  `incidenciesRSS.xml`; dataset `uyam-bs37` en Dades obertes, licencia «See Terms of Use» con atribución al Departament
+  d'Interior): trae coordenadas y PK, pero sin municipio ni fechas de fin, textos en catalán y otro formato; el
+  DATEX del NAP es el mismo dato en el formato que ya se lee.
+- Euskadi, API REST `https://api.euskadi.eus/traffic/v1.0/incidences` (JSON, Open Data Euskadi; documentación
+  https://opendata.euskadi.eus/api-traffic/): trae latitud y longitud de todas, pero es un **histórico paginado de 20
+  en 20** (389 639 incidencias, 404 solo hoy → 21 peticiones), sin fecha de fin ni estado vigente, y `byDate` solo
+  filtra por fecha de inicio. Inviable para «incidencias vigentes» conduciendo; queda como posible complemento de las
+  que no traen coordenadas.
+
+**Uso en la app**: `RepositorioIncidenciasCompuesto` pide la DGT siempre y, según las regiones instaladas
+(`RegionActiva.instaladas()`; sin ninguna, la activa), el SCT con `es-ct` y Trafikoa con `es-pv`. Cada fuente tiene
+su caché (`incidencias-<clave>.xml.gz`), su intervalo y su error, y cada incidencia lleva `fuente` («DGT», «SCT»,
+«Trafikoa»); los ids del SCT y de Trafikoa van prefijados (`sct:`, `trafikoa:`) para no chocar.
+Atribuciones para Ajustes > Acerca de: «SCT: Generalitat de Catalunya. Departament d'Interior i Seguretat Pública.
+Servei Català de Trànsit» y «Trafikoa: Dirección de Tráfico del Gobierno Vasco (CC BY)».
+
+### Fuentes (esta sección)
+- https://nap.dgt.es/en/dataset/incidencias-sct y https://nap.dgt.es/en/dataset/incidencias-dt-gv (2026-12-02)
+- https://nap.dgt.es/datex2/sct/SituationPublication/all/content.xml y https://nap.dgt.es/datex2/dt-gv/SituationPublication/all/content.xml (descargados 2026-12-02)
+- https://www.gencat.cat/transit/opendata/incidenciesGML.xml y `.../incidenciesRSS.xml` (2026-12-02)
+- https://analisi.transparenciacatalunya.cat/Transport/Incid-ncies-vi-ries-en-temps-real-a-Catalunya/uyam-bs37 (metadatos, 2026-12-02)
+- https://administraciodigital.gencat.cat/ca/dades/dades-obertes/informacio-practica/llicencies/ (Llicència oberta d'ús d'informació - Catalunya, 2026-12-02)
+- https://api.euskadi.eus/traffic/v1.0/incidences y https://opendata.euskadi.eus/api-traffic/ (2026-12-02)
