@@ -296,6 +296,17 @@ class EnrutadorValhalla internal constructor(
         return if (grafo == null) ruta else CorrectorRotondas.aplicar(ruta, grafo)
     }
 
+    /**
+     * Cierra el motor y suelta el tar mapeado (otra región pasa a ser la activa). La siguiente petición lo reabre. Va
+     * bajo el cerrojo: espera a que termine el cálculo en curso.
+     */
+    internal suspend fun liberar() {
+        cerrojo.withLock {
+            motor?.close()
+            motor = null
+        }
+    }
+
     /** Abre el motor o lo reabre si el tar ha cambiado desde que se abrió. Llamar con el cerrojo tomado. */
     private fun motorActual(): MotorRutas {
         val modificado = tar.lastModified()

@@ -30,6 +30,13 @@
 - Negativas / costes: dos fuentes ráster y dos formatos; hay que escribir un descargador y un gestor de caché (LRU por límite de espacio); sobre-zoom visible en z17+ sin corredor.
 - Seguimiento: spike con (a) `pmtiles://file://` de un extracto, (b) `mbtiles://` ráster y vector, (c) fuentes `glyphs` en `asset://`/`file://`, (d) tamaño real del PMTiles de Mallorca (no medido), (e) cobertura PNOA real a z19 en toda la isla, (f) consulta al CNIG sobre descarga masiva/caché.
 
+## Varias regiones en el estilo (H44c, 2026-12-02)
+- MapLibre Native no tiene una fuente que una varios PMTiles: una fuente `vector` apunta a un archivo (`url: pmtiles://...`; `tiles` son plantillas de espejos del mismo juego, no una unión). La técnica es **una fuente por región y las mismas capas repetidas por fuente** (`data/estilo/EstiloRegiones.kt`).
+- Las capas se **intercalan** (capa 1 de cada región, capa 2 de cada región...) para respetar el orden de pintado en la frontera (borde bajo relleno). La primera región conserva los ids; las demás llevan el sufijo `~<id de región>`. Con una región el estilo no cambia.
+- El pack base (`es-base`, poco zoom) entra como primera región con sus capas limitadas a `maxzoom = zoomMaximo + 1`, para que MapLibre no estire teselas de z7 sobre z15 donde falta la región. `VERIFICAR` en el emulador cómo se ve el borde de dos regiones (teselas fronterizas repetidas en las dos: el relleno semitransparente se pinta dos veces).
+- Coste: cada región multiplica las capas del estilo (unas 100 por fuente vectorial); con 17 regiones instaladas serían ~1700 capas. Si la rotación del mapa se nota, recortar a las regiones cercanas a la vista (decisión de producto, no aplicada).
+- El satélite (`pnoa-*`) y las fuentes que no son de región se dejan como están; el satélite sigue siendo de la región activa.
+
 ## ¿Afecta al producto?
 Sí → QUESTIONS.md § Satélite: ¿la base z≤16 (~450 MB) la descarga el móvil directamente del IGN (sin hosting nuestro, ~25 k peticiones) o la servimos empaquetada desde nuestro hosting? ¿Qué tope de espacio por defecto (propuesta 2 GB) y "solo WiFi" activado por defecto?
 
