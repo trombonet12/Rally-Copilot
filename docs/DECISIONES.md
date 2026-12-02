@@ -291,3 +291,15 @@ Respuestas de Joan en el chat; informes de Fable en [investigacion/colaborativo.
 - 2026-12-02 · mis tramos · Los tramos-viaje van en el filtro «Viajes», fuera de «Todos»; un viaje marcado como favorito sale también en «Favoritos» (marca expresa del usuario). Un tramo crecido sin pasada completa muestra su tiempo ideal «≈» (mejor de cada sector) y sus récords por sector · técnica, coherente con «los trozos pasan a sectores con sus récords».
 - 2026-12-02 · fantasmas · Una pasada cubre el tramo con 5 m de holgura en salida y meta (`PasadaMedia.cubreTodoElTramo`): las marcas leídas de la base no se ajustan a la meta y quedaban a milímetros · técnica.
 - 2026-12-02 · play · Play activado (petición de Joan): misma cuenta de servicio que Sous Chef (`~/.souschef/`), secreto `PLAY_SERVICE_ACCOUNT_JSON` en el Environment `release`, `PLAY_HABILITADO=true` y `PLAY_ESTADO=completed` (la app ya tiene versión publicada) · sustituye a «no activar Play sin que lo pida».
+
+## v2.0: respuestas previas a H37–H47 (2026-12-02, en el chat)
+- 2026-12-02 · rejilla · Conduciendo se siguen viendo los tramos locales y las secciones de la 1.9; las celdas de la rejilla se cronometran por debajo y solo alimentan el ranking del grupo.
+- 2026-12-02 · versiones · Todo el bloque H37–H47 sale en una sola v2.0.0; gate, tests y emulador una vez al final · sustituye al reparto 2.0/2.1.
+- 2026-12-02 · españa · Las comunidades se eligen tocándolas en un mapa de España (Mapas offline).
+- 2026-12-02 · fantasmas · El fantasma de un amigo es por defecto el líder del grupo en esa celda (si no eres tú); en la ficha se puede fijar otro miembro como rival.
+- 2026-12-02 · sesión · Los otros coches se ven como una flecha de coche del color de cada miembro, con su nombre debajo (atenuada si la posición es estimada). La sesión se empieza desde el grupo con «Salir juntos»; los miembros con la app abierta se unen con un toque; quien la crea es el líder si hay ruta.
+- 2026-12-02 · ranking · El ranking del grupo aparece en la ficha del tramo/celda (pestaña Grupo), en la pantalla del grupo, en el resumen al acabar un tramo y como puesto provisional en el HUD.
+- 2026-12-02 · walkie · Una nota de voz recibida suena sola en cuanto calla el copiloto (nunca lo pisa), con un aviso breve de quién habla.
+- 2026-12-02 · grupos · Invitación con QR en persona y, a distancia, enlace https a una página estática en GitHub Pages que abre la app (o lleva a Obtainium/Play). Los récords del grupo se sincronizan también con datos móviles (al acabar un tramo con récord y al abrir la app).
+- 2026-12-02 · relays · Si los relays públicos no aguantan la prueba de H39, se sigue con los que mejor vayan, documentado con datos, y se pregunta a Joan por un relay propio sin estado.
+- 2026-12-02 · dependencias · Claude añade las necesarias (WebSocket, secp256k1, lector de QR sin Play Services, Opus) con la skill dependency-add y las registra.

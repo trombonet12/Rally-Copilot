@@ -1164,7 +1164,6 @@ Tiempos de todos en vivo y ruta en fila con líder; estreno de la 2.0.
 - Avisos «líder parado» y «reagrupar».
 - La geometría de la ruta se comparte.
 - Ficha de Play y política de privacidad rehechas.
-- La v2.0.0 sale en GitHub y en Play a la vez.
 ### Criterios de aceptación
 - [ ] El segundo sigue la geometría del líder y oye las mismas notas; avisos «líder parado» y «reagrupar».
 ### Tests
@@ -1245,6 +1244,7 @@ Correr contra el fantasma de un amigo.
 pendiente
 
 ## H47 — Walkie
+> Todo el bloque H37–H47 sale junto en la **v2.0.0** (decisión de Joan, 2026-12-02).
 ### Objetivo
 Hablar con el grupo sin soltar el volante.
 ### Alcance
