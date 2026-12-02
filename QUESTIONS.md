@@ -6,7 +6,7 @@ Cada pregunta: contexto, opciones y **recomendación**. Mientras no hay respuest
 ella. Las preguntas se hacen en el chat de 4 en 4 hasta acabarlas; la respuesta pasa a DECISIONES.md y la pregunta
 se marca como respondida. Ordenadas por el hito que bloquean.
 
-Estado: **0 abiertas** · todas respondidas en el chat (2026-10-28, 2026-10-31, 2026-11-01, 2026-11-07, 2026-11-08 y 2026-11-14). Las respuestas están en [docs/DECISIONES.md](docs/DECISIONES.md#respuestas-de-joan-a-questionsmd-2026-10-28).
+Estado: **3 abiertas** (tras la v2.0) · todas respondidas en el chat (2026-10-28, 2026-10-31, 2026-11-01, 2026-11-07, 2026-11-08 y 2026-11-14). Las respuestas están en [docs/DECISIONES.md](docs/DECISIONES.md#respuestas-de-joan-a-questionsmd-2026-10-28).
 
 ## Respondidas tras usar la v1.5.0 (2026-11-14, en el chat)
 Van a H22–H25 (ver [ROADMAP.md](ROADMAP.md)).
@@ -383,3 +383,8 @@ Contexto y opciones en [docs/auditoria/2026-11.md](docs/auditoria/2026-11.md). T
   - Colores de los números de curva: decidir tras el coche.
   - «DGT hace X min» en el bocadillo.
   - Entrada «Mis carreteras».
+
+## Pendientes tras la v2.0 (2026-12-03, noche desatendida)
+- **Play · Seguridad de los datos y UGC (bloquea la alpha de la 2.0):** la 2.0 comparte ubicación y voz cifradas con el grupo. Hay que actualizar en Play Console «Seguridad de los datos», el cuestionario IARC y la política de contenido generado por usuarios con los valores de [docs/play.md § 4 «Cambios de la v2.0»](docs/play.md). Mientras tanto la 2.0 va solo a la prueba interna (`PLAY_PISTA_CERRADA=ninguna`). **Recomendación:** rellenarlo y decirle a Claude que vuelva a poner `alpha` y promocione.
+- **Grupos · ¿expulsar o bloquear miembros?** La política de Play para contenido generado por usuarios pide poder bloquear o denunciar. Hoy solo se puede salir del grupo; la clave del grupo no cambia. Opciones: (a) nada, porque los grupos son privados y por invitación; (b) «Bloquear» a un miembro (se ocultan sus tiempos y su posición solo en tu móvil); (c) «Regenerar la invitación» (grupo nuevo con los que quieras). **Recomendación: b + c.**
+- **Rutas entre comunidades:** Valhalla solo carga un paquete de teselas, así que una ruta que cruce de una comunidad a otra no se calcula (aviso claro). Solución técnica en investigación: teselas nacionales en una carpeta común. **Recomendación:** hito propio tras probar la 2.0.
