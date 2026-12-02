@@ -403,8 +403,9 @@ class AvisosTest {
     private fun contextoConCima(
         central: EtiquetasVia?,
         cimaM: Double,
+        layerCentral: Int? = null,
     ): ContextoVias {
-        val vias = listOf(via(1, 0.0, 200.0), via(2, 200.0, 400.0), via(3, 400.0, 600.0))
+        val vias = listOf(via(1, 0.0, 200.0), via(2, 200.0, 400.0).copy(layer = layerCentral), via(3, 400.0, 600.0))
         val rampa = PerfilVia(5.0, (0..40).map { 100.0 + 0.4 * it })
         val k0 = (cimaM / 5.0).toInt()
         val cima = PerfilVia(5.0, (0..40).map { 116.0 + 0.4 * (if (it <= k0) it else 2 * k0 - it) })
@@ -424,6 +425,53 @@ class AvisosTest {
     @Test
     fun `una cresta junto a la salida de un puente se descarta`() {
         assertTrue(rasantes(extraer(contextoConCima(etiquetas(bridge = "yes"), 175.0))).isEmpty())
+    }
+
+    @Test
+    fun `una cresta junto a una via con layer se descarta aunque no lleve bridge ni tunnel`() {
+        assertEquals(1, rasantes(extraer(contextoConCima(null, 25.0, layerCentral = 0))).size)
+        assertTrue(rasantes(extraer(contextoConCima(null, 25.0, layerCentral = 1))).isEmpty())
+        assertTrue(rasantes(extraer(contextoConCima(null, 175.0, layerCentral = -1))).isEmpty())
+    }
+
+    @Test
+    fun `una cresta a 40 m de la entrada de un puente se descarta`() {
+        // El suavizado gaussiano del detector llega a ±45 m: la junta de 30 m dejaba pasar este artefacto.
+        assertTrue(rasantes(extraer(contextoConCima(etiquetas(bridge = "yes"), 40.0))).isEmpty())
+    }
+
+    @Test
+    fun `una rotonda elevada sobre la ruta no da puente, rotonda ni rasante`() {
+        // La ruta (x = 0) va por la carretera de debajo, dibujada 15 m al oeste; el tablero de la rotonda (nivel 1,
+        // +6 m) cae en planta sobre la ruta entre 250 y 350 m y estaba más cerca que la carretera.
+        val carretera =
+            Via(1, "motorway", null, null, null, SentidoUnico.NO, null, null, listOf(p(-15.0, 0.0), p(-15.0, 600.0)))
+        val tablero =
+            Via(
+                2,
+                "secondary",
+                null,
+                null,
+                null,
+                SentidoUnico.NO,
+                null,
+                null,
+                listOf(p(0.0, 250.0), p(0.0, 350.0)),
+                junction = "roundabout",
+                bridge = "yes",
+                layer = 1,
+            )
+        val c =
+            contexto(
+                listOf(carretera, tablero),
+                mapOf(2L to etiquetas(bridge = "yes", junction = "roundabout")),
+                perfiles =
+                    mapOf(
+                        1L to PerfilVia(5.0, List(121) { 100.0 }),
+                        2L to PerfilVia(5.0, List(21) { 106.0 }),
+                    ),
+            )
+        assertTrue(extraer(c).avisos.isEmpty())
     }
 
     @Test

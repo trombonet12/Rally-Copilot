@@ -183,7 +183,10 @@ class ExtractorAvisos(
             }.filterNot { esEntradaOSalidaDeAutovia(contexto.grafo.aristas(it.nodo), viasRuta) }
             .map { Aviso(it.posicionM, TipoAviso.CRUCE) }
 
-    /** Las rasantes a [JUNTA_M] o menos de un extremo de puente o túnel son un artefacto del MDT. */
+    /**
+     * Las rasantes a [JUNTA_M] o menos de un extremo de puente o túnel son un artefacto del MDT. La junta cubre lo que
+     * alcanza el suavizado gaussiano del detector (±3 sigmas = 45 m).
+     */
     private fun enJunta(
         posicionM: Double,
         extremosM: List<Double>,
@@ -208,7 +211,7 @@ class ExtractorAvisos(
         const val RADIO_NODO_M = 12.0
         const val ANTES_ROTONDA_M = 25.0
         const val RAMAS_CRUCE = 3
-        const val JUNTA_M = 30.0
+        const val JUNTA_M = 45.0
     }
 }
 
@@ -298,14 +301,17 @@ private class LectorTramos(
     private val curvasPeligrosas = ArrayList<Double>()
     private val extremosEstructura = ArrayList<Double>()
     private var peligroPrevio: String? = null
+    private var conLayer = false
 
     fun leer(muestras: List<AlturasRuta.Muestra>): Tramos {
+        val seguidor = AlturasRuta.ViaDeMuestras(contexto.indice)
         muestras.forEachIndexed { k, m ->
-            val coincidencia = contexto.indice.cercana(m.punto, m.rumboGrados, AlturasRuta.RADIO_VIA_M)
+            val coincidencia = seguidor.siguiente(m)
             if (coincidencia != null) {
                 vias.add(coincidencia.via.id)
                 val etiquetas = contexto.datosNotas.etiquetas[coincidencia.via.id]
                 val s = k * AlturasRuta.PASO_M
+                actualizarNivel(s, coincidencia.via)
                 actualizarTramos(s, banderas(coincidencia.via, etiquetas))
                 actualizarPeligro(s, etiquetas?.hazard)
             }
@@ -330,6 +336,19 @@ private class LectorTramos(
             }
             activos[t] = banderas[t]
         }
+    }
+
+    /**
+     * Una vía con `layer` distinto de 0 es una estructura (el MDT da rasantes falsas en sus extremos) aunque no lleve
+     * `bridge` ni `tunnel`: solo cuenta como extremo, no emite aviso de puente ni de túnel.
+     */
+    private fun actualizarNivel(
+        s: Double,
+        via: Via,
+    ) {
+        val elevada = via.layer != null && via.layer != 0
+        if (elevada != conLayer) extremosEstructura.add(s)
+        conLayer = elevada
     }
 
     private fun actualizarPeligro(

@@ -102,6 +102,58 @@ class AlturasRutaTest {
         assertEquals(6.0, alturas.last(), tol)
     }
 
+    /** Vía recta de este a oeste a [norte] m del eje de la ruta, con [bridge] y [layer] como los de OSM. */
+    private fun viaEn(
+        id: Long,
+        desde: Double,
+        hasta: Double,
+        norte: Double,
+        bridge: String? = null,
+        layer: Int? = null,
+    ) = Via(
+        id,
+        "motorway",
+        null,
+        null,
+        null,
+        SentidoUnico.NO,
+        null,
+        null,
+        listOf(p(desde, norte), p(hasta, norte)),
+        bridge = bridge,
+        layer = layer,
+    )
+
+    @Test
+    fun `la via de un puente que pasa sobre la ruta no cambia su perfil`() {
+        // La ruta (norte 0) va por la carretera de debajo, dibujada 15 m al sur; el tablero de la rotonda elevada
+        // (nivel 1, +6 m) cae en planta justo sobre la ruta entre 60 y 140 m y estaba más cerca que la carretera.
+        val carretera = viaEn(1, 0.0, 200.0, -15.0)
+        val tablero = viaEn(2, 60.0, 140.0, 0.0, bridge = "yes", layer = 1)
+        val indice = IndiceVias(listOf(carretera, tablero))
+        val perfiles = mapOf(1L to perfil(200, 100.0, 100.0), 2L to perfil(80, 106.0, 106.0))
+        val alturas = AlturasRuta.calcular(listOf(p(0.0), p(200.0)), indice, perfiles)
+        assertEquals(41, alturas.size)
+        for (k in alturas.indices) assertEquals("s=${k * 5}", 100.0, alturas[k], tol)
+    }
+
+    @Test
+    fun `al acabar el puente la ruta vuelve al perfil del suelo`() {
+        // Se va por el tablero (nivel 1) hasta los 100 m y sigue por una vía de suelo: en cuanto el tablero termina
+        // no se retiene su perfil aunque aún quede dentro del radio.
+        val tablero = viaEn(1, 0.0, 100.0, 0.0, bridge = "yes", layer = 1)
+        val suelo = viaEn(2, 100.0, 200.0, 0.0)
+        val indice = IndiceVias(listOf(tablero, suelo))
+        val perfiles = mapOf(1L to perfil(100, 106.0, 106.0), 2L to perfil(100, 100.0, 100.0))
+        val alturas = AlturasRuta.calcular(listOf(p(0.0), p(200.0)), indice, perfiles)
+        for (k in alturas.indices) {
+            val s = k * 5.0
+            // En el empalme (100 m) vale cualquiera de las dos vías.
+            if (s < 100.0) assertEquals("s=$s", 106.0, alturas[k], tol)
+            if (s > 100.0) assertEquals("s=$s", 100.0, alturas[k], tol)
+        }
+    }
+
     @Test
     fun `sin ninguna muestra valida o sin ruta la lista es vacia`() {
         val indice = IndiceVias(listOf(via(1, 0.0, 100.0)))

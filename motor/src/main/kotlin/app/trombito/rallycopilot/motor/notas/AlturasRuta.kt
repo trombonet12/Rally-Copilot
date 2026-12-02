@@ -4,8 +4,10 @@ import app.trombito.rallycopilot.motor.geo.ProyeccionPlana
 import app.trombito.rallycopilot.motor.geo.PuntoGeo
 import app.trombito.rallycopilot.motor.geo.Rumbo
 import app.trombito.rallycopilot.motor.geo.longitudMetros
+import app.trombito.rallycopilot.motor.vias.Coincidencia
 import app.trombito.rallycopilot.motor.vias.IndiceVias
 import app.trombito.rallycopilot.motor.vias.PerfilVia
+import app.trombito.rallycopilot.motor.vias.Via
 import kotlin.math.hypot
 
 /**
@@ -30,10 +32,10 @@ object AlturasRuta {
     ): List<Double> {
         val muestras = muestrear(ruta)
         val longitudes = HashMap<Long, Double>()
+        val seguidor = ViaDeMuestras(indice, radioViaM)
         val crudas =
             DoubleArray(muestras.size) { k ->
-                val m = muestras[k]
-                val coincidencia = indice.cercana(m.punto, m.rumboGrados, radioViaM)
+                val coincidencia = seguidor.siguiente(muestras[k])
                 val perfil = coincidencia?.let { perfiles[it.via.id] }
                 if (coincidencia == null || perfil == null) {
                     Double.NaN
@@ -43,6 +45,48 @@ object AlturasRuta {
                 }
             }
         return rellenar(crudas)
+    }
+
+    /**
+     * Vía de cada muestra de la ruta, recorridas en orden, con continuidad de nivel: si la vía de la muestra anterior
+     * sigue a la vista (dentro del radio y sin haber terminado) no se salta a otra de distinto nivel (puente, túnel o
+     * `layer`). Así la carretera que pasa por debajo de una rotonda elevada no toma el perfil del tablero de la
+     * rotonda, que en planta cae sobre ella. Mismo criterio que [app.trombito.rallycopilot.motor.vias.SeguidorVia].
+     */
+    internal class ViaDeMuestras(
+        private val indice: IndiceVias,
+        private val radioM: Double = RADIO_VIA_M,
+    ) {
+        private var actual: Via? = null
+        private val largos = HashMap<Long, Double>()
+
+        fun siguiente(m: Muestra): Coincidencia? {
+            val candidata = indice.cercana(m.punto, m.rumboGrados, radioM)
+            val previa = actual
+            val elegida =
+                if (candidata != null && previa != null && candidata.via.nivel != previa.nivel) {
+                    sigueEnLaPrevia(m, previa) ?: candidata
+                } else {
+                    candidata
+                }
+            if (elegida != null) actual = elegida.via
+            return elegida
+        }
+
+        /** La [previa] si la muestra sigue sobre ella: dentro del radio y antes de su último punto. */
+        private fun sigueEnLaPrevia(
+            m: Muestra,
+            previa: Via,
+        ): Coincidencia? {
+            val propia = indice.buscar(m.punto, m.rumboGrados, radioM, previa.id)?.coincidencia ?: return null
+            val largo = largos.getOrPut(previa.id) { previa.puntos.longitudMetros() }
+            return propia.takeIf { it.posicionEnViaM < largo - EXTREMO_VIA_M }
+        }
+
+        private companion object {
+            /** Una muestra proyectada a menos de esto del último punto de la vía ya está en su extremo. */
+            const val EXTREMO_VIA_M = 0.5
+        }
     }
 
     /** Muestra de la ruta a `k * PASO_M` metros con su rumbo; la comparte el extractor de avisos. */
