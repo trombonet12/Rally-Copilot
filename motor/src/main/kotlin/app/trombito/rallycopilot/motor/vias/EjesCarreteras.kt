@@ -13,12 +13,14 @@ import app.trombito.rallycopilot.motor.geo.TrazaMetros
  * - Un eje por `ref` normalizada (primera ref de la vía; `Ma-13A` no es `Ma-13`) con todos sus `way`, salvo rotondas y
  *   enlaces (`*_link`). Encadenado y calzadas dobles: ver [EncadenadoVias]; con dos calzadas el eje es una de ellas.
  * - Origen con al menos dos hitos de esa ref a menos de 300 m del eje: el extremo donde el km es menor (sentido en el
- *   que crece la tendencia de los hitos). Sin ellos, el extremo más cercano a Palma: en Mallorca las Ma-1x y Ma-xx
- *   salen de Palma por convención (las carreteras entre pueblos no cumplen, y su PK es solo una estimación).
+ *   que crece la tendencia de los hitos). Sin ellos, el extremo más cercano a [origenSinHitos] (Palma por defecto;
+ *   `Region.origenPk` en otras regiones): en Mallorca las Ma-1x y Ma-xx salen de Palma por convención (las carreteras
+ *   entre pueblos no cumplen, y su PK es solo una estimación).
  */
 class EjesCarreteras(
     private val vias: List<Via>,
     private val hitos: IndicePuntosKm? = null,
+    private val origenSinHitos: PuntoGeo = PALMA,
 ) {
     private class Entrada(
         construir: () -> EjeCarretera?,
@@ -49,7 +51,7 @@ class EjesCarreteras(
         val base = EncadenadoVias.eje(deRef.map { it.puntos })
         if (base.size < 2) return null
         val calibrado = calibrarConHitos(base, hitos?.hitosDe(ref).orEmpty())
-        val (puntos, anclas) = calibrado ?: (orientarHaciaPalma(base) to emptyList())
+        val (puntos, anclas) = calibrado ?: (orientarHaciaOrigen(base) to emptyList())
         return EjeCarretera(ref, puntos, anclas)
     }
 
@@ -100,11 +102,15 @@ class EjesCarreteras(
         return resultado.asReversed()
     }
 
-    private fun orientarHaciaPalma(base: List<PuntoGeo>): List<PuntoGeo> =
-        if (base.last().distanciaA(PALMA) < base.first().distanciaA(PALMA)) base.asReversed() else base
+    private fun orientarHaciaOrigen(base: List<PuntoGeo>): List<PuntoGeo> =
+        if (base.last().distanciaA(origenSinHitos) < base.first().distanciaA(origenSinHitos)) {
+            base.asReversed()
+        } else {
+            base
+        }
 
     companion object {
-        /** Centro de Palma: el origen del PK de las carreteras sin hitos. */
+        /** Centro de Palma: el origen del PK de las carreteras sin hitos mientras no se diga otro (Mallorca). */
         val PALMA = PuntoGeo(39.5696, 2.6502)
 
         private const val MAX_DISTANCIA_HITO_M = 300.0

@@ -18,7 +18,11 @@ data class ResultadoRejilla(
  * distinta es un error de todo el archivo.
  */
 object LectorRejilla {
+    /** Cabecera de los datos publicados hasta H42 (`rejilla-mallorca.tsv.gz`). */
     const val CABECERA = "#rejilla-mallorca v1"
+
+    /** Cabecera de cualquier región: `#rejilla-<región> v1`. */
+    private val CABECERA_REGION = Regex("^#rejilla-[a-z0-9-]+ v1$")
     private const val CAMPOS = 9
     private const val COL_ID = 0
     private const val COL_REF = 1
@@ -34,7 +38,9 @@ object LectorRejilla {
     fun leer(lineas: Sequence<String>): ResultadoRejilla {
         val iterador = lineas.iterator()
         val primera = if (iterador.hasNext()) iterador.next().trimStart('﻿').trimEnd() else null
-        require(primera == CABECERA) { "Cabecera de la rejilla no válida: se esperaba «$CABECERA» y llegó «$primera»" }
+        require(primera != null && CABECERA_REGION.matches(primera)) {
+            "Cabecera de la rejilla no válida: se esperaba «$CABECERA» y llegó «$primera»"
+        }
         val celdas = LinkedHashMap<String, CeldaRejilla>()
         var descartadas = 0
         for (linea in iterador) {

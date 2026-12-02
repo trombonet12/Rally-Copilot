@@ -11,6 +11,7 @@ import app.trombito.rallycopilot.data.detalle.FuenteTeselas
 import app.trombito.rallycopilot.data.detalle.FuenteTeselasIgn
 import app.trombito.rallycopilot.data.detalle.PrecargaDetalleImpl
 import app.trombito.rallycopilot.data.detalle.RutasPendientes
+import app.trombito.rallycopilot.data.region.RegionActiva
 import app.trombito.rallycopilot.domain.datos.PrecargaDetalle
 import dagger.Module
 import dagger.Provides
@@ -56,5 +57,6 @@ object DetalleModule {
         ajustesDao: AjustesMapasDao,
         pendientes: RutasPendientes,
         @DispatcherIo dispatcher: CoroutineDispatcher,
-    ): PrecargaDetalle = PrecargaDetalleImpl(workManager, config, ajustesDao, pendientes, dispatcher)
+        region: RegionActiva,
+    ): PrecargaDetalle = PrecargaDetalleImpl(workManager, config, ajustesDao, pendientes, dispatcher, region)
 }

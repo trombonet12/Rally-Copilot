@@ -9,6 +9,7 @@ import app.trombito.rallycopilot.data.alertas.RepositorioIncidenciasDgt
 import app.trombito.rallycopilot.data.alertas.URL_DATEX_DGT
 import app.trombito.rallycopilot.data.datosmapa.ClienteHttp
 import app.trombito.rallycopilot.data.datosmapa.ConfigDatosMapa
+import app.trombito.rallycopilot.data.region.RegionActiva
 import app.trombito.rallycopilot.domain.alertas.ProveedorAlertas
 import app.trombito.rallycopilot.domain.alertas.ProveedorRadaresMapa
 import app.trombito.rallycopilot.domain.alertas.RepositorioIncidencias
@@ -40,6 +41,7 @@ abstract class AlertasModule {
         fun repositorioIncidencias(
             @ApplicationContext contexto: Context,
             config: ConfigDatosMapa,
+            region: RegionActiva,
             @DispatcherIo dispatcher: CoroutineDispatcher,
         ): RepositorioIncidencias =
             RepositorioIncidenciasDgt(
@@ -48,6 +50,7 @@ abstract class AlertasModule {
                 File(contexto.filesDir, "alertas"),
                 System::currentTimeMillis,
                 dispatcher,
+                zona = { region.region().cajaGeo() },
             )
     }
 }

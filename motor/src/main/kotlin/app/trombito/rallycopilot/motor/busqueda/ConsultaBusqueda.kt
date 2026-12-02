@@ -35,21 +35,30 @@ data class ConsultaBusqueda(
             setOf("de", "del", "la", "el", "les", "los", "las", "d", "l", "s", "sa", "es", "en", "i", "y", "a", "al")
 
         /** La consulta principal de [texto]: la primera de [intentos]. */
-        fun de(texto: String): ConsultaBusqueda = intentos(texto).first()
+        fun de(
+            texto: String,
+            municipios: Municipios = Municipios.MALLORCA,
+        ): ConsultaBusqueda = intentos(texto, municipios).first()
 
         /**
          * Consultas a probar, de más a menos exigente. Sin comas, una sola (limpia de portal, CP y abreviaturas). Con
          * dirección pegada ([LectorDireccion]): calle + municipio y, si no da nada, solo la calle.
          */
-        fun intentos(texto: String): List<ConsultaBusqueda> {
-            val direccion = LectorDireccion.leer(texto)
-            val sola = deTexto(direccion.calle.ifEmpty { texto })
-            val conMunicipio = direccion.municipio?.let { deTexto("${direccion.calle} $it") }
+        fun intentos(
+            texto: String,
+            municipios: Municipios = Municipios.MALLORCA,
+        ): List<ConsultaBusqueda> {
+            val direccion = LectorDireccion.leer(texto, municipios)
+            val sola = deTexto(direccion.calle.ifEmpty { texto }, municipios)
+            val conMunicipio = direccion.municipio?.let { deTexto("${direccion.calle} $it", municipios) }
             return listOfNotNull(conMunicipio, sola).filter { !it.vacia }.ifEmpty { listOf(sola) }
         }
 
-        private fun deTexto(texto: String): ConsultaBusqueda {
-            val limpias = LimpiezaConsulta.sinDatosDePortal(LimpiezaConsulta.palabras(texto))
+        private fun deTexto(
+            texto: String,
+            municipios: Municipios,
+        ): ConsultaBusqueda {
+            val limpias = LimpiezaConsulta.sinDatosDePortal(LimpiezaConsulta.palabras(texto), municipios)
             return deEscritas(limpias.filter { it !in PALABRAS_VACIAS })
         }
 

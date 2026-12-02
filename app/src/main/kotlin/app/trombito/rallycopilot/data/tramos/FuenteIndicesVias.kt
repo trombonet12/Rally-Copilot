@@ -1,7 +1,9 @@
 package app.trombito.rallycopilot.data.tramos
 
+import app.trombito.rallycopilot.data.region.RegionActiva
 import app.trombito.rallycopilot.data.vias.CargadorPk
 import app.trombito.rallycopilot.data.vias.FuenteVias
+import app.trombito.rallycopilot.motor.geo.PuntoGeo
 import app.trombito.rallycopilot.motor.vias.EjesCarreteras
 import app.trombito.rallycopilot.motor.vias.IndicePuntosKm
 import app.trombito.rallycopilot.motor.vias.IndiceVias
@@ -16,8 +18,10 @@ import javax.inject.Singleton
 class IndicesDeVias(
     val vias: IndiceVias,
     val pk: IndicePuntosKm?,
+    /** Origen del PK de las carreteras sin hitos (la capital de la región; Palma por defecto). */
+    val origenPk: PuntoGeo = EjesCarreteras.PALMA,
 ) {
-    val ejes: EjesCarreteras by lazy { EjesCarreteras(vias.vias, pk) }
+    val ejes: EjesCarreteras by lazy { EjesCarreteras(vias.vias, pk, origenPk) }
 
     /** Un troceador de viajes con estos índices; [minLongitudM] por defecto es el del troceado normal. */
     fun troceador(minLongitudM: Double? = null): TroceadorVias =
@@ -41,6 +45,7 @@ class FuenteIndicesViasOsm
     constructor(
         private val vias: FuenteVias,
         private val pk: CargadorPk,
+        private val region: RegionActiva,
     ) : FuenteIndicesVias {
         private class Memoria(
             val vias: IndiceVias,
@@ -59,7 +64,9 @@ class FuenteIndicesViasOsm
             return if (actual != null && actual.vias === datos.indice && actual.pk === indicePk) {
                 actual.indices
             } else {
-                IndicesDeVias(datos.indice, indicePk).also { memoria = Memoria(datos.indice, indicePk, it) }
+                IndicesDeVias(datos.indice, indicePk, region.region().origenPk).also {
+                    memoria = Memoria(datos.indice, indicePk, it)
+                }
             }
         }
     }

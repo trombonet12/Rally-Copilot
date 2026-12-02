@@ -1,15 +1,14 @@
 package app.trombito.rallycopilot.data.vias
 
-import android.content.Context
 import android.util.Log
 import app.trombito.rallycopilot.data.datosmapa.EsperaDatosSembrados
+import app.trombito.rallycopilot.data.region.RegionActiva
 import app.trombito.rallycopilot.di.DispatcherIo
 import app.trombito.rallycopilot.domain.vias.ProveedorPuntoKilometrico
 import app.trombito.rallycopilot.motor.geo.PuntoGeo
 import app.trombito.rallycopilot.motor.vias.IndicePuntosKm
 import app.trombito.rallycopilot.motor.vias.LectorPk
 import app.trombito.rallycopilot.motor.vias.PuntoKilometrico
-import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -27,16 +26,24 @@ import javax.inject.Singleton
  */
 @Singleton
 class CargadorPk internal constructor(
-    private val archivo: File,
+    private val ubicacion: () -> File,
     private val dispatcher: CoroutineDispatcher,
     private val siembra: EsperaDatosSembrados = EsperaDatosSembrados.Ninguna,
 ) : ProveedorPuntoKilometrico {
+    internal constructor(
+        archivo: File,
+        dispatcher: CoroutineDispatcher,
+        siembra: EsperaDatosSembrados = EsperaDatosSembrados.Ninguna,
+    ) : this({ archivo }, dispatcher, siembra)
+
     @Inject
     constructor(
-        @ApplicationContext contexto: Context,
+        region: RegionActiva,
         @DispatcherIo dispatcher: CoroutineDispatcher,
         siembra: EsperaDatosSembrados,
-    ) : this(File(contexto.filesDir, RUTA_RELATIVA), dispatcher, siembra)
+    ) : this({ region.archivo("pk", "tsv") }, dispatcher, siembra)
+
+    private val archivo: File get() = ubicacion()
 
     private class Cargado(
         val modificado: Long,
@@ -94,6 +101,5 @@ class CargadorPk internal constructor(
 
     private companion object {
         const val ETIQUETA = "CargadorPk"
-        const val RUTA_RELATIVA = "mapa/pk-mallorca.tsv"
     }
 }

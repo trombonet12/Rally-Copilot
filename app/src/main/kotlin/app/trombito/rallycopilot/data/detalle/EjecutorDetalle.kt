@@ -6,6 +6,7 @@ import app.trombito.rallycopilot.data.datosmapa.aDominio
 import app.trombito.rallycopilot.data.db.AjustesMapasDao
 import app.trombito.rallycopilot.data.db.DatosMapaDao
 import app.trombito.rallycopilot.data.db.archivos
+import app.trombito.rallycopilot.data.region.RegionActiva
 import app.trombito.rallycopilot.domain.datos.AjustesMapas
 import app.trombito.rallycopilot.domain.tramos.RepositorioTramos
 import app.trombito.rallycopilot.motor.precarga.Rectangulo
@@ -51,6 +52,7 @@ class EjecutorDetalle
         private val fuente: FuenteTeselas,
         private val energia: EstadoEnergia,
         private val pendientes: RutasPendientes,
+        private val region: RegionActiva,
     ) {
         private val archivo: File get() = File(config.directorioMapa, NOMBRE_DETALLE)
 
@@ -70,7 +72,7 @@ class EjecutorDetalle
             tramos.observarResumenes().first().forEach { resumen ->
                 tramos.tramo(resumen.id)?.let {
                     teselas +=
-                        TeselasPrecarga.corredor(it.traza, TeselasPrecarga.ZOOM_CORREDOR)
+                        TeselasPrecarga.corredor(it.traza, TeselasPrecarga.ZOOM_CORREDOR, limite = region.region().bbox)
                 }
             }
             rutas.forEach { teselas += it.second }
@@ -95,7 +97,7 @@ class EjecutorDetalle
             val fuera = dao.archivos().sumOf { it.bytes }
             val limite = (ajustesDao.ajustes()?.aDominio() ?: AjustesMapas()).limiteBytes
             val ordenadas = teselas.sortedWith(compareBy({ it.z }, { it.x }, { it.y }))
-            return AlmacenDetalle(archivo).use { almacen ->
+            return AlmacenDetalle(archivo, region.region().bbox).use { almacen ->
                 val resultado =
                     DescargadorDetalle(
                         almacen,

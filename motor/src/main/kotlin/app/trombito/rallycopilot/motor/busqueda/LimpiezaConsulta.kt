@@ -46,8 +46,11 @@ internal object LimpiezaConsulta {
      * consulta acaba en municipio, lo respeta y limpia lo anterior («Colom 5 Palma de Mallorca» -> «colom palma»).
      * No toca códigos de carretera («Ma-13») ni deja la consulta sin nombre.
      */
-    fun sinDatosDePortal(palabras: List<String>): List<String> {
-        val municipio = MunicipiosMallorca.cola(palabras)
+    fun sinDatosDePortal(
+        palabras: List<String>,
+        municipios: Municipios = Municipios.MALLORCA,
+    ): List<String> {
+        val municipio = municipios.cola(palabras)
         if (municipio == null) return recortar(palabras)
         val (cuantas, oficial) = municipio
         val cuerpo = recortar(palabras.dropLast(cuantas))

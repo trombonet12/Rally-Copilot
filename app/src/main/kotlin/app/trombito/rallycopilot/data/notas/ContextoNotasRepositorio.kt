@@ -1,8 +1,8 @@
 package app.trombito.rallycopilot.data.notas
 
-import android.content.Context
 import android.util.Log
 import app.trombito.rallycopilot.data.datosmapa.EsperaDatosSembrados
+import app.trombito.rallycopilot.data.region.RegionActiva
 import app.trombito.rallycopilot.data.vias.DatosVias
 import app.trombito.rallycopilot.data.vias.FuenteVias
 import app.trombito.rallycopilot.di.DispatcherIo
@@ -11,7 +11,6 @@ import app.trombito.rallycopilot.motor.vias.DatosNotasVias
 import app.trombito.rallycopilot.motor.vias.GrafoVias
 import app.trombito.rallycopilot.motor.vias.IndiceVias
 import app.trombito.rallycopilot.motor.vias.LectorViasNotas
-import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -39,25 +38,34 @@ interface FuenteContextoNotas {
 
 /**
  * Contexto de notas sobre las vías que da [fuente] (una única lectura compartida con el seguimiento de la vía actual)
- * y, si existe, `vias-notas-mallorca.tsv.gz`, cargado perezosamente en [dispatcher]. Si cambian las vías o el archivo
- * de notas (fecha o tamaño; p. ej. al actualizar los datos) se rehace en la siguiente petición. Un archivo de notas
- * ilegible se trata como ausente y no se reintenta hasta que cambie. Antes de abrir el archivo espera a que termine
- * la siembra de los datos del APK.
+ * y, si existe, `vias-notas-<región>.tsv.gz` (`vias-notas-mallorca.tsv.gz` en las releases anteriores), cargado
+ * perezosamente en [dispatcher]. Si cambian las vías o el archivo de notas (fecha o tamaño; p. ej. al actualizar los
+ * datos) se rehace en la siguiente petición. Un archivo de notas ilegible se trata como ausente y no se reintenta
+ * hasta que cambie. Antes de abrir el archivo espera a que termine la siembra de los datos del APK.
  */
 @Singleton
 class ContextoNotasRepositorio internal constructor(
     private val fuente: FuenteVias,
-    private val archivoNotas: File,
+    private val ubicacionNotas: () -> File,
     private val dispatcher: CoroutineDispatcher,
     private val siembra: EsperaDatosSembrados = EsperaDatosSembrados.Ninguna,
 ) : FuenteContextoNotas {
+    internal constructor(
+        fuente: FuenteVias,
+        archivoNotas: File,
+        dispatcher: CoroutineDispatcher,
+        siembra: EsperaDatosSembrados = EsperaDatosSembrados.Ninguna,
+    ) : this(fuente, { archivoNotas }, dispatcher, siembra)
+
     @Inject
     constructor(
         fuente: FuenteVias,
-        @ApplicationContext contexto: Context,
+        region: RegionActiva,
         @DispatcherIo dispatcher: CoroutineDispatcher,
         siembra: EsperaDatosSembrados,
-    ) : this(fuente, File(contexto.filesDir, RUTA_VIAS_NOTAS), dispatcher, siembra)
+    ) : this(fuente, { region.archivo("vias-notas", "tsv.gz") }, dispatcher, siembra)
+
+    private val archivoNotas: File get() = ubicacionNotas()
 
     private class Cargado(
         val vias: DatosVias,
@@ -120,6 +128,5 @@ class ContextoNotasRepositorio internal constructor(
 
     private companion object {
         const val ETIQUETA = "ContextoNotas"
-        const val RUTA_VIAS_NOTAS = "mapa/vias-notas-mallorca.tsv.gz"
     }
 }

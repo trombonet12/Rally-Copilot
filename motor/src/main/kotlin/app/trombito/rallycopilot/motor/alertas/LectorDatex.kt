@@ -11,7 +11,8 @@ import java.io.IOException
  *
  * - Una [Incidencia] por `situation`; sus registros se fusionan: el tipo es el más grave, los puntos son la unión
  *   (desde, puntuales, hasta), la gravedad la mayor y el fin solo existe si todos los registros lo traen.
- * - Se quedan las situaciones con algún punto en [MALLORCA]; se descartan las de prueba (`informationStatus = test`),
+ * - Se quedan las situaciones con algún punto en [zona] (por defecto [MALLORCA]; en la app, la caja de la región
+ *   activa); se descartan las de prueba (`informationStatus = test`),
  *   los registros `suspended` y los puntos con coordenadas ilegibles.
  * - Los elementos desconocidos se ignoran. Los datos malos nunca lanzan: devuelve [ResultadoDatex.Error] y quien llama
  *   conserva la caché anterior. Los adaptadores de [LectorXml] no resuelven entidades externas. Rechaza (como XML mal
@@ -29,9 +30,12 @@ object LectorDatex {
     const val TOPE_PROFUNDIDAD = 64
 
     /** Lee el documento que entrega [xml] y lo cierra. Los fallos de lectura salen como [ResultadoDatex.Error]. */
-    fun leer(xml: LectorXml): ResultadoDatex =
+    fun leer(
+        xml: LectorXml,
+        zona: CajaGeo = MALLORCA,
+    ): ResultadoDatex =
         try {
-            xml.use { Lectura(it).ejecutar() }
+            xml.use { Lectura(it, zona).ejecutar() }
         } catch (e: XmlMalFormadoException) {
             ResultadoDatex.Error(MotivoErrorDatex.XML_MAL_FORMADO, e.message)
         } catch (e: CharConversionException) {
@@ -44,6 +48,7 @@ object LectorDatex {
     /** Máquina de estados sobre los eventos del lector; cada hoja se procesa al cerrar su elemento. */
     private class Lectura(
         private val xml: LectorXml,
+        private val zona: CajaGeo,
     ) {
         private val incidencias = ArrayList<Incidencia>()
         private var leidas = 0
@@ -101,7 +106,7 @@ object LectorDatex {
                 "situation" -> {
                     esDatex = true
                     leidas++
-                    situacion = SituacionDatex(xml.atributo("id"))
+                    situacion = SituacionDatex(xml.atributo("id"), zona)
                 }
 
                 "situationRecord" -> {
@@ -177,6 +182,7 @@ object LectorDatex {
     /** Una `situation` en construcción. */
     private class SituacionDatex(
         val id: String?,
+        private val zona: CajaGeo,
     ) {
         var prueba = false
         var gravedad: String? = null
@@ -185,7 +191,7 @@ object LectorDatex {
         private fun sirve(
             vigentes: List<RegistroDatex>,
             puntos: List<PuntoGeo>,
-        ): Boolean = !prueba && vigentes.isNotEmpty() && puntos.any(MALLORCA::contiene)
+        ): Boolean = !prueba && vigentes.isNotEmpty() && puntos.any(zona::contiene)
 
         /** `null` si no sirve: de prueba, sin registros vigentes, sin id o sin ningún punto en Mallorca. */
         fun aIncidencia(): Incidencia? {

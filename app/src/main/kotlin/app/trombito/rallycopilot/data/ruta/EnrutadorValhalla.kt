@@ -1,7 +1,7 @@
 package app.trombito.rallycopilot.data.ruta
 
-import app.trombito.rallycopilot.data.datosmapa.ConfigDatosMapa
 import app.trombito.rallycopilot.data.datosmapa.EsperaDatosSembrados
+import app.trombito.rallycopilot.data.region.RegionActiva
 import app.trombito.rallycopilot.data.vias.FuenteVias
 import app.trombito.rallycopilot.di.DispatcherIo
 import app.trombito.rallycopilot.domain.ruta.Enrutador
@@ -27,14 +27,15 @@ import javax.inject.Inject
 import javax.inject.Singleton
 
 /**
- * Enrutador offline con Valhalla sobre `filesDir/mapa/valhalla-mallorca.tar`. El motor se abre en la primera petición
- * y se reabre si el tar cambia (nueva versión de los datos); las peticiones se atienden de una en una en IO. Antes de
- * mirar el tar espera a que termine la siembra de los datos del APK.
+ * Enrutador offline con Valhalla sobre `filesDir/mapa/valhalla-<región>.tar` (`valhalla-mallorca.tar` en las releases
+ * anteriores). El motor se abre en la primera petición y se reabre si el tar cambia (nueva versión de los datos); las
+ * peticiones se atienden de una en una en IO. Antes de mirar el tar espera a que termine la siembra de los datos del
+ * APK.
  */
 @Singleton
 @Suppress("LongParameterList") // colaboradores del motor: tar, fábrica, reloj, siembra, vías y vías conocidas
 class EnrutadorValhalla internal constructor(
-    private val tar: File,
+    private val ubicacionTar: () -> File,
     private val fabrica: FabricaMotorRutas,
     private val dispatcher: CoroutineDispatcher,
     private val reloj: () -> Long,
@@ -42,15 +43,36 @@ class EnrutadorValhalla internal constructor(
     private val vias: FuenteVias? = null,
     private val conocidas: ViasConocidas = ViasConocidas.Ninguna,
 ) : Enrutador {
+    @Suppress("LongParameterList") // los mismos colaboradores, con el tar como archivo fijo (tests)
+    internal constructor(
+        tar: File,
+        fabrica: FabricaMotorRutas,
+        dispatcher: CoroutineDispatcher,
+        reloj: () -> Long,
+        siembra: EsperaDatosSembrados = EsperaDatosSembrados.Ninguna,
+        vias: FuenteVias? = null,
+        conocidas: ViasConocidas = ViasConocidas.Ninguna,
+    ) : this({ tar }, fabrica, dispatcher, reloj, siembra, vias, conocidas)
+
     @Inject
     constructor(
-        config: ConfigDatosMapa,
+        region: RegionActiva,
         fabrica: FabricaMotorRutas,
         @DispatcherIo dispatcher: CoroutineDispatcher,
         siembra: EsperaDatosSembrados,
         vias: FuenteVias,
         conocidas: ViasConocidas,
-    ) : this(File(config.directorioMapa, NOMBRE_TAR), fabrica, dispatcher, System::nanoTime, siembra, vias, conocidas)
+    ) : this(
+        { region.archivo("valhalla", "tar") },
+        fabrica,
+        dispatcher,
+        System::nanoTime,
+        siembra,
+        vias,
+        conocidas,
+    )
+
+    private val tar: File get() = ubicacionTar()
 
     private val cerrojo = Mutex()
     private var motor: MotorRutas? = null
@@ -289,7 +311,6 @@ class EnrutadorValhalla internal constructor(
     }
 
     companion object {
-        const val NOMBRE_TAR = "valhalla-mallorca.tar"
         private const val NANOS_POR_MS = 1_000_000L
         internal const val FACTOR_MAXIMO_RODEO = 1.6
     }

@@ -7,6 +7,7 @@ import app.trombito.rallycopilot.data.datosmapa.EntornoDatosMapa
 import app.trombito.rallycopilot.data.db.AjustesMapasEntity
 import app.trombito.rallycopilot.data.db.ArchivoInstaladoEntity
 import app.trombito.rallycopilot.data.db.RallyDatabase
+import app.trombito.rallycopilot.data.region.RegionActiva
 import app.trombito.rallycopilot.motor.geo.PuntoGeo
 import app.trombito.rallycopilot.motor.precarga.Rectangulo
 import app.trombito.rallycopilot.motor.precarga.Tesela
@@ -73,6 +74,7 @@ class EjecutorDetalleTest {
         fuente,
         { energiaOk },
         pendientes,
+        RegionActiva(entorno.mapa),
     )
 
     private fun teselasGuardadas(): Int =

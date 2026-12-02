@@ -15,6 +15,7 @@ import androidx.work.await
 import app.trombito.rallycopilot.data.datosmapa.ConfigDatosMapa
 import app.trombito.rallycopilot.data.datosmapa.aDominio
 import app.trombito.rallycopilot.data.db.AjustesMapasDao
+import app.trombito.rallycopilot.data.region.RegionActiva
 import app.trombito.rallycopilot.domain.datos.AjustesMapas
 import app.trombito.rallycopilot.domain.datos.EstadoDetalle
 import app.trombito.rallycopilot.domain.datos.PrecargaDetalle
@@ -64,6 +65,7 @@ class PrecargaDetalleImpl(
     private val ajustesDao: AjustesMapasDao,
     private val pendientes: RutasPendientes,
     private val dispatcher: CoroutineDispatcher,
+    private val region: RegionActiva,
 ) : PrecargaDetalle {
     private val alcance = CoroutineScope(SupervisorJob() + dispatcher)
     private val archivo: File get() = File(config.directorioMapa, NOMBRE_DETALLE)
@@ -89,7 +91,8 @@ class PrecargaDetalleImpl(
 
     override fun precargarRuta(puntos: List<PuntoGeo>) {
         alcance.launch {
-            val corredor = TeselasPrecarga.corredor(puntos, TeselasPrecarga.ZOOM_CORREDOR)
+            val limite = region.region().bbox
+            val corredor = TeselasPrecarga.corredor(puntos, TeselasPrecarga.ZOOM_CORREDOR, limite = limite)
             if (pendientes.guardar(corredor) != null) encolarAutomatico()
         }
     }

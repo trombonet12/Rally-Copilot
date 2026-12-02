@@ -1,0 +1,124 @@
+package app.trombito.rallycopilot.motor.region
+
+import app.trombito.rallycopilot.motor.precarga.Rectangulo
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.SerializationException
+import kotlinx.serialization.json.Json
+
+/** `regiones.json` no es utilizable (JSON roto, versión desconocida o datos que no son de fiar). */
+class RegionesInvalidas(
+    mensaje: String,
+    causa: Throwable? = null,
+) : Exception(mensaje, causa)
+
+/** Lo que publica `regiones.json`: archivos del pack [base] nacional y las [regiones]. */
+data class IndiceRegiones(
+    val base: List<ArchivoRegion>,
+    val regiones: List<Region>,
+) {
+    fun region(id: String): Region? = regiones.firstOrNull { it.id == id }
+}
+
+@Serializable
+private data class ArchivoDto(
+    val id: String,
+    val nombre: String,
+    val bytes: Long,
+    val sha256: String,
+    val opcional: Boolean = false,
+)
+
+@Serializable
+private data class BaseDto(
+    val archivos: List<ArchivoDto> = emptyList(),
+)
+
+@Serializable
+private data class RegionDto(
+    val id: String,
+    val nombre: String,
+    val bbox: List<Double>,
+    val contorno: String = "",
+    val archivos: List<ArchivoDto> = emptyList(),
+)
+
+@Serializable
+private data class RegionesDto(
+    val v: Int,
+    val base: BaseDto = BaseDto(),
+    val regiones: List<RegionDto> = emptyList(),
+)
+
+/**
+ * Lee y valida `regiones.json` (contrato de regiones v1, `docs/investigacion/espana.md`):
+ * `{"v":1,"base":{"archivos":[…]},"regiones":[{"id","nombre","bbox":[oeste,sur,este,norte],"contorno","archivos"}]}`.
+ */
+object LectorRegiones {
+    private const val VERSION_SOPORTADA = 1
+    private const val CAMPOS_BBOX = 4
+    private val ID_REGION = Regex("^[a-z]{2}-[a-z0-9]{1,3}$")
+    private val NOMBRE_ARCHIVO = Regex("^[a-z0-9][a-z0-9._-]*$")
+    private val SHA256 = Regex("^[0-9a-f]{64}$")
+    private val formato = Json { ignoreUnknownKeys = true }
+
+    /** @throws RegionesInvalidas si el JSON no se puede leer o incumple alguna regla. */
+    fun leer(json: String): IndiceRegiones {
+        val dto = decodificar(json)
+        exigir(dto.v == VERSION_SOPORTADA) { "Versión de regiones no soportada: ${dto.v}" }
+        val ids = dto.regiones.map { it.id }
+        exigir(ids.size == ids.toSet().size) { "Ids de región repetidos" }
+        return IndiceRegiones(
+            base = archivos(dto.base.archivos, "base"),
+            regiones = dto.regiones.map(::region),
+        )
+    }
+
+    private fun decodificar(texto: String): RegionesDto =
+        try {
+            formato.decodeFromString<RegionesDto>(texto)
+        } catch (e: SerializationException) {
+            throw RegionesInvalidas("Regiones ilegibles: ${e.message}", e)
+        } catch (e: IllegalArgumentException) {
+            throw RegionesInvalidas("Regiones ilegibles: ${e.message}", e)
+        }
+
+    private fun region(dto: RegionDto): Region {
+        exigir(ID_REGION.matches(dto.id)) { "Id de región no válido: ${dto.id}" }
+        exigir(dto.nombre.isNotBlank()) { "Región sin nombre: ${dto.id}" }
+        exigir(dto.bbox.size == CAMPOS_BBOX) { "bbox de ${dto.id} debe tener 4 números" }
+        val caja =
+            try {
+                Rectangulo(dto.bbox[0], dto.bbox[1], dto.bbox[2], dto.bbox[3])
+            } catch (e: IllegalArgumentException) {
+                throw RegionesInvalidas("bbox invertido en ${dto.id}", e)
+            }
+        val contorno =
+            try {
+                Polilinea.decodificar(dto.contorno)
+            } catch (e: IllegalArgumentException) {
+                throw RegionesInvalidas("Contorno ilegible en ${dto.id}: ${e.message}", e)
+            }
+        return Region(dto.id, dto.nombre, caja, contorno, archivos(dto.archivos, dto.id))
+    }
+
+    private fun archivos(
+        dtos: List<ArchivoDto>,
+        donde: String,
+    ): List<ArchivoRegion> {
+        val ids = dtos.map { it.id }
+        exigir(ids.size == ids.toSet().size) { "Ids de archivo repetidos en $donde" }
+        return dtos.map {
+            exigir(it.bytes > 0) { "bytes no positivo en '${it.id}' ($donde)" }
+            exigir(SHA256.matches(it.sha256)) { "sha256 mal formado en '${it.id}' ($donde)" }
+            exigir(NOMBRE_ARCHIVO.matches(it.nombre) && ".." !in it.nombre) { "nombre no permitido: ${it.nombre}" }
+            ArchivoRegion(it.id, it.nombre, it.bytes, it.sha256, it.opcional)
+        }
+    }
+
+    private fun exigir(
+        condicion: Boolean,
+        mensaje: () -> String,
+    ) {
+        if (!condicion) throw RegionesInvalidas(mensaje())
+    }
+}

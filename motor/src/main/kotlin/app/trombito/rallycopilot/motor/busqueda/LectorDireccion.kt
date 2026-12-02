@@ -16,20 +16,26 @@ data class DireccionLeida(
 object LectorDireccion {
     private val CODIGO_POSTAL = Regex("""\d{5}""")
 
-    fun leer(texto: String): DireccionLeida {
+    fun leer(
+        texto: String,
+        municipios: Municipios = Municipios.MALLORCA,
+    ): DireccionLeida {
         val segmentos = texto.split(',').map { it.trim() }.filter { it.isNotEmpty() }
         if (segmentos.size <= 1) return DireccionLeida(segmentos.firstOrNull().orEmpty(), null)
-        val municipio = segmentos.drop(1).firstNotNullOfOrNull { municipioDe(it) }
+        val municipio = segmentos.drop(1).firstNotNullOfOrNull { municipioDe(it, municipios) }
         return DireccionLeida(segmentos.first(), municipio)
     }
 
-    private fun municipioDe(segmento: String): String? {
+    private fun municipioDe(
+        segmento: String,
+        municipios: Municipios,
+    ): String? {
         val sinCodigoPostal =
             NormalizadorNombre
                 .normalizar(segmento)
                 .split(' ')
                 .filter { !CODIGO_POSTAL.matches(it) }
                 .joinToString(" ")
-        return MunicipiosMallorca.oficial(sinCodigoPostal)
+        return municipios.oficial(sinCodigoPostal)
     }
 }

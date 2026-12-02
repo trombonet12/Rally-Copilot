@@ -18,6 +18,7 @@ import app.trombito.rallycopilot.data.db.AjustesMapasEntity
 import app.trombito.rallycopilot.data.db.ArchivoInstaladoEntity
 import app.trombito.rallycopilot.data.db.RallyDatabase
 import app.trombito.rallycopilot.data.db.baseSincrona
+import app.trombito.rallycopilot.data.region.RegionActiva
 import app.trombito.rallycopilot.motor.geo.PuntoGeo
 import app.trombito.rallycopilot.motor.precarga.Rectangulo
 import app.trombito.rallycopilot.motor.precarga.TeselasPrecarga
@@ -66,7 +67,14 @@ class PrecargaDetalleTest {
         base = baseSincrona(contexto)
         pendientes = RutasPendientes(carpeta.newFolder("rutas"))
         precarga =
-            PrecargaDetalleImpl(workManager, entorno.config, base.ajustesMapasDao(), pendientes, Dispatchers.Unconfined)
+            PrecargaDetalleImpl(
+                workManager,
+                entorno.config,
+                base.ajustesMapasDao(),
+                pendientes,
+                Dispatchers.Unconfined,
+                RegionActiva(entorno.mapa),
+            )
     }
 
     @After
@@ -95,6 +103,7 @@ class PrecargaDetalleTest {
             fuente,
             { energiaOk },
             pendientes,
+            RegionActiva(entorno.mapa),
         )
 
     private fun ejecutarTrabajo(

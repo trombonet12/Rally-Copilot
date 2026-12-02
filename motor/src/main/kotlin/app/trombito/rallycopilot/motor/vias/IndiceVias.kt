@@ -10,6 +10,9 @@ import kotlin.math.hypot
 private const val BITS_CELDA = 32
 private const val MASCARA_CELDA = 0xFFFFFFFFL
 
+/** Latitud de reserva para un lote sin vías (no importa: no hay nada que medir). */
+private const val LAT_SIN_VIAS = 40.0
+
 /**
  * Vía más cercana a una posición: distancia al segmento en metros, si la marcha sigue el sentido de dibujo y
  * [posicionEnViaM], los metros (haversine) desde el primer punto de la vía hasta la proyección del punto.
@@ -28,13 +31,18 @@ internal data class Candidata(
 )
 
 /**
- * Índice espacial de vías: rejilla de celdas de [celdaMetros] sobre una proyección equirectangular local
- * (latitud de referencia 39,6, centro de Mallorca) donde se guardan los segmentos de cada vía.
+ * Índice espacial de vías: rejilla de celdas de [celdaMetros] sobre una proyección equirectangular local donde se
+ * guardan los segmentos de cada vía. La escala este-oeste se fija a [latReferencia]; por defecto, la latitud central
+ * del propio lote de vías ([latitudCentral]), de modo que el error de distancia es el de un plano local (< 0,5 % en
+ * el rango de un lote de unos cientos de km) en cualquier latitud de España y no solo en la de Mallorca.
  */
 class IndiceVias(
     val vias: List<Via>,
     private val celdaMetros: Double = 100.0,
+    val latReferencia: Double = latitudCentral(vias),
 ) {
+    private val plano = ProyeccionPlana(PuntoGeo(latReferencia, 0.0))
+
     private val ax: DoubleArray
     private val ay: DoubleArray
     private val bx: DoubleArray
@@ -195,6 +203,10 @@ class IndiceVias(
         }
     }
 
+    private fun x(p: PuntoGeo): Double = plano.x(p)
+
+    private fun y(p: PuntoGeo): Double = plano.y(p)
+
     private fun celda(metros: Double): Int = floor(metros / celdaMetros).toInt()
 
     private fun clave(
@@ -204,22 +216,27 @@ class IndiceVias(
 
     private companion object {
         const val RADIO_POR_DEFECTO_M = 25.0
-        const val LAT_REFERENCIA = 39.6
         const val ANGULO_RECTO = 90.0
         const val ANGULO_LLANO = 180.0
 
         /** Un segmento perpendicular al rumbo cuesta 22,5 m extra: gana al más cercano solo si este es otra calle. */
         const val PENALIZACION_M_POR_GRADO = 0.25
 
-        /** Plano único del índice: escala fija a la latitud de referencia (Mallorca) y longitud 0 como origen. */
-        private val PLANO = ProyeccionPlana(PuntoGeo(LAT_REFERENCIA, 0.0))
-
-        fun x(p: PuntoGeo): Double = PLANO.x(p)
-
-        fun y(p: PuntoGeo): Double = PLANO.y(p)
-
         /** Diferencia en 0..90 ignorando el sentido (mod 180). */
         fun diferenciaAxial(diferencia: Double): Double =
             if (diferencia > ANGULO_RECTO) ANGULO_LLANO - diferencia else diferencia
     }
+}
+
+/** Latitud central (punto medio entre la mínima y la máxima) de los puntos de [vias]; 40° si no hay ninguno. */
+fun latitudCentral(vias: List<Via>): Double {
+    var minima = Double.POSITIVE_INFINITY
+    var maxima = Double.NEGATIVE_INFINITY
+    for (via in vias) {
+        for (p in via.puntos) {
+            if (p.lat < minima) minima = p.lat
+            if (p.lat > maxima) maxima = p.lat
+        }
+    }
+    return if (minima > maxima) LAT_SIN_VIAS else (minima + maxima) / 2.0
 }

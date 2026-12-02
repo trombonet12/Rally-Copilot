@@ -7,6 +7,7 @@ import app.trombito.rallycopilot.data.datosmapa.TopeExcedidoException
 import app.trombito.rallycopilot.domain.alertas.ErrorIncidencias
 import app.trombito.rallycopilot.domain.alertas.IncidenciasVigentes
 import app.trombito.rallycopilot.domain.alertas.RepositorioIncidencias
+import app.trombito.rallycopilot.motor.alertas.CajaGeo
 import app.trombito.rallycopilot.motor.alertas.LectorDatex
 import app.trombito.rallycopilot.motor.alertas.ResultadoDatex
 import kotlinx.coroutines.CoroutineDispatcher
@@ -43,6 +44,8 @@ class RepositorioIncidenciasDgt internal constructor(
     private val reloj: () -> Long,
     private val dispatcher: CoroutineDispatcher,
     private val topeBytes: Long = TOPE_BYTES,
+    /** Caja en la que se aceptan incidencias: la de la región activa (Mallorca por defecto). */
+    private val zona: () -> CajaGeo = { LectorDatex.MALLORCA },
 ) : RepositorioIncidencias {
     private val estado = MutableStateFlow(IncidenciasVigentes())
     override val incidencias: StateFlow<IncidenciasVigentes> = estado.asStateFlow()
@@ -90,7 +93,7 @@ class RepositorioIncidenciasDgt internal constructor(
                 null
             } else {
                 try {
-                    abrirCopia(copia).use { LectorDatex.leer(LectorXmlAndroid(it)) }
+                    abrirCopia(copia).use { LectorDatex.leer(LectorXmlAndroid(it), zona()) }
                 } catch (e: IOException) {
                     Log.w(ETIQUETA, "Copia de incidencias ilegible: ${e.javaClass.simpleName}")
                     null
@@ -162,7 +165,7 @@ class RepositorioIncidenciasDgt internal constructor(
         http.flujo(url, topeBytes).use { entrada ->
             GZIPOutputStream(temporal.outputStream().buffered()).use { entrada.copyTo(it) }
         }
-        val resultado = abrirCopia(temporal).use { LectorDatex.leer(LectorXmlAndroid(it)) }
+        val resultado = abrirCopia(temporal).use { LectorDatex.leer(LectorXmlAndroid(it), zona()) }
         if (resultado !is ResultadoDatex.Ok) {
             Log.w(ETIQUETA, "Incidencias no válidas: ${(resultado as ResultadoDatex.Error).motivo}")
             return false

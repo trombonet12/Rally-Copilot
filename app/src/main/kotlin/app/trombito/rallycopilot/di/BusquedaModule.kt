@@ -1,16 +1,14 @@
 package app.trombito.rallycopilot.di
 
-import android.content.Context
 import app.trombito.rallycopilot.data.busqueda.BuscadorSqlite
 import app.trombito.rallycopilot.data.datosmapa.EsperaDatosSembrados
+import app.trombito.rallycopilot.data.region.RegionActiva
 import app.trombito.rallycopilot.domain.busqueda.Buscador
 import dagger.Module
 import dagger.Provides
 import dagger.hilt.InstallIn
-import dagger.hilt.android.qualifiers.ApplicationContext
 import dagger.hilt.components.SingletonComponent
 import kotlinx.coroutines.CoroutineDispatcher
-import java.io.File
 import javax.inject.Singleton
 
 @Module
@@ -19,8 +17,8 @@ object BusquedaModule {
     @Provides
     @Singleton
     fun buscador(
-        @ApplicationContext contexto: Context,
+        region: RegionActiva,
         siembra: EsperaDatosSembrados,
         @DispatcherIo dispatcher: CoroutineDispatcher,
-    ): Buscador = BuscadorSqlite(File(contexto.filesDir, "mapa/busqueda-mallorca.sqlite"), dispatcher, siembra)
+    ): Buscador = BuscadorSqlite({ region.archivo("busqueda", "sqlite") }, dispatcher, siembra)
 }

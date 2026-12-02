@@ -40,16 +40,24 @@ sealed interface ResultadoEnlace {
  *   espacios («39,5789682, 2,6515765»). «39,5,2,6» (sin espacio) es ambiguo y no se reconoce.
  * - Si el texto contiene una URL (típico de «Compartir» de Google Maps: «Nombre https://…») se usa la URL; también
  *   las que no llevan esquema si el dominio es de Google Maps, goo.gl u OpenStreetMap.
- * - Plus Codes completos y cortos («JHX2+XX Palma»); los cortos se recuperan con referencia en el centro de Mallorca.
+ * - Plus Codes completos y cortos («JHX2+XX Palma»); los cortos se recuperan con referencia en el centro de la
+ *   región (Mallorca por defecto).
  * - En Google Maps manda `!3d..!4d..` (el sitio) sobre `@lat,lon` (el centro de la vista).
  */
 object EnlaceUbicacion {
     private val URL_EN_TEXTO = Regex("""https?://\S+""", RegexOption.IGNORE_CASE)
     private val URL_SIN_ESQUEMA =
         Regex("""(?<![\w@./:-])((?:[a-z0-9-]+\.)+[a-z]{2,}(?:[/?#]\S*)?)""", RegexOption.IGNORE_CASE)
-    private val CENTRO_MALLORCA = PuntoGeo(39.6, 2.9)
+    private val REFERENCIA_PREDETERMINADA = PuntoGeo(39.6, 2.9)
 
-    fun leer(texto: String): ResultadoEnlace {
+    /**
+     * @param referencia punto cercano al que recuperar los Plus Codes cortos (el centro de la región activa; por
+     * defecto el de Mallorca).
+     */
+    fun leer(
+        texto: String,
+        referencia: PuntoGeo = REFERENCIA_PREDETERMINADA,
+    ): ResultadoEnlace {
         val t = Normalizador.limpiar(texto)
         val url = enlaceEn(t)
         return when {
@@ -62,7 +70,7 @@ object EnlaceUbicacion {
             }
 
             else -> {
-                PlusCode.leer(t, CENTRO_MALLORCA)?.let { ResultadoEnlace.Punto(it, null) }
+                PlusCode.leer(t, referencia)?.let { ResultadoEnlace.Punto(it, null) }
                     ?: Coord.resultado(Coord.deTexto(t)?.let { Marcador(it, null) })
             }
         }

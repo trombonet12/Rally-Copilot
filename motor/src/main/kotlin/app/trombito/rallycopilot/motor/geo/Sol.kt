@@ -23,14 +23,24 @@ data class FaseSolar(
 
 /**
  * Salida y puesta del sol sin red ni tablas: la «sunrise equation» (orden de Meeus), con error de ~1 min en las
- * latitudes de Mallorca. Sin Android; el reloj entra por parámetro.
+ * latitudes de España. Sin Android; el reloj entra por parámetro.
  */
 object Sol {
-    /** Zona horaria de Mallorca (con cambio de hora). */
+    /** Zona horaria de la península, Baleares, Ceuta y Melilla (con cambio de hora). */
     val MADRID: ZoneId = ZoneId.of("Europe/Madrid")
+
+    /** Zona horaria de Canarias (una hora por detrás de [MADRID]). */
+    val CANARIAS: ZoneId = ZoneId.of("Atlantic/Canary")
+
+    private const val CANARIAS_LAT_MAX = 30.5
+    private const val CANARIAS_LON_MAX = -12.0
 
     /** Palma de Mallorca: ubicación de reserva cuando no hay ninguna conocida. */
     val PALMA = PuntoGeo(39.57, 2.65)
+
+    /** Zona horaria civil de [punto]: Canarias (lat < 30,5 y lon < −12) o la peninsular. */
+    fun zonaDe(punto: PuntoGeo): ZoneId =
+        if (punto.lat < CANARIAS_LAT_MAX && punto.lon < CANARIAS_LON_MAX) CANARIAS else MADRID
 
     /** Margen de crepúsculo: oscuro desde la puesta + 15 min hasta la salida − 15 min. */
     val CREPUSCULO: Duration = Duration.ofMinutes(15)
@@ -81,16 +91,18 @@ object Sol {
     }
 
     /**
-     * Fase del día en [ahora] para [punto] (Palma si es null): oscuro entre la puesta + [CREPUSCULO] y la salida −
-     * [CREPUSCULO]. [FaseSolar.proximoCambio] es el siguiente umbral, para programar un solo despertar. Sin sol
-     * calculable (no pasa en Mallorca) se queda en oscuro y reintenta en una hora.
+     * Fase del día en [ahora] para [punto] ([reserva] si es null; Palma por defecto): oscuro entre la puesta +
+     * [CREPUSCULO] y la salida − [CREPUSCULO]. La [zona] por defecto es la del punto ([zonaDe]; Madrid sin punto).
+     * [FaseSolar.proximoCambio] es el siguiente umbral, para programar un solo despertar. Sin sol calculable (no pasa
+     * en España) se queda en oscuro y reintenta en una hora.
      */
     fun fase(
         ahora: Instant,
         punto: PuntoGeo? = null,
-        zona: ZoneId = MADRID,
+        zona: ZoneId = punto?.let(::zonaDe) ?: MADRID,
+        reserva: PuntoGeo = PALMA,
     ): FaseSolar {
-        val lugar = punto ?: PALMA
+        val lugar = punto ?: reserva
         val hoy = ahora.atZone(zona).toLocalDate()
         val delDia = eventos(lugar, hoy)
         val claroDesde = delDia.salida?.minus(CREPUSCULO)

@@ -7,6 +7,7 @@ import app.trombito.rallycopilot.data.datosmapa.EsperaDatosSembrados
 import app.trombito.rallycopilot.domain.busqueda.Buscador
 import app.trombito.rallycopilot.domain.busqueda.ResultadoBusqueda
 import app.trombito.rallycopilot.motor.busqueda.ConsultaBusqueda
+import app.trombito.rallycopilot.motor.busqueda.Municipios
 import app.trombito.rallycopilot.motor.busqueda.NormalizadorNombre
 import app.trombito.rallycopilot.motor.geo.PuntoGeo
 import kotlinx.coroutines.CoroutineDispatcher
@@ -36,10 +37,19 @@ import java.io.File
  */
 @Suppress("TooManyFunctions") // una función por consulta del índice más abrir, descartar y comprobar
 class BuscadorSqlite(
-    private val archivo: File,
+    private val ubicacion: () -> File,
     private val dispatcher: CoroutineDispatcher,
     private val siembra: EsperaDatosSembrados = EsperaDatosSembrados.Ninguna,
+    private val municipios: Municipios = Municipios.MALLORCA,
 ) : Buscador {
+    constructor(
+        archivo: File,
+        dispatcher: CoroutineDispatcher,
+        siembra: EsperaDatosSembrados = EsperaDatosSembrados.Ninguna,
+        municipios: Municipios = Municipios.MALLORCA,
+    ) : this({ archivo }, dispatcher, siembra, municipios)
+
+    private val archivo: File get() = ubicacion()
     private val cerrojo = Mutex()
     private var base: SQLiteDatabase? = null
     private var modificado: Long = SIN_ABRIR
@@ -52,7 +62,7 @@ class BuscadorSqlite(
     ): List<ResultadoBusqueda> {
         val consulta = NormalizadorNombre.normalizar(texto)
         if (consulta.length < LETRAS_MINIMAS || limite <= 0) return emptyList()
-        val interpretadas = ConsultaBusqueda.intentos(texto)
+        val interpretadas = ConsultaBusqueda.intentos(texto, municipios)
         siembra.esperar()
         return withContext(dispatcher) {
             cerrojo.withLock {

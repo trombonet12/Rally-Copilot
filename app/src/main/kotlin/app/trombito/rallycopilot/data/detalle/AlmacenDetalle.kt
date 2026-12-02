@@ -3,6 +3,7 @@ package app.trombito.rallycopilot.data.detalle
 import android.content.ContentValues
 import android.database.sqlite.SQLiteDatabase
 import android.database.sqlite.SQLiteException
+import app.trombito.rallycopilot.motor.precarga.Rectangulo
 import app.trombito.rallycopilot.motor.precarga.Tesela
 import app.trombito.rallycopilot.motor.precarga.TeselasPrecarga
 import java.io.Closeable
@@ -19,6 +20,8 @@ const val NOMBRE_DETALLE = "satelite-detalle.mbtiles"
  */
 class AlmacenDetalle(
     val archivo: File,
+    /** Recuadro de los metadatos `bounds`: el de la región activa (Mallorca por defecto). */
+    private val limite: Rectangulo = TeselasPrecarga.MALLORCA,
 ) : Closeable {
     private val base: SQLiteDatabase
 
@@ -38,7 +41,7 @@ class AlmacenDetalle(
     }
 
     private fun escribirMetadatos() {
-        val b = TeselasPrecarga.MALLORCA
+        val b = limite
         val metadatos =
             mapOf(
                 "name" to "PNOA Mallorca detalle",
