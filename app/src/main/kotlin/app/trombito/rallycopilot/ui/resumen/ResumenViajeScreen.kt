@@ -28,11 +28,11 @@ import app.trombito.rallycopilot.ui.analisis.LeyendaVelocidad
 import app.trombito.rallycopilot.ui.comun.CargandoWrc
 import app.trombito.rallycopilot.ui.comun.EstadoVacioWrc
 import app.trombito.rallycopilot.ui.comun.Iconos
-import app.trombito.rallycopilot.ui.comun.MascotaPose
 import app.trombito.rallycopilot.ui.comun.PantallaWrc
 import app.trombito.rallycopilot.ui.comun.PoseMascota
 import app.trombito.rallycopilot.ui.comun.TarjetaDato
 import app.trombito.rallycopilot.ui.comun.TarjetaDatoFrase
+import app.trombito.rallycopilot.ui.comun.TrombitoAnimado
 import app.trombito.rallycopilot.ui.comun.VarianteVacio
 import app.trombito.rallycopilot.ui.mistramos.formatearFechaHora
 import app.trombito.rallycopilot.ui.theme.Espacio
@@ -158,7 +158,7 @@ private fun CabeceraResumen(resumen: ResumenViaje) {
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(Espacio.m),
     ) {
-        MascotaPose(PoseMascota.BANDERA, lado = LADO_MASCOTA_CABECERA)
+        TrombitoAnimado(PoseMascota.BANDERA, lado = LADO_MASCOTA_CABECERA)
         Column(verticalArrangement = Arrangement.spacedBy(Espacio.xs)) {
             Text(
                 text = stringResource(R.string.resumen_cabecera_titulo),

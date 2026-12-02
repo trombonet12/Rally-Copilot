@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Las tres z. Capa de mascota_dormido.xml (mismos paths, lineas 32-34) para TrombitoAnimado; si cambia la pose,
+     regenerar la pose desde su SVG y volver a cortar las capas. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <path android:pathData="M80,22H88L80,31H88" android:strokeColor="#FFFFFF" android:strokeWidth="2.20" android:strokeLineCap="round" android:strokeLineJoin="round" />
+    <path android:pathData="M91,11H97L91,17.75H97" android:strokeColor="#F5C033" android:strokeWidth="1.98" android:strokeLineCap="round" android:strokeLineJoin="round" />
+    <path android:pathData="M99,3H103L99,7.5H103" android:strokeColor="#F5C033" android:strokeWidth="1.76" android:strokeLineCap="round" android:strokeLineJoin="round" android:strokeAlpha="0.8" />
+</vector>

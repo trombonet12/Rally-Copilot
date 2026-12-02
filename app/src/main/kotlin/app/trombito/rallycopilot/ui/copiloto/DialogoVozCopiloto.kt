@@ -33,8 +33,8 @@ import app.trombito.rallycopilot.ui.ajustes.EstadoDescargaVoz
 import app.trombito.rallycopilot.ui.ajustes.EstadoVozDescarga
 import app.trombito.rallycopilot.ui.comun.BotonIcono
 import app.trombito.rallycopilot.ui.comun.Iconos
-import app.trombito.rallycopilot.ui.comun.MascotaPose
 import app.trombito.rallycopilot.ui.comun.PoseMascota
+import app.trombito.rallycopilot.ui.comun.TrombitoAnimado
 import app.trombito.rallycopilot.ui.theme.Espacio
 
 const val ETIQUETA_VOZ_DIALOGO = "copiloto-voz-dialogo"
@@ -70,7 +70,7 @@ fun DialogoVozCopiloto(
         properties = DialogProperties(dismissOnClickOutside = false),
         modifier = modifier.testTag(ETIQUETA_VOZ_DIALOGO),
         icon = {
-            MascotaPose(
+            TrombitoAnimado(
                 pose = PoseMascota.SALUDANDO,
                 modifier = Modifier.testTag(ETIQUETA_VOZ_MASCOTA),
                 lado = LADO_MASCOTA_DIALOGO,

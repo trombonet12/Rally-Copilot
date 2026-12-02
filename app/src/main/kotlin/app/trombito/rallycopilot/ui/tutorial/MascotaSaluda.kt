@@ -15,8 +15,8 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.Dp
-import app.trombito.rallycopilot.ui.comun.MascotaPose
 import app.trombito.rallycopilot.ui.comun.PoseMascota
+import app.trombito.rallycopilot.ui.comun.TrombitoAnimado
 import app.trombito.rallycopilot.ui.comun.rememberReducirMovimiento
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
@@ -53,7 +53,7 @@ internal fun MascotaSaluda(
             launch { alfa.animateTo(1f, curva) }
         }
     }
-    MascotaPose(
+    TrombitoAnimado(
         pose = PoseMascota.SALUDANDO,
         lado = lado,
         modifier =

@@ -5,6 +5,8 @@ Uso:
   python -I scripts/svg-a-vector.py launcher  # misma fuente -> res/drawable/ic_launcher_foreground.xml (zona segura,
                                               # centrada por la caja de lo pintado; ver CAJA_PINTADA)
 
+  python -I scripts/svg-a-vector.py splash    # el launcher con un grupo "logo" (pivote 54) que anima avd_splash.xml
+
 Solo entiende lo que usa la mascota: <path> con d, fill, stroke, stroke-width, stroke-linecap/linejoin round y
 stroke-opacity. ic_launcher_monochrome.xml e ic_stat_rally.xml se mantienen a mano (siluetas simplificadas);
 el monocromo copia el translate y la escala del launcher (ESCALA_LAUNCHER, TRASLADO_X, TRASLADO_Y).
@@ -93,8 +95,26 @@ def main() -> None:
             + "".join(f"            {p}\n" for p in paths)
             + "        </group>\n    </group>\n</vector>\n"
         )
+    elif modo == "splash":
+        destino = DRAWABLE / "ic_splash_logo.xml"
+        texto = (
+            '<?xml version="1.0" encoding="utf-8"?>\n'
+            "<!-- Logo del arranque: el icono adaptativo con un grupo 'logo' (pivote en el centro) que anima\n"
+            "     avd_splash.xml. Generado por scripts/svg-a-vector.py desde docs/assets/mascota-rally.svg.\n"
+            "     No editar a mano. -->\n"
+            + CABECERA_VECTOR
+            + '    <group android:name="logo" android:pivotX="54" android:pivotY="54">\n'
+            + f'        <group android:translateX="{num(TRASLADO_X)}" android:translateY="{num(TRASLADO_Y)}">\n'
+            + "            <group\n"
+            + '                android:pivotX="54"\n'
+            + '                android:pivotY="54"\n'
+            + f'                android:scaleX="{ESCALA_LAUNCHER}"\n'
+            + f'                android:scaleY="{ESCALA_LAUNCHER}">\n'
+            + "".join(f"                {p}\n" for p in paths)
+            + "            </group>\n        </group>\n    </group>\n</vector>\n"
+        )
     else:
-        sys.exit("Uso: python -I scripts/svg-a-vector.py <mascota|launcher>")
+        sys.exit("Uso: python -I scripts/svg-a-vector.py <mascota|launcher|splash>")
     destino.write_text(texto, encoding="utf-8", newline="\n")
     print(f"svg-a-vector: {len(paths)} paths -> {destino.relative_to(RAIZ).as_posix()}")
 

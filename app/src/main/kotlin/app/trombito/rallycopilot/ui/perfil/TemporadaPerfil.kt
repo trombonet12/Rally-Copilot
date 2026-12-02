@@ -30,9 +30,9 @@ import app.trombito.rallycopilot.ui.comun.EstadoVacioWrc
 import app.trombito.rallycopilot.ui.comun.FormatoEs
 import app.trombito.rallycopilot.ui.comun.Iconos
 import app.trombito.rallycopilot.ui.comun.ListaEsqueletoWrc
-import app.trombito.rallycopilot.ui.comun.MascotaPose
 import app.trombito.rallycopilot.ui.comun.PoseMascota
 import app.trombito.rallycopilot.ui.comun.TarjetaWrc
+import app.trombito.rallycopilot.ui.comun.TrombitoAnimado
 import app.trombito.rallycopilot.ui.comun.VarianteVacio
 import app.trombito.rallycopilot.ui.mistramos.formatearFechaCorta
 import app.trombito.rallycopilot.ui.theme.Ayuda
@@ -132,7 +132,7 @@ private fun FichaPiloto(
     val porcentaje = (nivel.progreso * PORCIENTO).toInt()
     TarjetaWrc(Modifier.fillMaxWidth().testTag(ETIQUETA_TEMPORADA_FICHA), acentoRojo = true) {
         Row(horizontalArrangement = Arrangement.spacedBy(Espacio.m), verticalAlignment = Alignment.CenterVertically) {
-            MascotaPose(PoseMascota.BANDERA, lado = LADO_MASCOTA_FICHA)
+            TrombitoAnimado(PoseMascota.BANDERA, lado = LADO_MASCOTA_FICHA)
             Column(verticalArrangement = Arrangement.spacedBy(Espacio.xs)) {
                 EtiquetaConIcono(Iconos.Piloto, stringResource(R.string.perfil_temporada_ficha))
                 Text(

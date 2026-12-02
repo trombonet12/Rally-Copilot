@@ -135,7 +135,7 @@ private fun CabezaVacio(
 ) {
     if (ilustracion == null && painter == null) {
         if (mascota && variante == VarianteVacio.VACIO) {
-            MascotaPose(PoseMascota.DORMIDO, Modifier.testTag(ETIQUETA_MASCOTA_VACIO))
+            TrombitoAnimado(PoseMascota.DORMIDO, Modifier.testTag(ETIQUETA_MASCOTA_VACIO))
             return
         }
         Icon(
