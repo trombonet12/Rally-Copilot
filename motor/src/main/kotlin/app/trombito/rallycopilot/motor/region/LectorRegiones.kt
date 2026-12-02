@@ -20,12 +20,20 @@ data class IndiceRegiones(
 }
 
 @Serializable
+private data class ParteDto(
+    val nombre: String,
+    val bytes: Long,
+    val sha256: String,
+)
+
+@Serializable
 private data class ArchivoDto(
     val id: String,
     val nombre: String,
     val bytes: Long,
     val sha256: String,
     val opcional: Boolean = false,
+    val partes: List<ParteDto> = emptyList(),
 )
 
 @Serializable
@@ -111,8 +119,25 @@ object LectorRegiones {
             exigir(it.bytes > 0) { "bytes no positivo en '${it.id}' ($donde)" }
             exigir(SHA256.matches(it.sha256)) { "sha256 mal formado en '${it.id}' ($donde)" }
             exigir(NOMBRE_ARCHIVO.matches(it.nombre) && ".." !in it.nombre) { "nombre no permitido: ${it.nombre}" }
-            ArchivoRegion(it.id, it.nombre, it.bytes, it.sha256, it.opcional)
+            ArchivoRegion(it.id, it.nombre, it.bytes, it.sha256, it.opcional, partes(it, donde))
         }
+    }
+
+    private fun partes(
+        archivo: ArchivoDto,
+        donde: String,
+    ): List<ParteArchivo> {
+        val nombres = archivo.partes.map { it.nombre }
+        exigir(nombres.size == nombres.toSet().size) { "Partes repetidas en '${archivo.id}' ($donde)" }
+        archivo.partes.forEach {
+            exigir(it.bytes > 0) { "bytes no positivo en una parte de '${archivo.id}' ($donde)" }
+            exigir(SHA256.matches(it.sha256)) { "sha256 mal formado en una parte de '${archivo.id}' ($donde)" }
+            exigir(NOMBRE_ARCHIVO.matches(it.nombre) && ".." !in it.nombre) { "nombre no permitido: ${it.nombre}" }
+        }
+        exigir(archivo.partes.isEmpty() || archivo.partes.sumOf { it.bytes } == archivo.bytes) {
+            "Las partes de '${archivo.id}' ($donde) no suman los bytes del archivo"
+        }
+        return archivo.partes.map { ParteArchivo(it.nombre, it.bytes, it.sha256) }
     }
 
     private fun exigir(

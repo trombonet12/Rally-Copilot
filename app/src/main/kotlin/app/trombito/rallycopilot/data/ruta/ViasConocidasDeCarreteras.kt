@@ -24,7 +24,8 @@ class ViasConocidasDeCarreteras
         private val vias: FuenteVias,
     ) : ViasConocidas {
         override suspend fun metrosConocidos(puntos: List<PuntoGeo>): Double {
-            val datos = vias.datos()
+            // Con varias regiones instaladas, solo las vías de alrededor de la ruta (todas con una sola).
+            val datos = vias.datosParaRuta(puntos, MARGEN_RUTA_M)
             val conocidas = if (datos == null) emptySet() else idsConducidos()
             return if (datos == null || conocidas.isEmpty()) {
                 0.0
@@ -35,7 +36,8 @@ class ViasConocidasDeCarreteras
             }
         }
 
-        override suspend fun hayHistorial(): Boolean = vias.datos() != null && idsConducidos().isNotEmpty()
+        override suspend fun hayHistorial(): Boolean =
+            vias.datosParaRuta(emptyList(), 0.0) != null && idsConducidos().isNotEmpty()
 
         private suspend fun idsConducidos(): Set<Long> {
             val resumen = carreteras.observar().first().resumen
@@ -46,6 +48,7 @@ class ViasConocidasDeCarreteras
             /** Paso de remuestreo de la ruta, el mismo que el agregado de Mis carreteras. */
             private const val PASO_M = AgregadoCarreteras.PASO_M
             private const val MITAD = 0.5
+            private const val MARGEN_RUTA_M = 200.0
 
             /**
              * Metros de [puntos] cuya vía ([viaDe]) está en [conocidas]: cada segmento se reparte en trozos de unos

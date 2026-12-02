@@ -6,13 +6,25 @@ import app.trombito.rallycopilot.motor.geo.PuntoGeo
 import app.trombito.rallycopilot.motor.precarga.Rectangulo
 import java.time.ZoneId
 
-/** Un archivo de datos de una región (o del pack base) tal como lo lista `regiones.json`. */
+/** Una parte de un archivo que supera 2 GiB (`<nombre>.part1…N`), con su propio tamaño y SHA-256. */
+data class ParteArchivo(
+    val nombre: String,
+    val bytes: Long,
+    val sha256: String,
+)
+
+/**
+ * Un archivo de datos de una región (o del pack base) tal como lo lista `regiones.json`. Si va en [partes] (en
+ * orden), [bytes] es el tamaño del archivo ya reensamblado y [sha256] el de todo el archivo; cada parte se verifica
+ * por su cuenta.
+ */
 data class ArchivoRegion(
     val id: String,
     val nombre: String,
     val bytes: Long,
     val sha256: String,
     val opcional: Boolean = false,
+    val partes: List<ParteArchivo> = emptyList(),
 )
 
 /**

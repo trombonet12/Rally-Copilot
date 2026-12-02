@@ -4,6 +4,7 @@ import android.util.Log
 import app.trombito.rallycopilot.data.datosmapa.EsperaDatosSembrados
 import app.trombito.rallycopilot.data.region.RegionActiva
 import app.trombito.rallycopilot.di.DispatcherIo
+import app.trombito.rallycopilot.motor.alertas.CajaGeo
 import app.trombito.rallycopilot.motor.geo.PuntoGeo
 import app.trombito.rallycopilot.motor.vias.GrafoVias
 import app.trombito.rallycopilot.motor.vias.IndiceVias
@@ -33,7 +34,7 @@ class DatosVias(
 
 /** Da las [DatosVias] de los datos instalados, o null si no hay vías (ausentes o ilegibles). */
 interface FuenteVias {
-    /** Todas las vías de la región activa en memoria (la carga de siempre). */
+    /** Todas las vías de las regiones instaladas en memoria (la carga de siempre). */
     suspend fun datos(): DatosVias?
 
     /**
@@ -56,6 +57,48 @@ interface FuenteVias {
         puntos: List<PuntoGeo>,
         margenM: Double,
     ): DatosVias? = datos()
+
+    /** True si hay vías de más de una región instalada (entonces conviene [datosCerca] y [datosRuta]). */
+    fun variasRegiones(): Boolean = false
+
+    /**
+     * Las vías con las que seguir la vía actual en [punto]. Con una sola región, las de siempre ([enMemoria] o
+     * [datos]); con varias, solo las de alrededor de [punto] ([datosCerca], reutilizadas mientras no se aleje).
+     */
+    suspend fun datosParaSeguir(punto: PuntoGeo): DatosVias? = enMemoria() ?: datos()
+
+    /**
+     * Las vías con las que trabajar sobre la ruta [puntos]. Con una sola región, todas ([datos], como siempre); con
+     * varias, solo las que quedan a menos de [margenM] metros de la ruta ([datosRuta]).
+     */
+    suspend fun datosParaRuta(
+        puntos: List<PuntoGeo>,
+        margenM: Double,
+    ): DatosVias? = if (variasRegiones()) datosRuta(puntos, margenM) else datos()
+}
+
+/** El archivo de vías de una región instalada y su recuadro (null: sin límites, siempre cuenta). */
+class ViasDeRegion(
+    val archivo: File,
+    val caja: CajaGeo?,
+) {
+    /** True si algún punto de [puntos], ensanchado [radioM] metros, cae en el recuadro de la región. */
+    internal fun toca(
+        puntos: List<PuntoGeo>,
+        radioM: Double,
+    ): Boolean {
+        val c = caja ?: return true
+        val dLat = radioM / METROS_POR_GRADO
+        return puntos.any { p ->
+            val dLon = radioM / (METROS_POR_GRADO * cos(Math.toRadians(p.lat.coerceIn(-LAT_MAX, LAT_MAX))))
+            p.lat in (c.latMin - dLat)..(c.latMax + dLat) && p.lon in (c.lonMin - dLon)..(c.lonMax + dLon)
+        }
+    }
+
+    private companion object {
+        const val METROS_POR_GRADO = 111_320.0
+        const val LAT_MAX = 85.0
+    }
 }
 
 /**
@@ -69,14 +112,25 @@ interface FuenteVias {
  * (teselas de [TAMANO_LOTE_GRADOS]) que tocan la zona pedida: una pasada en streaming por el archivo para los lotes que
  * faltan, sin acumular el resto, y una caché LRU de [MAX_LOTES] lotes. Con los lotes que cubren toda la región el
  * resultado es el mismo que [datos] (mismas vías en el mismo orden del archivo).
+ *
+ * Con varias regiones instaladas hay un archivo por región: [datos] los junta todos (en el orden de las regiones) y
+ * los lotes solo miran los archivos cuyo recuadro toca la zona pedida.
  */
 @Singleton
-@Suppress("TooManyFunctions") // dos cargas (todo y por lotes) con sus pasos de lectura, caché y expulsión
+@Suppress("TooManyFunctions", "LargeClass") // cargas (todo y por lotes) con sus pasos de lectura, caché y expulsión
 class CargadorVias internal constructor(
-    private val ubicacion: () -> File,
+    private val ubicaciones: () -> List<ViasDeRegion>,
     private val dispatcher: CoroutineDispatcher,
-    private val siembra: EsperaDatosSembrados = EsperaDatosSembrados.Ninguna,
+    private val siembra: EsperaDatosSembrados,
+    /** Milisegundos monótonos; solo lo cambian las pruebas. */
+    private val reloj: () -> Long,
 ) : FuenteVias {
+    internal constructor(
+        ubicacion: () -> File,
+        dispatcher: CoroutineDispatcher,
+        siembra: EsperaDatosSembrados = EsperaDatosSembrados.Ninguna,
+    ) : this({ listOf(ViasDeRegion(ubicacion(), null)) }, dispatcher, siembra, RELOJ_SISTEMA)
+
     internal constructor(
         archivo: File,
         dispatcher: CoroutineDispatcher,
@@ -88,35 +142,60 @@ class CargadorVias internal constructor(
         region: RegionActiva,
         @DispatcherIo dispatcher: CoroutineDispatcher,
         siembra: EsperaDatosSembrados,
-    ) : this({ region.archivo("vias", "tsv.gz") }, dispatcher, siembra)
+    ) : this({ viasInstaladas(region) }, dispatcher, siembra, RELOJ_SISTEMA)
 
-    private val archivo: File get() = ubicacion()
-
-    private class Cargado(
+    /** Un archivo en un instante: si cambia su fecha o su tamaño, lo cargado de él ya no vale. */
+    private data class Firma(
+        val ruta: String,
         val modificado: Long,
         val tamano: Long,
+    )
+
+    private class Cargado(
+        val firma: List<Firma>,
         val datos: DatosVias?,
     )
 
-    /** Una vía con su posición en el archivo, para recomponer el orden original al juntar lotes. */
+    /** Una vía con su archivo y su posición en él, para recomponer el orden original al juntar lotes. */
     private class ViaOrdenada(
+        val fichero: Int,
         val orden: Int,
         val via: Via,
     )
 
-    private class Lotes(
-        val modificado: Long,
-        val tamano: Long,
-        val porClave: LinkedHashMap<Long, List<ViaOrdenada>> = LinkedHashMap(0, LOAD_FACTOR, true),
-        var ultimoConjunto: Set<Long> = emptySet(),
-        var ultimosDatos: DatosVias? = null,
+    private data class ClaveCache(
+        val ruta: String,
+        val clave: Long,
+    )
+
+    private class Consulta(
+        val firma: List<Firma>,
+        val claves: Set<Long>,
+        val datos: DatosVias,
+    )
+
+    /** Lo último que se cargó para una posición, para seguir la vía sin repetir la consulta en cada fijación. */
+    private class Zona(
+        val centro: PuntoGeo,
+        val datos: DatosVias,
     )
 
     private val mutex = Mutex()
 
     @Volatile
     private var cargado: Cargado? = null
-    private var lotes: Lotes? = null
+    private val firmasDeLotes = HashMap<String, Firma>()
+    private val lotes = LinkedHashMap<ClaveCache, List<ViaOrdenada>>(0, LOAD_FACTOR, true)
+    private var ultimaConsulta: Consulta? = null
+
+    @Volatile
+    private var zona: Zona? = null
+
+    @Volatile
+    private var variasEn = SIN_COMPROBAR
+
+    @Volatile
+    private var varias = false
 
     /** Veces que se ha leído el archivo de disco (para comprobar que se comparte la carga). */
     internal var lecturas: Int = 0
@@ -133,10 +212,28 @@ class CargadorVias internal constructor(
 
     override fun enMemoria(): DatosVias? = cargado?.datos
 
+    override fun variasRegiones(): Boolean {
+        val ahora = reloj()
+        if (variasEn == SIN_COMPROBAR || ahora - variasEn >= PLAZO_COMPROBAR_MS) {
+            varias = ubicaciones().count { it.archivo.isFile } > 1
+            variasEn = ahora
+        }
+        return varias
+    }
+
+    override suspend fun datosParaSeguir(punto: PuntoGeo): DatosVias? {
+        if (!variasRegiones()) return enMemoria() ?: datos()
+        val cerca = zona?.takeIf { it.centro.distanciaA(punto) <= RADIO_REUTILIZAR_M }
+        return cerca?.datos ?: datosCerca(punto, RADIO_SEGUIR_M)
+    }
+
     override suspend fun datosCerca(
         centro: PuntoGeo,
         radioM: Double,
-    ): DatosVias? = datosDe(listOf(centro), radioM)
+    ): DatosVias? =
+        datosDe(listOf(centro), radioM).also { datos ->
+            zona = if (datos != null && radioM >= RADIO_SEGUIR_M) Zona(centro, datos) else null
+        }
 
     override suspend fun datosRuta(
         puntos: List<PuntoGeo>,
@@ -149,31 +246,40 @@ class CargadorVias internal constructor(
     ): DatosVias? {
         siembra.esperar()
         val claves = ClaveLote.cubriendo(puntos, radioM)
-        return mutex.withLock { withContext(dispatcher) { leerLotes(claves) } }
+        return mutex.withLock { withContext(dispatcher) { leerLotes(puntos, radioM, claves) } }
     }
+
+    private fun firmaDe(archivo: File) = Firma(archivo.path, archivo.lastModified(), archivo.length())
 
     private suspend fun leerDatos(): DatosVias? =
         mutex.withLock {
             withContext(dispatcher) {
-                val archivo = archivo
-                if (!archivo.isFile) {
+                val archivos = ubicaciones().map { it.archivo }.filter { it.isFile }
+                if (archivos.isEmpty()) {
                     cargado = null
                     return@withContext null
                 }
-                val modificado = archivo.lastModified()
-                val tamano = archivo.length()
+                val firma = archivos.map(::firmaDe)
                 val actual = cargado
-                if (actual != null && actual.modificado == modificado && actual.tamano == tamano) {
+                if (actual != null && actual.firma == firma) {
                     actual.datos
                 } else {
-                    val datos = cargar(archivo)
-                    cargado = Cargado(modificado, tamano, datos)
+                    val datos = cargarTodos(archivos)
+                    cargado = Cargado(firma, datos)
                     datos
                 }
             }
         }
 
-    private fun cargar(archivo: File): DatosVias? {
+    /** Las vías de todos los [archivos] (los ilegibles se saltan); null si no se pudo leer ninguno. */
+    private fun cargarTodos(archivos: List<File>): DatosVias? {
+        val leidas = archivos.mapNotNull { cargar(it) }
+        if (leidas.isEmpty()) return null
+        val vias = leidas.singleOrNull() ?: leidas.flatten()
+        return DatosVias(vias, IndiceVias(vias))
+    }
+
+    private fun cargar(archivo: File): List<Via>? {
         lecturas++
         return try {
             val lectura =
@@ -181,7 +287,7 @@ class CargadorVias internal constructor(
                     LectorVias.leer(it.lineSequence())
                 }
             Log.i(ETIQUETA, "Vías cargadas: ${lectura.vias.size} (descartadas: ${lectura.descartadas})")
-            DatosVias(lectura.vias, IndiceVias(lectura.vias))
+            lectura.vias
         } catch (e: IOException) {
             Log.w(ETIQUETA, "Archivo de vías ilegible: ${e.javaClass.simpleName}")
             null
@@ -192,37 +298,55 @@ class CargadorVias internal constructor(
     }
 
     /** Llamar con el cerrojo tomado y en el hilo de [dispatcher]. */
-    private fun leerLotes(claves: Set<Long>): DatosVias? {
-        val archivo = archivo
-        val actuales = lotesVigentes(archivo) ?: return null
-        val faltan = claves.filter { it !in actuales.porClave }.toSet()
-        val listos = faltan.isEmpty() || cargarLotes(archivo, faltan, actuales)
-        return if (listos) datosDeLotes(actuales, claves) else null
-    }
-
-    /** Los lotes en caché si el archivo es el mismo; unos nuevos (vacíos) si cambió; null si no hay archivo. */
-    private fun lotesVigentes(archivo: File): Lotes? {
-        if (!archivo.isFile) {
-            lotes = null
+    private fun leerLotes(
+        puntos: List<PuntoGeo>,
+        radioM: Double,
+        claves: Set<Long>,
+    ): DatosVias? {
+        val existentes = ubicaciones().withIndex().filter { it.value.archivo.isFile }
+        if (existentes.isEmpty()) {
+            firmasDeLotes.clear()
+            lotes.clear()
+            ultimaConsulta = null
             return null
         }
-        val modificado = archivo.lastModified()
-        val tamano = archivo.length()
-        return (lotes?.takeIf { it.modificado == modificado && it.tamano == tamano } ?: Lotes(modificado, tamano))
-            .also { lotes = it }
+        val elegidos = existentes.filter { it.value.toca(puntos, radioM) }
+        val firma = elegidos.map { firmaDe(it.value.archivo) }
+        firma.forEach(::validarCache)
+        for ((i, f) in elegidos.withIndex()) {
+            val faltan = claves.filter { ClaveCache(firma[i].ruta, it) !in lotes }.toSet()
+            if (faltan.isNotEmpty() && !cargarLotes(f.value.archivo, faltan)) return null
+        }
+        return datosDeLotes(elegidos.map { it.index }, firma, claves)
+    }
+
+    /** Si el archivo cambió desde la última vez, se olvidan sus lotes. */
+    private fun validarCache(firma: Firma) {
+        if (firmasDeLotes[firma.ruta] == firma) return
+        lotes.keys.removeAll { it.ruta == firma.ruta }
+        firmasDeLotes[firma.ruta] = firma
+        ultimaConsulta = null
+        zona = null
     }
 
     private fun datosDeLotes(
-        actuales: Lotes,
+        indices: List<Int>,
+        firma: List<Firma>,
         claves: Set<Long>,
     ): DatosVias {
-        claves.forEach { actuales.porClave[it] } // marca el uso para el LRU
-        val previos = actuales.ultimosDatos
-        if (previos != null && actuales.ultimoConjunto == claves) return previos
-        val datos = juntar(claves.flatMap { actuales.porClave.getValue(it) })
-        actuales.ultimoConjunto = claves
-        actuales.ultimosDatos = datos
-        expulsarSobrantes(actuales, claves)
+        val enUso = firma.flatMap { f -> claves.map { ClaveCache(f.ruta, it) } }.toSet()
+        enUso.forEach { lotes[it] } // marca el uso para el LRU
+        val previa = ultimaConsulta
+        if (previa != null && previa.firma == firma && previa.claves == claves) return previa.datos
+        val entradas = ArrayList<ViaOrdenada>()
+        firma.forEachIndexed { i, f ->
+            for (clave in claves) {
+                lotes.getValue(ClaveCache(f.ruta, clave)).mapTo(entradas) { ViaOrdenada(indices[i], it.orden, it.via) }
+            }
+        }
+        val datos = juntar(entradas)
+        ultimaConsulta = Consulta(firma, claves, datos)
+        expulsarSobrantes(enUso)
         return datos
     }
 
@@ -230,7 +354,6 @@ class CargadorVias internal constructor(
     private fun cargarLotes(
         archivo: File,
         faltan: Set<Long>,
-        destino: Lotes,
     ): Boolean {
         lecturasDeLotes++
         val nuevos = HashMap<Long, MutableList<ViaOrdenada>>()
@@ -238,11 +361,11 @@ class CargadorVias internal constructor(
         return try {
             GZIPInputStream(archivo.inputStream().buffered()).bufferedReader(Charsets.UTF_8).use { lector ->
                 LectorVias.recorrer(lector.lineSequence()) { orden, via ->
-                    for (clave in ClaveLote.deVia(via)) nuevos[clave]?.add(ViaOrdenada(orden, via))
+                    for (clave in ClaveLote.deVia(via)) nuevos[clave]?.add(ViaOrdenada(0, orden, via))
                 }
             }
-            nuevos.forEach { (clave, vias) -> destino.porClave[clave] = vias }
-            Log.i(ETIQUETA, "Lotes de vías cargados: ${faltan.size} (en caché: ${destino.porClave.size})")
+            nuevos.forEach { (clave, vias) -> lotes[ClaveCache(archivo.path, clave)] = vias }
+            Log.i(ETIQUETA, "Lotes de vías cargados: ${faltan.size} (en caché: ${lotes.size})")
             true
         } catch (e: IOException) {
             Log.w(ETIQUETA, "Archivo de vías ilegible: ${e.javaClass.simpleName}")
@@ -253,18 +376,22 @@ class CargadorVias internal constructor(
         }
     }
 
-    /** Las vías de [entradas] sin repetir (una vía larga está en varios lotes), en el orden del archivo. */
+    /**
+     * Las vías de [entradas] sin repetir (una vía larga está en varios lotes), en el orden de las regiones y, dentro de
+     * cada una, el del archivo.
+     */
     private fun juntar(entradas: List<ViaOrdenada>): DatosVias {
-        val vias = entradas.distinctBy { it.orden }.sortedBy { it.orden }.map { it.via }
+        val vias =
+            entradas
+                .distinctBy { it.fichero to it.orden }
+                .sortedWith(compareBy({ it.fichero }, { it.orden }))
+                .map { it.via }
         return DatosVias(vias, IndiceVias(vias))
     }
 
-    private fun expulsarSobrantes(
-        actuales: Lotes,
-        enUso: Set<Long>,
-    ) {
-        val iterador = actuales.porClave.entries.iterator()
-        while (actuales.porClave.size > MAX_LOTES && iterador.hasNext()) {
+    private fun expulsarSobrantes(enUso: Set<ClaveCache>) {
+        val iterador = lotes.entries.iterator()
+        while (lotes.size > MAX_LOTES && iterador.hasNext()) {
             if (iterador.next().key !in enUso) iterador.remove()
         }
     }
@@ -337,5 +464,30 @@ class CargadorVias internal constructor(
 
         /** Lotes que se conservan en caché (≈ una provincia pequeña entera). */
         const val MAX_LOTES = 48
+
+        /** Radio de las vías que se cargan alrededor de la posición con varias regiones instaladas. */
+        const val RADIO_SEGUIR_M = 4_000.0
+
+        /** Mientras la posición siga a menos de esto del centro de lo cargado, no se vuelve a consultar. */
+        private const val RADIO_REUTILIZAR_M = 2_000.0
+
+        /** Cada cuánto se mira si hay más de una región instalada (un par de archivos pequeños). */
+        private const val PLAZO_COMPROBAR_MS = 5_000L
+        private const val SIN_COMPROBAR = Long.MIN_VALUE
+        private val RELOJ_SISTEMA: () -> Long = { System.nanoTime() / NS_POR_MS }
+        private const val NS_POR_MS = 1_000_000L
+
+        /**
+         * Los archivos de vías de las regiones instaladas: con una sola (o ninguna) el de siempre, sin recuadro; con
+         * varias, uno por región con su recuadro para no abrir los que no tocan la zona.
+         */
+        private fun viasInstaladas(region: RegionActiva): List<ViasDeRegion> {
+            val instaladas = region.instaladas()
+            return if (instaladas.size <= 1) {
+                listOf(ViasDeRegion(region.archivo("vias", "tsv.gz"), null))
+            } else {
+                instaladas.map { ViasDeRegion(region.archivo(it, "vias", "tsv.gz"), it.cajaGeo()) }
+            }
+        }
     }
 }

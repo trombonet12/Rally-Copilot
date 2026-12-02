@@ -49,6 +49,25 @@ class LectorRegionesTest {
     }
 
     @Test
+    fun `lee las partes de un archivo grande y exige que sumen sus bytes`() {
+        fun parte(
+            n: Int,
+            bytes: Long,
+        ) = """{"nombre":"mapa-es-an.pmtiles.part$n","bytes":$bytes,"sha256":"$sha"}"""
+
+        fun regionConPartes(total: Long) =
+            """{"id":"es-an","nombre":"Andalucia","bbox":[-7.6,36.0,-1.6,38.7],"archivos":""" +
+                """[{"id":"mapa","nombre":"mapa-es-an.pmtiles","bytes":$total,"sha256":"$sha",""" +
+                """"partes":[${parte(1, 1000)},${parte(2, 234)}]}]}"""
+
+        val indice = LectorRegiones.leer(json(regiones = regionConPartes(1234)))
+        val mapa = checkNotNull(indice.region("es-an")?.archivo("mapa"))
+        assertEquals(listOf("mapa-es-an.pmtiles.part1", "mapa-es-an.pmtiles.part2"), mapa.partes.map { it.nombre })
+        assertEquals(1234L, mapa.partes.sumOf { it.bytes })
+        assertThrows(RegionesInvalidas::class.java) { LectorRegiones.leer(json(regiones = regionConPartes(9999))) }
+    }
+
+    @Test
     fun `el contorno es opcional y se ignoran campos desconocidos`() {
         val texto =
             """{"v":1,"nuevo":true,"regiones":""" +

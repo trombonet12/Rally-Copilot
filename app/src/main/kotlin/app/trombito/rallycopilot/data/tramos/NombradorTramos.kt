@@ -94,7 +94,8 @@ class NombradorTramos
             muestras: List<MuestreoTraza.Muestra>,
             largoM: Double,
         ): List<Trozo> {
-            val indice = vias.datos()?.indice ?: return emptyList()
+            // Con varias regiones instaladas, solo las vías de alrededor de la traza (las de siempre con una).
+            val indice = vias.datosParaRuta(muestras.map { it.punto }, MARGEN_RUTA_M)?.indice ?: return emptyList()
             val metros = largoM / muestras.size
             val trozos = ArrayList<Trozo>()
             for (m in muestras) {
@@ -150,6 +151,7 @@ class NombradorTramos
         private companion object {
             const val MUESTRAS = 20
             const val RADIO_VIA_M = 30.0
+            const val MARGEN_RUTA_M = 200.0
             const val CALLES_A_PROBAR = 4
             const val LIMITE_BUSQUEDA = 5
             const val RADIO_MUNICIPIO_M = 300.0
