@@ -49,7 +49,14 @@ private val GRUPO_VOZ =
     }
 private val GRUPO_INDICACIONES =
     GrupoAjustes(PrevistaAjustes.INDICACIONES, R.string.ajustes_grupo_indicaciones) {
-        listOf(it.avisarCruces, it.avisarPuentes, it.avisarSalidasAutopista, it.avisarRotondas)
+        listOf(
+            it.avisarCruces,
+            it.avisarPuentes,
+            it.avisarResaltos,
+            it.avisarRasantes,
+            it.avisarSalidasAutopista,
+            it.avisarRotondas,
+        )
     }
 
 /**

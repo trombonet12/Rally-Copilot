@@ -27,45 +27,68 @@ import app.trombito.rallycopilot.ui.theme.EtiquetaIcono
 
 private val LADO_ICONO = 28.dp
 
-/** Interruptores con icono y su nombre debajo: cruces, puentes, salidas y entradas de autopista y rotondas. */
+/**
+ * Interruptores con icono y su nombre debajo, en dos filas: cruces, puentes, resaltos, rasantes, salidas y entradas
+ * de autopista y rotondas.
+ */
 @Composable
 internal fun InterruptoresIndicaciones(
     estado: CopilotoUiState,
     acciones: AccionesCopiloto,
 ) {
-    Row(horizontalArrangement = Arrangement.spacedBy(Espacio.l)) {
-        InterruptorIndicacion(
-            icono = R.drawable.ic_nota_cruce,
-            descripcion = stringResource(R.string.indicaciones_cruces),
-            etiqueta = stringResource(R.string.rapidos_indicacion_cruces),
-            activado = estado.avisarCruces,
-            onCambio = acciones.onAvisarCruces,
-            prueba = ETIQUETA_AVISAR_CRUCES,
-        )
-        InterruptorIndicacion(
-            icono = R.drawable.ic_nota_puente,
-            descripcion = stringResource(R.string.indicaciones_puentes),
-            etiqueta = stringResource(R.string.rapidos_indicacion_puentes),
-            activado = estado.avisarPuentes,
-            onCambio = acciones.onAvisarPuentes,
-            prueba = ETIQUETA_AVISAR_PUENTES,
-        )
-        InterruptorIndicacion(
-            icono = R.drawable.ic_nota_salida_autopista,
-            descripcion = stringResource(R.string.indicaciones_salidas_autopista),
-            etiqueta = stringResource(R.string.rapidos_indicacion_autopista),
-            activado = estado.avisarSalidasAutopista,
-            onCambio = acciones.onAvisarSalidasAutopista,
-            prueba = ETIQUETA_AVISAR_SALIDAS_AUTOPISTA,
-        )
-        InterruptorIndicacion(
-            icono = R.drawable.ic_nota_rotonda,
-            descripcion = stringResource(R.string.indicaciones_rotondas),
-            etiqueta = stringResource(R.string.rapidos_indicacion_rotondas),
-            activado = estado.avisarRotondas,
-            onCambio = acciones.onAvisarRotondas,
-            prueba = ETIQUETA_AVISAR_ROTONDAS,
-        )
+    Column(verticalArrangement = Arrangement.spacedBy(Espacio.m)) {
+        Row(horizontalArrangement = Arrangement.spacedBy(Espacio.l)) {
+            InterruptorIndicacion(
+                icono = R.drawable.ic_nota_cruce,
+                descripcion = stringResource(R.string.indicaciones_cruces),
+                etiqueta = stringResource(R.string.rapidos_indicacion_cruces),
+                activado = estado.avisarCruces,
+                onCambio = acciones.onAvisarCruces,
+                prueba = ETIQUETA_AVISAR_CRUCES,
+            )
+            InterruptorIndicacion(
+                icono = R.drawable.ic_nota_puente,
+                descripcion = stringResource(R.string.indicaciones_puentes),
+                etiqueta = stringResource(R.string.rapidos_indicacion_puentes),
+                activado = estado.avisarPuentes,
+                onCambio = acciones.onAvisarPuentes,
+                prueba = ETIQUETA_AVISAR_PUENTES,
+            )
+            InterruptorIndicacion(
+                icono = R.drawable.ic_nota_bache,
+                descripcion = stringResource(R.string.indicaciones_resaltos),
+                etiqueta = stringResource(R.string.rapidos_indicacion_resaltos),
+                activado = estado.avisarResaltos,
+                onCambio = acciones.onAvisarResaltos,
+                prueba = ETIQUETA_AVISAR_RESALTOS,
+            )
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(Espacio.l)) {
+            InterruptorIndicacion(
+                icono = R.drawable.ic_nota_rasante,
+                descripcion = stringResource(R.string.indicaciones_rasantes),
+                etiqueta = stringResource(R.string.rapidos_indicacion_rasantes),
+                activado = estado.avisarRasantes,
+                onCambio = acciones.onAvisarRasantes,
+                prueba = ETIQUETA_AVISAR_RASANTES,
+            )
+            InterruptorIndicacion(
+                icono = R.drawable.ic_nota_salida_autopista,
+                descripcion = stringResource(R.string.indicaciones_salidas_autopista),
+                etiqueta = stringResource(R.string.rapidos_indicacion_autopista),
+                activado = estado.avisarSalidasAutopista,
+                onCambio = acciones.onAvisarSalidasAutopista,
+                prueba = ETIQUETA_AVISAR_SALIDAS_AUTOPISTA,
+            )
+            InterruptorIndicacion(
+                icono = R.drawable.ic_nota_rotonda,
+                descripcion = stringResource(R.string.indicaciones_rotondas),
+                etiqueta = stringResource(R.string.rapidos_indicacion_rotondas),
+                activado = estado.avisarRotondas,
+                onCambio = acciones.onAvisarRotondas,
+                prueba = ETIQUETA_AVISAR_ROTONDAS,
+            )
+        }
     }
 }
 

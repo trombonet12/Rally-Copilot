@@ -57,6 +57,8 @@ import app.trombito.rallycopilot.ui.theme.Radios
 const val ETIQUETA_RAPIDOS_PANEL = "mapa-rapidos-panel"
 const val ETIQUETA_AVISAR_CRUCES = "rapidos-avisar-cruces"
 const val ETIQUETA_AVISAR_PUENTES = "rapidos-avisar-puentes"
+const val ETIQUETA_AVISAR_RESALTOS = "rapidos-avisar-resaltos"
+const val ETIQUETA_AVISAR_RASANTES = "rapidos-avisar-rasantes"
 const val ETIQUETA_AVISAR_SALIDAS_AUTOPISTA = "rapidos-avisar-salidas-autopista"
 const val ETIQUETA_AVISAR_ROTONDAS = "rapidos-avisar-rotondas"
 const val ETIQUETA_SALIDA_MANUAL = "rapidos-salida-manual"

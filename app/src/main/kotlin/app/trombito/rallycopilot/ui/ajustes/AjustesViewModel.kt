@@ -160,6 +160,14 @@ class AjustesViewModel
             guardar { it.copy(avisarPuentes = avisar) }
         }
 
+        fun onAvisarResaltos(avisar: Boolean) {
+            guardar { it.copy(avisarResaltos = avisar) }
+        }
+
+        fun onAvisarRasantes(avisar: Boolean) {
+            guardar { it.copy(avisarRasantes = avisar) }
+        }
+
         fun onAvisarSalidasAutopista(avisar: Boolean) {
             guardar { it.copy(avisarSalidasAutopista = avisar) }
         }

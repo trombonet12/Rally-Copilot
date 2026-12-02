@@ -353,6 +353,18 @@ val MIGRATION_21_22: Migration =
     }
 
 /**
+ * v22 -> v23: `ajustes_conduccion` gana `avisarResaltos` y `avisarRasantes` (activas de base, como el comportamiento
+ * de siempre). Solo `ADD COLUMN`. El SQL es el `createSql` de `schemas/.../23.json`.
+ */
+val MIGRATION_22_23: Migration =
+    object : Migration(22, 23) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            db.execSQL("ALTER TABLE `ajustes_conduccion` ADD COLUMN `avisarResaltos` INTEGER NOT NULL DEFAULT 1")
+            db.execSQL("ALTER TABLE `ajustes_conduccion` ADD COLUMN `avisarRasantes` INTEGER NOT NULL DEFAULT 1")
+        }
+    }
+
+/**
  * Todas las migraciones, en orden, de la v1 a la versión actual de [RallyDatabase]. Es la única lista: la usan la base
  * de producción y los tests; una migración nueva se añade aquí y `MigracionRoomTest` vigila que la cadena no tenga
  * huecos hasta `RallyDatabase.version`.
@@ -380,4 +392,5 @@ val TODAS_LAS_MIGRACIONES: Array<Migration> =
         MIGRATION_19_20,
         MIGRATION_20_21,
         MIGRATION_21_22,
+        MIGRATION_22_23,
     )

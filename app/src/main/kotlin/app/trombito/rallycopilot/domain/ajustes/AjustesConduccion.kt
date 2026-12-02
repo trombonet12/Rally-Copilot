@@ -33,7 +33,8 @@ enum class Orientacion { RUMBO, NORTE }
  * conducción al modo roadbook (notas enormes, casi sin mapa). [avisarCruces], [avisarSalidasAutopista] y
  * [avisarRotondas] dicen qué indicaciones se dicen y se ven (por defecto, las salidas de autopista y las rotondas; los
  * cruces están apagados de base desde la v19 de Room; ver `FiltroIndicaciones` del motor). [avisarPuentes] activa los
- * avisos de puentes (apagado de base). [audioCasco] es «Audio por el casco»: automático (voz y micrófono por el
+ * avisos de puentes (apagado de base). [avisarResaltos] y [avisarRasantes] (v23; activos de base) callan los
+ * resaltos y las rasantes/saltos de la hoja, la voz y el mapa. [audioCasco] es «Audio por el casco»: automático (voz y micrófono por el
  * intercom Bluetooth si lo hay) o apagado (siempre por el móvil); [escuchaCascoSiempre] decide si, con casco,
  * «Copiloto» escucha sin parar (la música del intercom pasa a calidad de llamada) o solo al pulsar el micrófono (por
  * defecto).
@@ -69,6 +70,8 @@ data class AjustesConduccion(
     val avisarVelocidad: Boolean = true,
     val velocidadHabla: VelocidadHabla = VelocidadHabla.NORMAL,
     val avisarPuentes: Boolean = false,
+    val avisarResaltos: Boolean = true,
+    val avisarRasantes: Boolean = true,
     val audioCasco: Boolean = true,
     val escuchaCascoSiempre: Boolean = false,
 ) {
@@ -79,7 +82,14 @@ data class AjustesConduccion(
 
     /** Las preferencias de indicaciones como filtro del motor. */
     val filtroIndicaciones: FiltroIndicaciones
-        get() = FiltroIndicaciones(avisarCruces, avisarSalidasAutopista, avisarRotondas, avisarPuentes)
+        get() = FiltroIndicaciones(
+            avisarCruces,
+            avisarSalidasAutopista,
+            avisarRotondas,
+            avisarPuentes,
+            avisarResaltos,
+            avisarRasantes,
+        )
 
     /** Las familias de avisos que se dicen, como filtro del motor. */
     val filtroAvisos: FiltroAvisos

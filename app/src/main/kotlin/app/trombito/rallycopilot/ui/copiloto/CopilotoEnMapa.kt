@@ -21,6 +21,8 @@ data class AccionesCopiloto(
     val onNotasGrandes: (Boolean) -> Unit = {},
     val onAvisarCruces: (Boolean) -> Unit = {},
     val onAvisarPuentes: (Boolean) -> Unit = {},
+    val onAvisarResaltos: (Boolean) -> Unit = {},
+    val onAvisarRasantes: (Boolean) -> Unit = {},
     val onAvisarSalidasAutopista: (Boolean) -> Unit = {},
     val onAvisarRotondas: (Boolean) -> Unit = {},
     val onAvisarRadares: (Boolean) -> Unit = {},

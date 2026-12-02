@@ -49,6 +49,8 @@ data class CopilotoUiState(
     /** Indicaciones que se dicen y se ven (cruces, puentes, autopista, rotondas); cruces y puentes apagados. */
     val avisarCruces: Boolean = false,
     val avisarPuentes: Boolean = false,
+    val avisarResaltos: Boolean = true,
+    val avisarRasantes: Boolean = true,
     val avisarSalidasAutopista: Boolean = true,
     val avisarRotondas: Boolean = true,
     /** Familias de avisos que se dicen por voz y lo deprisa que habla el copiloto (todo encendido y normal). */
@@ -100,6 +102,8 @@ class CopilotoViewModel
                     notasGrandes = ajustes.notasGrandes,
                     avisarCruces = ajustes.avisarCruces,
                     avisarPuentes = ajustes.avisarPuentes,
+                    avisarResaltos = ajustes.avisarResaltos,
+                    avisarRasantes = ajustes.avisarRasantes,
                     avisarSalidasAutopista = ajustes.avisarSalidasAutopista,
                     avisarRotondas = ajustes.avisarRotondas,
                     avisarRadares = ajustes.avisarRadares,
@@ -164,6 +168,14 @@ class CopilotoViewModel
 
         fun onAvisarPuentes(avisar: Boolean) {
             cambiar { it.copy(avisarPuentes = avisar) }
+        }
+
+        fun onAvisarResaltos(avisar: Boolean) {
+            cambiar { it.copy(avisarResaltos = avisar) }
+        }
+
+        fun onAvisarRasantes(avisar: Boolean) {
+            cambiar { it.copy(avisarRasantes = avisar) }
         }
 
         fun onAvisarSalidasAutopista(avisar: Boolean) {

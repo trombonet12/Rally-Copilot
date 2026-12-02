@@ -145,6 +145,61 @@ class FiltroIndicacionesTest {
         assertEquals(listOf(TipoAviso.STOP), tipos(nada.aplicar(hoja)))
     }
 
+    @Test
+    fun `sin resaltos la hoja pierde solo el resalto, suelto o unido a una curva`() {
+        val sinResaltos = FiltroIndicaciones(avisarResaltos = false)
+        val unida =
+            ElementoHoja.DeNota(
+                Nota(300.0, 330.0, Direccion.DERECHA, grado = 3),
+                avisosUnidos = listOf(Aviso(290.0, TipoAviso.BACHE), Aviso(295.0, TipoAviso.RASANTE)),
+            )
+        val hojaResaltos =
+            HojaNotas(listOf(aviso(100.0, TipoAviso.BACHE), aviso(150.0, TipoAviso.BADEN), unida))
+        val filtrada = sinResaltos.aplicar(hojaResaltos)
+        assertEquals(listOf(TipoAviso.BADEN), tipos(filtrada))
+        assertEquals("rasante, derecha tres", filtrada.elementos.last().frase)
+        assertTrue(!sinResaltos.todoActivo)
+    }
+
+    @Test
+    fun `sin rasantes la hoja pierde rasante, cambio de rasante y salto pero no el resto`() {
+        val sinRasantes = FiltroIndicaciones(avisarRasantes = false)
+        val hojaRasantes =
+            HojaNotas(
+                listOf(
+                    aviso(100.0, TipoAviso.RASANTE),
+                    aviso(150.0, TipoAviso.CAMBIO_RASANTE),
+                    aviso(200.0, TipoAviso.SALTO),
+                    aviso(250.0, TipoAviso.COMPRESION),
+                    aviso(300.0, TipoAviso.BACHE),
+                ),
+            )
+        assertEquals(listOf(TipoAviso.COMPRESION, TipoAviso.BACHE), tipos(sinRasantes.aplicar(hojaRasantes)))
+        assertTrue(!sinRasantes.todoActivo)
+        assertSame(hojaRasantes, FiltroIndicaciones(avisarCruces = false).aplicar(hojaRasantes))
+    }
+
+    @Test
+    fun `sin puentes ni rasantes se quita tambien el sobre puente y el sobre rasante de la curva`() {
+        val sobre =
+            ElementoHoja.DeNota(
+                Nota(300.0, 330.0, Direccion.DERECHA, grado = 3),
+                sobrePuente = Aviso(310.0, TipoAviso.PUENTE),
+                sobreRasante = Aviso(320.0, TipoAviso.RASANTE),
+            )
+        val hojaSobre = HojaNotas(listOf(sobre))
+        assertEquals("derecha tres sobre puente sobre rasante", sobre.frase)
+        assertEquals(
+            "derecha tres sobre rasante",
+            frases(FiltroIndicaciones(avisarPuentes = false).aplicar(hojaSobre)).single(),
+        )
+        assertEquals(
+            "derecha tres sobre puente",
+            frases(FiltroIndicaciones(avisarRasantes = false).aplicar(hojaSobre)).single(),
+        )
+        assertSame(hojaSobre, todas.aplicar(hojaSobre))
+    }
+
     // Maniobras de navegación (voz)
 
     @Test

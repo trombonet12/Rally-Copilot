@@ -140,6 +140,8 @@ private fun accionesDe(
     onNotasGrandes = viewModel::onNotasGrandes,
     onAvisarCruces = viewModel::onAvisarCruces,
     onAvisarPuentes = viewModel::onAvisarPuentes,
+    onAvisarResaltos = viewModel::onAvisarResaltos,
+    onAvisarRasantes = viewModel::onAvisarRasantes,
     onAvisarSalidasAutopista = viewModel::onAvisarSalidasAutopista,
     onAvisarRotondas = viewModel::onAvisarRotondas,
     onAvisarRadares = viewModel::onAvisarRadares,

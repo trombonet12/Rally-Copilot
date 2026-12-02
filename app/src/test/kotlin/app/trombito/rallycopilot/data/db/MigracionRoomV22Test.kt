@@ -86,12 +86,11 @@ class MigracionRoomV22Test {
         }
 
     @Test
-    fun `la base queda en la v22`() =
+    fun `la base migra hasta la version actual`() =
         runBlocking {
             sembrarV21()
             val db = migrar().openHelper.writableDatabase
 
             assertEquals(RallyDatabase.VERSION, db.version)
-            assertEquals(22, db.version)
         }
 }

@@ -48,34 +48,50 @@ private val LADO_INDICACION = 56.dp
 private const val LUCES_SALIDA = 5
 private const val OPACIDAD_APAGADA = 0.35f
 
-/** Indicaciones: los cuatro iconos con su nombre; el que está desactivado se ve apagado y tachado. */
+/** Indicaciones: los seis iconos con su nombre, en dos filas; el que está desactivado se ve apagado y tachado. */
 @Composable
 internal fun PrevistaIndicaciones(ajustes: AjustesConduccion) {
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
-        IndicacionPrevista(
-            clave = "cruces",
-            icono = painterResource(R.drawable.ic_nota_cruce),
-            nombre = stringResource(R.string.ajustes_prevista_cruces),
-            activa = ajustes.avisarCruces,
-        )
-        IndicacionPrevista(
-            clave = "puentes",
-            icono = painterResource(R.drawable.ic_nota_puente),
-            nombre = stringResource(R.string.ajustes_prevista_puentes),
-            activa = ajustes.avisarPuentes,
-        )
-        IndicacionPrevista(
-            clave = "salidas",
-            icono = painterResource(R.drawable.ic_nota_salida_autopista),
-            nombre = stringResource(R.string.ajustes_prevista_salidas),
-            activa = ajustes.avisarSalidasAutopista,
-        )
-        IndicacionPrevista(
-            clave = "rotondas",
-            icono = painterResource(R.drawable.ic_nota_rotonda),
-            nombre = stringResource(R.string.ajustes_prevista_rotondas),
-            activa = ajustes.avisarRotondas,
-        )
+    Column(verticalArrangement = Arrangement.spacedBy(Espacio.s)) {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
+            IndicacionPrevista(
+                clave = "cruces",
+                icono = painterResource(R.drawable.ic_nota_cruce),
+                nombre = stringResource(R.string.ajustes_prevista_cruces),
+                activa = ajustes.avisarCruces,
+            )
+            IndicacionPrevista(
+                clave = "puentes",
+                icono = painterResource(R.drawable.ic_nota_puente),
+                nombre = stringResource(R.string.ajustes_prevista_puentes),
+                activa = ajustes.avisarPuentes,
+            )
+            IndicacionPrevista(
+                clave = "resaltos",
+                icono = painterResource(R.drawable.ic_nota_bache),
+                nombre = stringResource(R.string.ajustes_prevista_resaltos),
+                activa = ajustes.avisarResaltos,
+            )
+        }
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
+            IndicacionPrevista(
+                clave = "rasantes",
+                icono = painterResource(R.drawable.ic_nota_rasante),
+                nombre = stringResource(R.string.ajustes_prevista_rasantes),
+                activa = ajustes.avisarRasantes,
+            )
+            IndicacionPrevista(
+                clave = "salidas",
+                icono = painterResource(R.drawable.ic_nota_salida_autopista),
+                nombre = stringResource(R.string.ajustes_prevista_salidas),
+                activa = ajustes.avisarSalidasAutopista,
+            )
+            IndicacionPrevista(
+                clave = "rotondas",
+                icono = painterResource(R.drawable.ic_nota_rotonda),
+                nombre = stringResource(R.string.ajustes_prevista_rotondas),
+                activa = ajustes.avisarRotondas,
+            )
+        }
     }
 }
 

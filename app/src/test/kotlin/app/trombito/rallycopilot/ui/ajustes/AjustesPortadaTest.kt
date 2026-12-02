@@ -69,7 +69,7 @@ class AjustesPortadaTest {
         assertTrue(tarjeta(SeccionAjustes.COPILOTO), "Completo · Anticipación 5 s" in tarjeta(SeccionAjustes.COPILOTO))
         assertTrue(
             tarjeta(SeccionAjustes.VOZ),
-            "Sin elegir · 100 % · 2 de 4 indicaciones" in tarjeta(SeccionAjustes.VOZ),
+            "Sin elegir · 100 % · 4 de 6 indicaciones" in tarjeta(SeccionAjustes.VOZ),
         )
         assertTrue("Salida automática" in tarjeta(SeccionAjustes.TRAMOS))
         assertTrue("Rumbo arriba · Mapa" in tarjeta(SeccionAjustes.MAPA))
@@ -98,7 +98,7 @@ class AjustesPortadaTest {
             ),
         )
         assertTrue("Silencio · Anticipación 8 s" in tarjeta(SeccionAjustes.COPILOTO))
-        assertTrue("Sharvard · 120 % · 3 de 4 indicaciones" in tarjeta(SeccionAjustes.VOZ))
+        assertTrue("Sharvard · 120 % · 5 de 6 indicaciones" in tarjeta(SeccionAjustes.VOZ))
         assertTrue("Salida manual" in tarjeta(SeccionAjustes.TRAMOS))
         assertTrue("Norte arriba · Satélite" in tarjeta(SeccionAjustes.MAPA))
         assertTrue("«Copiloto» activado" in tarjeta(SeccionAjustes.ESCUCHA))

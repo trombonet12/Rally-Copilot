@@ -92,7 +92,7 @@ private fun valorEscucha(activada: Boolean): String {
     return stringResource(texto)
 }
 
-private const val TOTAL_INDICACIONES = 4
+private const val TOTAL_INDICACIONES = 6
 
 @Composable
 private fun valorVoz(ajustes: AjustesConduccion): String {

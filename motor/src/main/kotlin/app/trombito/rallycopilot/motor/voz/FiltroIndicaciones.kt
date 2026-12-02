@@ -13,15 +13,22 @@ import app.trombito.rallycopilot.motor.ruta.TipoManiobra
  * - [avisarPuentes]: el aviso «puente» de la hoja de notas (los puentes y los pasos sobre estructuras).
  * - [avisarSalidasAutopista]: las maniobras de salida de autovía/autopista y de incorporación.
  * - [avisarRotondas]: el aviso «rotonda» de la hoja y las maniobras de entrada y salida de rotonda.
+ * - [avisarResaltos]: el aviso «cuidado, resalto» ([TipoAviso.BACHE]).
+ * - [avisarRasantes]: los avisos de rasante, cambio de rasante y salto.
  */
 data class FiltroIndicaciones(
     val avisarCruces: Boolean = true,
     val avisarSalidasAutopista: Boolean = true,
     val avisarRotondas: Boolean = true,
     val avisarPuentes: Boolean = true,
+    val avisarResaltos: Boolean = true,
+    val avisarRasantes: Boolean = true,
 ) {
     /** `true` si no se calla nada. */
-    val todoActivo: Boolean get() = avisarCruces && avisarSalidasAutopista && avisarRotondas && avisarPuentes
+    val todoActivo: Boolean
+        get() =
+            avisarCruces && avisarSalidasAutopista && avisarRotondas && avisarPuentes && avisarResaltos &&
+                avisarRasantes
 
     /** `false` si el aviso de la hoja está desactivado. */
     fun permite(tipo: TipoAviso): Boolean =
@@ -29,6 +36,8 @@ data class FiltroIndicaciones(
             TipoAviso.CRUCE -> avisarCruces
             TipoAviso.ROTONDA -> avisarRotondas
             TipoAviso.PUENTE -> avisarPuentes
+            TipoAviso.BACHE -> avisarResaltos
+            TipoAviso.RASANTE, TipoAviso.CAMBIO_RASANTE, TipoAviso.SALTO -> avisarRasantes
             else -> true
         }
 
@@ -53,7 +62,8 @@ data class FiltroIndicaciones(
 
     /**
      * La [hoja] sin los avisos desactivados, sueltos o unidos a una curva (la curva y el resto de su frase se
-     * conservan). Con todo activo (o sin nada que quitar) devuelve la misma instancia.
+     * conservan; también el «sobre puente» y el «sobre rasante» de una curva). Con todo activo (o sin nada que quitar)
+     * devuelve la misma instancia.
      */
     fun aplicar(hoja: HojaNotas): HojaNotas {
         if (todoActivo || hoja.elementos.none { afectado(it) }) return hoja
@@ -66,7 +76,11 @@ data class FiltroIndicaciones(
 
                     is ElementoHoja.DeNota -> {
                         if (afectado(elemento)) {
-                            elemento.copy(avisosUnidos = elemento.avisosUnidos.filter { permite(it.tipo) })
+                            elemento.copy(
+                                avisosUnidos = elemento.avisosUnidos.filter { permite(it.tipo) },
+                                sobrePuente = elemento.sobrePuente?.takeIf { permite(it.tipo) },
+                                sobreRasante = elemento.sobreRasante?.takeIf { permite(it.tipo) },
+                            )
                         } else {
                             elemento
                         }
@@ -79,7 +93,10 @@ data class FiltroIndicaciones(
     private fun afectado(elemento: ElementoHoja): Boolean =
         when (elemento) {
             is ElementoHoja.DeAviso -> !permite(elemento.aviso.tipo)
-            is ElementoHoja.DeNota -> elemento.avisosUnidos.any { !permite(it.tipo) }
+            is ElementoHoja.DeNota -> {
+                (elemento.avisosUnidos + listOfNotNull(elemento.sobrePuente, elemento.sobreRasante))
+                    .any { !permite(it.tipo) }
+            }
         }
 }
 

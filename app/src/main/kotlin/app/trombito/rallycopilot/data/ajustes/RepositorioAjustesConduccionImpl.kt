@@ -80,6 +80,8 @@ internal fun AjustesConduccionEntity.aDominio(): AjustesConduccion {
         avisarVelocidad = avisarVelocidad,
         velocidadHabla = enumOrNull<VelocidadHabla>(velocidadHabla) ?: defecto.velocidadHabla,
         avisarPuentes = avisarPuentes,
+        avisarResaltos = avisarResaltos,
+        avisarRasantes = avisarRasantes,
         audioCasco = audioCasco,
         escuchaCascoSiempre = escuchaCascoSiempre,
     )
@@ -123,6 +125,8 @@ internal fun AjustesConduccion.aEntidad() =
         avisarVelocidad = avisarVelocidad,
         velocidadHabla = velocidadHabla.name,
         avisarPuentes = avisarPuentes,
+        avisarResaltos = avisarResaltos,
+        avisarRasantes = avisarRasantes,
         audioCasco = audioCasco,
         escuchaCascoSiempre = escuchaCascoSiempre,
     )

@@ -39,6 +39,7 @@ internal fun CapaMapa.nombreCorto(): Int =
         CapaMapa.SATELITE -> R.string.ajustes_capa_satelite
     }
 
-/** Cuántas de las cuatro indicaciones (cruces, puentes, salidas, rotondas) están activadas. */
+/** Cuántas de las seis indicaciones (cruces, puentes, resaltos, rasantes, salidas, rotondas) están activadas. */
 internal fun AjustesConduccion.indicacionesActivas(): Int =
-    listOf(avisarCruces, avisarPuentes, avisarSalidasAutopista, avisarRotondas).count { it }
+    listOf(avisarCruces, avisarPuentes, avisarResaltos, avisarRasantes, avisarSalidasAutopista, avisarRotondas)
+        .count { it }
