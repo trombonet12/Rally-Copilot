@@ -77,6 +77,8 @@ data class MarcadorIncidencia(
     val carretera: String?,
     val enRuta: Boolean,
     val detalle: DetalleIncidencia = DetalleIncidencia(),
+    /** De qué fuente viene («DGT», «SCT», «Trafikoa»); null si no se sabe (se dice DGT). */
+    val fuente: String? = null,
 )
 
 /**
@@ -151,7 +153,7 @@ sealed interface ContenidoBocadillo {
 
     /**
      * Incidencia de la ruta o tocada en el mapa. Con [completo] (la tocada) lleva toda la línea de detalle, el
-     * comentario de la DGT y, si se sabe, cuánto hace que se descargaron los datos ([antiguedadMs], al minuto); sin él
+     * comentario de la fuente y, si se sabe, cuánto hace que se descargaron sus datos ([antiguedadMs], al minuto, de la [fuente]); sin él
      * (la que se acerca) solo «carretera km».
      */
     data class Incidencia(
@@ -160,6 +162,7 @@ sealed interface ContenidoBocadillo {
         val detalle: DetalleIncidencia = DetalleIncidencia(),
         val completo: Boolean = false,
         val antiguedadMs: Long? = null,
+        val fuente: String? = null,
     ) : ContenidoBocadillo
 
     /** Radar fijo o zona de radar móvil tocados: su [clase], el límite y el sentido que vigila ([rumboGrados]). */

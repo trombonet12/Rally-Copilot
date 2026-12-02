@@ -37,8 +37,8 @@
     <string name="bocadillo_incidencia_limite">máx. %1$d</string>
     <string name="bocadillo_incidencia_hasta">hasta %1$s</string>
 
-    <!-- Última línea del bocadillo de una incidencia: de cuándo son los datos de la DGT («DGT hace 5 min») -->
-    <string name="bocadillo_incidencia_dgt">DGT %1$s</string>
+    <!-- Última línea del bocadillo de una incidencia: de cuándo son los datos de su fuente («DGT hace 5 min», «SCT hace 3 min») -->
+    <string name="bocadillo_incidencia_fuente">%1$s %2$s</string>
 
     <!-- Bocadillo de lo que se toca en el mapa: radares («Radar fijo · 80 km/h», «Sentido noreste»), tramos de radar,
          banderas de tramo y notas -->

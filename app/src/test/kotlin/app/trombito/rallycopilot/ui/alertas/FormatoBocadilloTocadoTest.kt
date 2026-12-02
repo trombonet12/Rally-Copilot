@@ -115,6 +115,10 @@ class FormatoBocadilloTocadoTest {
         assertEquals(listOf("Ma-13 km 56,5", "Desvío por Inca"), detalle(c.copy(antiguedadMs = null)))
         val dosHoras = detalle(c.copy(antiguedadMs = 2 * 3_600_000L))
         assertEquals(listOf("Ma-13 km 56,5", "Desvío por Inca", "DGT hace 2 h"), dosHoras)
+        val sct = detalle(c.copy(fuente = "SCT", antiguedadMs = 3 * 60_000L))
+        assertEquals(listOf("Ma-13 km 56,5", "Desvío por Inca", "SCT hace 3 min"), sct)
+        val trafikoa = detalle(c.copy(fuente = "Trafikoa"))
+        assertEquals(listOf("Ma-13 km 56,5", "Desvío por Inca", "Trafikoa hace 5 min"), trafikoa)
         // La que se acerca no lleva la línea de la DGT.
         assertEquals(listOf("Ma-13 km 56,5"), detalle(c.copy(completo = false)))
     }

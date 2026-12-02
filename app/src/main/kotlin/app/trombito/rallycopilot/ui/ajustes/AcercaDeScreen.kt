@@ -61,6 +61,8 @@ internal val ATRIBUCIONES: List<Atribucion> =
         Atribucion(R.string.acerca_t_osm, R.string.acerca_osm),
         Atribucion(R.string.acerca_t_pnoa, R.string.acerca_pnoa),
         Atribucion(R.string.acerca_t_dgt, R.string.acerca_dgt),
+        Atribucion(R.string.acerca_t_sct, R.string.acerca_sct),
+        Atribucion(R.string.acerca_t_trafikoa, R.string.acerca_trafikoa),
         Atribucion(R.string.acerca_t_protomaps, R.string.acerca_protomaps),
         Atribucion(R.string.acerca_t_noto, R.string.acerca_noto),
         Atribucion(R.string.acerca_t_maplibre, R.string.acerca_maplibre),

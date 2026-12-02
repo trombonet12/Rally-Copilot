@@ -39,7 +39,13 @@ internal fun presentarAlertas(
     val antiguedadMs =
         if (alertas != null) alertas.antiguedadIncidenciasMs else antiguedadDe(vigentes, ahoraMs)
     val hayError = if (alertas != null) alertas.errorIncidencias != null else vigentes.errorUltimo != null
-    val tocables = elementos.copy(incidencias = marcadores, radares = radares, antiguedadIncidenciasMs = antiguedadMs)
+    val tocables =
+        elementos.copy(
+            incidencias = marcadores,
+            radares = radares,
+            antiguedadIncidenciasMs = antiguedadMs,
+            antiguedadPorFuenteMs = antiguedadPorFuente(vigentes, ahoraMs),
+        )
     val bocadilloTocado = seleccion?.let { bocadilloDeSeleccion(it, tocables) }
     return AlertasUiState(
         aviso = alertas?.let { avisoDe(it, cercanas) },
@@ -66,6 +72,15 @@ private fun antiguedadDe(
     vigentes: IncidenciasVigentes,
     ahoraMs: Long,
 ): Long? = vigentes.obtenidasEn?.let { (ahoraMs - it.toEpochMilli()).coerceAtLeast(0L) }
+
+/** Cuánto hace que se descargó la copia de cada fuente que tiene una. */
+private fun antiguedadPorFuente(
+    vigentes: IncidenciasVigentes,
+    ahoraMs: Long,
+): Map<String, Long> =
+    vigentes.fuentes
+        .mapNotNull { f -> f.obtenidasEn?.let { f.fuente to (ahoraMs - it.toEpochMilli()).coerceAtLeast(0L) } }
+        .toMap()
 
 /**
  * Sin copia ([antiguedadMs] null) no hay nada que decir (ni incidencias): ni siquiera un error. Con copia, el

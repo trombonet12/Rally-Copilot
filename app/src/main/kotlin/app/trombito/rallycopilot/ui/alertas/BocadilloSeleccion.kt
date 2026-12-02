@@ -17,6 +17,8 @@ internal data class ElementosTocables(
     val notas: NotasEnMapa = NotasEnMapa(),
     /** Cuánto hace que se descargaron las incidencias; null si no hay copia. */
     val antiguedadIncidenciasMs: Long? = null,
+    /** Lo mismo por fuente («DGT», «SCT», «Trafikoa»); la que falte usa [antiguedadIncidenciasMs]. */
+    val antiguedadPorFuenteMs: Map<String, Long> = emptyMap(),
 )
 
 /**
@@ -30,10 +32,13 @@ internal fun bocadilloDeSeleccion(
 ): BocadilloMapa? =
     when (seleccion) {
         is SeleccionMapa.Incidencia -> {
-            val minutos = elementos.antiguedadIncidenciasMs?.let { it / MINUTO_MS * MINUTO_MS }
             elementos.incidencias
                 .firstOrNull { it.id == seleccion.id }
-                ?.let { bocadilloDeIncidencia(it, completo = true, antiguedadMs = minutos) }
+                ?.let { marcador ->
+                    val propia = marcador.fuente?.let { elementos.antiguedadPorFuenteMs[it] }
+                    val minutos = (propia ?: elementos.antiguedadIncidenciasMs)?.let { it / MINUTO_MS * MINUTO_MS }
+                    bocadilloDeIncidencia(marcador, completo = true, antiguedadMs = minutos)
+                }
         }
 
         is SeleccionMapa.Radar -> {

@@ -62,7 +62,7 @@ class AjustesYAcercaDeTest {
     fun `las atribuciones son filas plegables con el texto completo al desplegar`() {
         banco.poner { RallyCopilotTheme { AcercaDeScreen(version = "0.1.42", onVolver = {}) } }
         val filas = banco.etiquetas(ETIQUETA_ATRIBUCION_PREFIJO)
-        assertEquals(10, filas.size)
+        assertEquals(12, filas.size)
         assertFalse("plegadas no enseñan el detalle", banco.todosLosTextos().any { "contributors" in it })
         filas.forEach { banco.pulsar(banco.conEtiqueta(it)) }
         val atribuciones = banco.textos(banco.conEtiqueta(ETIQUETA_ATRIBUCIONES))
@@ -88,6 +88,8 @@ class AjustesYAcercaDeTest {
                 "GPL-3.0",
                 "Sharvard corpus",
                 "University of Edinburgh",
+                "Servei Català de Trànsit",
+                "Gobierno Vasco",
                 "CC BY 3.0",
             )
         claves.forEach { clave -> assertTrue("Falta $clave en $atribuciones", atribuciones.any { clave in it }) }

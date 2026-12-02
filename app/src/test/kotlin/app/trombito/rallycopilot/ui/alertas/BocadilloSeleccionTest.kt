@@ -77,6 +77,11 @@ class BocadilloSeleccionTest {
         assertEquals(5 * 60_000L, (contenido as ContenidoBocadillo.Incidencia).antiguedadMs)
         val sinCopia = bocadilloDeSeleccion(SeleccionMapa.Incidencia("i1"), e.copy(antiguedadIncidenciasMs = null))
         assertNull((sinCopia?.contenido as ContenidoBocadillo.Incidencia).antiguedadMs)
+        val sct = obra.copy(fuente = "SCT")
+        val porFuente = e.copy(incidencias = listOf(sct), antiguedadPorFuenteMs = mapOf("SCT" to 3 * 60_000L + 9_000L))
+        val deSct = bocadilloDeSeleccion(SeleccionMapa.Incidencia("i1"), porFuente)?.contenido
+        assertEquals(3 * 60_000L, (deSct as ContenidoBocadillo.Incidencia).antiguedadMs)
+        assertEquals("SCT", deSct.fuente)
     }
 
     // --- Dentro del presentador: la seleccion sobrevive al refresco mientras el elemento siga existiendo

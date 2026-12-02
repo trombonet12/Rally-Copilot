@@ -14,7 +14,7 @@ private fun Incidencia.aMarcador(
     lat: Double,
     lon: Double,
     enRuta: Boolean,
-) = MarcadorIncidencia(id, tipo, lat, lon, descripcion, carretera, enRuta, detalleDe(this))
+) = MarcadorIncidencia(id, tipo, lat, lon, descripcion, carretera, enRuta, detalleDe(this), fuente)
 
 private fun detalleDe(i: Incidencia) =
     DetalleIncidencia(

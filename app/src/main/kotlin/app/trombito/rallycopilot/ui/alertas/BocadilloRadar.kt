@@ -70,7 +70,14 @@ internal fun bocadilloDeIncidencia(
     antiguedadMs: Long? = null,
 ): BocadilloMapa {
     val contenido =
-        ContenidoBocadillo.Incidencia(marcador.tipo, marcador.carretera, marcador.detalle, completo, antiguedadMs)
+        ContenidoBocadillo.Incidencia(
+            marcador.tipo,
+            marcador.carretera,
+            marcador.detalle,
+            completo,
+            antiguedadMs,
+            marcador.fuente,
+        )
     val prefijo = if (completo) "seleccion" else "incidencia"
     return BocadilloMapa("$prefijo-${marcador.id}", marcador.lat, marcador.lon, contenido)
 }
