@@ -1019,6 +1019,181 @@ Dejar Rally Copilot listo para Google Play: ficha completa, capturas, vídeo pro
 ### Estado
 completado (2026-11-25) a falta de los pasos de Joan en Play Console y YouTube (ver docs/play.md § Checklist) · sin versión nueva: la ficha no cambia la app
 
+## H33 — Salida con luces y dos fantasmas
+### Objetivo
+El crono no arranca solo al entrar a conducir, y se corre contra dos fantasmas (petición de Joan, 2026-12-02).
+### Alcance
+- La salida es siempre una cuenta atrás de 5 luces con voz.
+  - Con ruta guiada arranca sola al iniciar la ruta; en libre, con el botón «Salida».
+  - Mapa, GPS, voz y avisos funcionan desde el principio.
+  - El cronometraje, los fantasmas y la grabación del viaje empiezan tras la salida.
+- Dos fantasmas, cada uno con su color: récord (dorado) y media (gris/azul).
+  - La media es una pasada sintética: el tiempo medio en cada distancia.
+  - El delta principal va contra el récord y otro pequeño contra la media.
+### Criterios de aceptación
+- [ ] Antes de la salida no se graba el recorrido ni se cronometra ningún tramo.
+- [ ] En el mapa se ven los dos fantasmas y en el HUD los dos deltas.
+### Tests
+- `PasadaMedia` y fantasma ideal (motor, TDD).
+- Salida y fantasmas en `SesionCrono`.
+### Estado
+en curso (2026-12-02)
+
+## H34 — Tramos que crecen
+### Objetivo
+Acabar con los tramos partidos, solapados y que terminan antes de tiempo en una misma carretera.
+### Alcance
+- Se fusionan los tramos de vía con la misma vía y sentido que se solapan o están a 500 m o menos.
+  - Los trozos antiguos pasan a sectores, con sus récords.
+  - Cubrir más carretera alarga el tramo.
+  - Migración de los tramos que ya están guardados.
+- Los tramos-viaje pasan a ser solo historial: ni se pintan ni se cronometran en vivo.
+### Criterios de aceptación
+- [ ] La Ma-15 decreciente de Joan queda como un solo tramo con 3 sectores.
+- [ ] No corren dos cronos a la vez.
+### Tests
+- `FusionTramosVia` (motor, TDD).
+- Migrador sobre una copia real de los datos.
+### Estado
+en curso (2026-12-02)
+
+## H35 — Secciones en ruta guiada
+### Objetivo
+Con ruta, los tramos conocidos seguidos se corren como una sola sección continua.
+### Alcance
+- Se agrupan los tramos consecutivos de la ruta que están a 500 m o menos.
+  - Cada sección lleva un solo crono, un HUD y un «Fin de tramo».
+  - El fantasma de la sección es el ideal: la mejor pasada de cada tramo.
+- Se siguen guardando los tiempos de cada tramo de vía.
+### Criterios de aceptación
+- [ ] La ruta Palma→Manacor por la Ma-15 se corre en una sección y no en tramos sueltos.
+### Tests
+- Secciones en `TramosEnCamino` (motor, TDD).
+- `SesionCrono` con una sección compuesta.
+### Estado
+en curso (2026-12-02)
+
+## H36 — Mapa limpio y avisos
+### Objetivo
+Arreglos vistos con la v1.8.0.
+### Alcance
+- Interruptores nuevos «Resaltos» y «Rasantes».
+  - Lo que esté desactivado tampoco sale en el mapa.
+- El subrayado ámbar se queda pintado bajo y tras el coche.
+- No se marca un falso rasante al pasar bajo un puente o una rotonda elevada (Ma-15).
+- Las incidencias de la DGT se refrescan cada 10 min mientras se conduce.
+### Criterios de aceptación
+- [ ] Con cruces o rasantes desactivados no hay ningún icono suyo en el mapa.
+- [ ] No hay rasante bajo la rotonda elevada de la Ma-15.
+### Tests
+- `FiltroIndicaciones`.
+- `AlturasRuta` bajo el paso elevado.
+- `CalculadorTramosPorDelante`.
+- `SesionAlertas` con tiempo virtual.
+- Migración de Room a v23.
+### Estado
+en curso (2026-12-02) · H33–H36 salen juntos en la v1.9.0
+
+## H37 — Rejilla de tramos compartidos
+### Objetivo
+Tramos idénticos en todos los móviles, para poder comparar tiempos entre amigos.
+### Alcance
+- Script en `rally-copilot-data` que corta cada carretera con referencia en pueblos y cruces importantes, y subdivide si pasa de ~8 km.
+- Cada celda tiene:
+  - un id con región (`es.07.ma-10.c.012`);
+  - una huella de su geometría;
+  - herencia de ese id entre versiones por geometría.
+- La app cronometra en local por celda.
+### Estado
+pendiente · ver [investigacion/colaborativo.md](docs/investigacion/colaborativo.md)
+
+## H38 — Grupos y ranking interno
+### Alcance
+- Identidad con clave (Keystore) incluida en la copia de seguridad.
+- Varios grupos privados, con invitación por QR o enlace.
+- Se comparten automáticamente los récords por celda con su curva distancia-tiempo, sin coordenadas.
+- El ranking se fusiona en Room.
+- Sincronización por archivo y por Wi-Fi local.
+- Pantalla única de normas.
+### Estado
+pendiente
+
+## H39 — Sincronización automática por relays públicos
+### Alcance
+- Prueba real de relays (límites, latencia, cortes con datos móviles).
+- Nostr cifrado con la clave del grupo, publicando en 2–3 relays a la vez.
+- Lista de relays en `rally-copilot-data`.
+### Estado
+pendiente
+
+## H40 — Sesión en vivo: presencia
+### Alcance
+- De 2 a 4 coches del grupo en el mapa, con eventos efímeros cada 2–3 s.
+- Sin cobertura, la posición se estima sobre la carretera; a los ~60 s queda fija con «hace N s».
+### Estado
+pendiente
+
+## H41 — Tiempos compartidos y ruta con líder
+### Alcance
+- Tabla en vivo por celda.
+- Fila de coches cuyo orden solo se cambia parado, con el intervalo al de delante.
+- Avisos «líder parado» y «reagrupar».
+- La geometría de la ruta se comparte.
+- Ficha de Play y política de privacidad rehechas.
+- La v2.0.0 sale en GitHub y en Play a la vez.
+### Estado
+pendiente
+
+## H42 — Región como concepto
+### Alcance
+- Manifest por regiones.
+- Constantes y archivos por región.
+- Plano local en `IndiceVias` y vías cargadas por proximidad.
+- Mallorca es la única región.
+### Estado
+pendiente · ver [investigacion/espana.md](docs/investigacion/espana.md)
+
+## H43 — Pipeline por comunidades
+### Alcance
+- Workflow en matriz por comunidad autónoma.
+- Baleares completa primero.
+- Cada componente troceado por debajo de 2 GiB.
+### Estado
+pendiente
+
+## H44 — Varias regiones en el móvil
+### Alcance
+- Gestor de packs.
+- Mapa con varias fuentes.
+- Valhalla con un pack base y packs regionales.
+- Búsqueda y Vosk por pack.
+### Estado
+pendiente
+
+## H45 — Península, Cataluña, País Vasco y Canarias
+### Alcance
+- Todas las comunidades.
+- Relieve opcional.
+- Ejes y PK generalizados.
+- Incidencias de la DGT, el SCT y Euskadi desde el primer día.
+- Zona horaria y MDT de Canarias.
+### Estado
+pendiente
+
+## H46 — Fantasma de un amigo
+### Alcance
+- Un tercer fantasma a partir de la curva compartida de un miembro del grupo.
+### Estado
+pendiente
+
+## H47 — Walkie
+### Alcance
+- Notas de voz cortas en Opus por el canal del grupo.
+- Se activan con un botón o con la orden «Copiloto, radio».
+- La nota del copiloto siempre tiene prioridad.
+### Estado
+pendiente
+
 ## Más adelante
 - Retoques de H29b aplazados para no retrasar la v1.8.0: iconos por categoría en la búsqueda, Dibujar ruta con la plantilla «mapa con panel» y un solo snackbar en toda la app.
 - Pendientes de hitos anteriores: prueba en coche (H14), topónimos que Vosk no reconoce, condiciones del NAP de la DGT y del CNIG, «Abrir con» desde gestores de archivos reales, H11 (voz de Moya) y H12 (Play).
