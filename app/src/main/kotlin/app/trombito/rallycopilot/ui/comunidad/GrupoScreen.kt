@@ -36,12 +36,15 @@ import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import app.trombito.rallycopilot.R
+import app.trombito.rallycopilot.data.comunidad.wifi.EstadoSincroWifi
 import app.trombito.rallycopilot.domain.comunidad.ClasificacionCelda
 import app.trombito.rallycopilot.domain.comunidad.ResumenGrupo
 import app.trombito.rallycopilot.motor.comunidad.PasadaCompartida
@@ -67,6 +70,8 @@ const val ETIQUETA_GRUPO_LISTA = "comunidad-grupo-lista"
 const val ETIQUETA_GRUPO_INVITAR = "comunidad-grupo-invitar"
 const val ETIQUETA_GRUPO_ENVIAR = "comunidad-grupo-enviar"
 const val ETIQUETA_GRUPO_RECIBIR = "comunidad-grupo-recibir"
+const val ETIQUETA_GRUPO_WIFI = "comunidad-grupo-wifi"
+const val ETIQUETA_GRUPO_WIFI_ESTADO = "comunidad-grupo-wifi-estado"
 const val ETIQUETA_GRUPO_SALIR_JUNTOS = "comunidad-grupo-salir-juntos"
 const val ETIQUETA_GRUPO_SALIR = "comunidad-grupo-salir"
 const val ETIQUETA_GRUPO_SALIR_CONFIRMAR = "comunidad-grupo-salir-confirmar"
@@ -84,6 +89,7 @@ class AccionesGrupo(
     val onCompartirEnlace: (nombre: String, enlace: String) -> Unit = { _, _ -> },
     val onCompartirArchivo: () -> Unit = {},
     val onImportar: () -> Unit = {},
+    val onAlternarWifi: () -> Unit = {},
     val onSalir: () -> Unit = {},
     val onAvisoVisto: () -> Unit = {},
 )
@@ -188,11 +194,14 @@ private fun ContenidoGrupo(
             item(key = "acciones") {
                 AccionesDelGrupo(
                     ocupado = estado.ocupado,
+                    wifiActivo = estado.wifiActivo,
                     onInvitar = { invitando = true },
                     onEnviar = acciones.onCompartirArchivo,
                     onRecibir = acciones.onImportar,
+                    onWifi = acciones.onAlternarWifi,
                 )
             }
+            if (estado.wifiActivo) item(key = "wifi-estado") { EstadoWifi(estado.wifi) }
             seccionMiembros(resumen, estado.yoAutor)
             seccionLideres(resumen, estado.yoAutor)
             seccionUltimos(resumen)
@@ -266,11 +275,14 @@ private fun Cabecera(resumen: ResumenGrupo) {
 
 /** Las cuatro acciones del grupo: icono de 48 dp con una palabra debajo; TalkBack lee la descripción larga. */
 @Composable
+@Suppress("LongParameterList") // una acción por botón más el estado de ocupado y de Wi-Fi
 private fun AccionesDelGrupo(
     ocupado: Boolean,
+    wifiActivo: Boolean,
     onInvitar: () -> Unit,
     onEnviar: () -> Unit,
     onRecibir: () -> Unit,
+    onWifi: () -> Unit,
 ) {
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
         AccionIcono(
@@ -298,6 +310,15 @@ private fun AccionesDelGrupo(
             onClick = onRecibir,
         )
         AccionIcono(
+            IconosComunidad.Wifi,
+            R.string.comunidad_wifi_descripcion,
+            R.string.comunidad_corto_wifi,
+            ETIQUETA_GRUPO_WIFI,
+            habilitada = true,
+            seleccionada = wifiActivo,
+            onClick = onWifi,
+        )
+        AccionIcono(
             Iconos.Semaforo,
             R.string.comunidad_salir_juntos_descripcion,
             R.string.comunidad_salir_juntos_pronto,
@@ -309,6 +330,7 @@ private fun AccionesDelGrupo(
 }
 
 @Composable
+@Suppress("LongParameterList") // icono, dos textos, etiqueta, estado y acción: son los datos de cada botón
 private fun AccionIcono(
     icono: ImageVector,
     descripcion: Int,
@@ -316,6 +338,7 @@ private fun AccionIcono(
     etiqueta: String,
     habilitada: Boolean,
     onClick: () -> Unit,
+    seleccionada: Boolean = false,
 ) {
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -325,7 +348,12 @@ private fun AccionIcono(
             descripcion = stringResource(descripcion),
             onClick = onClick,
             modifier = Modifier.testTag(etiqueta),
-            estado = EstadoBotonIcono(habilitado = habilitada),
+            estado =
+                EstadoBotonIcono(
+                    seleccionado = seleccionada,
+                    habilitado = habilitada,
+                    descripcionEstado = if (seleccionada) stringResource(R.string.comunidad_wifi_activado) else null,
+                ),
         ) {
             Icon(icono, contentDescription = null, modifier = Modifier.size(ICONO_ACCION))
         }
@@ -337,6 +365,32 @@ private fun AccionIcono(
             modifier = Modifier.clearAndSetSemantics {},
         )
     }
+}
+
+/** Una línea discreta con lo que hace la sincronización por Wi-Fi: buscando, sincronizado con N o el error. */
+@Composable
+private fun EstadoWifi(wifi: EstadoSincroWifi) {
+    val texto =
+        when (wifi) {
+            EstadoSincroWifi.Inactivo, EstadoSincroWifi.Buscando -> stringResource(R.string.comunidad_wifi_buscando)
+            is EstadoSincroWifi.Sincronizado -> {
+                pluralStringResource(R.plurals.comunidad_wifi_sincronizado, wifi.pares, wifi.pares)
+            }
+
+            is EstadoSincroWifi.Error -> wifi.mensaje
+        }
+    val error = wifi is EstadoSincroWifi.Error
+    Text(
+        text = texto,
+        style = Ayuda,
+        color = if (error) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
+        textAlign = TextAlign.Center,
+        modifier =
+            Modifier
+                .fillMaxWidth()
+                .testTag(ETIQUETA_GRUPO_WIFI_ESTADO)
+                .semantics { liveRegion = LiveRegionMode.Polite },
+    )
 }
 
 @Composable

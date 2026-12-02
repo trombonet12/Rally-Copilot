@@ -13,6 +13,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.trombito.rallycopilot.R
 import kotlinx.coroutines.Dispatchers
@@ -50,6 +52,7 @@ fun GrupoRoute(
     val alcance = rememberCoroutineScope()
     val tituloArchivo = stringResource(R.string.comunidad_sync_selector)
     val tituloEnlace = stringResource(R.string.comunidad_invitar_selector)
+    LifecycleEventEffect(Lifecycle.Event.ON_STOP) { viewModel.onPararWifi() }
     LaunchedEffect(viewModel, contexto) {
         viewModel.eventos.collect { evento ->
             when (evento) {
@@ -87,6 +90,7 @@ fun GrupoRoute(
                 onCompartirArchivo = viewModel::onCompartirArchivo,
                 onImportar = { elegirArchivo.launch(TIPOS_RCGRUPO) },
                 onSalir = viewModel::onSalir,
+                onAlternarWifi = viewModel::onAlternarWifi,
                 onAvisoVisto = viewModel::onAvisoVisto,
             ),
         modifier = modifier,

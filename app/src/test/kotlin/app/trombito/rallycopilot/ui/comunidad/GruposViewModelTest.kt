@@ -1,6 +1,7 @@
 package app.trombito.rallycopilot.ui.comunidad
 
 import app.trombito.rallycopilot.domain.comunidad.EstadoComunidad
+import app.trombito.rallycopilot.motor.comunidad.PaletaMiembros
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.first
@@ -96,6 +97,59 @@ class GruposViewModelTest {
             vm.onCerrarDialogo()
             assertFalse(vm.uiState.value.falloAlCrear)
             assertEquals(DialogoGrupos.NINGUNO, vm.uiState.value.dialogo)
+        }
+
+    @Test
+    fun `abrir la identidad parte de mi seudonimo y color y guardar la cambia`() =
+        runTest {
+            val repositorio = FalsoRepositorioComunidad(aceptadas)
+            val vm = vm(repositorio)
+            vm.onAbrirIdentidad()
+            val estado = vm.uiState.value
+            assertEquals(DialogoGrupos.IDENTIDAD, estado.dialogo)
+            assertEquals(EjemploComunidad.yo.seudonimo, estado.seudonimoEdicion)
+            assertEquals(EjemploComunidad.yo.color, estado.colorEdicion)
+
+            val otroColor = PaletaMiembros.colores.first { it != EjemploComunidad.yo.color }
+            vm.onSeudonimo("  Joan R  ")
+            vm.onColor(otroColor)
+            vm.onGuardarIdentidad()
+
+            assertEquals(listOf("Joan R" to otroColor), repositorio.aceptadas)
+            assertEquals(DialogoGrupos.NINGUNO, vm.uiState.value.dialogo)
+            assertEquals("Joan R", vm.uiState.value.yo?.seudonimo)
+            assertEquals(otroColor, vm.uiState.value.yo?.color)
+        }
+
+    @Test
+    fun `un color fuera de la paleta o un seudonimo vacio no se guardan`() =
+        runTest {
+            val repositorio = FalsoRepositorioComunidad(aceptadas)
+            val vm = vm(repositorio)
+            vm.onAbrirIdentidad()
+            vm.onColor(0x123456)
+            assertEquals(EjemploComunidad.yo.color, vm.uiState.value.colorEdicion)
+
+            vm.onSeudonimo("   ")
+            assertFalse(vm.uiState.value.puedeGuardarIdentidad)
+            vm.onGuardarIdentidad()
+            assertTrue(repositorio.aceptadas.isEmpty())
+        }
+
+    @Test
+    fun `si guardar la identidad falla el dialogo sigue abierto con el aviso`() =
+        runTest {
+            val repositorio = FalsoRepositorioComunidad(aceptadas)
+            repositorio.fallarConDisco()
+            val vm = vm(repositorio)
+            vm.onAbrirIdentidad()
+            vm.onSeudonimo("Otro")
+            vm.onGuardarIdentidad()
+            assertTrue(vm.uiState.value.falloIdentidad)
+            assertFalse(vm.uiState.value.guardandoIdentidad)
+            assertEquals(DialogoGrupos.IDENTIDAD, vm.uiState.value.dialogo)
+            vm.onSeudonimo("Otro 2")
+            assertFalse(vm.uiState.value.falloIdentidad)
         }
 
     @Test

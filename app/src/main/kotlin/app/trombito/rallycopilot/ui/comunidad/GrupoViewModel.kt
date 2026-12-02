@@ -6,6 +6,8 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.navigation.toRoute
+import app.trombito.rallycopilot.data.comunidad.wifi.EstadoSincroWifi
+import app.trombito.rallycopilot.data.comunidad.wifi.SincroWifi
 import app.trombito.rallycopilot.domain.comunidad.RepositorioComunidad
 import app.trombito.rallycopilot.domain.comunidad.ResumenGrupo
 import app.trombito.rallycopilot.ui.RutaGrupo
@@ -64,7 +66,11 @@ data class GrupoUiState(
     val yoAutor: String? = null,
     val ocupado: Boolean = false,
     val aviso: AvisoGrupo? = null,
+    val wifi: EstadoSincroWifi = EstadoSincroWifi.Inactivo,
 ) {
+    /** La sincronización por Wi-Fi local está encendida (buscando, sincronizada o con error). */
+    val wifiActivo: Boolean get() = wifi != EstadoSincroWifi.Inactivo
+
     /** Cargado y sin grupo (se salió de él, o la invitación era de otro móvil). */
     val noExiste: Boolean get() = !cargando && !error && resumen == null
 }
@@ -101,6 +107,7 @@ class GrupoViewModel
     constructor(
         guardado: SavedStateHandle,
         private val repositorio: RepositorioComunidad,
+        private val sincro: SincroWifi,
     ) : ViewModel() {
         private val grupoId = guardado.toRoute<RutaGrupo>().grupoId
         private val local = MutableStateFlow(LocalGrupo())
@@ -110,13 +117,15 @@ class GrupoViewModel
                 repositorio.resumen(grupoId),
                 repositorio.estado.map { it.yo?.autor },
                 local,
-            ) { resumen, yo, actual ->
+                sincro.estado,
+            ) { resumen, yo, actual, wifi ->
                 GrupoUiState(
                     cargando = false,
                     resumen = resumen,
                     yoAutor = yo,
                     ocupado = actual.ocupado,
                     aviso = actual.aviso,
+                    wifi = wifi,
                 )
             }.catch { fallo ->
                 if (fallo is SQLiteException || fallo is IOException || fallo is IllegalStateException) {
@@ -183,4 +192,17 @@ class GrupoViewModel
         }
 
         fun onAvisoVisto() = local.update { it.copy(aviso = null) }
+
+        /** Enciende o apaga la sincronización por Wi-Fi local (apagada por defecto: nada sale sin pedirlo). */
+        fun onAlternarWifi() {
+            if (sincro.estado.value == EstadoSincroWifi.Inactivo) sincro.activar() else sincro.desactivar()
+        }
+
+        /** Solo en primer plano: al salir de la pantalla o de la app se apaga. */
+        fun onPararWifi() = sincro.desactivar()
+
+        override fun onCleared() {
+            sincro.desactivar()
+            super.onCleared()
+        }
     }

@@ -3,9 +3,11 @@ package app.trombito.rallycopilot.di
 import app.trombito.rallycopilot.data.db.RallyDatabase
 import app.trombito.rallycopilot.data.db.RejillaDao
 import app.trombito.rallycopilot.data.rejilla.CargadorRejilla
+import app.trombito.rallycopilot.data.rejilla.CeldasCubiertasRejilla
 import app.trombito.rallycopilot.data.rejilla.FuenteRejilla
 import app.trombito.rallycopilot.data.rejilla.MarcaBarridoCeldas
 import app.trombito.rallycopilot.data.rejilla.MarcaBarridoCeldasPreferencias
+import app.trombito.rallycopilot.ui.comunidad.CeldasCubiertas
 import dagger.Binds
 import dagger.Module
 import dagger.Provides
@@ -18,6 +20,9 @@ import dagger.hilt.components.SingletonComponent
 abstract class RejillaModule {
     @Binds
     abstract fun fuenteRejilla(implementacion: CargadorRejilla): FuenteRejilla
+
+    @Binds
+    abstract fun celdasCubiertas(implementacion: CeldasCubiertasRejilla): CeldasCubiertas
 
     @Binds
     abstract fun marcaBarridoCeldas(implementacion: MarcaBarridoCeldasPreferencias): MarcaBarridoCeldas

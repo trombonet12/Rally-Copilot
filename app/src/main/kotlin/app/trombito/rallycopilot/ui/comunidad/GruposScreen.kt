@@ -41,6 +41,7 @@ import androidx.compose.ui.unit.dp
 import app.trombito.rallycopilot.R
 import app.trombito.rallycopilot.domain.comunidad.Grupo
 import app.trombito.rallycopilot.motor.comunidad.Invitacion
+import app.trombito.rallycopilot.ui.comun.BotonIcono
 import app.trombito.rallycopilot.ui.comun.EstadoVacioWrc
 import app.trombito.rallycopilot.ui.comun.FilaWrc
 import app.trombito.rallycopilot.ui.comun.Iconos
@@ -80,6 +81,8 @@ class AccionesGrupos(
     val onCerrarDialogo: () -> Unit = {},
     val onEscanear: () -> Unit = {},
     val onPegarEnlace: (String) -> Unit = {},
+    val onEditarIdentidad: () -> Unit = {},
+    val identidad: AccionesIdentidad = AccionesIdentidad(),
 )
 
 /**
@@ -140,6 +143,10 @@ fun GruposScreen(
                 onCancelar = acciones.onCerrarDialogo,
             )
         }
+
+        DialogoGrupos.IDENTIDAD -> {
+            DialogoIdentidad(estado, acciones.identidad)
+        }
     }
 }
 
@@ -169,14 +176,26 @@ private fun ColumnScope.ContenidoGrupos(
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(Espacio.m),
-                            modifier = Modifier.semantics(mergeDescendants = true) {},
                         ) {
-                            FlechaMiembro(yo.color)
-                            Text(
-                                text = stringResource(R.string.comunidad_grupos_yo, yo.seudonimo),
-                                style = MaterialTheme.typography.titleMedium,
-                                color = MaterialTheme.colorScheme.onSurface,
-                            )
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(Espacio.m),
+                                modifier = Modifier.weight(1f).semantics(mergeDescendants = true) {},
+                            ) {
+                                FlechaMiembro(yo.color)
+                                Text(
+                                    text = stringResource(R.string.comunidad_grupos_yo, yo.seudonimo),
+                                    style = MaterialTheme.typography.titleMedium,
+                                    color = MaterialTheme.colorScheme.onSurface,
+                                )
+                            }
+                            BotonIcono(
+                                descripcion = stringResource(R.string.comunidad_grupos_identidad_editar),
+                                onClick = acciones.onEditarIdentidad,
+                                modifier = Modifier.testTag(ETIQUETA_IDENTIDAD_EDITAR),
+                            ) {
+                                Icon(Iconos.Editar, contentDescription = null, modifier = Modifier.size(ICONO_BOTON))
+                            }
                         }
                     }
                 }

@@ -1,6 +1,7 @@
 package app.trombito.rallycopilot.ui.comunidad
 
 import androidx.lifecycle.SavedStateHandle
+import app.trombito.rallycopilot.data.comunidad.wifi.EstadoSincroWifi
 import app.trombito.rallycopilot.domain.comunidad.EstadoComunidad
 import app.trombito.rallycopilot.domain.comunidad.ResumenGrupo
 import kotlinx.coroutines.Dispatchers
@@ -39,8 +40,10 @@ class GrupoViewModelTest {
         Dispatchers.resetMain()
     }
 
+    private val sincro = FalsoSincroWifi()
+
     private fun TestScope.vm(repositorio: FalsoRepositorioComunidad): GrupoViewModel {
-        val vm = GrupoViewModel(SavedStateHandle(mapOf("grupoId" to grupo.id)), repositorio)
+        val vm = GrupoViewModel(SavedStateHandle(mapOf("grupoId" to grupo.id)), repositorio, sincro)
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { vm.uiState.collect {} }
         return vm
     }
@@ -134,6 +137,51 @@ class GrupoViewModelTest {
             vm.onSalir()
             assertEquals(AvisoGrupo.FalloSalir, vm.uiState.value.aviso)
             assertNotNull(vm.uiState.value.resumen)
+        }
+
+    @Test
+    fun `el wifi local empieza apagado, se enciende y se apaga con el boton`() =
+        runTest {
+            val vm = vm(repositorio())
+            assertFalse(vm.uiState.value.wifiActivo)
+            assertEquals(0, sincro.activaciones)
+
+            vm.onAlternarWifi()
+            assertTrue(vm.uiState.value.wifiActivo)
+            assertEquals(EstadoSincroWifi.Buscando, vm.uiState.value.wifi)
+
+            sincro.poner(EstadoSincroWifi.Sincronizado(pares = 2, nuevos = 5))
+            assertEquals(EstadoSincroWifi.Sincronizado(2, 5), vm.uiState.value.wifi)
+            assertTrue(vm.uiState.value.wifiActivo)
+
+            vm.onAlternarWifi()
+            assertFalse(vm.uiState.value.wifiActivo)
+            assertEquals(1, sincro.activaciones)
+        }
+
+    @Test
+    fun `al salir de la pantalla o de la app el wifi local se apaga`() =
+        runTest {
+            val vm = vm(repositorio())
+            vm.onAlternarWifi()
+
+            vm.onPararWifi()
+
+            assertFalse(vm.uiState.value.wifiActivo)
+            assertEquals(1, sincro.desactivaciones)
+        }
+
+    @Test
+    fun `un error del wifi se ve y sigue contando como encendido`() =
+        runTest {
+            val vm = vm(repositorio())
+            vm.onAlternarWifi()
+            sincro.poner(EstadoSincroWifi.Error("Sin Wi-Fi"))
+            assertTrue(vm.uiState.value.wifiActivo)
+
+            // Pulsar de nuevo lo apaga (estaba encendido, aunque con error).
+            vm.onAlternarWifi()
+            assertFalse(vm.uiState.value.wifiActivo)
         }
 
     @Test

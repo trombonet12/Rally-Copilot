@@ -24,6 +24,7 @@
     <string name="comunidad_identidad_color">Color</string>
     <string name="comunidad_identidad_previa">Así saldrás: %1$s</string>
     <string name="comunidad_identidad_empezar">Empezar</string>
+    <string name="comunidad_identidad_guardar">Guardar</string>
     <string name="comunidad_identidad_fallo">No se ha podido guardar. Inténtalo otra vez.</string>
     <string-array name="comunidad_colores">
         <item>Rojo</item>
@@ -44,6 +45,7 @@
     <string name="comunidad_grupos_vacio_titulo">Aún no estás en ningún grupo</string>
     <string name="comunidad_grupos_vacio_texto">Crea uno y enseña el QR a tus amigos, o únete al suyo.</string>
     <string name="comunidad_grupos_yo">Tú: %1$s</string>
+    <string name="comunidad_grupos_identidad_editar">Cambiar seudónimo y color</string>
     <plurals name="comunidad_miembros">
         <item quantity="one">%d miembro</item>
         <item quantity="other">%d miembros</item>
@@ -97,6 +99,14 @@
     <string name="comunidad_corto_invitar">Invitar</string>
     <string name="comunidad_corto_enviar">Enviar</string>
     <string name="comunidad_corto_recibir">Recibir</string>
+    <string name="comunidad_corto_wifi">Wi-Fi</string>
+    <string name="comunidad_wifi_descripcion">Sincronizar con tus amigos por Wi-Fi local</string>
+    <string name="comunidad_wifi_activado">Activado</string>
+    <string name="comunidad_wifi_buscando">Buscando amigos en esta red Wi-Fi…</string>
+    <plurals name="comunidad_wifi_sincronizado">
+        <item quantity="one">Sincronizado con %d amigo</item>
+        <item quantity="other">Sincronizado con %d amigos</item>
+    </plurals>
     <string name="comunidad_salir_juntos_pronto">Pronto</string>
     <string name="comunidad_salir_juntos_descripcion">Salir juntos, disponible pronto</string>
     <string name="comunidad_miembros_titulo">Miembros</string>

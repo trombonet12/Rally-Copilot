@@ -153,6 +153,32 @@ class ProveedorInvitacionEntranteTest {
         assertTrue(repo.importados.isEmpty())
     }
 
+    private fun intentEnviar(
+        uri: String,
+        tipo: String,
+    ) = Intent(Intent.ACTION_SEND).setType(tipo).putExtra(Intent.EXTRA_STREAM, Uri.parse(uri))
+
+    @Test
+    fun `un paquete de grupo compartido como tipo generico se reconoce por su contenido`() {
+        val paquete = """{"v":1,"grupo":"0123456789abcdef","mensajes":[]}"""
+        bytes = paquete.toByteArray()
+        val proveedor = proveedor()
+
+        val atendido = proveedor.recibir(intentEnviar("content://fake.proveedor/x/12345", "application/octet-stream"))
+
+        assertTrue(atendido)
+        assertEquals(listOf(paquete), repo.importados)
+    }
+
+    @Test
+    fun `un archivo generico que no es un paquete de grupo sigue su camino hacia el gpx`() {
+        bytes = "<gpx><trk></trk></gpx>".toByteArray()
+        val proveedor = proveedor()
+
+        assertFalse(proveedor.recibir(intentEnviar("content://fake.proveedor/x/12345", "application/octet-stream")))
+        assertTrue(repo.importados.isEmpty())
+    }
+
     @Test
     fun `un gpx o un intent ajeno no se atiende y sigue su camino`() {
         val proveedor = proveedor()

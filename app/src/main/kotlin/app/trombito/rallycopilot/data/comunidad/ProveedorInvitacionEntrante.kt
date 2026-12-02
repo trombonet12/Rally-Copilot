@@ -27,6 +27,13 @@ import javax.inject.Singleton
 /** Lee los bytes de un `content://` recibido (a lo sumo [MAX_ARCHIVO] + 1); null si no se puede abrir. */
 fun interface LectorUriEntrante {
     fun leer(uri: Uri): ByteArray?
+
+    /** Los primeros [TAMANO_CABECERA] bytes (para reconocer el tipo sin leer un archivo grande); null si no se abre. */
+    fun cabecera(uri: Uri): ByteArray? = leer(uri)?.let { it.copyOf(minOf(it.size, TAMANO_CABECERA)) }
+
+    companion object {
+        const val TAMANO_CABECERA = 256
+    }
 }
 
 /**
@@ -101,7 +108,22 @@ class ProveedorInvitacionEntrante internal constructor(
             }?.takeIf { it.scheme == "content" } ?: return null
         val porTipo = intent.type in MIMES_GRUPO
         val porNombre = uri.lastPathSegment?.endsWith(EXTENSION, ignoreCase = true) == true
-        return uri.takeIf { porTipo || porNombre }
+        return uri.takeIf { porTipo || porNombre || porContenido(intent.type, uri) }
+    }
+
+    /**
+     * Un archivo de tipo genérico (p. ej. `application/octet-stream` al compartir desde otra app) cuyo contenido es un
+     * paquete de grupo (JSON con `grupo` y `mensajes`): se atiende aquí antes de que se trate como GPX. Solo se mira
+     * la cabecera, nunca el archivo entero. Un GPX o KML (por tipo o por nombre) no se lee siquiera.
+     */
+    private fun porContenido(
+        tipo: String?,
+        uri: Uri,
+    ): Boolean {
+        val nombre = uri.lastPathSegment.orEmpty().lowercase()
+        val generico = tipo == null || tipo in TIPOS_GENERICOS
+        val esMapa = nombre.endsWith(".gpx") || nombre.endsWith(".kml")
+        return generico && !esMapa && esPaqueteDeGrupo(lector.cabecera(uri))
     }
 
     @Suppress("TooGenericExceptionCaught") // lo recibido de fuera nunca debe tumbar la app: se avisa y ya
@@ -138,6 +160,16 @@ class ProveedorInvitacionEntrante internal constructor(
         private const val HOST_UNIRSE = "unirse"
         private const val ETIQUETA = "InvitacionEntrante"
         private val MIMES_GRUPO = setOf("application/json", MIME_GRUPO)
+        private const val BOM_CODIGO = 0xFEFF
+        private val TIPOS_GENERICOS = setOf("application/octet-stream", "text/plain", "*/*")
+
+        /** La cabecera [bytes] de un archivo es la de un paquete de grupo: un objeto JSON con `grupo` y `mensajes`. */
+        internal fun esPaqueteDeGrupo(bytes: ByteArray?): Boolean {
+            val texto =
+                bytes?.toString(Charsets.UTF_8)?.trimStart { it.isWhitespace() || it.code == BOM_CODIGO }
+                    ?: return false
+            return texto.startsWith("{") && "\"grupo\"" in texto && "\"mensajes\"" in texto
+        }
     }
 }
 
@@ -162,6 +194,26 @@ private class LectorContentResolver(
             null
         } catch (e: SecurityException) {
             Log.w("InvitacionEntrante", "Archivo de grupo sin permiso: ${e.javaClass.simpleName}")
+            null
+        }
+
+    override fun cabecera(uri: Uri): ByteArray? =
+        try {
+            contexto.contentResolver.openInputStream(uri)?.use { entrada ->
+                val cabecera = ByteArray(LectorUriEntrante.TAMANO_CABECERA)
+                var total = 0
+                while (total < cabecera.size) {
+                    val n = entrada.read(cabecera, total, cabecera.size - total)
+                    if (n < 0) break
+                    total += n
+                }
+                cabecera.copyOf(total)
+            }
+        } catch (e: IOException) {
+            Log.w("InvitacionEntrante", "Cabecera ilegible: ${e.javaClass.simpleName}")
+            null
+        } catch (e: SecurityException) {
+            Log.w("InvitacionEntrante", "Cabecera sin permiso: ${e.javaClass.simpleName}")
             null
         }
 

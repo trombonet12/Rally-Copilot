@@ -241,7 +241,7 @@ private fun PasoDeIdentidad(
                 modifier = Modifier.semantics { heading() },
             )
             SelectorColor(estado.color, acciones.onColor)
-            PrevistaMiembro(estado)
+            PrevistaMiembro(estado.seudonimoFinal, estado.color)
             if (estado.fallo) {
                 Text(
                     text = stringResource(R.string.comunidad_identidad_fallo),
@@ -265,15 +265,17 @@ private fun PasoDeIdentidad(
 
 /** Cómo saldrás en el grupo: tu flecha del color elegido y el seudónimo (o «Piloto» mientras esté vacío). */
 @Composable
-private fun PrevistaMiembro(estado: NormasUiState) {
-    val nombre = estado.seudonimoFinal
+internal fun PrevistaMiembro(
+    nombre: String,
+    color: Int,
+) {
     TarjetaWrc(Modifier.fillMaxWidth()) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(Espacio.m),
             modifier = Modifier.semantics(mergeDescendants = true) {},
         ) {
-            FlechaMiembro(estado.color)
+            FlechaMiembro(color)
             Text(
                 text = stringResource(R.string.comunidad_identidad_previa, nombre),
                 style = Cuerpo,

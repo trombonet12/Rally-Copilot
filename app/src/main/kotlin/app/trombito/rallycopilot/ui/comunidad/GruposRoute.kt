@@ -39,6 +39,14 @@ fun GruposRoute(
                     viewModel.onCerrarDialogo()
                     onEscanear()
                 },
+                onEditarIdentidad = viewModel::onAbrirIdentidad,
+                identidad =
+                    AccionesIdentidad(
+                        onSeudonimo = viewModel::onSeudonimo,
+                        onColor = viewModel::onColor,
+                        onGuardar = viewModel::onGuardarIdentidad,
+                        onCancelar = viewModel::onCerrarDialogo,
+                    ),
                 onPegarEnlace = { texto ->
                     viewModel.onCerrarDialogo()
                     unirse.recibir(texto)
