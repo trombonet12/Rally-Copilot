@@ -5,7 +5,7 @@
 | Campo | Valor |
 |---|---|
 | Hito | **H37–H47 · v2.0.0** (2026-12-02/03, noche desatendida): grupos serverless, sesión en vivo, walkie, España por regiones · antes: v1.9.0 (H33–H36) y Play activado (1.9.2 en interna y alpha) |
-| Estado | v2.1.0: tarjeta Grupos en Inicio y Regiones siempre visible (Joan no veía grupos ni regiones en la 2.0.1). Gate y scripts en verde; sin prueba en emulador de este arreglo (no estaba arrancado): comprobar en el móvil |
+| Estado | v2.1.0 publicada (GitHub Release + Play interna y alpha, versionCode 536): tarjeta Grupos en Inicio y Regiones siempre visible (Joan no veía grupos ni regiones en la 2.0.1). Gate y scripts en verde; sin prueba en emulador de este arreglo (no estaba arrancado): comprobar en el móvil |
 | Último commit | ver `git log -1`. Push a `main` con todo en verde |
 
 ## Próxima acción
