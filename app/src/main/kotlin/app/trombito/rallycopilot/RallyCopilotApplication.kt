@@ -99,8 +99,10 @@ class RallyCopilotApplication :
             // Grupos (H38): con las normas aceptadas, los récords propios aún sin publicar se firman y se guardan.
             comunidad.publicarRecords()
         }
-        // Regiones (H44): sembrados los datos, baja el índice y, con Wi-Fi, actualiza las regiones instaladas.
+        // Regiones (H44): baja el índice al arrancar, sin esperar a la siembra (que solo empieza al abrir el mapa y
+        // dejaba la sección Regiones vacía); con Wi-Fi actualiza las regiones instaladas.
         segundoPlano.launch(dispatcherIo) {
+            regiones.refrescarIndice()
             siembra.listo.first { it }
             regiones.alAbrir()
         }
