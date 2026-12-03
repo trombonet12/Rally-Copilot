@@ -10,7 +10,7 @@
 
 ## Próxima acción
 1. **Joan, por la mañana** ([QUESTIONS.md](../QUESTIONS.md)):
-   - actualizar en Play Console «Seguridad de los datos», IARC y UGC con [play.md § 4](play.md) y decir a Claude que vuelva a `PLAY_PISTA_CERRADA=alpha` y promocione la 2.0;
+   - ~~Play Console~~ hecho: la 2.0.1 (528) ya está en la alpha y la promoción automática vuelve a estar activa;
    - decidir si los grupos necesitan «Bloquear» y «Regenerar invitación»;
    - si pasa de Obtainium a Play: exportar antes la copia de seguridad fuera de la carpeta de la app.
 2. **Probar la v2.0 en el coche**: bandera y cuenta atrás, menú sin cortes, grupo de prueba con un amigo (invitación por enlace, ranking, «Salir juntos», radio), Mapas offline > Regiones.
