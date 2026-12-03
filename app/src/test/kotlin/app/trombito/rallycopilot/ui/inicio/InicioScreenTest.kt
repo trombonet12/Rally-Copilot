@@ -20,12 +20,12 @@ class InicioScreenTest {
     private val banco = BancoCompose()
 
     @Test
-    fun `el menu muestra las cinco entradas del producto en orden`() {
+    fun `el menu muestra las seis entradas del producto en orden`() {
         banco.poner { RallyCopilotTheme { InicioScreen() } }
-        val esperadas = listOf("conducir", "mis_tramos", "mis_carreteras", "perfil", "ajustes")
+        val esperadas = listOf("conducir", "mis_tramos", "mis_carreteras", "grupos", "perfil", "ajustes")
         assertEquals(esperadas.map { "inicio-$it" }, banco.etiquetas("inicio-"))
         val textos = banco.textos(banco.raiz())
-        listOf("CONDUCIR", "Mis tramos", "Mis carreteras", "Perfil del piloto", "Ajustes").forEach {
+        listOf("CONDUCIR", "Mis tramos", "Mis carreteras", "Grupos", "Perfil del piloto", "Ajustes").forEach {
             assertTrue("Falta la entrada $it en $textos", it in textos)
         }
     }
@@ -45,10 +45,10 @@ class InicioScreenTest {
     }
 
     @Test
-    fun `conducir, mis tramos, mis carreteras, perfil y ajustes son pulsables y navegan`() {
+    fun `conducir, mis tramos, mis carreteras, grupos, perfil y ajustes son pulsables y navegan`() {
         val abiertas = mutableListOf<EntradaInicio>()
         banco.poner { RallyCopilotTheme { InicioScreen(onEntrada = { abiertas += it }) } }
-        listOf("conducir", "mis_tramos", "mis_carreteras", "perfil", "ajustes").forEach {
+        listOf("conducir", "mis_tramos", "mis_carreteras", "grupos", "perfil", "ajustes").forEach {
             banco.pulsar(banco.conEtiqueta("inicio-$it"))
         }
         assertEquals(
@@ -56,11 +56,23 @@ class InicioScreenTest {
                 EntradaInicio.CONDUCIR,
                 EntradaInicio.MIS_TRAMOS,
                 EntradaInicio.MIS_CARRETERAS,
+                EntradaInicio.GRUPOS,
                 EntradaInicio.PERFIL,
                 EntradaInicio.AJUSTES,
             ),
             abiertas,
         )
+    }
+
+    @Test
+    fun `la tarjeta Grupos tiene su nombre y navega a los grupos`() {
+        val abiertas = mutableListOf<EntradaInicio>()
+        banco.poner { RallyCopilotTheme { InicioScreen(onEntrada = { abiertas += it }) } }
+        val tarjeta = banco.conEtiqueta("inicio-grupos")
+        assertTrue("Grupos" in banco.textos(tarjeta))
+        assertTrue(banco.esPulsable(tarjeta))
+        banco.pulsar(tarjeta)
+        assertEquals(listOf(EntradaInicio.GRUPOS), abiertas)
     }
 
     @Test

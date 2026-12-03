@@ -66,7 +66,11 @@ class InicioTextosNoCortadosTest {
                 RallyCopilotTheme { ConEscalaDeFuente(escala) { InicioScreen(estado = InicioUiState(salida)) } }
             }
             val todas = disposiciones()
-            assertTrue("sin textos medidos con $escala", todas.size >= 8)
+            assertTrue("sin textos medidos con $escala", todas.size >= 9)
+            val etiquetas = todas.map { it.layoutInput.text.text }
+            listOf("Mis tramos", "Mis carreteras", "Grupos", "Perfil del piloto", "Ajustes").forEach {
+                assertTrue("falta «$it» con letra $escala en $etiquetas", it in etiquetas)
+            }
             val todos =
                 todas.map { it to problemas(it) }.filter { it.second.isNotEmpty() }.map {
                     "«${it.first.layoutInput.text.text}» ${it.first.size} ${it.second}"

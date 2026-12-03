@@ -48,6 +48,7 @@ import app.trombito.rallycopilot.R
 import app.trombito.rallycopilot.ui.comun.FondoWrc
 import app.trombito.rallycopilot.ui.comun.Iconos
 import app.trombito.rallycopilot.ui.comun.TarjetaWrc
+import app.trombito.rallycopilot.ui.comunidad.IconosComunidad
 import app.trombito.rallycopilot.ui.theme.Ayuda
 import app.trombito.rallycopilot.ui.theme.Espacio
 import app.trombito.rallycopilot.ui.theme.EtiquetaIcono
@@ -180,18 +181,29 @@ private fun BloqueConducir(
 @Composable
 private fun HuecoTemporada() = Unit
 
-/** El resto del menú (Mis tramos, Mis carreteras, Perfil, Ajustes) en una fila de tarjetas iguales. */
+/**
+ * El resto del menú (Mis tramos, Mis carreteras, Grupos, Perfil, Ajustes) en tarjetas iguales. Cinco en fila a 392 dp
+ * dejan 65 dp por tarjeta (no cabe «carreteras»): 3 + 2 con la última fila centrada. Con la letra del sistema grande,
+ * 2 por fila.
+ */
 @Composable
 private fun FilaMenu(onEntrada: (EntradaInicio) -> Unit) {
     Aparece(2) {
         val entradas = EntradaInicio.entries.filter { it != EntradaInicio.CONDUCIR }
-        // Con la letra del sistema grande, cuatro tarjetas en fila dejan palabras de 10 letras sin sitio: 2 × 2.
-        val filas =
-            if (LocalDensity.current.fontScale > ESCALA_FILA_MENU_MAX) entradas.chunked(2) else listOf(entradas)
-        Column(verticalArrangement = Arrangement.spacedBy(Espacio.s)) {
-            filas.forEach { fila ->
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Espacio.s)) {
-                    fila.forEach { TarjetaMenu(it, Modifier.weight(1f)) { onEntrada(it) } }
+        val columnas = if (LocalDensity.current.fontScale > ESCALA_FILA_MENU_MAX) 2 else 3
+        BoxWithConstraints(Modifier.fillMaxWidth()) {
+            val ancho = (maxWidth - Espacio.s * (columnas - 1)) / columnas
+            Column(
+                modifier = Modifier.fillMaxWidth(),
+                verticalArrangement = Arrangement.spacedBy(Espacio.s),
+            ) {
+                entradas.chunked(columnas).forEach { fila ->
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(Espacio.s, Alignment.CenterHorizontally),
+                    ) {
+                        fila.forEach { TarjetaMenu(it, Modifier.width(ancho)) { onEntrada(it) } }
+                    }
                 }
             }
         }
@@ -271,6 +283,7 @@ private fun EntradaInicio.icono(): ImageVector =
         EntradaInicio.CONDUCIR -> Iconos.Rumbo
         EntradaInicio.MIS_TRAMOS -> Iconos.Bandera
         EntradaInicio.MIS_CARRETERAS -> Iconos.Curvas
+        EntradaInicio.GRUPOS -> IconosComunidad.Grupo
         EntradaInicio.PERFIL -> Iconos.Piloto
         EntradaInicio.AJUSTES -> Iconos.Deslizadores
     }

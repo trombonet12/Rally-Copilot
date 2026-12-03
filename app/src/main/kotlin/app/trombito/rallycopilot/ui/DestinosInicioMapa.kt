@@ -61,6 +61,7 @@ private fun abrirEntrada(
         EntradaInicio.AJUSTES -> nav.navigate(RutaAjustes)
         EntradaInicio.MIS_TRAMOS -> nav.navigate(RutaMisTramos)
         EntradaInicio.MIS_CARRETERAS -> nav.navigate(RutaMisCarreteras)
+        EntradaInicio.GRUPOS -> nav.navigate(RutaGrupos)
         EntradaInicio.PERFIL -> nav.navigate(RutaPerfil)
     }
 }
