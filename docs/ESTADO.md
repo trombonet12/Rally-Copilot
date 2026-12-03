@@ -5,7 +5,7 @@
 | Campo | Valor |
 |---|---|
 | Hito | **H37–H47 · v2.0.0** (2026-12-02/03, noche desatendida): grupos serverless, sesión en vivo, walkie, España por regiones · antes: v1.9.0 (H33–H36) y Play activado (1.9.2 en interna y alpha) |
-| Estado | v2.0 publicada como **2.0.1** (GitHub Release + prueba interna de Play; Pages con la página de invitación desplegada) con gate y scripts en verde y prueba en emulador ([capturas/v2/](capturas/v2/)). Pendientes de Joan en [QUESTIONS.md](../QUESTIONS.md#pendientes-tras-la-v20-2026-12-03-noche-desatendida) |
+| Estado | v2.1.0: tarjeta Grupos en Inicio y Regiones siempre visible (Joan no veía grupos ni regiones en la 2.0.1). Gate y scripts en verde; sin prueba en emulador de este arreglo (no estaba arrancado): comprobar en el móvil |
 | Último commit | ver `git log -1`. Push a `main` con todo en verde |
 
 ## Próxima acción
