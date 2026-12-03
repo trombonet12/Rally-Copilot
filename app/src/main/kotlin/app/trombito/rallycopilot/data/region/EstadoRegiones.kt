@@ -77,6 +77,7 @@ data class DescargaRegion(
  * @property base el pack base nacional (`es-base`) si está instalado.
  * @property descarga la descarga en curso, o null.
  * @property error el último fallo y la región a la que afectó (se borra al empezar otra operación).
+ * @property buscandoIndice se está bajando `regiones.json` en este momento.
  */
 data class EstadoRegiones(
     val hayIndice: Boolean = false,
@@ -85,6 +86,7 @@ data class EstadoRegiones(
     val descarga: DescargaRegion? = null,
     val error: ErrorRegiones? = null,
     val errorEnRegion: String? = null,
+    val buscandoIndice: Boolean = false,
 ) {
     val instaladas: List<RegionDisponible> get() = disponibles.filter { it.instalacion != null }
 }

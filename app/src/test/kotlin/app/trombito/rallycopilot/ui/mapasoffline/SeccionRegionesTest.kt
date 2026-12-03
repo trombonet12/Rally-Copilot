@@ -47,12 +47,17 @@ class SeccionRegionesTest {
     private fun poner(
         regiones: List<EstadoRegion>,
         acciones: AccionesMapasOffline = AccionesMapasOffline(),
+    ) = poner(EstadoRegiones(regiones), acciones)
+
+    private fun poner(
+        regiones: EstadoRegiones,
+        acciones: AccionesMapasOffline = AccionesMapasOffline(),
     ) {
         val estado =
             MapasOfflineUiState(
                 cargando = false,
                 datos = EstadoDatosMapa(instalados = DatosInstalados("2026.10.1", 1_500_000_000, conSatelite = true)),
-                regiones = EstadoRegiones(regiones),
+                regiones = regiones,
             )
         banco.poner { RallyCopilotTheme { MapasOfflineScreen(estado, acciones, mapaRegiones = mapaFalso) } }
     }
@@ -60,9 +65,39 @@ class SeccionRegionesTest {
     private fun pulsarFila(id: String) = banco.pulsar(banco.conEtiqueta(ETIQUETA_REGION_PREFIJO + id))
 
     @Test
-    fun `sin regiones publicadas no sale la seccion`() {
+    fun `sin indice la seccion sale igualmente y dice que busca regiones`() {
         poner(emptyList())
-        assertFalse(banco.hay(ETIQUETA_REGIONES))
+        assertTrue(banco.hay(ETIQUETA_REGIONES))
+        assertTrue(banco.hay(ETIQUETA_REGIONES_BUSCANDO))
+        assertTrue("Buscando regiones…" in banco.textos(banco.conEtiqueta(ETIQUETA_REGIONES)))
+        assertFalse(banco.hay(ETIQUETA_REGIONES_REINTENTAR))
+        assertFalse(banco.hay("mapa-falso"))
+    }
+
+    @Test
+    fun `mientras baja el indice sale Buscando regiones`() {
+        poner(EstadoRegiones(buscando = true))
+        assertTrue(banco.hay(ETIQUETA_REGIONES_BUSCANDO))
+        assertFalse(banco.hay(ETIQUETA_REGIONES_ERROR))
+    }
+
+    @Test
+    fun `si el indice falla sale el error con Reintentar y reintentar vuelve a bajarlo`() {
+        var reintentos = 0
+        poner(EstadoRegiones(errorIndice = true), AccionesMapasOffline(onReintentarRegiones = { reintentos++ }))
+        assertTrue(banco.hay(ETIQUETA_REGIONES_ERROR))
+        assertFalse(banco.hay(ETIQUETA_REGIONES_BUSCANDO))
+        assertTrue("Reintentar" in banco.textos(banco.conEtiqueta(ETIQUETA_REGIONES)))
+        banco.pulsar(banco.conEtiqueta(ETIQUETA_REGIONES_REINTENTAR))
+        assertEquals(1, reintentos)
+    }
+
+    @Test
+    fun `con indice ya no sale ni la busqueda ni el error`() {
+        poner(listOf(baleares))
+        assertTrue(banco.hay("mapa-falso"))
+        assertFalse(banco.hay(ETIQUETA_REGIONES_BUSCANDO))
+        assertFalse(banco.hay(ETIQUETA_REGIONES_ERROR))
     }
 
     @Test

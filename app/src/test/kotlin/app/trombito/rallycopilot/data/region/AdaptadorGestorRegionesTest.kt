@@ -85,6 +85,7 @@ class AdaptadorGestorRegionesTest {
         val instalar = mutableListOf<String>()
         val actualizar = mutableListOf<String>()
         val borrar = mutableListOf<String>()
+        var indices = 0
     }
 
     private fun adaptador(
@@ -97,6 +98,7 @@ class AdaptadorGestorRegionesTest {
         { ordenes.instalar += it },
         { ordenes.actualizar += it },
         { ordenes.borrar += it },
+        { ordenes.indices++ },
     )
 
     @Test
@@ -132,5 +134,29 @@ class AdaptadorGestorRegionesTest {
         adaptador(MutableStateFlow(EstadoRegiones()), ordenes).borrar("es-an")
 
         assertEquals(listOf("es-an"), ordenes.borrar)
+    }
+
+    @Test
+    fun `refrescar el indice pide bajarlo al gestor`() {
+        val ordenes = Ordenes()
+        adaptador(MutableStateFlow(EstadoRegiones()), ordenes).refrescarIndice()
+
+        assertEquals(1, ordenes.indices)
+    }
+
+    @Test
+    fun `sin indice el estado dice si busca o si fallo y con indice no hay error de indice`() {
+        val buscando = AdaptadorGestorRegiones.aEstado(EstadoRegiones(buscandoIndice = true), null)
+        assertTrue(buscando.buscando)
+        assertFalse(buscando.errorIndice)
+
+        listOf(ErrorRegiones.SIN_RED, ErrorRegiones.SIN_INDICE).forEach {
+            assertTrue(AdaptadorGestorRegiones.aEstado(EstadoRegiones(error = it), null).errorIndice)
+        }
+        val otroError = AdaptadorGestorRegiones.aEstado(EstadoRegiones(error = ErrorRegiones.DISCO), null)
+        assertFalse(otroError.errorIndice)
+        // Un corte al descargar una región con el índice ya bajado no es un fallo del índice.
+        val conIndice = EstadoRegiones(hayIndice = true, error = ErrorRegiones.SIN_RED)
+        assertFalse(AdaptadorGestorRegiones.aEstado(conIndice, indice).errorIndice)
     }
 }

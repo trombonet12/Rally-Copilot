@@ -24,6 +24,7 @@ import app.trombito.rallycopilot.domain.region.EstadoRegiones as EstadoParaPanta
  * [borrar] la quita. Las dos órdenes van en segundo plano: el resultado llega por [estado].
  */
 @Singleton
+@Suppress("LongParameterList") // una orden por cada acción del gestor, inyectadas para probarlas
 class AdaptadorGestorRegiones internal constructor(
     estadoDatos: StateFlow<EstadoRegiones>,
     private val indice: () -> IndiceRegiones?,
@@ -31,6 +32,7 @@ class AdaptadorGestorRegiones internal constructor(
     private val instalar: (String) -> Unit,
     private val actualizar: (String) -> Unit,
     private val quitar: suspend (String) -> Unit,
+    private val bajarIndice: suspend () -> Unit = {},
 ) : GestorRegiones {
     @Inject
     constructor(
@@ -44,6 +46,7 @@ class AdaptadorGestorRegiones internal constructor(
         { gestor.descargar(it) },
         { gestor.actualizar(it) },
         { gestor.borrar(it) },
+        { gestor.refrescarIndice() },
     )
 
     override val estado: StateFlow<EstadoParaPantalla> =
@@ -60,13 +63,19 @@ class AdaptadorGestorRegiones internal constructor(
         alcance.launch { quitar(id) }
     }
 
+    override fun refrescarIndice() {
+        alcance.launch { bajarIndice() }
+    }
+
     internal companion object {
+        private val ERRORES_DE_INDICE = setOf(ErrorRegiones.SIN_RED, ErrorRegiones.SIN_INDICE)
+
         /** El estado de `data` visto como lo pide la pantalla; las regiones que el índice no describe no salen. */
         fun aEstado(
             datos: EstadoRegiones,
             indice: IndiceRegiones?,
-        ): EstadoParaPantalla =
-            EstadoParaPantalla(
+        ): EstadoParaPantalla {
+            val regiones =
                 datos.disponibles.mapNotNull { disponible ->
                     val region = indice?.region(disponible.id) ?: return@mapNotNull null
                     val descarga = datos.descarga?.takeIf { it.id == disponible.id }
@@ -81,7 +90,12 @@ class AdaptadorGestorRegiones internal constructor(
                         actualizable = disponible.instalacion?.actualizable == true,
                         progreso = descarga?.let { it.hechos.toFloat() / it.totales.coerceAtLeast(1L) },
                     )
-                },
+                }
+            return EstadoParaPantalla(
+                regiones = regiones,
+                buscando = datos.buscandoIndice,
+                errorIndice = !datos.hayIndice && datos.error in ERRORES_DE_INDICE,
             )
+        }
     }
 }

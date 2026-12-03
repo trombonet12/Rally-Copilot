@@ -59,6 +59,7 @@ data class AccionesMapasOffline(
     val onBorrarComplemento: (Complemento) -> Unit = {},
     val onDescargarRegion: (String) -> Unit = {},
     val onBorrarRegion: (String) -> Unit = {},
+    val onReintentarRegiones: () -> Unit = {},
 )
 
 @StringRes
@@ -149,7 +150,7 @@ private fun ContenidoMapas(
     onBorrarDetalle: () -> Unit,
 ) {
     TarjetaUso(estado)
-    SeccionRegiones(estado.regiones.regiones, acciones, mapaRegiones)
+    SeccionRegiones(estado.regiones, acciones, mapaRegiones)
     TarjetaDescarga(estado, acciones)
     if (estado.datos.instalados != null && estado.fase != FaseMapas.DESCARGANDO) {
         SeccionDetalle(estado.detalle, acciones, !estado.descargaTraePrincipal, onBorrarDetalle)

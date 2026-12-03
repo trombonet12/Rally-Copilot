@@ -25,6 +25,14 @@ class FalsoGestorRegiones(
     override fun borrar(id: String) {
         borradas += id
     }
+
+    /** Cuántas veces se pidió bajar el índice de regiones. */
+    var indicesPedidos = 0
+        private set
+
+    override fun refrescarIndice() {
+        indicesPedidos++
+    }
 }
 
 /** Un cuadrado de [lado] grados con la esquina sur-oeste en ([sur], [oeste]) como región de pruebas. */

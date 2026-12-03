@@ -2,6 +2,8 @@
 <resources>
     <!-- Mapas offline: regiones (comunidades autónomas) -->
     <string name="regiones_titulo">Regiones</string>
+    <string name="regiones_buscando">Buscando regiones…</string>
+    <string name="regiones_error_indice">No se pudo bajar la lista de regiones. Comprueba la conexión e inténtalo de nuevo.</string>
     <string name="regiones_ayuda">Toca una comunidad en el mapa para descargarla, actualizarla o borrarla.</string>
     <string name="regiones_mapa_descripcion">Mapa de España por comunidades. Toca una para ver sus mapas. La lista de debajo tiene lo mismo.</string>
     <string name="regiones_leyenda_instalada">Instalada</string>

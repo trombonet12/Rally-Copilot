@@ -279,6 +279,24 @@ class MapasOfflineViewModelTest {
         }
 
     @Test
+    fun `entrar en Mapas offline sin indice de regiones lo pide y reintentar lo vuelve a pedir`() =
+        runTest {
+            val gestor = FalsoGestorRegiones()
+            val vm = MapasOfflineViewModel(repositorio, gestorRegiones = gestor)
+            assertEquals(1, gestor.indicesPedidos)
+            vm.onReintentarRegiones()
+            assertEquals(2, gestor.indicesPedidos)
+        }
+
+    @Test
+    fun `con el indice de regiones ya bajado entrar no lo vuelve a pedir`() =
+        runTest {
+            val gestor = FalsoGestorRegiones(listOf(regionCuadrada("es-ib", "Illes Balears", 39.0, 2.0)))
+            MapasOfflineViewModel(repositorio, gestorRegiones = gestor)
+            assertEquals(0, gestor.indicesPedidos)
+        }
+
+    @Test
     fun `solo hay un boton principal por estado`() =
         runTest {
             val vm = MapasOfflineViewModel(FalsoRepositorioDatosMapa(sembradoSinSatelite, bytesSatelite = 1_000))

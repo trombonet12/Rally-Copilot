@@ -39,6 +39,11 @@ class MapasOfflineViewModel
         private val bytesComplementos = MutableStateFlow<Map<Complemento, Long>>(emptyMap())
 
         init {
+            // Sin índice de regiones (nunca se bajó o falló al abrir la app), entrar aquí lo baja: la sección no se
+            // queda vacía esperando a que otro lo haga.
+            val regionesActuales = gestorRegiones.estado.value.regiones
+            val sinRegiones = regionesActuales.isEmpty()
+            if (sinRegiones) gestorRegiones.refrescarIndice()
             // Lo que falta de satélite cambia al instalar o borrar (también el z16 ya puesto con el z17 por bajar).
             viewModelScope.launch {
                 repositorio.estado
@@ -93,6 +98,9 @@ class MapasOfflineViewModel
 
         /** Descarga o actualiza la comunidad [id] (tocada en el mapa de regiones). */
         fun onDescargarRegion(id: String) = gestorRegiones.descargar(id)
+
+        /** «Reintentar» de la sección de regiones: vuelve a bajar el índice. */
+        fun onReintentarRegiones() = gestorRegiones.refrescarIndice()
 
         /** Borra la comunidad [id] y libera su espacio. */
         fun onBorrarRegion(id: String) = gestorRegiones.borrar(id)

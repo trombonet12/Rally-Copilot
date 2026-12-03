@@ -42,6 +42,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import app.trombito.rallycopilot.R
 import app.trombito.rallycopilot.domain.region.EstadoRegion
+import app.trombito.rallycopilot.domain.region.EstadoRegiones
 import app.trombito.rallycopilot.ui.comun.FilaWrc
 import app.trombito.rallycopilot.ui.comun.FormatoEs
 import app.trombito.rallycopilot.ui.comun.HojaInferiorWrc
@@ -65,6 +66,9 @@ const val ETIQUETA_REGION_ACTUALIZAR = "mapas-region-actualizar"
 const val ETIQUETA_REGION_BORRAR = "mapas-region-borrar"
 const val ETIQUETA_REGION_BORRAR_CONFIRMAR = "mapas-region-borrar-confirmar"
 const val ETIQUETA_REGION_PROGRESO = "mapas-region-progreso"
+const val ETIQUETA_REGIONES_BUSCANDO = "mapas-regiones-buscando"
+const val ETIQUETA_REGIONES_ERROR = "mapas-regiones-error"
+const val ETIQUETA_REGIONES_REINTENTAR = "mapas-regiones-reintentar"
 
 private const val RELACION_MAPA = 1.2f
 private val PUNTO_LEYENDA = 12.dp
@@ -106,16 +110,20 @@ internal fun textoEstadoRegion(region: EstadoRegion): String {
 /**
  * «Regiones»: el mapa de España donde cada comunidad se pinta según su estado y se elige tocándola, la leyenda y,
  * debajo, la lista con lo mismo para TalkBack. Elegir una comunidad (en el mapa o en la lista) abre una hoja con su
- * tamaño (datos y relieve opcional) y Descargar / Actualizar / Borrar. Sin regiones (aún no hay `regiones.json`) no
- * se pinta nada.
+ * tamaño (datos y relieve opcional) y Descargar / Actualizar / Borrar. Sin regiones (aún no hay `regiones.json`) la
+ * sección sigue ahí: «Buscando regiones…» mientras se baja el índice, o el error con «Reintentar» si no se pudo.
  */
 @Composable
 internal fun SeccionRegiones(
-    regiones: List<EstadoRegion>,
+    estado: EstadoRegiones,
     acciones: AccionesMapasOffline,
     mapa: ContenidoMapaRegiones,
 ) {
-    if (regiones.isEmpty()) return
+    val regiones = estado.regiones
+    if (regiones.isEmpty()) {
+        SeccionRegionesSinIndice(estado.errorIndice && !estado.buscando, acciones.onReintentarRegiones)
+        return
+    }
     var elegida by rememberSaveable { mutableStateOf<String?>(null) }
     var borrando by rememberSaveable { mutableStateOf<String?>(null) }
     Column(
@@ -163,6 +171,43 @@ internal fun SeccionRegiones(
             },
             onCancelar = { borrando = null },
         )
+    }
+}
+
+/** La sección sin índice de regiones: la búsqueda en curso o el error con su botón para reintentar. */
+@Composable
+private fun SeccionRegionesSinIndice(
+    conError: Boolean,
+    onReintentar: () -> Unit,
+) {
+    TarjetaWrc(
+        Modifier.fillMaxWidth().testTag(ETIQUETA_REGIONES),
+        acentoRojo = conError,
+    ) {
+        TituloTarjeta(stringResource(R.string.regiones_titulo))
+        if (conError) {
+            Text(
+                text = stringResource(R.string.regiones_error_indice),
+                style = Cuerpo,
+                color = MaterialTheme.colorScheme.onSurface,
+                modifier = Modifier.padding(vertical = Espacio.s).testTag(ETIQUETA_REGIONES_ERROR),
+            )
+            Button(
+                onClick = onReintentar,
+                modifier =
+                    Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = Medidas.zonaTactil)
+                        .testTag(ETIQUETA_REGIONES_REINTENTAR),
+            ) { Text(stringResource(R.string.mapas_reintentar)) }
+        } else {
+            Text(
+                text = stringResource(R.string.regiones_buscando),
+                style = Ayuda,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(top = Espacio.xs).testTag(ETIQUETA_REGIONES_BUSCANDO),
+            )
+        }
     }
 }
 

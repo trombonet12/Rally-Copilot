@@ -459,6 +459,46 @@ class GestorRegionesTest {
         assertArrayEquals(nuevaVias.bytes, leer("vias-es-ib.tsv.gz"))
     }
 
+    @Test
+    fun `la URL del indice es la del regiones json de la release de datos y la usa el gestor`() {
+        assertEquals(
+            "https://github.com/trombonet12/rally-copilot-data/releases/latest/download/regiones.json",
+            URL_REGIONES,
+        )
+        assertEquals(URL_REGIONES, entorno.config.urlRegiones)
+    }
+
+    @Test
+    fun `al abrir sin indice lo baja de esa URL tanto con wifi como con datos moviles`() {
+        publicar()
+        listOf(false, true).forEach { medida ->
+            File(entorno.mapa, ManifestRegiones.NOMBRE).delete()
+            val peticionesAntes = entorno.servidor.peticionesA(rutaIndice).size
+            redMedida = medida
+            val nuevo = nuevoGestor()
+            assertFalse(nuevo.estado.value.hayIndice)
+
+            runBlocking { nuevo.alAbrir() }
+
+            assertTrue("índice bajado (red medida=$medida)", nuevo.estado.value.hayIndice)
+            val disponibles = nuevo.estado.value.disponibles
+            assertEquals(listOf("es-ib"), disponibles.map { it.id })
+            assertTrue(entorno.servidor.peticionesA(rutaIndice).size > peticionesAntes)
+            assertFalse(nuevo.estado.value.buscandoIndice)
+            assertNull(nuevo.estado.value.error)
+        }
+    }
+
+    @Test
+    fun `al abrir sin red no hay indice y queda el error de red sin seguir buscando`() {
+        publicar()
+        entorno.servidor.apagar()
+        runBlocking { gestor.alAbrir() }
+        assertFalse(gestor.estado.value.hayIndice)
+        assertEquals(ErrorRegiones.SIN_RED, gestor.estado.value.error)
+        assertFalse(gestor.estado.value.buscandoIndice)
+    }
+
     private companion object {
         const val AHORA = 1_700_000_000_000L
     }

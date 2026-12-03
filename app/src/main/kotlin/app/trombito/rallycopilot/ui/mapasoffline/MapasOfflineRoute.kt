@@ -50,6 +50,7 @@ fun MapasOfflineRoute(
                 onBorrarComplemento = viewModel::onBorrarComplemento,
                 onDescargarRegion = viewModel::onDescargarRegion,
                 onBorrarRegion = viewModel::onBorrarRegion,
+                onReintentarRegiones = viewModel::onReintentarRegiones,
             ),
         modifier = modifier,
     )

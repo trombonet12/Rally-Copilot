@@ -100,6 +100,11 @@ class GestorRegiones internal constructor(
     private val http = ClienteHttp(config)
     private val descargador = DescargadorArchivo(http)
     private val cerrojo = Mutex()
+    private val cerrojoIndice = Mutex()
+
+    /** True mientras se baja `regiones.json`; [construirEstado] lo copia al estado. */
+    @Volatile
+    private var buscandoIndice = false
     private val mapa: File get() = config.directorioMapa
     private val trabajo: File get() = File(mapa, DIRECTORIO_TRABAJO)
 
@@ -124,22 +129,28 @@ class GestorRegiones internal constructor(
      * deja el que hubiera y se anota en [estado]. @return true si quedó instalado el índice nuevo.
      */
     suspend fun refrescarIndice(): Boolean =
-        withContext(dispatcher) {
-            val fallo =
-                try {
-                    val texto = http.texto(config.urlRegiones)
-                    LectorRegiones.leer(texto)
-                    guardarIndice(texto)
-                    null
-                } catch (e: IOException) {
-                    Log.w(ETIQUETA, "Sin regiones.json: ${e.javaClass.simpleName}")
-                    ErrorRegiones.SIN_RED
-                } catch (e: RegionesInvalidas) {
-                    Log.w(ETIQUETA, "regiones.json no válido: ${e.message}")
-                    ErrorRegiones.SIN_INDICE
-                }
-            _estado.update { construirEstado(it.descarga, fallo, null) }
-            fallo == null
+        cerrojoIndice.withLock {
+            withContext(dispatcher) {
+                buscandoIndice = true
+                _estado.update { it.copy(buscandoIndice = true) }
+                val fallo =
+                    try {
+                        val texto = http.texto(config.urlRegiones)
+                        LectorRegiones.leer(texto)
+                        guardarIndice(texto)
+                        null
+                    } catch (e: IOException) {
+                        Log.w(ETIQUETA, "Sin regiones.json: ${e.javaClass.simpleName}")
+                        ErrorRegiones.SIN_RED
+                    } catch (e: RegionesInvalidas) {
+                        Log.w(ETIQUETA, "regiones.json no válido: ${e.message}")
+                        ErrorRegiones.SIN_INDICE
+                    } finally {
+                        buscandoIndice = false
+                    }
+                _estado.update { construirEstado(it.descarga, fallo, null) }
+                fallo == null
+            }
         }
 
     private fun guardarIndice(texto: String) {
@@ -538,7 +549,7 @@ class GestorRegiones internal constructor(
             registro[RegistroRegiones.ID_BASE]?.let {
                 instalacionDe(RegistroRegiones.ID_BASE, indice?.base.orEmpty(), it)
             }
-        return EstadoRegiones(indice != null, disponibles, base, descarga, error, errorEnRegion)
+        return EstadoRegiones(indice != null, disponibles, base, descarga, error, errorEnRegion, buscandoIndice)
     }
 
     private fun instalacionDe(
