@@ -38,6 +38,16 @@ class AccionesSalidaCrono(
 val LocalAccionesSalidaCrono = staticCompositionLocalOf<AccionesSalidaCrono?> { null }
 
 /**
+ * Cómo se pinta el panel del tramo cuando hay HUD: [COMPLETO] es el HUD de siempre (cronómetro, delta, media, barra y
+ * parciales); [LIBRE] es el mismo HUD compacto y sin parciales ni media, en el hueco del banner de maniobra del modo
+ * libre; [GUIADO] es la columna mínima vertical del borde izquierdo que no tapa la maniobra ni la carretera.
+ */
+enum class EstiloCrono { COMPLETO, LIBRE, GUIADO }
+
+/** El estilo con el que [CronoSuperior] pinta el HUD si no se le dice otro: lo fija el mapa según el modo. */
+val LocalEstiloCrono = staticCompositionLocalOf { EstiloCrono.COMPLETO }
+
+/**
  * Lo que el cronómetro pone arriba del mapa, bajo el banner de maniobra, la franja de notas y el banner de alerta: el
  * mismo HUD completo para un tramo conocido (con mejor pasada) y para un subtramo en marcha, la tarjeta de meta unos
  * segundos al cruzarla y la tarjeta del último subtramo cerrado durante [DURACION_TARJETA_SUBTRAMO_MS]; en cualquier
@@ -50,6 +60,7 @@ fun CronoSuperior(
     modifier: Modifier = Modifier,
     compacto: Boolean = false,
     reloj: () -> Long = System::currentTimeMillis,
+    estilo: EstiloCrono = LocalEstiloCrono.current,
 ) {
     if (crono == null) return
     val resultado = crono.resultado
@@ -61,8 +72,14 @@ fun CronoSuperior(
     val tarjeta = rememberSubtramoReciente(crono.ultimoSubtramo, reloj)
     if (hud || tarjeta != null) {
         Column(modifier, verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            if (hud) HudCrono(crono, Modifier, compacto, reloj)
-            if (tarjeta != null) TarjetaSubtramo(tarjeta, compacta = compacto)
+            if (hud) {
+                when (estilo) {
+                    EstiloCrono.COMPLETO -> HudCrono(crono, Modifier, compacto, reloj)
+                    EstiloCrono.LIBRE -> HudCrono(crono, Modifier, compacto = true, reloj = reloj, resumido = true)
+                    EstiloCrono.GUIADO -> ColumnaCrono(crono, Modifier, compacto, reloj)
+                }
+            }
+            if (tarjeta != null) TarjetaSubtramo(tarjeta, compacta = compacto || estilo != EstiloCrono.COMPLETO)
         }
     }
 }

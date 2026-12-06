@@ -1,25 +1,22 @@
-@file:Suppress("TooManyFunctions") // el panel de la salida agrupa su cabecera, lista, filas y líneas de estado
+@file:Suppress("TooManyFunctions") // el panel de la salida agrupa su línea, lista, filas y líneas de estado
 
 package app.trombito.rallycopilot.ui.mapa
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -33,6 +30,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
@@ -48,19 +46,20 @@ import app.trombito.rallycopilot.R
 import app.trombito.rallycopilot.domain.comunidad.AvisoSesion
 import app.trombito.rallycopilot.domain.comunidad.EstadoRadio
 import app.trombito.rallycopilot.domain.comunidad.EstadoSesion
+import app.trombito.rallycopilot.domain.comunidad.HablaPorRadio
 import app.trombito.rallycopilot.ui.comun.BotonIcono
 import app.trombito.rallycopilot.ui.comun.EstadoBotonIcono
 import app.trombito.rallycopilot.ui.comun.Iconos
 import app.trombito.rallycopilot.ui.comun.TarjetaWrc
 import app.trombito.rallycopilot.ui.comun.VarianteTarjeta
 import app.trombito.rallycopilot.ui.comunidad.AccionesRadio
-import app.trombito.rallycopilot.ui.comunidad.AvisoRadio
 import app.trombito.rallycopilot.ui.comunidad.BotonRadio
 import app.trombito.rallycopilot.ui.comunidad.DialogoTerminarSesion
+import app.trombito.rallycopilot.ui.comunidad.ETIQUETA_RADIO_AVISO
 import app.trombito.rallycopilot.ui.comunidad.FlechaMiembro
 import app.trombito.rallycopilot.ui.comunidad.IconosComunidad
-import app.trombito.rallycopilot.ui.comunidad.IndicadorSesion
 import app.trombito.rallycopilot.ui.comunidad.ParticipanteSesion
+import app.trombito.rallycopilot.ui.comunidad.SalirJuntosUi
 import app.trombito.rallycopilot.ui.comunidad.filaDeSesion
 import app.trombito.rallycopilot.ui.comunidad.filaMovida
 import app.trombito.rallycopilot.ui.comunidad.textoFalloRadio
@@ -68,13 +67,18 @@ import app.trombito.rallycopilot.ui.theme.AmbarSobreCarbon
 import app.trombito.rallycopilot.ui.theme.Ayuda
 import app.trombito.rallycopilot.ui.theme.Espacio
 import app.trombito.rallycopilot.ui.theme.Medidas
+import app.trombito.rallycopilot.ui.theme.Radios
 import app.trombito.rallycopilot.ui.theme.RojoAcento
 import app.trombito.rallycopilot.ui.theme.TextoSecundarioSobreCarbon
 import app.trombito.rallycopilot.ui.theme.TextoSobreCarbon
 import app.trombito.rallycopilot.ui.tramos.formatearDelta
 
 const val ETIQUETA_PANEL_SESION = "mapa-sesion-panel"
+
+/** La línea mínima del panel plegado (chip del grupo y número de coches); al tocarla se despliega. */
 const val ETIQUETA_PANEL_SESION_CABECERA = "mapa-sesion-cabecera"
+const val ETIQUETA_PANEL_SESION_CHIP = "mapa-sesion-chip"
+const val ETIQUETA_PANEL_SESION_COCHES = "mapa-sesion-coches"
 const val ETIQUETA_PANEL_SESION_AVISO = "mapa-sesion-aviso"
 const val ETIQUETA_PANEL_SESION_SIN_CONEXION = "mapa-sesion-sin-conexion"
 const val ETIQUETA_PANEL_SESION_FALLO = "mapa-sesion-fallo"
@@ -83,87 +87,66 @@ const val ETIQUETA_PANEL_SESION_SUBIR = "mapa-sesion-subir-"
 const val ETIQUETA_PANEL_SESION_BAJAR = "mapa-sesion-bajar-"
 const val ETIQUETA_PANEL_SESION_TERMINAR = "mapa-sesion-terminar"
 const val ETIQUETA_PANEL_SESION_ORDEN_PARADO = "mapa-sesion-orden-parado"
+const val ETIQUETA_PANEL_SESION_RUTA = "mapa-sesion-ruta"
+const val ETIQUETA_PANEL_SESION_CEDER = "mapa-sesion-ceder"
+const val ETIQUETA_PANEL_SESION_CEDER_PARADO = "mapa-sesion-ceder-parado"
 const val ETIQUETA_PANEL_RADIO_FALLO = "mapa-radio-fallo"
-const val ETIQUETA_SESION_COMPACTA = "mapa-sesion-compacta"
 
-private val ANCHO_PANEL = 264.dp
-private val ALTO_MAX_LISTA = 232.dp
+private val ALTO_MAX_LISTA_VERTICAL = 168.dp
+private val ALTO_MAX_LISTA_APAISADO = 120.dp
+private val ANCHO_MAX_NOMBRE_GRUPO = 116.dp
 private val ICONO_PANEL = 18.dp
+private const val OPACIDAD_CHIP = 0.18f
 
 /** Callbacks del panel de la salida. */
 class AccionesPanelSesion(
     val onTerminar: () -> Unit = {},
     val onReordenar: (List<String>) -> Unit = {},
+    /** «Ceder liderazgo» al coche de [autor] (el siguiente de la fila): solo parado y solo el líder. */
+    val onCeder: (autor: String) -> Unit = {},
 )
 
-/** La salida en vivo y su radio, tal como los necesita [MapaScreen] en el modo de notas grandes. */
+/** Callbacks del botón «Salir juntos» del mapa: [onSalir] con el id del grupo elegido (el último, de un toque). */
+class AccionesSalirJuntos(
+    val onSalir: (grupoId: String) -> Unit = {},
+    val onFalloVisto: () -> Unit = {},
+)
+
+/**
+ * La salida en vivo y todo lo que el mapa necesita de ella: la sesión con su radio y sus acciones (el panel inferior
+ * desplegable, que existe con las notas grandes y sin ellas) y el botón «Salir juntos» de la columna, que existe sin
+ * salida y con grupos creados. [fallo] es que la última orden de la salida falló. Que el coche esté parado (para
+ * reordenar la fila o ceder el liderazgo) lo sabe [MapaScreen] por el único «en marcha» de la pantalla.
+ */
 class SesionEnMapa(
     val activa: EstadoSesion.Activa? = null,
     val radio: EstadoRadio = EstadoRadio(),
     val accionesRadio: AccionesRadio = AccionesRadio(),
-) {
-    /** El botón de la radio va en la columna de botones fijos (notas grandes) solo con salida y radio disponibles. */
-    val conRadio: Boolean get() = activa != null && radio.disponible
-}
+    val acciones: AccionesPanelSesion = AccionesPanelSesion(),
+    val fallo: Boolean = false,
+    val salirJuntos: SalirJuntosUi = SalirJuntosUi(),
+    val accionesSalirJuntos: AccionesSalirJuntos = AccionesSalirJuntos(),
+)
 
 /**
- * La salida en el modo de notas grandes, donde el panel del borde izquierdo taparía la distancia de la nota: una
- * pastilla compacta de una línea («Compartiendo posición con <grupo>») arriba del roadbook, con debajo los avisos de la
- * fila, quién habla por la radio y su último fallo. El botón de la radio va en la columna de botones.
+ * Antes era la pastilla «Compartiendo posición con…» sobre el roadbook; ahora la salida vive en el panel inferior
+ * desplegable ([PanelSesion], en la zona de abajo de todo el mapa). Se queda vacía hasta que el modo de notas grandes
+ * deje de llamarla.
  */
 @Composable
+@Suppress("UNUSED_PARAMETER")
 internal fun SesionCompacta(
     sesion: SesionEnMapa,
     modifier: Modifier = Modifier,
-) {
-    val activa = sesion.activa ?: return
-    Column(modifier.testTag(ETIQUETA_SESION_COMPACTA), verticalArrangement = Arrangement.spacedBy(Espacio.xs)) {
-        IndicadorSesion(activa.grupo.nombre)
-        EstadosDeSesion(activa, fallo = false)
-        sesion.radio.hablando?.let { AvisoRadio(it) }
-        sesion.radio.fallo?.let {
-            LineaDeEstado(texto = textoFalloRadio(it), color = RojoAcento, etiqueta = ETIQUETA_PANEL_RADIO_FALLO)
-        }
-    }
-}
+) = Unit
 
 /**
- * El panel de la salida colocado en el borde izquierdo del mapa, a media altura (entre la cabecera de arriba y la
- * píldora de velocidad de abajo), respetando los márgenes del sistema. Solo existe con una salida activa y sin las
- * notas grandes, que llevan la salida compacta ([SesionCompacta]) y la radio en su columna.
- */
-@Composable
-@Suppress("LongParameterList") // estado de la salida, los dos grupos de callbacks y el estado de la radio
-internal fun BoxScope.PanelSesionDelMapa(
-    activa: EstadoSesion.Activa?,
-    parado: Boolean,
-    fallo: Boolean,
-    acciones: AccionesPanelSesion,
-    radio: EstadoRadio = EstadoRadio(),
-    accionesRadio: AccionesRadio = AccionesRadio(),
-    notasGrandes: Boolean = false,
-) {
-    if (activa == null || notasGrandes) return
-    PanelSesion(
-        activa = activa,
-        parado = parado,
-        fallo = fallo,
-        acciones = acciones,
-        radio = radio,
-        accionesRadio = accionesRadio,
-        modifier =
-            Modifier
-                .align(Alignment.CenterStart)
-                .windowInsetsPadding(insetsSinTeclado().only(WindowInsetsSides.Start))
-                .padding(start = Espacio.s),
-    )
-}
-
-/**
- * Discreto, estética WRC: una cabecera de carbón con «Compartiendo posición con <grupo>» (el indicador permanente; toca
- * para abrir o cerrar la lista), debajo, siempre visibles, «Sin conexión» y el aviso de la fila («Líder parado»,
- * «Reagrupad», «Alguien sin señal»), y abierta la lista de participantes con su color, puesto e intervalo y el botón
- * de terminar. El orden solo se cambia parado (flechas de 48 dp) y con una salida con ruta.
+ * El panel de la salida, abajo del mapa (en vertical sobre la píldora de velocidad y a la izquierda de los botones; en
+ * apaisado junto a la hoja): plegado es una línea mínima con el chip de color del
+ * grupo (el del líder) y «3 coches»; con avisos (líder parado, reagrupad, sin conexión, quién habla) sube encima de la
+ * línea. Desplegado (se toca la línea) lista a los participantes con su color e intervalo y quién es el líder, la ruta,
+ * «Ceder liderazgo» (solo el líder y solo parado), la radio y terminar. Nunca flota en medio del mapa. [compacto]
+ * (apaisado) deja menos alto a la lista, que se desliza.
  */
 @Composable
 @Suppress("LongParameterList") // estado de la salida, callbacks, estado de la radio y modificador
@@ -175,23 +158,32 @@ internal fun PanelSesion(
     modifier: Modifier = Modifier,
     radio: EstadoRadio = EstadoRadio(),
     accionesRadio: AccionesRadio = AccionesRadio(),
+    compacto: Boolean = false,
 ) {
     var abierto by rememberSaveable { mutableStateOf(false) }
     var confirmando by rememberSaveable { mutableStateOf(false) }
-    val fila = remember(activa) { filaDeSesion(activa) }
-    val reordenable = fila.any { it.orden != null }
-    Column(
-        modifier.widthIn(max = ANCHO_PANEL).testTag(ETIQUETA_PANEL_SESION),
-        verticalArrangement = Arrangement.spacedBy(Espacio.xs),
-    ) {
-        TarjetaWrc(variante = VarianteTarjeta.MAPA, relleno = Espacio.s, acentoRojo = activa.aviso != null) {
-            Cabecera(activa.grupo.nombre, abierto) { abierto = !abierto }
-            if (abierto) {
-                ListaAbierta(fila, reordenable && parado, parado, acciones.onReordenar) { confirmando = true }
-            }
+    // El líder de ahora (no quien convocó) es quien lleva el distintivo en la fila.
+    val fila =
+        remember(activa) {
+            filaDeSesion(activa).map { it.copy(esLider = it.miembro.autor == activa.liderActual.autor) }
         }
-        EstadosDeSesion(activa, fallo)
-        RadioDelPanel(radio, accionesRadio)
+    TarjetaWrc(
+        modifier = modifier.fillMaxWidth().testTag(ETIQUETA_PANEL_SESION),
+        variante = VarianteTarjeta.MAPA,
+        relleno = Espacio.s,
+        acentoRojo = activa.aviso != null,
+    ) {
+        EstadosDeSesion(activa, fallo, radio)
+        Linea(activa, fila.size, abierto) { abierto = !abierto }
+        if (abierto) {
+            Desplegado(
+                activa = activa,
+                fila = fila,
+                datos = DatosDesplegado(parado, compacto, radio, accionesRadio),
+                acciones = acciones,
+                onTerminar = { confirmando = true },
+            )
+        }
     }
     if (confirmando) {
         DialogoTerminarSesion(
@@ -204,38 +196,130 @@ internal fun PanelSesion(
     }
 }
 
-/** La lista de participantes con el aviso de «solo parado» y el botón de terminar la salida. */
+/** Lo que cambia con el estado del coche y la pantalla en el desplegable. */
+private class DatosDesplegado(
+    val parado: Boolean,
+    val compacto: Boolean,
+    val radio: EstadoRadio,
+    val accionesRadio: AccionesRadio,
+)
+
+/** Lo desplegado: participantes, ruta, ceder liderazgo, radio y terminar. */
 @Composable
-private fun ListaAbierta(
+private fun Desplegado(
+    activa: EstadoSesion.Activa,
     fila: List<ParticipanteSesion>,
-    ordenable: Boolean,
-    parado: Boolean,
-    onReordenar: (List<String>) -> Unit,
+    datos: DatosDesplegado,
+    acciones: AccionesPanelSesion,
     onTerminar: () -> Unit,
 ) {
-    Column(Modifier.heightIn(max = ALTO_MAX_LISTA).verticalScroll(rememberScrollState())) {
+    val alto = if (datos.compacto) ALTO_MAX_LISTA_APAISADO else ALTO_MAX_LISTA_VERTICAL
+    val reordenable = fila.any { it.orden != null }
+    Column(Modifier.heightIn(max = alto).verticalScroll(rememberScrollState())) {
         fila.forEach { p ->
             FilaDeSesion(
                 participante = p,
-                reordenable = ordenable,
+                reordenable = reordenable && datos.parado,
                 puedeSubir = filaMovida(fila, p.miembro.autor, -1) != null,
                 puedeBajar = filaMovida(fila, p.miembro.autor, 1) != null,
-                onMover = { delta -> filaMovida(fila, p.miembro.autor, delta)?.let(onReordenar) },
+                onMover = { delta -> filaMovida(fila, p.miembro.autor, delta)?.let(acciones.onReordenar) },
             )
         }
+        if (reordenable && !datos.parado) {
+            Text(
+                text = stringResource(R.string.sesion_orden_parado),
+                style = Ayuda,
+                color = TextoSecundarioSobreCarbon,
+                modifier = Modifier.testTag(ETIQUETA_PANEL_SESION_ORDEN_PARADO),
+            )
+        }
+        LineaDeRuta(activa)
+        siguienteDeLaFila(fila)?.takeIf { activa.soyLider }?.let { CederLiderazgo(it, datos.parado, acciones.onCeder) }
+        Row(
+            Modifier.fillMaxWidth().padding(top = Espacio.xs),
+            horizontalArrangement = Arrangement.spacedBy(Espacio.m),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            BotonTerminar(onTerminar, Modifier.weight(1f))
+            if (datos.radio.disponible) BotonRadio(datos.radio, datos.accionesRadio)
+        }
     }
-    if (fila.any { it.orden != null } && !parado) {
+}
+
+/** Qué ruta lleva la salida: la del líder (que se sigue) o ninguna. */
+@Composable
+private fun LineaDeRuta(activa: EstadoSesion.Activa) {
+    val texto =
+        when {
+            activa.rutaPolyline == null -> stringResource(R.string.sesion_sin_ruta)
+            activa.soyLider -> stringResource(R.string.sesion_lider_eres)
+            else -> stringResource(R.string.sesion_ruta_lider)
+        }
+    Row(
+        Modifier.fillMaxWidth().heightIn(min = Medidas.zonaTactil).testTag(ETIQUETA_PANEL_SESION_RUTA),
+        horizontalArrangement = Arrangement.spacedBy(Espacio.s),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(
+            imageVector = Iconos.Direcciones,
+            contentDescription = null,
+            tint = AmbarSobreCarbon,
+            modifier = Modifier.size(ICONO_PANEL),
+        )
+        Text(text = texto, style = Ayuda, color = TextoSecundarioSobreCarbon)
+    }
+}
+
+/** El coche que va justo detrás de mí en la fila (o, sin fila, el primero de los demás): a él se cede el liderazgo. */
+private fun siguienteDeLaFila(fila: List<ParticipanteSesion>): ParticipanteSesion? {
+    val yo = fila.indexOfFirst { it.esYo }
+    return fila.getOrNull(yo + 1) ?: fila.firstOrNull { !it.esYo }
+}
+
+/** «Ceder liderazgo» al [siguiente]: solo parado (en marcha el botón no se puede pulsar y se explica por qué). */
+@Composable
+private fun CederLiderazgo(
+    siguiente: ParticipanteSesion,
+    parado: Boolean,
+    onCeder: (autor: String) -> Unit,
+) {
+    val descripcion = stringResource(R.string.sesion_ceder_descripcion, siguiente.miembro.seudonimo)
+    OutlinedButton(
+        onClick = { onCeder(siguiente.miembro.autor) },
+        enabled = parado,
+        modifier =
+            Modifier
+                .fillMaxWidth()
+                .defaultMinSize(minHeight = Medidas.zonaTactil)
+                .testTag(ETIQUETA_PANEL_SESION_CEDER)
+                .semantics { contentDescription = descripcion },
+    ) {
+        Icon(IconosComunidad.Grupo, contentDescription = null, modifier = Modifier.size(ICONO_PANEL))
         Text(
-            text = stringResource(R.string.sesion_orden_parado),
-            style = Ayuda,
-            color = TextoSecundarioSobreCarbon,
-            modifier = Modifier.testTag(ETIQUETA_PANEL_SESION_ORDEN_PARADO),
+            text = stringResource(R.string.sesion_ceder),
+            modifier = Modifier.padding(start = Espacio.s),
+            color = if (parado) TextoSobreCarbon else TextoSecundarioSobreCarbon,
         )
     }
+    if (!parado) {
+        Text(
+            text = stringResource(R.string.sesion_ceder_parado),
+            style = Ayuda,
+            color = TextoSecundarioSobreCarbon,
+            modifier = Modifier.testTag(ETIQUETA_PANEL_SESION_CEDER_PARADO),
+        )
+    }
+}
+
+@Composable
+private fun BotonTerminar(
+    onTerminar: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
     OutlinedButton(
         onClick = onTerminar,
         modifier =
-            Modifier
+            modifier
                 .fillMaxWidth()
                 .defaultMinSize(minHeight = Medidas.zonaTactil)
                 .testTag(ETIQUETA_PANEL_SESION_TERMINAR),
@@ -249,11 +333,16 @@ private fun ListaAbierta(
     }
 }
 
-/** Las líneas de estado bajo la tarjeta: sin conexión, el aviso de la fila y el fallo al terminar. */
+/**
+ * Las líneas de estado de la salida, dentro de la tarjeta y encima de la línea: sin conexión, el aviso de la fila
+ * («Líder parado», «Reagrupad», «Alguien sin señal»), el fallo de la última orden y lo de la radio (quién habla y su
+ * último fallo). TalkBack las anuncia al aparecer o cambiar.
+ */
 @Composable
 private fun EstadosDeSesion(
     activa: EstadoSesion.Activa,
     fallo: Boolean,
+    radio: EstadoRadio,
 ) {
     if (activa.sinConexion) {
         LineaDeEstado(
@@ -272,15 +361,25 @@ private fun EstadosDeSesion(
             etiqueta = ETIQUETA_PANEL_SESION_FALLO,
         )
     }
+    radio.hablando?.let { HablaEnLinea(it) }
+    radio.fallo?.let {
+        LineaDeEstado(texto = textoFalloRadio(it), color = RojoAcento, etiqueta = ETIQUETA_PANEL_RADIO_FALLO)
+    }
 }
 
+/**
+ * La línea mínima del panel plegado: el chip de color del grupo (el color del líder, con el nombre del grupo), el
+ * número de coches y la flecha de desplegar. Toda ella es el botón de abrir y cerrar, de 48 dp de alto.
+ */
 @Composable
-private fun Cabecera(
-    grupo: String,
+private fun Linea(
+    activa: EstadoSesion.Activa,
+    coches: Int,
     abierto: Boolean,
     onAlternar: () -> Unit,
 ) {
-    val texto = stringResource(R.string.sesion_compartiendo, grupo)
+    val numero = pluralStringResource(R.plurals.sesion_coches, coches, coches)
+    val texto = stringResource(R.string.sesion_linea_descripcion, activa.grupo.nombre, numero)
     val estado = stringResource(if (abierto) R.string.sesion_panel_abierto else R.string.sesion_panel_cerrado)
     val accion = stringResource(R.string.sesion_panel_accion)
     Row(
@@ -297,19 +396,14 @@ private fun Cabecera(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(Espacio.s),
     ) {
-        Icon(
-            imageVector = IconosComunidad.Grupo,
-            contentDescription = null,
-            tint = AmbarSobreCarbon,
-            modifier = Modifier.size(ICONO_PANEL),
-        )
+        ChipDelGrupo(activa)
         Text(
-            text = texto,
+            text = numero,
             style = Ayuda.copy(fontWeight = FontWeight.SemiBold),
             color = TextoSobreCarbon,
-            maxLines = 2,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.weight(1f),
+            maxLines = 1,
+            softWrap = false,
+            modifier = Modifier.weight(1f).testTag(ETIQUETA_PANEL_SESION_COCHES),
         )
         Icon(
             imageVector = if (abierto) Iconos.ExpandirMenos else Iconos.ExpandirMas,
@@ -320,41 +414,92 @@ private fun Cabecera(
     }
 }
 
-/**
- * La radio del grupo (H47) bajo el panel, solo con una salida activa: el aviso de quién habla mientras suena su nota,
- * el botón de mantener para hablar y, unos segundos, el último fallo («No se ha podido enviar»).
- */
+/** El chip del grupo: icono y nombre en el color del líder, sobre un fondo suave de ese color. */
 @Composable
-private fun RadioDelPanel(
-    radio: EstadoRadio,
-    acciones: AccionesRadio,
-) {
-    if (!radio.disponible) return
-    radio.hablando?.let { AvisoRadio(it) }
-    BotonRadio(radio, acciones)
-    radio.fallo?.let {
-        LineaDeEstado(texto = textoFalloRadio(it), color = RojoAcento, etiqueta = ETIQUETA_PANEL_RADIO_FALLO)
+private fun ChipDelGrupo(activa: EstadoSesion.Activa) {
+    val color = Color(activa.liderActual.color)
+    Row(
+        modifier =
+            Modifier
+                .widthIn(max = ANCHO_MAX_NOMBRE_GRUPO + 36.dp)
+                .testTag(ETIQUETA_PANEL_SESION_CHIP)
+                .background(color.copy(alpha = OPACIDAD_CHIP), Radios.formaPildora)
+                .border(1.5.dp, color, Radios.formaPildora)
+                .padding(horizontal = Espacio.s, vertical = Espacio.xs)
+                .clearAndSetSemantics {},
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(Espacio.xs),
+    ) {
+        Icon(
+            imageVector = IconosComunidad.Grupo,
+            contentDescription = null,
+            tint = color,
+            modifier = Modifier.size(ICONO_PANEL),
+        )
+        Text(
+            text = activa.grupo.nombre,
+            style = Ayuda.copy(fontWeight = FontWeight.Bold),
+            color = TextoSobreCarbon,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.widthIn(max = ANCHO_MAX_NOMBRE_GRUPO),
+        )
     }
 }
 
-/** Línea suelta bajo la tarjeta (carbón con el color de aviso): TalkBack la anuncia al aparecer o cambiar. */
+/** Quién habla por la radio mientras suena su nota, dentro de la tarjeta: la flecha de su color y su nombre. */
+@Composable
+private fun HablaEnLinea(habla: HablaPorRadio) {
+    val texto = stringResource(R.string.radio_habla, habla.miembro.seudonimo)
+    Row(
+        modifier =
+            Modifier
+                .fillMaxWidth()
+                .heightIn(min = Medidas.zonaTactil / 2)
+                .testTag(ETIQUETA_RADIO_AVISO)
+                .semantics {
+                    contentDescription = texto
+                    liveRegion = LiveRegionMode.Polite
+                },
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(Espacio.s),
+    ) {
+        FlechaMiembro(habla.miembro.color)
+        Icon(
+            imageVector = Iconos.Microfono,
+            contentDescription = null,
+            tint = AmbarSobreCarbon,
+            modifier = Modifier.size(ICONO_PANEL),
+        )
+        Text(
+            text = habla.miembro.seudonimo,
+            style = Ayuda.copy(fontWeight = FontWeight.Bold),
+            color = TextoSobreCarbon,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.clearAndSetSemantics {},
+        )
+    }
+}
+
+/** Línea de estado dentro de la tarjeta (con el color de aviso): TalkBack la anuncia al aparecer o cambiar. */
 @Composable
 private fun LineaDeEstado(
     texto: String,
     color: Color,
     etiqueta: String,
 ) {
-    TarjetaWrc(
-        modifier = Modifier.testTag(etiqueta).semantics { liveRegion = LiveRegionMode.Polite },
-        variante = VarianteTarjeta.MAPA,
-        relleno = Espacio.s,
-    ) {
-        Text(
-            text = texto,
-            style = Ayuda.copy(fontWeight = FontWeight.Bold),
-            color = color,
-        )
-    }
+    Text(
+        text = texto,
+        style = Ayuda.copy(fontWeight = FontWeight.Bold),
+        color = color,
+        modifier =
+            Modifier
+                .fillMaxWidth()
+                .padding(bottom = Espacio.xs)
+                .testTag(etiqueta)
+                .semantics { liveRegion = LiveRegionMode.Polite },
+    )
 }
 
 @Composable

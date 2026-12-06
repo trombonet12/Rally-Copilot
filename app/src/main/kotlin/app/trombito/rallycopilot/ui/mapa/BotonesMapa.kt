@@ -21,7 +21,6 @@ import app.trombito.rallycopilot.R
 import app.trombito.rallycopilot.domain.navegacion.EstadoNavegacion
 import app.trombito.rallycopilot.motor.voz.ModoCopiloto
 import app.trombito.rallycopilot.ui.comun.ConLadoBotonMapa
-import app.trombito.rallycopilot.ui.comunidad.BotonRadio
 import app.trombito.rallycopilot.ui.copiloto.BotonMicrofono
 import app.trombito.rallycopilot.ui.copiloto.BotonModoCopiloto
 import app.trombito.rallycopilot.ui.copiloto.BotonSilencio
@@ -49,6 +48,12 @@ internal class BotonesMapa(
      * falta el botón.
      */
     val fijos: List<(@Composable () -> Unit)?> = emptyList(),
+    /**
+     * «Salir juntos» (solo con grupos y sin salida en marcha): fijo, también en marcha; va sobre los fijos y bajo los
+     * secundarios, que al esconderse no lo mueven. En apaisado va en su propia columna, a la izquierda de los fijos,
+     * para no pasar de la altura de la pantalla.
+     */
+    val grupo: (@Composable () -> Unit)? = null,
 )
 
 /**
@@ -84,8 +89,6 @@ internal fun botonesDeLaColumna(
         listOf(
             if (grandes) null else ({ BotonCapas(menu.actual == MenuMapa.CAPAS, { menu.alternar(MenuMapa.CAPAS) }) }),
             if (hablar) null else notasGrandes,
-            // Con notas grandes el panel de la salida no existe (taparía la distancia): la radio va en esta columna.
-            if (grandes && sesion.conRadio) ({ BotonRadio(sesion.radio, sesion.accionesRadio) }) else null,
         )
     // Sin navegación no hay hueco reservado para las notas grandes (van entre los táctiles).
     val fijos: List<(@Composable () -> Unit)?> =
@@ -121,7 +124,14 @@ internal fun botonesDeLaColumna(
                     }
                 },
             )
-    return BotonesMapa(tactiles.filterNotNull(), fijos)
+    // Sin salida en marcha y con grupos creados: el botón de «Salir juntos». Con salida va el panel inferior.
+    val grupo: (@Composable () -> Unit)? =
+        if (sesion.activa == null && sesion.salirJuntos.visible) {
+            { BotonSalirJuntos(sesion.salirJuntos, sesion.accionesSalirJuntos) }
+        } else {
+            null
+        }
+    return BotonesMapa(tactiles.filterNotNull(), fijos, grupo)
 }
 
 /**
@@ -154,6 +164,7 @@ internal fun ColumnaBotonesMapa(
                     enter = fadeIn(tweenCorta()) + expandHorizontally(tweenCorta()),
                     exit = fadeOut(tweenCorta()) + shrinkHorizontally(tweenCorta()),
                 ) { Column(verticalArrangement = hueco, horizontalAlignment = Alignment.End) { tactiles() } }
+                botones.grupo?.invoke()
                 Column(verticalArrangement = hueco, horizontalAlignment = Alignment.End) { fijos() }
             }
         } else {
@@ -167,6 +178,7 @@ internal fun ColumnaBotonesMapa(
                     enter = fadeIn(tweenCorta()) + expandVertically(tweenCorta()),
                     exit = fadeOut(tweenCorta()) + shrinkVertically(tweenCorta()),
                 ) { Column(verticalArrangement = hueco, horizontalAlignment = Alignment.End) { tactiles() } }
+                botones.grupo?.invoke()
                 fijos()
             }
         }

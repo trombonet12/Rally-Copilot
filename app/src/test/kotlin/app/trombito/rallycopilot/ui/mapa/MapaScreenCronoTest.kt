@@ -29,6 +29,7 @@ import app.trombito.rallycopilot.ui.navegacion.notas.visible
 import app.trombito.rallycopilot.ui.navegacion.panelGuiadoMapa
 import app.trombito.rallycopilot.ui.navegacion.rutaDePrueba
 import app.trombito.rallycopilot.ui.theme.RallyCopilotTheme
+import app.trombito.rallycopilot.ui.tramos.ETIQUETA_CRONO_COLUMNA
 import app.trombito.rallycopilot.ui.tramos.ETIQUETA_CRONO_HUD
 import app.trombito.rallycopilot.ui.tramos.ETIQUETA_CRONO_META
 import app.trombito.rallycopilot.ui.tramos.ETIQUETA_CRONO_MINI
@@ -92,9 +93,12 @@ abstract class MapaScreenCronoBase {
 @Config(qualifiers = "w411dp-h891dp-xxhdpi")
 class MapaScreenCronoVerticalTest : MapaScreenCronoBase() {
     @Test
-    fun `guiando con tramo conocido el HUD va bajo la franja de notas y el banner de alerta`() {
+    fun `guiando con tramo conocido el panel es una columna minima bajo la franja de notas y el banner de alerta`() {
         poner(guiando(), cronoConocido(parciales = listOf(sector(1, -300L))), radar)
-        val hud = bounds(ETIQUETA_CRONO_HUD)
+        val hud = bounds(ETIQUETA_CRONO_COLUMNA)
+        assertFalse("en guiado no hay HUD ancho", banco.hay(ETIQUETA_CRONO_HUD))
+        assertTrue("pegada a la izquierda: $hud", hud.left < 24 * 3f)
+        assertTrue("minima: no pasa de un tercio del ancho: $hud", hud.width < 411 * 3f / 3)
         assertTrue("bajo la franja", hud.top >= bounds(ETIQUETA_FRANJA_NOTAS).bottom)
         assertTrue("bajo el banner de alerta", hud.top >= bounds(ETIQUETA_ALERTA_BANNER).bottom)
         assertTrue("sobre el panel de velocidad", hud.bottom <= bounds("panel").top)
@@ -102,9 +106,9 @@ class MapaScreenCronoVerticalTest : MapaScreenCronoBase() {
     }
 
     @Test
-    fun `con un subtramo en marcha sale el mismo HUD bajo las notas y sin cronometro pequeno`() {
+    fun `con un subtramo en marcha sale la misma columna bajo las notas y sin cronometro pequeno`() {
         poner(guiando(), cronoConSubtramo(), radar)
-        val hud = bounds(ETIQUETA_CRONO_HUD)
+        val hud = bounds(ETIQUETA_CRONO_COLUMNA)
         assertTrue("bajo la franja", hud.top >= bounds(ETIQUETA_FRANJA_NOTAS).bottom)
         assertTrue("bajo el banner de alerta", hud.top >= bounds(ETIQUETA_ALERTA_BANNER).bottom)
         assertTrue("sobre el panel de velocidad", hud.bottom <= bounds("panel").top)
@@ -157,20 +161,20 @@ class MapaScreenCronoVerticalTest : MapaScreenCronoBase() {
 @Config(qualifiers = "w891dp-h411dp-xxhdpi")
 class MapaScreenCronoHorizontalTest : MapaScreenCronoBase() {
     @Test
-    fun `en horizontal el HUD compacto cabe en la zona del mapa, bajo las notas`() {
+    fun `en horizontal la columna compacta cabe en la zona del mapa, bajo las notas`() {
         poner(guiando(), cronoConocido(parciales = listOf(sector(1, -300L), sector(2, 1_200L))), radar)
-        val hud = bounds(ETIQUETA_CRONO_HUD)
+        val hud = bounds(ETIQUETA_CRONO_COLUMNA)
         val panel = bounds("panel")
         assertTrue("queda sobre la hoja: $hud vs $panel", hud.bottom <= panel.top)
         assertTrue("bajo la franja", hud.top >= bounds(ETIQUETA_FRANJA_NOTAS).bottom)
-        assertTrue("es bajo: $hud", hud.height < 411 * 3 * 0.25f)
+        assertTrue("es baja: $hud", hud.height < 411 * 3 * 0.4f)
         assertTrue("cabe en la pantalla", hud.bottom <= 411 * 3f)
     }
 
     @Test
-    fun `en horizontal el HUD compacto del subtramo cabe en la zona del mapa, bajo las notas`() {
+    fun `en horizontal la columna del subtramo cabe en la zona del mapa, bajo las notas`() {
         poner(guiando(), cronoConSubtramo(parciales = listOf(sector(1, -300L), sector(2, 1_200L))), radar)
-        val hud = bounds(ETIQUETA_CRONO_HUD)
+        val hud = bounds(ETIQUETA_CRONO_COLUMNA)
         assertTrue("queda sobre la hoja: $hud", hud.bottom <= bounds("panel").top)
         assertTrue("bajo la franja", hud.top >= bounds(ETIQUETA_FRANJA_NOTAS).bottom)
         assertTrue("cabe en la pantalla", hud.bottom <= 411 * 3f)

@@ -95,6 +95,8 @@ import app.trombito.rallycopilot.ui.navegacion.notas.CarreteNotas
 import app.trombito.rallycopilot.ui.theme.Espacio
 import app.trombito.rallycopilot.ui.theme.TextoSobreCarbon
 import app.trombito.rallycopilot.ui.tramos.CronoSuperior
+import app.trombito.rallycopilot.ui.tramos.EstiloCrono
+import app.trombito.rallycopilot.ui.tramos.LocalEstiloCrono
 import kotlin.math.roundToInt
 
 const val ETIQUETA_CARGANDO = "mapa-cargando"
@@ -338,14 +340,17 @@ private fun ZonaConMapa(
             )
             if (estado.hayDatos) {
                 (navegacion.estado.control as? EstadoNavegacion.Guiando)?.let {
-                    navegacion.panelGuiado(
-                        this,
-                        it,
-                        vista.horizontal,
-                        navegacion.notas,
-                        contenido.alertas,
-                        contenido.crono,
-                    )
+                    // En ruta guiada el panel del tramo es la columna mínima del borde izquierdo (no tapa la maniobra).
+                    CompositionLocalProvider(LocalEstiloCrono provides EstiloCrono.GUIADO) {
+                        navegacion.panelGuiado(
+                            this,
+                            it,
+                            vista.horizontal,
+                            navegacion.notas,
+                            contenido.alertas,
+                            contenido.crono,
+                        )
+                    }
                 }
                 // La búsqueda abierta con la lupa tapa el banner de arriba; los menús del panel siguen encima.
                 if (navegacion.estado.buscando) {
@@ -376,6 +381,8 @@ private fun RoadbookEnZona(
     val vista = contenido.vista
     val navegacion = contenido.navegacion
     val lados = if (vista.horizontal) LADOS_MAPA_HORIZONTAL else LADOS_MAPA_VERTICAL
+    // Con la salida en vivo en vertical, la línea del panel va sobre la píldora: el roadbook le deja sitio.
+    val reservaPanel = if (!vista.horizontal && contenido.sesion.activa != null) RESERVA_PANEL_SESION else 0.dp
     Box(modifier) {
         ZonaRoadbook(
             ContenidoRoadbook(
@@ -386,7 +393,7 @@ private fun RoadbookEnZona(
                 sesion = contenido.sesion,
             ),
             horizontal = vista.horizontal,
-            modifier = Modifier.windowInsetsPadding(insetsSinTeclado().only(lados)),
+            modifier = Modifier.windowInsetsPadding(insetsSinTeclado().only(lados)).padding(bottom = reservaPanel),
         )
         ZonaInferior(contenido, barra = null)
         MenuSobreMapa(contenido.copiloto, contenido.menu, vista.horizontal, contenido.acciones.onAyudaNotas)
@@ -397,6 +404,10 @@ private fun RoadbookEnZona(
 
 private val ANCHO_HOJA_LATERAL = 320.dp
 private val ANCHO_FASE_LATERAL = 440.dp
+private val ANCHO_PANEL_SESION_LATERAL = 320.dp
+
+/** Lo que ocupa la línea plegada del panel de la salida (48 dp, su relleno y el hueco): el roadbook se lo deja. */
+private val RESERVA_PANEL_SESION = 72.dp
 
 /** Hay una tarjeta de planificación o de fin (punto elegido, vista previa, llegada o error) que sustituye a la hoja. */
 internal fun hayFaseInferior(nav: NavegacionUiState): Boolean =
@@ -426,9 +437,12 @@ private fun BoxScope.ZonaInferior(
     BackHandler(enabled = requiere) { confirmacion.pulsar(requiere, contenido.acciones.onSalir) }
     val avisos: @Composable () -> Unit = {
         if (estado.hayDatos) AvisosDelPie(contenido)
+        AvisoSalirJuntosFallo(contenido.sesion.salirJuntos, contenido.sesion.accionesSalirJuntos)
         AvisoToqueOtraVez(confirmacion)
     }
     val pildora: @Composable () -> Unit = { PildoraDelPie(contenido) }
+    // La salida en vivo: línea mínima abajo que se despliega (nunca flota en medio del mapa).
+    val panelSesion: @Composable (Modifier) -> Unit = { PanelSesionInferior(contenido, it) }
     val fase: @Composable () -> Unit = { if (estado.hayDatos) FaseInferior(contenido) }
     val laHoja: @Composable (Modifier) -> Unit = { HojaDeLaZona(contenido, barra, confirmacion, it) }
     val laterales = insetsSinTeclado().only(WindowInsetsSides.Horizontal)
@@ -448,7 +462,15 @@ private fun BoxScope.ZonaInferior(
                     laHoja(Modifier)
                 }
             }
-            Spacer(Modifier.weight(1f))
+            // El panel de la salida va junto a la hoja, abajo, en el hueco entre ella y los botones: en apaisado no
+            // queda alto para apilarlo sobre la píldora sin tapar el panel del tramo.
+            Box(
+                Modifier
+                    .weight(1f)
+                    .navigationBarsPadding()
+                    .padding(start = Espacio.s, end = Espacio.s, bottom = Espacio.s),
+                contentAlignment = Alignment.BottomStart,
+            ) { panelSesion(Modifier.widthIn(max = ANCHO_PANEL_SESION_LATERAL)) }
             GrupoDerecho(contenido, Modifier.navigationBarsPadding().padding(end = Espacio.s, bottom = Espacio.s))
         }
     } else {
@@ -460,7 +482,12 @@ private fun BoxScope.ZonaInferior(
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Bottom) {
                     // La píldora (con su burbuja) pegada abajo a la izquierda; el coche se mide sobre ella.
                     Box(Modifier.weight(1f).then(medida.pildora), contentAlignment = Alignment.BottomStart) {
-                        pildora()
+                        // La salida en vivo, sobre la píldora y a la izquierda de los botones (el coche se mide sobre
+                        // ella): una línea mínima que se despliega hacia arriba sin pisar botones ni velocidad.
+                        Column(verticalArrangement = Arrangement.spacedBy(Espacio.s)) {
+                            panelSesion(Modifier)
+                            pildora()
+                        }
                     }
                     GrupoDerecho(contenido, Modifier)
                 }
@@ -472,6 +499,26 @@ private fun BoxScope.ZonaInferior(
             }
         }
     }
+}
+
+/** El panel de la salida en vivo, si hay una; solo parado se reordena la fila o se cede el liderazgo. */
+@Composable
+private fun PanelSesionInferior(
+    contenido: ZonaMapaContenido,
+    modifier: Modifier,
+) {
+    val sesion = contenido.sesion
+    val activa = sesion.activa ?: return
+    PanelSesion(
+        modifier = modifier,
+        activa = activa,
+        parado = !contenido.enMarcha,
+        fallo = sesion.fallo,
+        acciones = sesion.acciones,
+        radio = sesion.radio,
+        accionesRadio = sesion.accionesRadio,
+        compacto = contenido.vista.horizontal,
+    )
 }
 
 /** La burbuja de escucha, justo sobre la píldora de velocidad, que va pegada abajo a la izquierda. */
@@ -521,7 +568,7 @@ private fun GrupoDerecho(
     modifier: Modifier,
 ) {
     val botones = contenido.botones
-    if (botones.fijos.isEmpty() && botones.tactiles.isEmpty()) return
+    if (botones.fijos.isEmpty() && botones.tactiles.isEmpty() && botones.grupo == null) return
     Row(modifier, horizontalArrangement = Arrangement.spacedBy(Espacio.s), verticalAlignment = Alignment.Bottom) {
         if (contenido.menu.actual == MenuMapa.CAPAS) PanelCapas(contenido.estado, contenido.acciones)
         ColumnaBotonesMapa(botones, contenido.tactilesVisibles, contenido.vista.horizontal)
@@ -696,7 +743,7 @@ private fun CabeceraMapa(
             if (navegacion.estado.busqueda is BusquedaDestino.Inactiva && navegacion.estado.vistaPrevia == null) {
                 CarreteNotas(navegacion.notas, compacta = horizontal)
                 BannerAlerta(contenido.alertas.aviso, contenido.alertas.frescura, compacto = horizontal)
-                CronoSuperior(contenido.crono, compacto = horizontal)
+                CronoSuperior(contenido.crono, compacto = horizontal, estilo = EstiloCrono.LIBRE)
                 BandaSinGps()
             }
             navegacion.estado.seguir?.let {

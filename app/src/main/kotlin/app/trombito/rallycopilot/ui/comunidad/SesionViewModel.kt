@@ -6,10 +6,15 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import app.trombito.rallycopilot.domain.comunidad.Convocatoria
 import app.trombito.rallycopilot.domain.comunidad.EstadoSesion
+import app.trombito.rallycopilot.domain.comunidad.Grupo
 import app.trombito.rallycopilot.domain.comunidad.RepositorioComunidad
 import app.trombito.rallycopilot.domain.comunidad.SesionVivo
+import app.trombito.rallycopilot.domain.navegacion.ControlNavegacion
+import app.trombito.rallycopilot.domain.navegacion.EstadoNavegacion
+import app.trombito.rallycopilot.motor.ruta.Polyline6
 import app.trombito.rallycopilot.ui.comun.PARADA_MS
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -42,10 +47,39 @@ data class SesionGlobalUi(
     val fallo: Boolean = false,
 )
 
+/** Un grupo al que se puede convocar desde el mapa. */
+@Immutable
+data class GrupoElegible(
+    val id: String,
+    val nombre: String,
+)
+
+/**
+ * El botón «Salir juntos» del mapa: los [grupos] a los que se puede convocar (el botón solo existe si hay alguno y no
+ * hay ya una salida), el [ultimo] con el que se empieza de un toque y si la ruta guiada en curso se compartiría
+ * ([conRutaGuiada]). [ocupado] mientras se convoca.
+ */
+@Immutable
+data class SalirJuntosUi(
+    val grupos: List<GrupoElegible> = emptyList(),
+    val ultimoId: String? = null,
+    val conRutaGuiada: Boolean = false,
+    val ocupado: Boolean = false,
+    /** No se pudo empezar la salida (se cuenta unos segundos junto al botón). */
+    val fallo: Boolean = false,
+) {
+    val visible: Boolean get() = grupos.isNotEmpty()
+
+    /** El último grupo con el que se salió y, si no se ha salido aún, el primero de la lista. */
+    val ultimo: GrupoElegible? get() = grupos.firstOrNull { it.id == ultimoId } ?: grupos.firstOrNull()
+}
+
 private data class LocalSesion(
     val descartadas: Set<String> = emptySet(),
     val uniendo: Boolean = false,
     val fallo: Boolean = false,
+    val ultimoGrupoId: String? = null,
+    val convocando: Boolean = false,
 )
 
 /**
@@ -59,8 +93,18 @@ class SesionViewModel
     constructor(
         private val sesion: SesionVivo,
         repositorio: RepositorioComunidad,
+        private val navegacion: ControlNavegacion,
     ) : ViewModel() {
         private val local = MutableStateFlow(LocalSesion())
+
+        private val gruposVisibles: Flow<List<Grupo>> =
+            repositorio.grupos.catch { fallo ->
+                if (fallo is SQLiteException || fallo is IOException || fallo is IllegalStateException) {
+                    emit(emptyList())
+                } else {
+                    throw fallo
+                }
+            }
 
         /** La sesión activa con todos sus coches; null si no hay salida en marcha. */
         val activa: StateFlow<EstadoSesion.Activa?> =
@@ -76,13 +120,7 @@ class SesionViewModel
             combine(
                 sesion.estado,
                 sesion.convocatorias,
-                repositorio.grupos.catch { fallo ->
-                    if (fallo is SQLiteException || fallo is IOException || fallo is IllegalStateException) {
-                        emit(emptyList())
-                    } else {
-                        throw fallo
-                    }
-                },
+                gruposVisibles,
                 local,
             ) { estado, convocatorias, grupos, actual ->
                 val viva = estado as? EstadoSesion.Activa
@@ -103,6 +141,51 @@ class SesionViewModel
                     fallo = actual.fallo,
                 )
             }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(PARADA_MS), SesionGlobalUi())
+
+        /**
+         * El botón «Salir juntos» del mapa. Sin grupos o con una salida ya en marcha no hay nada que ofrecer (lista
+         * vacía). TODO(android-engineer): el «último grupo» solo se recuerda mientras vive el proceso; persistirlo en
+         * los ajustes (hoy, sin salir aún, se ofrece el primero de la lista).
+         */
+        val salirJuntos: StateFlow<SalirJuntosUi> =
+            combine(sesion.estado, gruposVisibles, navegacion.estado, local) { estado, grupos, nav, actual ->
+                val elegibles = if (estado is EstadoSesion.Activa) emptyList() else grupos
+                SalirJuntosUi(
+                    grupos = elegibles.map { GrupoElegible(it.id, it.nombre) },
+                    ultimoId = actual.ultimoGrupoId,
+                    conRutaGuiada = nav is EstadoNavegacion.Guiando,
+                    ocupado = actual.convocando,
+                    fallo = actual.fallo,
+                )
+            }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(PARADA_MS), SalirJuntosUi())
+
+        /**
+         * «Salir juntos» con [grupoId] desde el mapa, también en marcha: si hay una ruta guiada en curso la comparte (y
+         * quien convoca es el líder); si no, la salida es libre.
+         */
+        fun onSalirJuntos(grupoId: String) {
+            if (local.value.convocando || sesion.estado.value is EstadoSesion.Activa) return
+            local.update { it.copy(convocando = true, fallo = false) }
+            viewModelScope.launch {
+                val guiado = navegacion.estado.value as? EstadoNavegacion.Guiando
+                val polilinea = guiado?.let { Polyline6.codificar(it.ruta.puntos) }
+                intentarComunidad { sesion.convocar(grupoId, polilinea) }
+                    .onSuccess { local.update { it.copy(convocando = false, ultimoGrupoId = grupoId) } }
+                    .onFailure { local.update { it.copy(convocando = false, fallo = true) } }
+            }
+        }
+
+        /**
+         * «Ceder liderazgo» al coche de [autor] (el siguiente de la fila). La pantalla solo lo ofrece al líder y con el
+         * coche parado; sin efecto si no se es el líder.
+         */
+        fun onCeder(autor: String) {
+            viewModelScope.launch {
+                intentarComunidad { sesion.ceder(autor) }
+                    .onSuccess { local.update { it.copy(fallo = false) } }
+                    .onFailure { local.update { it.copy(fallo = true) } }
+            }
+        }
 
         /** Me uno a la salida ofrecida con un toque. */
         fun onUnirse() {

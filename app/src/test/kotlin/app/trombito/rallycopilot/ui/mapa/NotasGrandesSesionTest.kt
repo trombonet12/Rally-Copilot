@@ -15,7 +15,6 @@ import app.trombito.rallycopilot.domain.ruta.PerfilRuta
 import app.trombito.rallycopilot.ui.comun.BancoCompose
 import app.trombito.rallycopilot.ui.comun.LimpiezaCompose
 import app.trombito.rallycopilot.ui.comunidad.ETIQUETA_RADIO_BOTON
-import app.trombito.rallycopilot.ui.comunidad.ETIQUETA_SESION_INDICADOR
 import app.trombito.rallycopilot.ui.comunidad.EjemploSesion
 import app.trombito.rallycopilot.ui.copiloto.CopilotoEnMapa
 import app.trombito.rallycopilot.ui.copiloto.CopilotoUiState
@@ -45,9 +44,9 @@ import org.robolectric.annotation.Config
 private const val ETIQUETA_MAPA_FALSO = "mapa-falso"
 
 /**
- * Con notas grandes y una salida en vivo, el indicador «Compartiendo posición con …» y el botón de la radio no pisan
- * la distancia de la nota ni el resto del roadbook (defecto de la 2.0 a 440 dpi): el indicador va compacto arriba y la
- * radio en la columna de botones.
+ * Con notas grandes y una salida en vivo, el panel inferior de la salida (línea mínima con el chip del grupo) no pisa la
+ * distancia de la nota ni el resto del roadbook, el HUD ni la velocidad (defecto de la 2.0 a 440 dpi, que tapaba media
+ * pantalla). La radio está dentro del panel desplegado.
  */
 abstract class NotasGrandesSesionBase {
     @get:Rule val limpieza = LimpiezaCompose()
@@ -91,17 +90,7 @@ abstract class NotasGrandesSesionBase {
                     crono = cronoConocido(),
                     enMarcha = false,
                     sesion = sesion,
-                ) {
-                    // Como en MapaRoute: el panel del borde solo existe sin notas grandes.
-                    PanelSesionDelMapa(
-                        activa = sesion.activa,
-                        parado = true,
-                        fallo = false,
-                        acciones = AccionesPanelSesion(),
-                        radio = sesion.radio,
-                        notasGrandes = notasGrandes,
-                    )
-                }
+                )
             }
         }
     }
@@ -110,16 +99,12 @@ abstract class NotasGrandesSesionBase {
 
     protected fun comprobarSinSolapes(conAviso: Boolean = false) {
         val raiz = banco.raiz().boundsInRoot
-        assertFalse("el panel del borde no debe existir con notas grandes", banco.hay(ETIQUETA_PANEL_SESION))
-        assertTrue(banco.hay(ETIQUETA_SESION_INDICADOR))
-        assertTrue(banco.hay(ETIQUETA_RADIO_BOTON))
+        assertTrue("el panel de la salida va abajo, en su sitio", banco.hay(ETIQUETA_PANEL_SESION))
+        assertTrue(banco.hay(ETIQUETA_PANEL_SESION_CHIP))
         if (conAviso) assertTrue(banco.hay(ETIQUETA_PANEL_SESION_AVISO))
-        val indicador = bounds(ETIQUETA_SESION_INDICADOR)
-        val radio = bounds(ETIQUETA_RADIO_BOTON)
-        listOf(indicador, radio).forEach {
-            assertTrue("sale de la pantalla: $it vs $raiz", it.left >= raiz.left && it.right <= raiz.right)
-            assertTrue("sale de la pantalla: $it vs $raiz", it.top >= raiz.top && it.bottom <= raiz.bottom)
-        }
+        val panel = bounds(ETIQUETA_PANEL_SESION)
+        assertTrue("sale de la pantalla: $panel vs $raiz", panel.left >= raiz.left && panel.right <= raiz.right)
+        assertTrue("sale de la pantalla: $panel vs $raiz", panel.top >= raiz.top && panel.bottom <= raiz.bottom)
         val tapados =
             listOf(
                 ETIQUETA_NOTA_ENORME,
@@ -128,13 +113,13 @@ abstract class NotasGrandesSesionBase {
                 ETIQUETA_NOTA_PREFIJO + 2,
                 ETIQUETA_CRONO_HUD,
                 ETIQUETA_VELOCIDAD,
+                ETIQUETA_HOJA,
+                ETIQUETA_COLUMNA_BOTONES,
             )
         tapados.forEach { etiqueta ->
             val b = bounds(etiqueta)
-            assertFalse("el indicador pisa $etiqueta: $indicador vs $b", indicador.overlaps(b))
-            assertFalse("la radio pisa $etiqueta: $radio vs $b", radio.overlaps(b))
+            assertFalse("el panel de la salida pisa $etiqueta: $panel vs $b", panel.overlaps(b))
         }
-        assertFalse("el indicador y la radio se pisan", indicador.overlaps(radio))
     }
 }
 
@@ -142,7 +127,7 @@ abstract class NotasGrandesSesionBase {
 @Config(qualifiers = "w392dp-h851dp-440dpi")
 class NotasGrandesSesionVerticalTest : NotasGrandesSesionBase() {
     @Test
-    fun `a 392 dp y 440 dpi el indicador y la radio no pisan la nota, la distancia ni el HUD`() {
+    fun `a 392 dp y 440 dpi el panel de la salida no pisa la nota, la distancia ni el HUD`() {
         poner()
         comprobarSinSolapes()
     }
@@ -154,11 +139,18 @@ class NotasGrandesSesionVerticalTest : NotasGrandesSesionBase() {
     }
 
     @Test
-    fun `sin notas grandes vuelve el panel del borde, con la radio dentro`() {
+    fun `la radio esta dentro del panel desplegado y no en la columna de botones`() {
+        poner()
+        assertFalse(banco.hay(ETIQUETA_RADIO_BOTON))
+        banco.pulsar(banco.conEtiqueta(ETIQUETA_PANEL_SESION_CABECERA))
+        assertTrue(banco.hay(ETIQUETA_RADIO_BOTON))
+    }
+
+    @Test
+    fun `sin notas grandes el mismo panel esta abajo`() {
         poner(notasGrandes = false)
         assertTrue(banco.hay(ETIQUETA_PANEL_SESION))
-        assertTrue(banco.hay(ETIQUETA_RADIO_BOTON))
-        assertFalse(banco.hay(ETIQUETA_SESION_COMPACTA))
+        assertFalse(banco.hay(ETIQUETA_PANEL_SESION_FALLO))
     }
 }
 
@@ -166,7 +158,7 @@ class NotasGrandesSesionVerticalTest : NotasGrandesSesionBase() {
 @Config(qualifiers = "w851dp-h392dp-land-440dpi")
 class NotasGrandesSesionHorizontalTest : NotasGrandesSesionBase() {
     @Test
-    fun `en horizontal el indicador y la radio tampoco pisan la nota ni el HUD`() {
+    fun `en horizontal el panel de la salida tampoco pisa la nota ni el HUD`() {
         poner()
         comprobarSinSolapes()
     }

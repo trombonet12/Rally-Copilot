@@ -2,6 +2,13 @@ package app.trombito.rallycopilot.ui.comunidad
 
 import app.trombito.rallycopilot.domain.comunidad.EstadoComunidad
 import app.trombito.rallycopilot.domain.comunidad.EstadoSesion
+import app.trombito.rallycopilot.domain.comunidad.SesionVivo
+import app.trombito.rallycopilot.domain.navegacion.Destino
+import app.trombito.rallycopilot.domain.ruta.PerfilRuta
+import app.trombito.rallycopilot.motor.geo.PuntoGeo
+import app.trombito.rallycopilot.motor.ruta.Polyline6
+import app.trombito.rallycopilot.ui.navegacion.FalsoControlNavegacion
+import app.trombito.rallycopilot.ui.navegacion.rutaDePrueba
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.launch
@@ -19,11 +26,24 @@ import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 
+/** La sesión de prueba que además anota a quién se cede el liderazgo. */
+private class SesionQueCede(
+    val base: FalsoSesionVivo,
+) : SesionVivo by base {
+    val cedidas = mutableListOf<String>()
+
+    override suspend fun ceder(autor: String) {
+        base.fallo?.let { throw it }
+        cedidas += autor
+    }
+}
+
 @OptIn(ExperimentalCoroutinesApi::class)
 class SesionViewModelTest {
     private val grupo = EjemploComunidad.grupo()
     private val sesion = FalsoSesionVivo()
     private val repositorio = FalsoRepositorioComunidad(EstadoComunidad(true, EjemploComunidad.yo), listOf(grupo))
+    private val navegacion = FalsoControlNavegacion()
 
     @Before
     fun preparar() {
@@ -36,9 +56,10 @@ class SesionViewModelTest {
     }
 
     private fun TestScope.vm(): SesionViewModel {
-        val vm = SesionViewModel(sesion, repositorio)
+        val vm = SesionViewModel(sesion, repositorio, navegacion)
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { vm.global.collect {} }
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { vm.activa.collect {} }
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { vm.salirJuntos.collect {} }
         return vm
     }
 
@@ -157,5 +178,84 @@ class SesionViewModelTest {
             vm.onFalloVisto()
             vm.onTerminar()
             assertTrue(vm.global.value.fallo)
+        }
+
+    @Test
+    fun `salir juntos ofrece los grupos y el primero hasta que se sale con otro`() =
+        runTest {
+            val vm = vm()
+            assertTrue(vm.salirJuntos.value.visible)
+            assertEquals(listOf(GrupoElegible(grupo.id, "Amigos")), vm.salirJuntos.value.grupos)
+            assertEquals(grupo.id, vm.salirJuntos.value.ultimo?.id)
+            assertFalse(vm.salirJuntos.value.conRutaGuiada)
+        }
+
+    @Test
+    fun `sin grupos o con una salida en marcha no hay boton de salir juntos`() =
+        runTest {
+            val vm = vm()
+            sesion.estadoMutable.value = EjemploSesion.activa()
+            assertFalse(vm.salirJuntos.value.visible)
+            sesion.estadoMutable.value = EstadoSesion.Inactiva
+            assertTrue(vm.salirJuntos.value.visible)
+        }
+
+    @Test
+    fun `salir juntos en libre convoca sin ruta y recuerda el grupo`() =
+        runTest {
+            val vm = vm()
+            vm.onSalirJuntos(grupo.id)
+            assertEquals(listOf(grupo.id to null), sesion.convocadas)
+            assertEquals(grupo.id, vm.salirJuntos.value.ultimoId)
+            assertFalse(vm.salirJuntos.value.ocupado)
+            assertFalse(vm.salirJuntos.value.fallo)
+        }
+
+    @Test
+    fun `salir juntos guiando comparte la ruta y el boton lo sabe`() =
+        runTest {
+            val vm = vm()
+            val ruta = rutaDePrueba()
+            navegacion.empezar(Destino("Soller", PuntoGeo(39.77, 2.71)), PerfilRuta.MAS_RAPIDA, ruta)
+            assertTrue(vm.salirJuntos.value.conRutaGuiada)
+            vm.onSalirJuntos(grupo.id)
+            assertEquals(listOf(grupo.id to Polyline6.codificar(ruta.puntos)), sesion.convocadas)
+        }
+
+    @Test
+    fun `si salir juntos falla lo dice y no recuerda el grupo`() =
+        runTest {
+            val vm = vm()
+            sesion.fallarConRed()
+            vm.onSalirJuntos(grupo.id)
+            assertTrue(vm.salirJuntos.value.fallo)
+            assertNull(vm.salirJuntos.value.ultimoId)
+            assertFalse(vm.salirJuntos.value.ocupado)
+            vm.onFalloVisto()
+            assertFalse(vm.salirJuntos.value.fallo)
+        }
+
+    @Test
+    fun `con una salida en marcha salir juntos no convoca otra`() =
+        runTest {
+            val vm = vm()
+            sesion.estadoMutable.value = EjemploSesion.activa()
+            vm.onSalirJuntos(grupo.id)
+            assertTrue(sesion.convocadas.isEmpty())
+        }
+
+    @Test
+    fun `ceder el liderazgo se delega en la sesion con el coche elegido y falla con aviso`() =
+        runTest {
+            val cede = SesionQueCede(sesion)
+            val vm = SesionViewModel(cede, repositorio, navegacion)
+            backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { vm.global.collect {} }
+            vm.onCeder("autor-ana")
+            assertEquals(listOf("autor-ana"), cede.cedidas)
+            assertFalse(vm.global.value.fallo)
+            sesion.fallarConRed()
+            vm.onCeder("autor-luis")
+            assertTrue(vm.global.value.fallo)
+            assertEquals(listOf("autor-ana"), cede.cedidas)
         }
 }

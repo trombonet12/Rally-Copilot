@@ -134,21 +134,28 @@ fun HudCrono(
     modifier: Modifier = Modifier,
     compacto: Boolean = false,
     reloj: () -> Long = System::currentTimeMillis,
+    resumido: Boolean = false,
 ) {
     val segmento = crono.segmento ?: return
-    val medidas = if (compacto) COMPACTO else NORMAL
-    // El subtramo cuenta desde su propio inicio, no desde la salida de la conducción.
-    val base =
-        remember(crono, segmento.tipo, segmento.transcurridoMs) {
-            if (segmento.tipo == TipoSegmento.SUBTRAMO) {
-                crono.copy(transcurridoMs = segmento.transcurridoMs, resultado = null, enMarcha = true)
-            } else {
-                crono
-            }
-        }
+    val medidas = if (compacto || resumido) COMPACTO else NORMAL
+    val base = rememberBaseDelSegmento(crono, segmento)
     val transcurrido = rememberTranscurridoMs(base, reloj, PERIODO_HUD_MS)
-    LimitarEscalaHud { ContenidoHud(segmento, !base.enMarcha, transcurrido, modifier, medidas) }
+    LimitarEscalaHud { ContenidoHud(segmento, !base.enMarcha, transcurrido, modifier, medidas, resumido) }
 }
+
+/** El subtramo cuenta desde su propio inicio, no desde la salida de la conducción; un tramo, desde la salida. */
+@Composable
+internal fun rememberBaseDelSegmento(
+    crono: CronoEnCurso,
+    segmento: SegmentoVivo,
+): CronoEnCurso =
+    remember(crono, segmento.tipo, segmento.transcurridoMs) {
+        if (segmento.tipo == TipoSegmento.SUBTRAMO) {
+            crono.copy(transcurridoMs = segmento.transcurridoMs, resultado = null, enMarcha = true)
+        } else {
+            crono
+        }
+    }
 
 @Composable
 private fun ContenidoHud(
@@ -157,16 +164,20 @@ private fun ContenidoHud(
     transcurrido: () -> Long,
     modifier: Modifier,
     medidas: MedidasHud,
+    resumido: Boolean = false,
 ) {
     val compacto = medidas.compacto
     val destacado = rememberParcialDestacado(segmento.ultimaMarca)
     val forma = ParalelogramoShape(medidas.sesgo)
+    // Resumido (libre): solo tiempo, delta y barra; los parciales y la media van en el resumen final.
     val parciales: @Composable () -> Unit = {
-        Parciales(
-            parciales = segmento.parciales.filter { it.tipo == TipoCorte.SECTOR },
-            destacado = destacado,
-            medidas = medidas,
-        )
+        if (!resumido) {
+            Parciales(
+                parciales = segmento.parciales.filter { it.tipo == TipoCorte.SECTOR },
+                destacado = destacado,
+                medidas = medidas,
+            )
+        }
     }
     val distancia = FormatoEs.distancia(segmento.progresoM)
     val rotulo =
@@ -188,16 +199,18 @@ private fun ContenidoHud(
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             TiempoYDelta(
                 transcurrido,
-                DeltasCrono(segmento.deltaMs, segmento.deltaMediaMs),
+                DeltasCrono(segmento.deltaMs, if (resumido) null else segmento.deltaMediaMs),
                 medidas,
                 if (compacto) Modifier else Modifier.weight(1f),
                 listo = listo,
                 distanciaSubtramo = if (segmento.tipo == TipoSegmento.SUBTRAMO) distancia else null,
             )
-            if (compacto) Box(Modifier.weight(1f), contentAlignment = Alignment.CenterEnd) { parciales() }
+            if (compacto && !resumido) {
+                Box(Modifier.weight(1f), contentAlignment = Alignment.CenterEnd) { parciales() }
+            }
         }
         BarraTramo(segmento, medidas)
-        if (!compacto) parciales()
+        if (!compacto && !resumido) parciales()
     }
 }
 
@@ -274,7 +287,7 @@ private fun DeltasHud(
 
 /** La cifra del cronómetro: lee el tiempo aquí, en su propio ámbito, y es lo único que se recompone con él. */
 @Composable
-private fun TiempoVivo(
+internal fun TiempoVivo(
     transcurridoMs: () -> Long,
     listo: Boolean,
     tamano: TextUnit,

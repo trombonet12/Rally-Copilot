@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- v2.2: salida en vivo en el panel inferior desplegable del mapa y «Salir juntos» desde el mapa. -->
+    <plurals name="sesion_coches">
+        <item quantity="one">%1$d coche</item>
+        <item quantity="other">%1$d coches</item>
+    </plurals>
+    <string name="sesion_linea_descripcion">Compartiendo posición con %1$s, %2$s</string>
+    <string name="sesion_ceder">Ceder liderazgo</string>
+    <string name="sesion_ceder_descripcion">Ceder el liderazgo a %1$s</string>
+    <string name="sesion_ceder_parado">Para ceder el liderazgo, párate.</string>
+    <string name="sesion_ruta_lider">Sigues la ruta del líder</string>
+    <string name="sesion_sin_ruta">Salida libre, sin ruta</string>
+    <string name="sesion_lider_eres">Eres el líder</string>
+
+    <string name="salir_juntos_boton">Salir juntos con %1$s</string>
+    <string name="salir_juntos_boton_accion">Empezar la salida con este grupo</string>
+    <string name="salir_juntos_boton_larga">Elegir otro grupo</string>
+    <string name="salir_juntos_con_ruta">Se compartirá la ruta guiada.</string>
+    <string name="salir_juntos_elegir_titulo">Salir juntos con…</string>
+    <string name="salir_juntos_grupo_descripcion">Salir juntos con %1$s</string>
+    <string name="salir_juntos_fallo">No se ha podido empezar la salida. Inténtalo otra vez.</string>
+</resources>

@@ -50,14 +50,74 @@ class PanelSesionMapaTest {
     private fun abrir() = banco.pulsar(banco.conEtiqueta(ETIQUETA_PANEL_SESION_CABECERA))
 
     @Test
-    fun `la cabecera es el indicador permanente y TalkBack la lee con el grupo y su estado`() {
+    fun `plegado es una linea minima con el chip del grupo y el numero de coches, y TalkBack la lee`() {
         poner()
         val cabecera = banco.conEtiqueta(ETIQUETA_PANEL_SESION_CABECERA)
-        assertEquals("Compartiendo posición con Amigos", banco.descripcion(cabecera))
+        assertEquals("Compartiendo posición con Amigos, 3 coches", banco.descripcion(cabecera))
+        assertTrue(banco.hay(ETIQUETA_PANEL_SESION_CHIP))
+        assertEquals(listOf("3 coches"), banco.textos(banco.conEtiqueta(ETIQUETA_PANEL_SESION_COCHES)))
+        assertTrue("la linea es un objetivo de 48 dp", cabecera.size.height >= 48 * 3)
+        assertFalse("plegado no lista a nadie", banco.hay(ETIQUETA_PANEL_SESION_FILA + "Joan"))
+        assertFalse(banco.hay(ETIQUETA_PANEL_SESION_TERMINAR))
         assertEquals("Lista cerrada", banco.descripcionEstado(ETIQUETA_PANEL_SESION_CABECERA))
         assertFalse(banco.hay(ETIQUETA_PANEL_SESION_FILA + "Ana"))
         abrir()
         assertEquals("Lista abierta", banco.descripcionEstado(ETIQUETA_PANEL_SESION_CABECERA))
+    }
+
+    @Test
+    fun `con un solo coche el numero va en singular`() {
+        poner(EjemploSesion.activa(coches = emptyList()))
+        assertEquals(listOf("1 coche"), banco.textos(banco.conEtiqueta(ETIQUETA_PANEL_SESION_COCHES)))
+    }
+
+    @Test
+    fun `desplegado dice la ruta: la del lider se sigue y sin ruta es libre`() {
+        poner(EjemploSesion.activa(coches = listOf(EjemploSesion.coche(ana)), lider = ana))
+        abrir()
+        assertTrue(banco.textos(banco.conEtiqueta(ETIQUETA_PANEL_SESION_RUTA)).contains("Sigues la ruta del líder"))
+        poner(EjemploSesion.activa(coches = listOf(EjemploSesion.coche(ana, orden = null)), conRuta = false))
+        abrir()
+        assertTrue(banco.textos(banco.conEtiqueta(ETIQUETA_PANEL_SESION_RUTA)).contains("Salida libre, sin ruta"))
+        poner()
+        abrir()
+        assertTrue(banco.textos(banco.conEtiqueta(ETIQUETA_PANEL_SESION_RUTA)).contains("Eres el líder"))
+    }
+
+    @Test
+    fun `el lider cede el liderazgo al siguiente de la fila parado y en marcha el boton se explica y no se pulsa`() {
+        val cedidas = mutableListOf<String>()
+        poner(acciones = AccionesPanelSesion(onCeder = { cedidas += it }))
+        abrir()
+        val ceder = banco.conEtiqueta(ETIQUETA_PANEL_SESION_CEDER)
+        assertTrue(banco.estaHabilitado(ceder))
+        assertTrue(ceder.size.height >= 48 * 3)
+        assertEquals("Ceder el liderazgo a Ana", banco.descripcion(ceder))
+        banco.pulsar(ceder)
+        assertEquals(listOf(ana.autor), cedidas)
+        assertFalse(banco.hay(ETIQUETA_PANEL_SESION_CEDER_PARADO))
+        poner(parado = false, acciones = AccionesPanelSesion(onCeder = { cedidas += it }))
+        abrir()
+        assertFalse(banco.estaHabilitado(banco.conEtiqueta(ETIQUETA_PANEL_SESION_CEDER)))
+        assertTrue(banco.hay(ETIQUETA_PANEL_SESION_CEDER_PARADO))
+        assertEquals(listOf(ana.autor), cedidas)
+    }
+
+    @Test
+    fun `tras ceder el distintivo de lider y el color del chip siguen al lider de ahora`() {
+        poner(conRuta.copy(liderActual = ana))
+        abrir()
+        assertTrue(banco.descripcion(banco.conEtiqueta(ETIQUETA_PANEL_SESION_FILA + "Ana"))!!.endsWith("Líder"))
+        assertFalse(banco.descripcion(banco.conEtiqueta(ETIQUETA_PANEL_SESION_FILA + "Joan"))!!.contains("Líder"))
+        assertFalse("ya no soy el líder: no puedo ceder", banco.hay(ETIQUETA_PANEL_SESION_CEDER))
+        assertTrue(banco.textos(banco.conEtiqueta(ETIQUETA_PANEL_SESION_RUTA)).contains("Sigues la ruta del líder"))
+    }
+
+    @Test
+    fun `quien no es el lider no puede ceder`() {
+        poner(EjemploSesion.activa(coches = listOf(EjemploSesion.coche(ana)), lider = ana))
+        abrir()
+        assertFalse(banco.hay(ETIQUETA_PANEL_SESION_CEDER))
     }
 
     @Test

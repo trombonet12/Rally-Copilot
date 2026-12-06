@@ -114,6 +114,7 @@ fun MapaRoute(
     // Sin `by`: los coches del grupo cambian cada pocos segundos y solo el mapa y su panel los leen.
     val sesionActiva = sesionViewModel.activa.collectAsStateWithLifecycle()
     val sesionGlobal = sesionViewModel.global.collectAsStateWithLifecycle()
+    val salirJuntos = sesionViewModel.salirJuntos.collectAsStateWithLifecycle()
     // Sin `by`: solo el panel de la salida lee la radio del grupo (quién habla, grabando…).
     val radio = radioViewModel.estado.collectAsStateWithLifecycle()
     // Sin `by`: solo el HUD lo lee (con el estado, no el valor) y la raíz no se recompone cada 10 m.
@@ -156,7 +157,11 @@ fun MapaRoute(
             CopilotoEnMapa(copiloto, accionesCop, EstadoVozDescarga.de(estado.datos))
         }
     val accionesSesion =
-        remember(sesionViewModel) { AccionesPanelSesion(sesionViewModel::onTerminar, sesionViewModel::onReordenar) }
+        remember(sesionViewModel) {
+            AccionesPanelSesion(sesionViewModel::onTerminar, sesionViewModel::onReordenar, sesionViewModel::onCeder)
+        }
+    val accionesSalirJuntos =
+        remember(sesionViewModel) { AccionesSalirJuntos(sesionViewModel::onSalirJuntos, sesionViewModel::onFalloVisto) }
     val accionesRadio = remember(radioViewModel) { AccionesRadio(radioViewModel::onPulsar, radioViewModel::onSoltar) }
     val accionNotaMal = remember(notasViewModel) { AccionNotaMal(notasViewModel::anotarNotaMal) }
     CompositionLocalProvider(
@@ -203,7 +208,16 @@ fun MapaRoute(
             copiloto = copilotoEnMapa,
             alertas = alertas,
             crono = crono,
-            sesion = SesionEnMapa(sesionActiva.value, radio.value, accionesRadio),
+            sesion =
+                SesionEnMapa(
+                    activa = sesionActiva.value,
+                    radio = radio.value,
+                    accionesRadio = accionesRadio,
+                    acciones = accionesSesion,
+                    fallo = sesionGlobal.value.fallo,
+                    salirJuntos = salirJuntos.value,
+                    accionesSalirJuntos = accionesSalirJuntos,
+                ),
             superposicion = {
                 SuperposicionDelMapa(
                     UiSuperposicion(copiloto, crono, edicion.value, navegacion.control),
@@ -219,16 +233,6 @@ fun MapaRoute(
                         Modifier
                             .align(Alignment.Center)
                             .padding(start = MARGEN_AVISO_REGION_INICIO, end = MARGEN_AVISO_REGION_FIN),
-                )
-                // Con la salida en marcha, su panel; el orden de la fila solo se cambia parado.
-                PanelSesionDelMapa(
-                    activa = sesionActiva.value,
-                    parado = !enMarcha,
-                    fallo = sesionGlobal.value.fallo,
-                    acciones = accionesSesion,
-                    radio = radio.value,
-                    accionesRadio = accionesRadio,
-                    notasGrandes = copiloto.notasGrandes,
                 )
             },
         )
