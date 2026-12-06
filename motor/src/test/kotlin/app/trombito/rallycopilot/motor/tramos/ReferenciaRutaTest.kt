@@ -67,7 +67,13 @@ class ReferenciaRutaTest {
         assertEquals("V", ref.id)
         assertEquals(0.0, ref.desdeM, 1e-6)
         assertEquals(3_000.0, ref.hastaM, 1e-3)
-        assertEquals(2_990.0, ref.record.tiempos.last().distanciaM, 1e-6)
+        assertEquals(
+            2_990.0,
+            ref.record.tiempos
+                .last()
+                .distanciaM,
+            1e-6,
+        )
         assertEquals(149_500.0, ref.record.totalMs.toDouble(), 5.0)
         assertEquals("V", ref.record.tramoId)
         assertNull(ref.media)
@@ -121,7 +127,13 @@ class ReferenciaRutaTest {
 
         assertEquals(500.0, ref.desdeM, 1e-6)
         assertEquals(1_500.0, ref.hastaM, 1e-3)
-        assertEquals(990.0, ref.record.tiempos.last().distanciaM, 1e-6)
+        assertEquals(
+            990.0,
+            ref.record.tiempos
+                .last()
+                .distanciaM,
+            1e-6,
+        )
     }
 
     @Test
@@ -140,7 +152,16 @@ class ReferenciaRutaTest {
         assertNotNull(ref.media)
         assertEquals(50_000.0, ref.record.tiempoEn(1_000.0)!!, 5.0)
         assertEquals(100_000.0, ref.media!!.tiempoEn(1_000.0)!!, 5.0)
-        assertEquals(ref.record.tiempos.last().distanciaM, ref.media!!.tiempos.last().distanciaM, 1e-6)
+        assertEquals(
+            ref.record.tiempos
+                .last()
+                .distanciaM,
+            ref.media!!
+                .tiempos
+                .last()
+                .distanciaM,
+            1e-6,
+        )
     }
 
     @Test

@@ -28,9 +28,9 @@ class SeguimientoLider(
     fun debeRecalcular(lider: PuntoGeo): Boolean {
         val previo = ultimoPunto ?: return true
         val transcurridoMs = reloj() - ultimoMs
-        if (transcurridoMs < minimoMs) return false
         val movidoM = previo.distanciaA(lider)
-        return movidoM > desvioM || (transcurridoMs >= periodoMs && movidoM >= movimientoMinM)
+        return transcurridoMs >= minimoMs &&
+            (movidoM > desvioM || (transcurridoMs >= periodoMs && movidoM >= movimientoMinM))
     }
 
     /** Se acaba de calcular (o intentar) la ruta hacia [lider]. */

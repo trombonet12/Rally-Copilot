@@ -180,7 +180,9 @@ data class CederLiderazgo(
     }
 
     override fun json(): String =
-        """{"k":"l","s":${JsonCanonico.cadena(sesionId)},"d":${JsonCanonico.cadena(de)},"a":${JsonCanonico.cadena(a)}}"""
+        """{"k":"l","s":${JsonCanonico.cadena(
+            sesionId,
+        )},"d":${JsonCanonico.cadena(de)},"a":${JsonCanonico.cadena(a)}}"""
 }
 
 private val SESION_ID = Regex("[0-9a-f]{16}")

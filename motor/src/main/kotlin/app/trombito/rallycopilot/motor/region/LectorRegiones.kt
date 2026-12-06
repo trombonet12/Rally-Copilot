@@ -60,8 +60,9 @@ private data class RegionesDto(
 
 /**
  * Lee y valida `regiones.json` (contrato de regiones v1, `docs/investigacion/espana.md`):
- * `{"v":1,"base":{"archivos":[…]},"regiones":[{"id","nombre","bbox":[oeste,sur,este,norte],"contorno","archivos","disponible"}]}`.
- * `disponible` (true si falta) es false en las comunidades que el índice lista pero aún no publican datos: sin archivos.
+ * `{"v":1,"base":{"archivos":[…]},"regiones":[{"id","nombre","bbox":[oeste,sur,este,norte],"contorno",
+ * "archivos","disponible"}]}`. `disponible` (true si falta) es false en las comunidades que el índice lista pero aún
+ * no publican datos: sin archivos.
  * El `contorno` son los anillos (uno por isla o parte) como polilíneas 1e5 separadas por `;`.
  */
 object LectorRegiones {

@@ -18,6 +18,15 @@ data class FuenteEnRuta(
     val tramoMetaM: Double = trozo.tramoHastaM,
 )
 
+private const val TOLERANCIA_MEDIA_MS = 1.0
+
+/** Si la [media] coincide con el [record] (con holgura de redondeo): no aporta una referencia distinta. */
+private fun igualARecord(
+    media: Pasada,
+    record: Pasada,
+): Boolean =
+    media.tiempos.all { m -> record.tiempoEn(m.distanciaM)?.let { abs(it - m.tMs) <= TOLERANCIA_MEDIA_MS } == true }
+
 /**
  * La referencia de una ruta guiada: el tramo cronometrado «ruta» que va de [desdeM] a [hastaM] (metros desde el inicio
  * de la ruta), con su pasada récord [record] y, si distinta, la media [media]. Ambas están en la distancia del tramo
@@ -61,7 +70,6 @@ object ReferenciaDeRuta {
 
     private const val EPS_M = 1e-6
     private const val ID_MAX = 120
-    private const val TOLERANCIA_MEDIA_MS = 1.0
 
     /** Un trozo de ruta (metros desde su inicio) que recorre [fuente] como [util]. */
     private class Pieza(
@@ -77,8 +85,14 @@ object ReferenciaDeRuta {
         val hastaM: Double,
         val k: Double,
     ) {
-        private val primera = fuente.record.tiempos.first().distanciaM
-        private val ultima = fuente.record.tiempos.last().distanciaM - EPS_M
+        private val primera =
+            fuente.record.tiempos
+                .first()
+                .distanciaM
+        private val ultima =
+            fuente.record.tiempos
+                .last()
+                .distanciaM - EPS_M
 
         /** Metros de la pasada de [fuente] al llegar a [rutaM] (acotado a lo que cubre). */
         fun enPasada(rutaM: Double): Double =
@@ -138,16 +152,15 @@ object ReferenciaDeRuta {
     fun construir(fuentes: List<FuenteEnRuta>): ReferenciaRuta? {
         val utiles = fuentes.mapNotNull(::util)
         val piezas = unir(partir(utiles))
-        if (piezas.isEmpty()) return null
         val id = idDe(piezas)
+        val record = piezas.takeIf { it.isNotEmpty() }?.let { cadena(id, it, usarMedia = false) } ?: return null
         val desdeM = piezas.first().desdeM
         val hastaM = piezas.last().hastaM
-        val record = cadena(id, piezas, usarMedia = false) ?: return null
         val media = cadena(id, piezas, usarMedia = true)
         val factor = (hastaM - desdeM) / record.tiempos.last().distanciaM
         val metaM = Tramo.metaDe(hastaM - desdeM)
         val recordFinal = ajustar(record, factor, metaM)
-        val mediaFinal = media?.let { ajustar(it, factor, metaM) }?.takeUnless { igualARecord(it, recordFinal) }
+        val mediaFinal = media?.let { ajustar(it, factor, metaM) }?.takeUnless { m -> igualARecord(m, recordFinal) }
         return ReferenciaRuta(
             id = id,
             desdeM = desdeM,
@@ -249,12 +262,6 @@ object ReferenciaDeRuta {
         val marcas = escalada.tiempos.filter { it.distanciaM < metaM - EPS_M } + MarcaTiempo(metaM, total)
         return Pasada(p.tramoId, marcas, total)
     }
-
-    private fun igualARecord(
-        media: Pasada,
-        record: Pasada,
-    ): Boolean =
-        media.tiempos.all { m -> record.tiempoEn(m.distanciaM)?.let { abs(it - m.tMs) <= TOLERANCIA_MEDIA_MS } == true }
 
     /** Dónde se cierra la pasada de cada tramo de vía: metros desde el inicio de la ruta recorrida. */
     private fun cortes(

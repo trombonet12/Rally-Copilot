@@ -34,10 +34,10 @@ class LiderazgoSesion(
         de: String,
         a: String,
     ): Boolean {
-        if (de == a || a == lider) return false
         val desdeElLider = de == lider
         val tomaConcurrente = de == predecesor && a < lider
-        if (!desdeElLider && !tomaConcurrente) return false
+        val valida = de != a && a != lider && (desdeElLider || tomaConcurrente)
+        if (!valida) return false
         if (desdeElLider) predecesor = de
         cambiar(a)
         return true

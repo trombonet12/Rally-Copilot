@@ -39,7 +39,9 @@ fun distanciaManiobraParaZoom(
     maniobra: Maniobra?,
     distanciaM: Double,
 ): Double? =
-    distanciaM.takeIf { maniobra != null && maniobra.tipo != TipoManiobra.SALIDA && maniobra.tipo != TipoManiobra.RECTO }
+    distanciaM.takeIf {
+        maniobra != null && maniobra.tipo != TipoManiobra.SALIDA && maniobra.tipo != TipoManiobra.RECTO
+    }
 
 /**
  * Construye el [ContextoZoom] con la [hoja] de notas (null = sin hoja) en [posicionM] y la distancia a la próxima
@@ -55,18 +57,18 @@ fun contextoZoom(
         return distanciaManiobraM?.let { ContextoZoom(it.coerceAtLeast(0.0), null, null) }
     }
     val elementos = hoja.elementos
-    var curvaCerrada: Double? = null
-    var curva: Double? = null
-    var i = primeroDesde(elementos, posicionM - ATRAS_CONTEXTO_M)
-    while (i < elementos.size) {
-        val elemento = elementos[i++]
-        if (elemento.posicionM - posicionM > VENTANA_CONTEXTO_M) break
-        if (elemento !is ElementoHoja.DeNota || elemento.nota.finM < posicionM) continue
-        val d = (elemento.nota.posicionM - posicionM).coerceAtLeast(0.0)
-        if (d > VENTANA_CONTEXTO_M) continue
-        if (curva == null || d < curva) curva = d
-        if (esCurvaCerrada(elemento.nota) && (curvaCerrada == null || d < curvaCerrada)) curvaCerrada = d
-    }
+    val cercanas =
+        elementos
+            .subList(primeroDesde(elementos, posicionM - ATRAS_CONTEXTO_M), elementos.size)
+            .asSequence()
+            .takeWhile { it.posicionM - posicionM <= VENTANA_CONTEXTO_M }
+            .filterIsInstance<ElementoHoja.DeNota>()
+            .filter { it.nota.finM >= posicionM }
+            .map { it.nota to (it.nota.posicionM - posicionM).coerceAtLeast(0.0) }
+            .filter { (_, d) -> d <= VENTANA_CONTEXTO_M }
+            .toList()
+    val curva = cercanas.minOfOrNull { (_, d) -> d }
+    val curvaCerrada = cercanas.filter { (nota, _) -> esCurvaCerrada(nota) }.minOfOrNull { (_, d) -> d }
     val maniobra = distanciaManiobraM?.coerceAtLeast(0.0)
     return ContextoZoom(maniobra, curvaCerrada, curva)
 }
@@ -145,7 +147,14 @@ class ZoomContextual {
     private fun minOfOrNull(
         a: Double?,
         b: Double?,
-    ): Double? = if (a == null) b else if (b == null) a else minOf(a, b)
+    ): Double? =
+        if (a == null) {
+            b
+        } else if (b == null) {
+            a
+        } else {
+            minOf(a, b)
+        }
 
     companion object {
         const val ACERCAR_NIVELES = 1.5
