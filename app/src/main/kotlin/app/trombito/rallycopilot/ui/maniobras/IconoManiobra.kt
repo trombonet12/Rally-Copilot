@@ -12,6 +12,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shadow
+import androidx.compose.ui.graphics.painter.Painter
+import androidx.compose.ui.graphics.vector.rememberVectorPainter
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
@@ -181,10 +183,35 @@ private fun escalaNumero(variante: VarianteManiobra): Float =
         VarianteManiobra.NOTA_RALLY -> 0.30f
     }
 
+@Composable
 private fun colorNumero(variante: VarianteManiobra): Color =
     when (variante) {
-        VarianteManiobra.CHEVRON_HUD -> Color(0xFFE5AB46)
+        VarianteManiobra.CHEVRON_HUD -> colorNumeroRotonda()
         VarianteManiobra.PLACA_INCLINADA, VarianteManiobra.NOTA_RALLY -> Color.White
+    }
+
+@Composable
+private fun haloNumero(variante: VarianteManiobra): Color =
+    when (variante) {
+        VarianteManiobra.CHEVRON_HUD -> haloNumeroRotonda()
+        VarianteManiobra.PLACA_INCLINADA, VarianteManiobra.NOTA_RALLY -> COLOR_HALO_FIJO
+    }
+
+private val COLOR_HALO_FIJO = Color(0xFF0E0F12)
+
+/**
+ * Pintor del icono: el estilo chevron (el único del banner) se recolorea con el tema (en oscuro, igual que el
+ * vector original); las otras dos variantes, solo de la galería de depuración, van tal cual.
+ */
+@Composable
+private fun pintorIcono(
+    recurso: Int,
+    variante: VarianteManiobra,
+): Painter =
+    if (variante == VarianteManiobra.CHEVRON_HUD) {
+        rememberVectorPainter(vectorManiobra(recurso, paletaIconoManiobra()))
+    } else {
+        painterResource(recurso)
     }
 
 /**
@@ -214,7 +241,7 @@ fun IconoManiobra(
         contentAlignment = Alignment.Center,
     ) {
         Image(
-            painter = painterResource(iconoManiobra(tipo, variante, salidaRotonda)),
+            painter = pintorIcono(iconoManiobra(tipo, variante, salidaRotonda), variante),
             contentDescription = null,
             modifier = Modifier.size(tamano),
         )
@@ -227,7 +254,7 @@ fun IconoManiobra(
                         fontSize = (tamano.value * escalaNumero(variante)).sp,
                         fontWeight = FontWeight.Black,
                         fontStyle = FontStyle.Italic,
-                        shadow = Shadow(Color(0xFF0E0F12), Offset(0f, 0f), blurRadius = 6f),
+                        shadow = Shadow(haloNumero(variante), Offset(0f, 0f), blurRadius = 6f),
                     ),
             )
         }

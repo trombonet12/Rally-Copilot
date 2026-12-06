@@ -34,13 +34,10 @@ import app.trombito.rallycopilot.motor.ruta.TipoManiobra
 import app.trombito.rallycopilot.ui.comun.PlacaCarretera
 import app.trombito.rallycopilot.ui.comun.TamanoPlaca
 import app.trombito.rallycopilot.ui.comun.TarjetaWrc
-import app.trombito.rallycopilot.ui.comun.TemaCarbonFijo
 import app.trombito.rallycopilot.ui.comun.VarianteTarjeta
-import app.trombito.rallycopilot.ui.theme.CarbonOpaco
 import app.trombito.rallycopilot.ui.theme.CifraMedia
 import app.trombito.rallycopilot.ui.theme.LimitarEscalaHud
-import app.trombito.rallycopilot.ui.theme.TextoSecundarioSobreCarbon
-import app.trombito.rallycopilot.ui.theme.TextoSobreCarbon
+import app.trombito.rallycopilot.ui.theme.SobreMapa
 
 const val ETIQUETA_BANNER = "banner_maniobra"
 const val ETIQUETA_BANNER_DISTANCIA = "banner_distancia"
@@ -64,7 +61,7 @@ private val CIFRA_BANNER = CifraMedia.copy(fontSize = 28.sp, lineHeight = 30.sp)
 private val CIFRA_BANNER_COMPACTO = CifraMedia.copy(fontSize = 20.sp, lineHeight = 22.sp)
 private val FRASE_BANNER = 14.sp
 
-/** Estilo único de los iconos del banner (flecha ámbar de trazo grueso): el estilo elegido en Ajustes se ignora. */
+/** Estilo único de los iconos del banner (flecha de trazo grueso; el estilo elegido en Ajustes se ignora). */
 private val VARIANTE_BANNER = VarianteManiobra.CHEVRON_HUD
 
 /** Caja inclinada tipo HUD de retransmisión: paralelogramo con las esquinas superior e inferior desplazadas [sesgo]. */
@@ -90,17 +87,18 @@ internal class ParalelogramoShape(
 }
 
 /**
- * Banner superior de la próxima maniobra, variante única. Carbón fijo en los dos temas (sus iconos son ámbar sobre
- * carbón): tarjeta de carbón opaco a todo el ancho con borde ámbar, barra roja de 4 dp a la izquierda (acento, nunca
- * relleno), flecha ámbar de 38 dp, distancia en cursiva Black de 28 sp, la frase, la placa de la vía a la derecha y,
- * si la hay, la maniobra siguiente como ficha de carbón sólido de 40 dp de alto como mínimo («Luego ↰ izquierda», icono
- * de 20 dp y texto de 12 sp o más, sin recortar).
+ * Banner superior de la próxima maniobra, variante única. Sigue el tema: en oscuro, tarjeta de carbón opaco con texto
+ * claro y ámbar; en claro, superficie clara con texto oscuro y latón ([SobreMapa]). A todo el ancho, con borde de
+ * acento, barra roja de 4 dp a la izquierda (acento, nunca relleno), flecha de 38 dp (los iconos se recolorean con el
+ * tema: [paletaIconoManiobra]), distancia en cursiva Black de 28 sp, la frase, la placa de la vía a la derecha y, si
+ * la hay, la maniobra siguiente como ficha sólida de 40 dp de alto como mínimo («Luego ↰ izquierda», icono de 20 dp y
+ * texto de 12 sp o más, sin recortar).
  * El escalado de la fuente del sistema se limita a 1,3 ([LimitarEscalaHud]). [salidaRotonda] pone el número de salida
  * en el icono. [via] es el `ref` de la vía de
  * la maniobra. Con [compacto] (pantalla apaisada) va en una sola línea baja y sin maniobra siguiente.
  *
  * El antiguo estilo de iconos de Ajustes (`EstiloManiobras`: chevron, placa roja o nota) sigue guardado en la base de
- * datos pero se ignora: el banner usa siempre los iconos ámbar.
+ * datos pero se ignora: el banner usa siempre los iconos de flecha.
  */
 @Composable
 @Suppress("LongParameterList") // firma fijada por el diseño: tipo, distancia, frase y siguiente
@@ -117,40 +115,38 @@ fun BannerManiobra(
     siguienteVia: String? = null,
 ) {
     LimitarEscalaHud {
-        TemaCarbonFijo {
-            TarjetaWrc(
-                modifier = modifier.fillMaxWidth().testTag(ETIQUETA_BANNER).semantics(mergeDescendants = true) {},
-                variante = VarianteTarjeta.MAPA,
-                activa = true,
-                acentoRojo = true,
-                forma = RoundedCornerShape(RADIO_BANNER),
-                relleno = if (compacto) RELLENO_COMPACTO else RELLENO_BANNER,
-                opaca = true,
+        TarjetaWrc(
+            modifier = modifier.fillMaxWidth().testTag(ETIQUETA_BANNER).semantics(mergeDescendants = true) {},
+            variante = VarianteTarjeta.MAPA,
+            activa = true,
+            acentoRojo = true,
+            forma = RoundedCornerShape(RADIO_BANNER),
+            relleno = if (compacto) RELLENO_COMPACTO else RELLENO_BANNER,
+            opaca = true,
+        ) {
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(HUECO_BANNER),
+                verticalAlignment = Alignment.CenterVertically,
             ) {
-                Row(
-                    horizontalArrangement = Arrangement.spacedBy(HUECO_BANNER),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    IconoManiobra(
-                        tipo = tipo,
-                        variante = VARIANTE_BANNER,
-                        tamano = if (compacto) TAMANO_ICONO_COMPACTO else TAMANO_ICONO,
-                        salidaRotonda = salidaRotonda,
-                        decorativo = true,
+                IconoManiobra(
+                    tipo = tipo,
+                    variante = VARIANTE_BANNER,
+                    tamano = if (compacto) TAMANO_ICONO_COMPACTO else TAMANO_ICONO,
+                    salidaRotonda = salidaRotonda,
+                    decorativo = true,
+                )
+                if (compacto) {
+                    TextosCompactos(distanciaM, frase, Modifier.weight(1f))
+                } else {
+                    TextosCompletos(
+                        distanciaM,
+                        frase,
+                        siguiente,
+                        siguienteSalida to siguienteVia,
+                        Modifier.weight(1f),
                     )
-                    if (compacto) {
-                        TextosCompactos(distanciaM, frase, Modifier.weight(1f))
-                    } else {
-                        TextosCompletos(
-                            distanciaM,
-                            frase,
-                            siguiente,
-                            siguienteSalida to siguienteVia,
-                            Modifier.weight(1f),
-                        )
-                    }
-                    if (via != null) PlacaCarretera(via, tamano = TamanoPlaca.PEQUENA)
                 }
+                if (via != null) PlacaCarretera(via, tamano = TamanoPlaca.PEQUENA)
             }
         }
     }
@@ -169,14 +165,14 @@ private fun TextosCompletos(
         Text(
             text = formatearDistanciaManiobra(distanciaM),
             modifier = Modifier.testTag(ETIQUETA_BANNER_DISTANCIA),
-            color = TextoSobreCarbon,
+            color = SobreMapa.texto,
             style = CIFRA_BANNER,
             maxLines = 1,
         )
         Text(
             text = frase,
             modifier = Modifier.testTag(ETIQUETA_BANNER_FRASE),
-            color = TextoSobreCarbon,
+            color = SobreMapa.texto,
             style = MaterialTheme.typography.titleMedium.copy(fontSize = FRASE_BANNER, fontWeight = FontWeight.Bold),
             maxLines = 2,
             overflow = TextOverflow.Ellipsis,
@@ -200,14 +196,14 @@ private fun TextosCompactos(
         Text(
             text = formatearDistanciaManiobra(distanciaM),
             modifier = Modifier.testTag(ETIQUETA_BANNER_DISTANCIA),
-            color = TextoSobreCarbon,
+            color = SobreMapa.texto,
             style = CIFRA_BANNER_COMPACTO,
             maxLines = 1,
         )
         Text(
             text = frase,
             modifier = Modifier.weight(1f).testTag(ETIQUETA_BANNER_FRASE),
-            color = TextoSobreCarbon,
+            color = SobreMapa.texto,
             style = MaterialTheme.typography.titleMedium.copy(fontSize = FRASE_BANNER, fontWeight = FontWeight.Bold),
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
@@ -216,10 +212,10 @@ private fun TextosCompactos(
 }
 
 /**
- * Ficha de la maniobra siguiente: «Luego» + icono de 20 dp + texto, sobre carbón sólido, de 40 dp de alto como mínimo y
- * ocupando el ancho de la columna (no se pega al borde ni se recorta). El texto va de 12 a 14 sp (nunca por debajo de
- * 12) y, si no cabe en una línea, pasa a una segunda. Las rotondas van compactas: «Rotonda · 2.ª salida» o «Rotonda ·
- * 1.ª · Carrer X».
+ * Ficha de la maniobra siguiente: «Luego» + icono de 20 dp + texto, sobre el panel sólido del tema, de 40 dp de alto
+ * como mínimo y ocupando el ancho de la columna (no se pega al borde ni se recorta). El texto va de 12 a 14 sp
+ * (nunca por debajo de 12) y, si no cabe en una línea, pasa a una segunda. Las rotondas van compactas:
+ * «Rotonda · 2.ª salida» o «Rotonda · 1.ª · Carrer X».
  */
 @Composable
 private fun FilaSiguiente(
@@ -240,7 +236,7 @@ private fun FilaSiguiente(
                 .padding(top = 2.dp)
                 .fillMaxWidth()
                 .testTag(ETIQUETA_BANNER_SIGUIENTE)
-                .background(CarbonOpaco, RoundedCornerShape(RADIO_FICHA_SIGUIENTE))
+                .background(SobreMapa.panelOpaco, RoundedCornerShape(RADIO_FICHA_SIGUIENTE))
                 .defaultMinSize(minHeight = ALTO_FICHA_SIGUIENTE)
                 .padding(horizontal = 8.dp, vertical = 4.dp),
         horizontalArrangement = Arrangement.spacedBy(6.dp),
@@ -248,7 +244,7 @@ private fun FilaSiguiente(
     ) {
         Text(
             text = stringResource(R.string.maniobra_luego),
-            color = TextoSecundarioSobreCarbon,
+            color = SobreMapa.textoSecundario,
             style = MaterialTheme.typography.labelLarge.copy(fontSize = TEXTO_MINIMO_SIGUIENTE),
             maxLines = 1,
         )
@@ -264,7 +260,7 @@ private fun FilaSiguiente(
         Text(
             text = texto,
             modifier = Modifier.weight(1f),
-            color = TextoSobreCarbon,
+            color = SobreMapa.texto,
             style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
             maxLines = 2,
             overflow = TextOverflow.Ellipsis,

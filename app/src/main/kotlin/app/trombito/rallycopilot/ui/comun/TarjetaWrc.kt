@@ -40,7 +40,7 @@ internal fun TemaSobrePanel(contenido: @Composable () -> Unit) {
 
 /**
  * Fuerza la paleta oscura (carbón, texto claro, ámbar) aunque la app esté en tema claro. Solo para lo que se queda
- * fijo por legibilidad: el banner de maniobra (sus iconos son ámbar sobre carbón) y las ilustraciones del tutorial.
+ * fijo por legibilidad: las ilustraciones del tutorial.
  */
 @Composable
 internal fun TemaCarbonFijo(contenido: @Composable () -> Unit) {
