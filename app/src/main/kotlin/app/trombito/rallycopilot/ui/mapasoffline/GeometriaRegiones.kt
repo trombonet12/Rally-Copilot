@@ -15,6 +15,9 @@ enum class EstadoVisualRegion(
     INSTALADA("instalada"),
     ACTUALIZABLE("actualizable"),
     DESCARGANDO("descargando"),
+
+    /** Está en el índice pero aún sin datos publicados: atenuada y sin descarga. */
+    PRONTO("pronto"),
 }
 
 /** El estado visual: descargar manda sobre todo; luego la actualización y si está instalada. */
@@ -23,6 +26,7 @@ fun EstadoRegion.estadoVisual(): EstadoVisualRegion =
         descargando -> EstadoVisualRegion.DESCARGANDO
         instalada && actualizable -> EstadoVisualRegion.ACTUALIZABLE
         instalada -> EstadoVisualRegion.INSTALADA
+        !disponible -> EstadoVisualRegion.PRONTO
         else -> EstadoVisualRegion.NO_INSTALADA
     }
 

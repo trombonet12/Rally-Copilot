@@ -29,10 +29,12 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.distinctUntilChangedBy
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -89,6 +91,8 @@ class RadioGrupoImpl(
     /** Reloj de pared en ms: pone la hora de los eventos y mide lo que dura cada nota. */
     private val ahoraMs: () -> Long = System::currentTimeMillis,
     private val registro: RegistroDiagnostico = RegistroDiagnostico.Nulo,
+    /** Autores bloqueados en este móvil: sus notas no se reproducen. */
+    private val bloqueados: Flow<Set<String>> = flowOf(emptySet()),
 ) : RadioGrupo {
     private class ContextoSesion(
         val sesionId: String,
@@ -108,6 +112,8 @@ class RadioGrupoImpl(
     /** Cómo acaba la grabación en curso: `true` envía, `false` descarta. null si no hay ninguna. */
     private val finActual = AtomicReference<CompletableDeferred<Boolean>?>(null)
 
+    @Volatile private var bloqueadosActuales: Set<String> = emptySet()
+
     private val cola =
         ReproductorRadio(
             copilotoHablando = copilotoHablando,
@@ -115,10 +121,12 @@ class RadioGrupoImpl(
             salida = salida,
             ambito = ambito,
             ahoraMs = ahoraMs,
+            bloqueados = { bloqueadosActuales },
         )
 
     override fun arrancar() {
         if (!arrancada.compareAndSet(false, true)) return
+        ambito.launch { bloqueados.catch { emit(emptySet()) }.collect { bloqueadosActuales = it } }
         ambito.launch {
             sesion.estado
                 .map { it as? EstadoSesion.Activa }
@@ -162,7 +170,7 @@ class RadioGrupoImpl(
         val nota = descifrarReciente(ctx, evento)
         val identidad = nota?.miembro?.identidad
         if (nota != null && identidad != null && nota.sesionId == ctx.sesionId) {
-            if (identidad.autor != ctx.yo.autor) {
+            if (identidad.autor != ctx.yo.autor && identidad.autor !in bloqueadosActuales) {
                 val quien = Miembro(identidad.autor, identidad.seudonimo, identidad.color)
                 cola.encolar(NotaRecibida(evento.id, quien, nota.audio, nota.duracionMs, ahoraMs()))
             }

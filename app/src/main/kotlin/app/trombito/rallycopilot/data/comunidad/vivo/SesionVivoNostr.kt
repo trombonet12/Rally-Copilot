@@ -181,6 +181,9 @@ class SesionVivoNostr(
     @Volatile private var porClave: Map<String, GrupoVivo> = emptyMap()
 
     @Volatile private var ultimaPropia: PuntoGeo? = null
+
+    /** Autores bloqueados en este móvil: ni se ven sus coches ni cuentan en la fila ni pueden ser líder. */
+    @Volatile private var bloqueados: Set<String> = emptySet()
     private val enviados = AtomicInteger()
     private val recibidos = AtomicInteger()
     private val rechazados = AtomicInteger()
@@ -208,6 +211,7 @@ class SesionVivoNostr(
 
     init {
         ambito.launch { supervisar() }
+        ambito.launch { repositorio.bloqueados.catch { emit(emptySet()) }.collect { bloqueados = it } }
     }
 
     /**
@@ -462,7 +466,7 @@ class SesionVivoNostr(
     private fun evaluarToma(actual: Salida): Pair<Salida, CederLiderazgo>? {
         val anterior = actual.liderazgo.lider
         val yo = actual.yo.autor
-        val tomo = anterior != yo && actual.liderazgo.evaluar(actual.coches.coches()) == yo
+        val tomo = anterior != yo && actual.liderazgo.evaluar(cochesVisibles(actual)) == yo
         return if (tomo && actual.liderazgo.ceder(anterior, yo)) {
             alCambiarLider(actual)
             actual to CederLiderazgo(actual.id, anterior, yo)
@@ -481,7 +485,7 @@ class SesionVivoNostr(
 
     /** Con el cerrojo tomado. */
     private fun construirEstado(actual: Salida): EstadoSesion.Activa {
-        val todos = actual.coches.coches()
+        val todos = cochesVisibles(actual)
         val aviso = actual.avisos.evaluar(todos)?.let { AvisoSesion.valueOf(it.name) }
         val grupo = gruposActuales.firstOrNull { it.id == actual.grupo.grupo.id } ?: actual.grupo.grupo
         val otros =
@@ -521,6 +525,9 @@ class SesionVivoNostr(
             liderActual = miembroDe(grupo, autorLider),
         )
     }
+
+    /** Con el cerrojo tomado: la fila de la salida sin los autores bloqueados. */
+    private fun cochesVisibles(actual: Salida) = actual.coches.coches().filter { it.autor !in bloqueados }
 
     private fun miembroDe(
         grupo: Grupo,
@@ -667,20 +674,26 @@ class SesionVivoNostr(
             is ConvocatoriaVivo -> {
                 if (actual?.id == mensaje.sesionId) {
                     // Quien repite la convocatoria dice quién lidera: pone al día a quien perdió una cesión.
-                    if (mensaje.lider != yo && actual.liderazgo.afirmar(mensaje.lider)) alCambiarLider(actual)
-                } else if (mensaje.grupoId == grupo.grupo.id && mensaje.lider != yo && !yaConocida(mensaje.sesionId)) {
+                    val admitido = mensaje.lider != yo && mensaje.lider !in bloqueados
+                    if (admitido && actual.liderazgo.afirmar(mensaje.lider)) alCambiarLider(actual)
+                } else if (mensaje.grupoId == grupo.grupo.id && mensaje.lider != yo && mensaje.lider !in bloqueados &&
+                    !yaConocida(mensaje.sesionId)
+                ) {
                     registrarConvocatoria(grupo, mensaje)
                 }
             }
 
             is CederLiderazgo -> {
-                if (actual?.id == mensaje.sesionId && actual.liderazgo.ceder(mensaje.de, mensaje.a)) {
+                val admitida = mensaje.a !in bloqueados
+                if (admitida && actual?.id == mensaje.sesionId && actual.liderazgo.ceder(mensaje.de, mensaje.a)) {
                     alCambiarLider(actual)
                 }
             }
 
             is PosicionCompartida -> {
-                if (actual != null && mensaje.autor != yo && actual.coches.recibir(mensaje, ahoraMs())) {
+                if (actual != null && mensaje.autor != yo && mensaje.autor !in bloqueados &&
+                    actual.coches.recibir(mensaje, ahoraMs())
+                ) {
                     recibidos.incrementAndGet()
                 }
             }
@@ -718,7 +731,7 @@ class SesionVivoNostr(
         val eraElLider = fin.autor == propia.liderazgo.lider
         propia.coches.quitar(fin.autor)
         if (!eraElLider) return null
-        val fila = propia.coches.coches()
+        val fila = cochesVisibles(propia)
         val siguiente = if (fila.size >= MIN_COCHES_TRAS_LIDER) propia.liderazgo.siguiente(fila, fin.autor) else null
         if (siguiente != null && propia.liderazgo.ceder(fin.autor, siguiente)) {
             alCambiarLider(propia)

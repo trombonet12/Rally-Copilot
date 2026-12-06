@@ -23,6 +23,8 @@ data class EstadoRegion(
     val instalada: Boolean = false,
     val actualizable: Boolean = false,
     val progreso: Float? = null,
+    /** false si la comunidad está en el índice pero aún no tiene datos publicados («Pronto»). */
+    val disponible: Boolean = true,
 ) {
     val descargando: Boolean get() = progreso != null
 

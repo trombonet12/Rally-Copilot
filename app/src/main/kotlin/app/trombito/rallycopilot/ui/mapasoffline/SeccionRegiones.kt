@@ -29,6 +29,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
@@ -66,6 +67,7 @@ const val ETIQUETA_REGION_ACTUALIZAR = "mapas-region-actualizar"
 const val ETIQUETA_REGION_BORRAR = "mapas-region-borrar"
 const val ETIQUETA_REGION_BORRAR_CONFIRMAR = "mapas-region-borrar-confirmar"
 const val ETIQUETA_REGION_PROGRESO = "mapas-region-progreso"
+const val ETIQUETA_REGION_PREPARANDO = "mapas-region-preparando"
 const val ETIQUETA_REGIONES_BUSCANDO = "mapas-regiones-buscando"
 const val ETIQUETA_REGIONES_ERROR = "mapas-regiones-error"
 const val ETIQUETA_REGIONES_REINTENTAR = "mapas-regiones-reintentar"
@@ -73,6 +75,7 @@ const val ETIQUETA_REGIONES_REINTENTAR = "mapas-regiones-reintentar"
 private const val RELACION_MAPA = 1.2f
 private val PUNTO_LEYENDA = 12.dp
 private val ICONO_BOTON = 20.dp
+private const val ALPHA_PRONTO = 0.5f
 
 /** Cómo se pinta el mapa de comunidades (regiones, elegida, toque, modificador): slot para probar sin MapLibre. */
 typealias ContenidoMapaRegiones =
@@ -103,6 +106,10 @@ internal fun textoEstadoRegion(region: EstadoRegion): String {
 
         EstadoVisualRegion.NO_INSTALADA -> {
             stringResource(R.string.regiones_estado_no_instalada, tamano)
+        }
+
+        EstadoVisualRegion.PRONTO -> {
+            stringResource(R.string.regiones_estado_pronto)
         }
     }
 }
@@ -228,7 +235,10 @@ private fun ListaRegiones(
                 detalle = textoEstadoRegion(region),
                 navega = true,
                 onClick = { onElegir(region.id) },
-                modifier = Modifier.testTag(ETIQUETA_REGION_PREFIJO + region.id),
+                modifier =
+                    Modifier
+                        .testTag(ETIQUETA_REGION_PREFIJO + region.id)
+                        .alpha(if (region.disponible) 1f else ALPHA_PRONTO),
             )
         }
     }
@@ -302,9 +312,18 @@ private fun HojaRegion(
                     modifier = Modifier.semantics { heading() },
                 )
                 Text(textoEstadoRegion(region), style = Ayuda, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                FilaTamano(R.string.regiones_hoja_datos, region.bytes)
-                if (region.bytesRelieve > 0) FilaTamano(R.string.regiones_hoja_relieve, region.bytesRelieve)
-                AccionesRegion(region, acciones, onBorrar)
+                if (region.disponible) {
+                    FilaTamano(R.string.regiones_hoja_datos, region.bytes)
+                    if (region.bytesRelieve > 0) FilaTamano(R.string.regiones_hoja_relieve, region.bytesRelieve)
+                    AccionesRegion(region, acciones, onBorrar)
+                } else {
+                    Text(
+                        text = stringResource(R.string.regiones_hoja_preparando),
+                        style = Cuerpo,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        modifier = Modifier.testTag(ETIQUETA_REGION_PREPARANDO),
+                    )
+                }
             }
         }
     }

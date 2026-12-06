@@ -46,6 +46,7 @@ fun interface SalidaRadio {
  *   interrumpe como mucho [MAX_INTERRUPCIONES] veces, y pasada esa se descarta.
  * - Las notas esperan en orden de llegada; solo se guardan las últimas [MAX_COLA] y las que llevan más de [caducaMs]
  *   esperando se tiran sin sonar (la charla de hace minutos ya no importa).
+ * - Las notas de un autor bloqueado ([bloqueados], en este móvil) no suenan: no se encolan y las que esperaban se tiran.
  * - [sonando] dice quién habla mientras suena (para el aviso breve con su color y nombre) y [pendientes] cuántas
  *   esperan.
  */
@@ -58,6 +59,8 @@ class ReproductorRadio(
     private val ahoraMs: () -> Long,
     private val margenMs: Long = MARGEN_MS,
     private val caducaMs: Long = CADUCA_MS,
+    /** Autores bloqueados en este móvil, leídos en cada decisión (el bloqueo vale también para lo que ya espera). */
+    private val bloqueados: () -> Set<String> = { emptySet() },
 ) {
     private class Entrada(
         val nota: NotaRecibida,
@@ -92,7 +95,7 @@ class ReproductorRadio(
     /** Añade [nota] a la cola; una con el mismo [NotaRecibida.id] que otra ya vista se ignora. */
     fun encolar(nota: NotaRecibida) {
         synchronized(lock) {
-            if (!vistas.add(nota.id)) return
+            if (nota.miembro.autor in bloqueados() || !vistas.add(nota.id)) return
             if (vistas.size > MAX_VISTAS) vistas.remove(vistas.first())
             cola.addLast(Entrada(nota))
             while (cola.size > MAX_COLA) cola.removeFirst()
@@ -119,7 +122,9 @@ class ReproductorRadio(
             val epoca = generacion
             val entrada = tomar() ?: return
             esperarSilencio()
-            val vigente = epoca == generacion && ahoraMs() - entrada.nota.recibidaEnMs <= caducaMs
+            val vigente =
+                epoca == generacion && ahoraMs() - entrada.nota.recibidaEnMs <= caducaMs &&
+                    entrada.nota.miembro.autor !in bloqueados()
             _pendientes.value = synchronized(lock) { cola.size }
             if (!vigente) continue
             _sonando.value = HablaPorRadio(entrada.nota.miembro, ahoraMs())
@@ -137,6 +142,8 @@ class ReproductorRadio(
     private fun tomar(): Entrada? =
         synchronized(lock) {
             val ahora = ahoraMs()
+            val tirar = bloqueados()
+            cola.removeAll { it.nota.miembro.autor in tirar }
             while (cola.isNotEmpty() && ahora - cola.first().nota.recibidaEnMs > caducaMs) cola.removeFirst()
             val entrada = cola.removeFirstOrNull()
             _pendientes.value = cola.size + if (entrada != null) 1 else 0

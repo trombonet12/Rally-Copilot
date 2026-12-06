@@ -56,7 +56,16 @@ class ReproductorRadioTest {
     private fun TestScope.reproductor(
         ambito: CoroutineScope = backgroundScope,
         caducaMs: Long = ReproductorRadio.CADUCA_MS,
-    ) = ReproductorRadio(copiloto, grabando, salida, ambito, ahoraMs = { currentTime }, caducaMs = caducaMs)
+        bloqueados: () -> Set<String> = { emptySet() },
+    ) = ReproductorRadio(
+        copiloto,
+        grabando,
+        salida,
+        ambito,
+        ahoraMs = { currentTime },
+        caducaMs = caducaMs,
+        bloqueados = bloqueados,
+    )
 
     private suspend fun TestScope.pasar(ms: Long) {
         advanceTimeBy(ms)
@@ -82,6 +91,22 @@ class ReproductorRadioTest {
             pasar(1_000)
             assertEquals(listOf("a"), salida.completas)
             assertNull(r.sonando.value)
+        }
+
+    @Test
+    fun `las notas de un bloqueado no se encolan y las que esperaban se tiran sin sonar`() =
+        runTest {
+            val bloqueados = mutableSetOf<String>()
+            copiloto.value = true
+            val r = reproductor(bloqueados = { bloqueados })
+            r.encolar(notaFalsa("a", quien = ANA))
+            r.encolar(notaFalsa("b", quien = BEL))
+            bloqueados += ANA.autor
+            r.encolar(notaFalsa("c", quien = ANA))
+            assertEquals("la nueva de Ana ni entra", 2, r.pendientes.value)
+            copiloto.value = false
+            pasar(ReproductorRadio.MARGEN_MS + 5_000)
+            assertEquals("solo suena la de Bel", listOf("b"), salida.iniciadas)
         }
 
     @Test

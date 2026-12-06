@@ -219,6 +219,23 @@ class SeccionRegionesTest {
     }
 
     @Test
+    fun `una comunidad no disponible sale como Pronto y su hoja dice que se esta preparando`() {
+        val descargadas = mutableListOf<String>()
+        poner(
+            listOf(baleares, andalucia.copy(disponible = false)),
+            AccionesMapasOffline(onDescargarRegion = { descargadas += it }),
+        )
+        assertTrue("Pronto" in banco.textos(banco.conEtiqueta(ETIQUETA_REGION_PREFIJO + "es-an")))
+        assertEquals(EstadoVisualRegion.PRONTO, andalucia.copy(disponible = false).estadoVisual())
+        pulsarFila("es-an")
+        assertTrue(banco.hay(ETIQUETA_REGION_PREPARANDO))
+        assertTrue("Se está preparando" in banco.todosLosTextos())
+        assertFalse(banco.hay(ETIQUETA_REGION_DESCARGAR))
+        assertFalse(banco.hay(ETIQUETA_REGION_BORRAR))
+        assertEquals(emptyList<String>(), descargadas)
+    }
+
+    @Test
     fun `cada estado se pinta de un color distinto`() {
         val colores = EstadoVisualRegion.entries.map(::colorDe)
         assertEquals(colores.size, colores.toSet().size)

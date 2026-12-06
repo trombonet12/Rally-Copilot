@@ -30,7 +30,15 @@ class AdaptadorGestorRegionesTest {
     private fun disponible(
         id: String,
         instalacion: InstalacionRegion? = null,
-    ) = RegionDisponible(id, "Región $id", bytesObligatorios = 1_000, bytesOpcionales = 300, instalacion = instalacion)
+        disponible: Boolean = true,
+    ) = RegionDisponible(
+        id,
+        "Región $id",
+        bytesObligatorios = 1_000,
+        bytesOpcionales = 300,
+        instalacion = instalacion,
+        disponible = disponible,
+    )
 
     private fun instalacion(actualizable: Boolean = false) =
         InstalacionRegion("abcd1234", 1_000, 5L, actualizable, legado = false, opcionalesPendientes = false)
@@ -126,6 +134,25 @@ class AdaptadorGestorRegionesTest {
 
         assertEquals(listOf("es-an"), ordenes.instalar)
         assertEquals(listOf("es-ib"), ordenes.actualizar)
+    }
+
+    @Test
+    fun `una region sin datos publicados sale como no disponible y no se descarga`() {
+        val datos =
+            MutableStateFlow(
+                EstadoRegiones(
+                    hayIndice = true,
+                    disponibles = listOf(disponible("es-ib"), disponible("es-an", disponible = false)),
+                ),
+            )
+        val ordenes = Ordenes()
+        val adaptador = adaptador(datos, ordenes)
+
+        assertTrue(checkNotNull(adaptador.estado.value.porId("es-ib")).disponible)
+        assertFalse(checkNotNull(adaptador.estado.value.porId("es-an")).disponible)
+        adaptador.descargar("es-an")
+        assertTrue(ordenes.instalar.isEmpty())
+        assertTrue(ordenes.actualizar.isEmpty())
     }
 
     @Test

@@ -55,7 +55,9 @@ class AdaptadorGestorRegiones internal constructor(
             .stateIn(alcance, SharingStarted.Eagerly, aEstado(estadoDatos.value, indice()))
 
     override fun descargar(id: String) {
-        val instalada = estado.value.porId(id)?.instalada == true
+        val region = estado.value.porId(id)
+        if (region?.disponible == false) return
+        val instalada = region?.instalada == true
         if (instalada) actualizar(id) else instalar(id)
     }
 
@@ -89,6 +91,7 @@ class AdaptadorGestorRegiones internal constructor(
                         instalada = disponible.instalacion != null,
                         actualizable = disponible.instalacion?.actualizable == true,
                         progreso = descarga?.let { it.hechos.toFloat() / it.totales.coerceAtLeast(1L) },
+                        disponible = disponible.disponible,
                     )
                 }
             return EstadoParaPantalla(

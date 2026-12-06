@@ -53,6 +53,7 @@ private class Movil(
     val sesion = FalsoSesionVivo()
     val salida = SalidaFalsa()
     val copiloto = MutableStateFlow(false)
+    val bloqueados = MutableStateFlow<Set<String>>(emptySet())
     val microfono = MicrofonoFalso()
     val grabador = GrabadorFalso { RELOJ_BASE_MS + escena.currentTime }
     var senales = 0
@@ -78,6 +79,7 @@ private class Movil(
                 dispatcherIo = dispatcher,
                 senalInicio = { senales++ },
                 ahoraMs = { RELOJ_BASE_MS + escena.currentTime },
+                bloqueados = bloqueados,
             )
         escena.backgroundScope.launch {
             radio.estado
@@ -210,6 +212,23 @@ class RadioGrupoImplTest {
             assertTrue(joan.fallos.isEmpty())
             assertFalse(joan.estado.grabando)
             assertFalse(joan.estado.enviando)
+        }
+
+    @Test
+    fun `la nota de un autor bloqueado no suena y al desbloquearlo vuelve a sonar`() =
+        runTest {
+            val (joan, ana) = pareja()
+            ana.bloqueados.value = setOf(joan.miembro.autor)
+            runCurrent()
+
+            hablar(joan, ms = 1_000)
+            assertTrue("Ana tiene bloqueado a Joan: no suena", ana.salida.iniciadas.isEmpty())
+            assertEquals(0, ana.estado.pendientes)
+
+            ana.bloqueados.value = emptySet()
+            runCurrent()
+            hablar(joan, ms = 1_000)
+            assertEquals(1, ana.salida.completas.size)
         }
 
     @Test

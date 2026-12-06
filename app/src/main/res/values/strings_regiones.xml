@@ -11,6 +11,8 @@
     <string name="regiones_leyenda_descargando">Descargando</string>
     <string name="regiones_leyenda_no_instalada">Sin descargar</string>
     <string name="regiones_estado_no_instalada">Sin descargar · %1$s</string>
+    <string name="regiones_estado_pronto">Pronto</string>
+    <string name="regiones_hoja_preparando">Se está preparando</string>
     <string name="regiones_estado_instalada">Instalada · %1$s</string>
     <string name="regiones_estado_actualizable">Hay actualización · %1$s</string>
     <string name="regiones_estado_descargando">Descargando %1$d %%</string>

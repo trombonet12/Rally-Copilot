@@ -351,7 +351,7 @@ class GestorRegiones internal constructor(
         val region = indice?.region(id)
         return when {
             indice == null -> ResultadoRegiones.Fallo(ErrorRegiones.SIN_INDICE)
-            region == null -> ResultadoRegiones.Fallo(ErrorRegiones.REGION_DESCONOCIDA)
+            region == null || !region.disponible -> ResultadoRegiones.Fallo(ErrorRegiones.REGION_DESCONOCIDA)
             else -> instalarRegion(indice, region.id, region.archivos, conOpcionales, reemplazarLegado)
         }
     }
@@ -543,6 +543,7 @@ class GestorRegiones internal constructor(
                     bytesObligatorios = r.archivos.filter { !it.opcional }.sumOf { it.bytes },
                     bytesOpcionales = r.archivos.filter { it.opcional }.sumOf { it.bytes },
                     instalacion = instalacionDe(r.id, r.archivos, registro[r.id]),
+                    disponible = r.disponible,
                 )
             }
         val base =

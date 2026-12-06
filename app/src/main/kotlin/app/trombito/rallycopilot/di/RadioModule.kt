@@ -23,6 +23,7 @@ import app.trombito.rallycopilot.data.escucha.ReproductorTic
 import app.trombito.rallycopilot.data.voz.GestorFocoAudio
 import app.trombito.rallycopilot.data.voz.ReproductorPcm
 import app.trombito.rallycopilot.domain.comunidad.RadioGrupo
+import app.trombito.rallycopilot.domain.comunidad.RepositorioComunidad
 import app.trombito.rallycopilot.domain.comunidad.SesionVivo
 import app.trombito.rallycopilot.domain.diagnostico.RegistroDiagnostico
 import app.trombito.rallycopilot.domain.voz.Locutor
@@ -96,6 +97,7 @@ object RadioModule {
         locutor: Locutor,
         ruta: RutaAudio,
         registro: RegistroDiagnostico,
+        comunidad: RepositorioComunidad,
         @ApplicationScope ambito: CoroutineScope,
         @DispatcherIo dispatcher: CoroutineDispatcher,
     ): RadioGrupo =
@@ -112,6 +114,7 @@ object RadioModule {
             dispatcherIo = dispatcher,
             senalInicio = ReproductorTic(ruta)::sonar,
             registro = registro,
+            bloqueados = comunidad.bloqueados,
         )
 
     private fun tienePermisoMicrofono(contexto: Context): Boolean =

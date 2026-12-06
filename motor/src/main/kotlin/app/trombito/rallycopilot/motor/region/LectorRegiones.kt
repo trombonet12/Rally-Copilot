@@ -48,6 +48,7 @@ private data class RegionDto(
     val bbox: List<Double>,
     val contorno: String = "",
     val archivos: List<ArchivoDto> = emptyList(),
+    val disponible: Boolean = true,
 )
 
 @Serializable
@@ -59,7 +60,8 @@ private data class RegionesDto(
 
 /**
  * Lee y valida `regiones.json` (contrato de regiones v1, `docs/investigacion/espana.md`):
- * `{"v":1,"base":{"archivos":[…]},"regiones":[{"id","nombre","bbox":[oeste,sur,este,norte],"contorno","archivos"}]}`.
+ * `{"v":1,"base":{"archivos":[…]},"regiones":[{"id","nombre","bbox":[oeste,sur,este,norte],"contorno","archivos","disponible"}]}`.
+ * `disponible` (true si falta) es false en las comunidades que el índice lista pero aún no publican datos: sin archivos.
  * El `contorno` son los anillos (uno por isla o parte) como polilíneas 1e5 separadas por `;`.
  */
 object LectorRegiones {
@@ -120,7 +122,14 @@ object LectorRegiones {
             } catch (e: IllegalArgumentException) {
                 throw RegionesInvalidas("Contorno ilegible en ${dto.id}: ${e.message}", e)
             }
-        return Region(dto.id, dto.nombre, caja, anillos, archivos(dto.archivos, dto.id))
+        return Region(
+            id = dto.id,
+            nombre = dto.nombre,
+            bbox = caja,
+            anillos = anillos,
+            archivos = archivos(dto.archivos, dto.id),
+            disponible = dto.disponible,
+        )
     }
 
     private fun archivos(

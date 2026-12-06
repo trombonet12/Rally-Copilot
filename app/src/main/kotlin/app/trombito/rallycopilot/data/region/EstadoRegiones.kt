@@ -61,6 +61,8 @@ data class RegionDisponible(
     /** Tamaño de los archivos opcionales (se bajan solo con Wi-Fi y si se piden). */
     val bytesOpcionales: Long,
     val instalacion: InstalacionRegion?,
+    /** false si el índice la lista pero aún no publica datos («Pronto»). */
+    val disponible: Boolean = true,
 )
 
 /** La descarga en curso: la región que se instala (el pack base va dentro) y los bytes hechos y totales. */

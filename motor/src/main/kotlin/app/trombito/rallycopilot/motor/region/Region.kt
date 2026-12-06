@@ -43,6 +43,8 @@ data class Region(
     val anillos: List<List<PuntoGeo>> = emptyList(),
     val archivos: List<ArchivoRegion> = emptyList(),
     val capital: PuntoGeo? = null,
+    /** false si el índice la lista pero aún no tiene datos publicados («Pronto»; sin [archivos]). */
+    val disponible: Boolean = true,
 ) {
     /** Centro del recuadro. */
     val centro: PuntoGeo get() = PuntoGeo((bbox.sur + bbox.norte) / 2.0, (bbox.oeste + bbox.este) / 2.0)

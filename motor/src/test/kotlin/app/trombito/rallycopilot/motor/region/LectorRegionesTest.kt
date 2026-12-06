@@ -49,6 +49,19 @@ class LectorRegionesTest {
     }
 
     @Test
+    fun `lee el campo disponible y si falta asume que si`() {
+        val pronto =
+            """{"id":"es-an","nombre":"Andalucia","bbox":[-7.6,36.0,-1.6,38.7],"archivos":[],"disponible":false}"""
+        val indice = LectorRegiones.leer(json(regiones = regionIb() + "," + pronto))
+        assertTrue(checkNotNull(indice.region("es-ib")).disponible)
+        val andalucia = checkNotNull(indice.region("es-an"))
+        assertFalse(andalucia.disponible)
+        assertTrue(andalucia.archivos.isEmpty())
+        val explicita = regionIb().replace("\"nombre\"", "\"disponible\":true,\"nombre\"")
+        assertTrue(checkNotNull(LectorRegiones.leer(json(regiones = explicita)).region("es-ib")).disponible)
+    }
+
+    @Test
     fun `lee las partes de un archivo grande y exige que sumen sus bytes`() {
         fun parte(
             n: Int,

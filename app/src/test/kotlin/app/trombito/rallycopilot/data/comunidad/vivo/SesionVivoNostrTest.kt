@@ -567,6 +567,46 @@ class SesionVivoNostrTest {
         }
 
     @Test
+    fun `un autor bloqueado no se ve en la sesion aunque siga mandando posiciones`() =
+        runTest {
+            val (a, b) = salidaDeDos()
+
+            a.repositorio.bloqueadosMutable.value += ana.autor
+            esperar(paso = {
+                b.posicionar(LAT + DELTA, LON + DELTA)
+                reloj.ms += AVANCE_MS
+            }) { a.activa?.coches?.isEmpty() == true }
+            repeat(3) {
+                b.posicionar(LAT + DELTA, LON + DELTA)
+                reloj.ms += AVANCE_MS
+                pasar(PASO_MS)
+            }
+
+            assertTrue("Ana ya no cuenta para Joan", checkNotNull(a.activa).coches.isEmpty())
+            assertTrue("Ana sigue viendo a Joan, que no está bloqueado", checkNotNull(b.activa).coches.isNotEmpty())
+
+            a.repositorio.bloqueadosMutable.value -= ana.autor
+            esperar(paso = {
+                b.posicionar(LAT + DELTA, LON + DELTA)
+                reloj.ms += AVANCE_MS
+            }) { a.activa?.coches?.any { it.miembro.autor == ana.autor } == true }
+        }
+
+    @Test
+    fun `un bloqueado no cuenta en la fila ni toma el liderazgo cuando se va el lider`() =
+        runTest {
+            val (a, b, c) = salidaDeTres()
+            c.repositorio.bloqueadosMutable.value += ana.autor
+            asentar()
+
+            a.sesion.terminar()
+
+            // Sin Ana, a Luis solo le queda su propio coche: la salida acaba en vez de pasar el liderazgo a Ana.
+            esperar { c.sesion.estado.value == EstadoSesion.Inactiva }
+            assertTrue(checkNotNull(b.activa).soyLider)
+        }
+
+    @Test
     fun `si el lider termina con tres coches lo toma el siguiente de la fila y la salida sigue`() =
         runTest {
             val (a, b, c) = salidaDeTres()

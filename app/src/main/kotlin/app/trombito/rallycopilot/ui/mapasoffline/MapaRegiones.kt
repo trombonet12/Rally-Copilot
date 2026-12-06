@@ -65,6 +65,7 @@ internal val COLOR_NO_INSTALADA = Color.parseColor("#2C2F35")
 internal val COLOR_INSTALADA = Color.parseColor("#3DDC84")
 internal val COLOR_ACTUALIZABLE = Color.parseColor("#E5AB46")
 internal val COLOR_DESCARGANDO = Color.parseColor("#C4C7CC")
+internal val COLOR_PRONTO = Color.parseColor("#1A1C20")
 private val COLOR_BORDE = Color.parseColor("#80858D")
 private val COLOR_ELEGIDA = Color.parseColor("#FFFFFF")
 
@@ -74,6 +75,7 @@ internal fun colorDe(estado: EstadoVisualRegion): Int =
         EstadoVisualRegion.INSTALADA -> COLOR_INSTALADA
         EstadoVisualRegion.ACTUALIZABLE -> COLOR_ACTUALIZABLE
         EstadoVisualRegion.DESCARGANDO -> COLOR_DESCARGANDO
+        EstadoVisualRegion.PRONTO -> COLOR_PRONTO
     }
 
 /**
