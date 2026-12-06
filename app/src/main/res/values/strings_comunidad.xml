@@ -224,6 +224,7 @@
     <string name="sesion_panel_abierto">Lista abierta</string>
     <string name="sesion_panel_cerrado">Lista cerrada</string>
     <string name="sesion_sin_conexion">Sin conexión con el grupo</string>
+    <string name="sesion_esperando_grupo">Esperando al grupo</string>
     <string name="sesion_aviso_lider_parado">Líder parado</string>
     <string name="sesion_aviso_reagrupar">Reagrupad</string>
     <string name="sesion_aviso_sin_senal">Alguien sin señal</string>

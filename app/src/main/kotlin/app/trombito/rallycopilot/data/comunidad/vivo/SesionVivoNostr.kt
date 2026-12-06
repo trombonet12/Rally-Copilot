@@ -553,6 +553,8 @@ class SesionVivoNostr(
         val urls = relays.urls().take(MAX_RELAYS)
         coroutineScope {
             urls.forEach { url -> launch { mantener(url, grupos) } }
+            // El estado de la conexión se refleja en cuanto cambia: no espera al refresco periódico.
+            launch { conectados.collect { refrescar() } }
             launch {
                 while (true) {
                     delay(tiempos.refrescoMs)
@@ -579,7 +581,7 @@ class SesionVivoNostr(
             try {
                 escuchar(url, grupos) { intento = 0 }
             } catch (e: IOException) {
-                Log.i(ETIQUETA, "Relay del vivo sin conexión: ${e.javaClass.simpleName}")
+                registro.info(ETIQUETA, "Relay del vivo sin conexión: ${e.javaClass.simpleName}")
             }
             reconexiones.incrementAndGet()
             delay(minOf(tiempos.reconexionMaxMs, tiempos.reconexionBaseMs shl minOf(intento, MAX_DESPLAZAMIENTO)))
@@ -596,13 +598,13 @@ class SesionVivoNostr(
         val enlace = abridor.abrir(url)
         try {
             conexiones[url] = enlace
-            conectados.value = conexiones.size
+            conectados.update { conexiones.size }
             enlace.enviar(MensajeCliente.Suscribir(SUSCRIPCION, listOf(filtro(grupos))).json())
             alSuscribir()
             while (true) alRecibirTexto(enlace.recibir() ?: break)
         } finally {
             conexiones.remove(url, enlace)
-            conectados.value = conexiones.size
+            conectados.update { conexiones.size }
             enlace.cerrar()
         }
     }

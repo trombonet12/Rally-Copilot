@@ -40,6 +40,9 @@ class RelayVivoFalso(
 
     val abiertas: Int get() = conexiones.count { !it.cerrada }
 
+    /** El relay corta todas las conexiones abiertas (el cliente lo ve como un cierre del servidor). */
+    fun caerTodas() = conexiones.forEach { it.cerrar() }
+
     override suspend fun abrir(url: String): EnlaceRelay {
         totalConexiones++
         return Conexion().also { conexiones += it }
