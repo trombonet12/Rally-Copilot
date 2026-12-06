@@ -37,7 +37,6 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.trombito.rallycopilot.R
-import app.trombito.rallycopilot.ui.theme.CarbonTranslucido
 import app.trombito.rallycopilot.ui.theme.CifraMedia
 import app.trombito.rallycopilot.ui.theme.Espacio
 import app.trombito.rallycopilot.ui.theme.EtiquetaIcono
@@ -46,8 +45,7 @@ import app.trombito.rallycopilot.ui.theme.Medidas
 import app.trombito.rallycopilot.ui.theme.Movimiento
 import app.trombito.rallycopilot.ui.theme.Radios
 import app.trombito.rallycopilot.ui.theme.RojoAcento
-import app.trombito.rallycopilot.ui.theme.TextoSecundarioSobreCarbon
-import app.trombito.rallycopilot.ui.theme.TextoSobreCarbon
+import app.trombito.rallycopilot.ui.theme.SobreMapa
 
 /** Etiqueta de prueba de la píldora de velocidad. */
 const val ETIQUETA_PILDORA_VELOCIDAD = "pildora-velocidad"
@@ -115,7 +113,7 @@ fun SenalLimiteDesconocida(
     modifier: Modifier = Modifier,
     lado: Dp = Medidas.senalLimite,
 ) {
-    val trazo = TextoSecundarioSobreCarbon.copy(alpha = OPACIDAD_SENAL_DESCONOCIDA)
+    val trazo = SobreMapa.textoSecundario.copy(alpha = OPACIDAD_SENAL_DESCONOCIDA)
     Box(
         contentAlignment = Alignment.Center,
         modifier =
@@ -193,7 +191,7 @@ private fun ContenidoPildora(
             modifier
                 .testTag(ETIQUETA_PILDORA_VELOCIDAD)
                 .defaultMinSize(minHeight = ALTO_MIN_PILDORA)
-                .background(CarbonTranslucido, Radios.formaPildora)
+                .background(SobreMapa.panel, Radios.formaPildora)
                 .border(GROSOR_BORDE_PILDORA, colorBorde, Radios.formaPildora)
                 .padding(horizontal = Espacio.m, vertical = Espacio.xs)
                 .clearAndSetSemantics {
@@ -248,14 +246,14 @@ private fun CifraVelocidad(velocidadKmh: Int?) {
         Text(
             text = velocidadKmh?.toString() ?: stringResource(R.string.panel_velocidad_vacia),
             style = CifraPildora,
-            color = TextoSobreCarbon,
+            color = SobreMapa.texto,
             maxLines = 1,
             softWrap = false,
         )
         Text(
             text = stringResource(R.string.panel_unidad),
             style = EtiquetaIcono,
-            color = TextoSecundarioSobreCarbon,
+            color = SobreMapa.textoSecundario,
             modifier = Modifier.padding(bottom = Espacio.xs),
         )
     }

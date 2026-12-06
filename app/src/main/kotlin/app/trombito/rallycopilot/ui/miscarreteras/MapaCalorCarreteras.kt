@@ -37,11 +37,10 @@ import app.trombito.rallycopilot.ui.mapa.ANCHO_CALOR_SIN_DATO
 import app.trombito.rallycopilot.ui.mapa.ANCHO_CALOR_VELOCIDAD
 import app.trombito.rallycopilot.ui.mapa.ModoCalor
 import app.trombito.rallycopilot.ui.mapa.fraccionVelocidadCalor
-import app.trombito.rallycopilot.ui.theme.CarbonOpaco
 import app.trombito.rallycopilot.ui.theme.Espacio
 import app.trombito.rallycopilot.ui.theme.Radios
 import app.trombito.rallycopilot.ui.theme.RojoAcento
-import app.trombito.rallycopilot.ui.theme.TextoSecundarioSobreCarbon
+import app.trombito.rallycopilot.ui.theme.SobreMapa
 import kotlin.math.cos
 import kotlin.math.hypot
 import kotlin.math.min
@@ -191,13 +190,13 @@ internal fun MapaCalorCarreteras(
             .fillMaxWidth()
             .height(ALTO_MAPA_CALOR)
             .clip(RoundedCornerShape(Radios.tarjeta))
-            .background(CarbonOpaco)
+            .background(SobreMapa.panelOpaco)
     Box(modifier.then(fondo).testTag(ETIQUETA_CARRETERAS_MAPA), contentAlignment = Alignment.Center) {
         if (encuadre == null) {
             Text(
                 text = aviso,
                 style = MaterialTheme.typography.bodyMedium,
-                color = TextoSecundarioSobreCarbon,
+                color = SobreMapa.textoSecundario,
                 textAlign = TextAlign.Center,
                 modifier = Modifier.padding(Espacio.xl).testTag(ETIQUETA_CARRETERAS_MAPA_AVISO),
             )

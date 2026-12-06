@@ -56,14 +56,12 @@ import app.trombito.rallycopilot.ui.comun.VarianteTarjeta
 import app.trombito.rallycopilot.ui.comunidad.GrupoElegible
 import app.trombito.rallycopilot.ui.comunidad.IconosComunidad
 import app.trombito.rallycopilot.ui.comunidad.SalirJuntosUi
-import app.trombito.rallycopilot.ui.theme.AmbarSobreCarbon
 import app.trombito.rallycopilot.ui.theme.Ayuda
-import app.trombito.rallycopilot.ui.theme.CarbonTranslucido
 import app.trombito.rallycopilot.ui.theme.Espacio
 import app.trombito.rallycopilot.ui.theme.Medidas
 import app.trombito.rallycopilot.ui.theme.Radios
 import app.trombito.rallycopilot.ui.theme.RojoAcento
-import app.trombito.rallycopilot.ui.theme.TextoSobreCarbon
+import app.trombito.rallycopilot.ui.theme.SobreMapa
 import kotlinx.coroutines.delay
 
 const val ETIQUETA_SALIR_JUNTOS_BOTON = "mapa-salir-juntos"
@@ -103,7 +101,7 @@ internal fun BotonSalirJuntos(
                 .size(LocalLadoBotonMapa.current)
                 .shadow(Medidas.sombraMapa, Radios.formaCirculo, clip = false)
                 .clip(Radios.formaCirculo)
-                .background(CarbonTranslucido)
+                .background(SobreMapa.panel)
                 .testTag(ETIQUETA_SALIR_JUNTOS_BOTON)
                 .gestosDelBoton(habilitado, haptico, { tocar() }, { elegir() })
                 .semantics(mergeDescendants = true) {
@@ -126,7 +124,7 @@ internal fun BotonSalirJuntos(
         Icon(
             imageVector = IconosComunidad.Grupo,
             contentDescription = null,
-            tint = if (salir.conRutaGuiada) AmbarSobreCarbon else TextoSobreCarbon,
+            tint = if (salir.conRutaGuiada) SobreMapa.acento else SobreMapa.texto,
             modifier = Modifier.size(Medidas.iconoCabecera),
         )
     }

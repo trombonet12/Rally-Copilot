@@ -24,8 +24,8 @@ import app.trombito.rallycopilot.domain.tramos.CronoEnCurso
 import app.trombito.rallycopilot.ui.comun.TarjetaWrc
 import app.trombito.rallycopilot.ui.comun.VarianteTarjeta
 import app.trombito.rallycopilot.ui.comun.esperarPorFotogramas
-import app.trombito.rallycopilot.ui.theme.AmbarSobreCarbon
 import app.trombito.rallycopilot.ui.theme.Espacio
+import app.trombito.rallycopilot.ui.theme.SobreMapa
 
 /** Aviso «Toca otra vez para terminar»: sale tras el primer toque a la ✕ con crono o grabación en marcha. */
 const val ETIQUETA_CONFIRMAR_TERMINAR = "mapa-confirmar-terminar"
@@ -105,7 +105,7 @@ internal fun AvisoToqueOtraVez(
             text = stringResource(R.string.navegacion_terminar_otra_vez),
             style = MaterialTheme.typography.titleMedium,
             fontWeight = FontWeight.Bold,
-            color = AmbarSobreCarbon,
+            color = SobreMapa.acento,
             modifier = Modifier.padding(horizontal = Espacio.s),
         )
     }

@@ -62,7 +62,7 @@ internal fun PildoraPuesto(
         Text(
             text = formatearDelta(puesto.diferenciaLiderMs),
             style = estiloCifras(tamano),
-            color = colorDelta(puesto.diferenciaLiderMs),
+            color = colorDeltaTema(puesto.diferenciaLiderMs),
             maxLines = 1,
             softWrap = false,
         )

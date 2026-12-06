@@ -34,7 +34,7 @@ import app.trombito.rallycopilot.ui.comun.TarjetaWrc
 import app.trombito.rallycopilot.ui.comun.VarianteTarjeta
 import app.trombito.rallycopilot.ui.theme.Espacio
 import app.trombito.rallycopilot.ui.theme.Medidas
-import app.trombito.rallycopilot.ui.theme.TextoSobreCarbon
+import app.trombito.rallycopilot.ui.theme.SobreMapa
 
 const val ETIQUETA_AVISO_REGION = "mapa-aviso-region"
 const val ETIQUETA_AVISO_REGION_DESCARGAR = "mapa-aviso-region-descargar"
@@ -84,7 +84,7 @@ internal fun AvisoRegion(
                     Text(
                         text = progreso,
                         style = MaterialTheme.typography.bodyMedium,
-                        color = TextoSobreCarbon,
+                        color = SobreMapa.texto,
                         modifier = Modifier.padding(horizontal = Espacio.s),
                     )
                     LinearProgressIndicator(
@@ -98,7 +98,7 @@ internal fun AvisoRegion(
                     Text(
                         text = stringResource(R.string.aviso_region_texto, aviso.nombres),
                         style = MaterialTheme.typography.bodyMedium,
-                        color = TextoSobreCarbon,
+                        color = SobreMapa.texto,
                         modifier = Modifier.padding(horizontal = Espacio.s),
                     )
                     TextButton(

@@ -24,8 +24,8 @@ import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.sp
-import app.trombito.rallycopilot.ui.theme.CarbonTranslucido
 import app.trombito.rallycopilot.ui.theme.Espacio
+import app.trombito.rallycopilot.ui.theme.SobreMapa
 import app.trombito.rallycopilot.ui.theme.Tiempo
 
 /** Etiqueta de prueba de la cabecera de [MapaConPanelWrc]. */
@@ -63,12 +63,12 @@ fun MapaConPanelWrc(
                 Modifier
                     .fillMaxWidth()
                     .testTag(ETIQUETA_MAPA_PANEL_CABECERA)
-                    .background(CarbonTranslucido)
+                    .background(SobreMapa.panel)
                     .windowInsetsPadding(
                         WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal),
                     ),
             ) {
-                TemaSobreCarbon { BarraSuperior(titulo = titulo, onVolver = onVolver, subtitulo = subtitulo) }
+                TemaSobrePanel { BarraSuperior(titulo = titulo, onVolver = onVolver, subtitulo = subtitulo) }
             }
             Box(Modifier.weight(1f))
             TarjetaWrc(

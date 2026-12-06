@@ -23,6 +23,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
@@ -45,11 +46,10 @@ import androidx.compose.ui.window.PopupProperties
 import app.trombito.rallycopilot.R
 import app.trombito.rallycopilot.ui.comun.TarjetaWrc
 import app.trombito.rallycopilot.ui.comun.VarianteTarjeta
-import app.trombito.rallycopilot.ui.theme.AmbarSobreCarbon
-import app.trombito.rallycopilot.ui.theme.CarbonOpaco
 import app.trombito.rallycopilot.ui.theme.Espacio
 import app.trombito.rallycopilot.ui.theme.Medidas
 import app.trombito.rallycopilot.ui.theme.Radios
+import app.trombito.rallycopilot.ui.theme.SobreMapa
 
 /** Etiquetas de prueba del globo y de su botón. */
 const val ETIQUETA_PISTA = "pista-contexto"
@@ -80,14 +80,14 @@ fun PistaContexto(
         Box(
             modifier
                 .width(anchoGlobo())
-                .conFlecha(lado, flecha)
+                .conFlecha(lado, flecha, SobreMapa.acento)
                 .semantics {
                     paneTitle = titulo
                     liveRegion = LiveRegionMode.Polite
                 }.testTag(ETIQUETA_PISTA),
         ) {
             TarjetaWrc(
-                modifier = Modifier.background(CarbonOpaco, Radios.formaTarjeta),
+                modifier = Modifier.background(SobreMapa.panelOpaco, Radios.formaTarjeta),
                 variante = VarianteTarjeta.MAPA,
                 activa = true,
                 relleno = Espacio.m,
@@ -126,6 +126,7 @@ private fun anchoGlobo(): Dp {
 private fun Modifier.conFlecha(
     lado: LadoPista,
     flecha: Int,
+    color: Color,
 ): Modifier =
     this
         // La flecha se dibuja antes del relleno: así ocupa todo el globo y no solo el interior.
@@ -162,7 +163,7 @@ private fun Modifier.conFlecha(
                     )
                 }
             }
-            drawPath(camino, AmbarSobreCarbon)
+            drawPath(camino, color)
         }.padding(
             top = if (lado == LadoPista.ABAJO) LARGO_FLECHA else 0.dp,
             bottom = if (lado == LadoPista.ARRIBA) LARGO_FLECHA else 0.dp,

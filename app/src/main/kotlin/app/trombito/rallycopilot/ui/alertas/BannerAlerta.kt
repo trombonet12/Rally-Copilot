@@ -41,7 +41,6 @@ import app.trombito.rallycopilot.motor.alertas.TipoIncidencia
 import app.trombito.rallycopilot.ui.comun.rememberLectorPantallaActivo
 import app.trombito.rallycopilot.ui.maniobras.ParalelogramoShape
 import app.trombito.rallycopilot.ui.navegacion.guiado.ColoresGuiado
-import app.trombito.rallycopilot.ui.theme.RallyOscuro
 import java.util.Locale
 
 const val ETIQUETA_ALERTA_BANNER = "alerta-banner"

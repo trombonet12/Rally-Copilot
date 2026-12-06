@@ -34,9 +34,9 @@ import androidx.compose.ui.unit.dp
 import app.trombito.rallycopilot.R
 import app.trombito.rallycopilot.ui.comun.HojaInferiorWrc
 import app.trombito.rallycopilot.ui.comun.Iconos
-import app.trombito.rallycopilot.ui.theme.AmbarSobreCarbon
 import app.trombito.rallycopilot.ui.theme.Espacio
 import app.trombito.rallycopilot.ui.theme.Radios
+import app.trombito.rallycopilot.ui.theme.SobreMapa
 
 const val ETIQUETA_HOJA_RECONOCER = "reconocer-hoja"
 const val ETIQUETA_HOJA_RECONOCER_EMPEZAR = "reconocer-hoja-empezar"
@@ -89,7 +89,7 @@ fun HojaReconocer(
                 text = stringResource(R.string.reconocer_titulo),
                 style = MaterialTheme.typography.titleLarge,
                 fontWeight = FontWeight.Bold,
-                color = AmbarSobreCarbon,
+                color = SobreMapa.acento,
             )
             Spacer(Modifier.height(Espacio.m))
             Column(

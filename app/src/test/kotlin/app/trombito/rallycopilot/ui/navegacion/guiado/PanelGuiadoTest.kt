@@ -28,7 +28,10 @@ import app.trombito.rallycopilot.ui.navegacion.notas.NotasUiState
 import app.trombito.rallycopilot.ui.navegacion.notas.deNota
 import app.trombito.rallycopilot.ui.navegacion.notas.nota
 import app.trombito.rallycopilot.ui.navegacion.notas.visible
+import app.trombito.rallycopilot.ui.theme.AmbarSobreCarbon
+import app.trombito.rallycopilot.ui.theme.CarbonOpaco
 import app.trombito.rallycopilot.ui.theme.RallyCopilotTheme
+import app.trombito.rallycopilot.ui.theme.TextoSobreCarbon
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -249,8 +252,8 @@ class PanelGuiadoTest {
 
     @Test
     fun `los textos del guiado cumplen contraste AA sobre carbon`() {
-        for (texto in listOf(ColoresGuiado.Laton, ColoresGuiado.Texto)) {
-            val c = contraste(texto, ColoresGuiado.Carbon)
+        for (texto in listOf(AmbarSobreCarbon, TextoSobreCarbon)) {
+            val c = contraste(texto, CarbonOpaco)
             assertTrue("${texto.value}: $c", c >= 4.5)
         }
     }

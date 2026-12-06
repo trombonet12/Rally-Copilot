@@ -2,9 +2,12 @@ package app.trombito.rallycopilot.ui.alertas
 
 import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.ui.graphics.Color
 import app.trombito.rallycopilot.R
 import app.trombito.rallycopilot.motor.alertas.TipoIncidencia
+import app.trombito.rallycopilot.ui.theme.LocalColoresRally
 import app.trombito.rallycopilot.ui.theme.RallyOscuro
 
 private val GRAVES = setOf(TipoIncidencia.CORTE, TipoIncidencia.ACCIDENTE)
@@ -70,8 +73,13 @@ internal fun claveDeAviso(aviso: AvisoAlerta): String =
     }
 
 /** Ámbar para los radares y los avisos corrientes; rojo para los cortes y los accidentes. */
-internal fun colorAviso(aviso: AvisoAlerta): Color =
-    if (aviso is AvisoAlerta.Incidencia) colorIncidencia(aviso.tipo) else RallyOscuro.aviso
+@Composable
+@ReadOnlyComposable
+internal fun colorAviso(aviso: AvisoAlerta): Color {
+    val colores = LocalColoresRally.current
+    return if (aviso is AvisoAlerta.Incidencia && aviso.tipo in GRAVES) colores.deltaPeor else colores.aviso
+}
 
+/** Color de la incidencia en el mapa (insignias de bitmap): fijo, el mapa no sigue el tema de la app. */
 internal fun colorIncidencia(tipo: TipoIncidencia): Color =
     if (tipo in GRAVES) RallyOscuro.deltaPeor else RallyOscuro.aviso

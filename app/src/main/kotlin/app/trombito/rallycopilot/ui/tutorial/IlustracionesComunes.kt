@@ -21,7 +21,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.vector.addPathNodes
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import app.trombito.rallycopilot.ui.comun.TemaSobreCarbon
+import app.trombito.rallycopilot.ui.comun.TemaCarbonFijo
 import app.trombito.rallycopilot.ui.theme.AmbarSobreCarbon
 import app.trombito.rallycopilot.ui.theme.CarbonOpaco
 import app.trombito.rallycopilot.ui.theme.Radios
@@ -63,7 +63,7 @@ internal fun PanelIlustracion(
     modifier: Modifier = Modifier,
     contenido: @Composable BoxScope.() -> Unit,
 ) {
-    TemaSobreCarbon {
+    TemaCarbonFijo {
         Box(
             modifier
                 .fillMaxWidth()

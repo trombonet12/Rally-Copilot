@@ -36,9 +36,9 @@ import app.trombito.rallycopilot.ui.comun.FormatoEs
 import app.trombito.rallycopilot.ui.comun.Iconos
 import app.trombito.rallycopilot.ui.comun.TarjetaWrc
 import app.trombito.rallycopilot.ui.comun.VarianteTarjeta
-import app.trombito.rallycopilot.ui.theme.AmbarSobreCarbon
 import app.trombito.rallycopilot.ui.theme.Espacio
 import app.trombito.rallycopilot.ui.theme.LocalColoresRally
+import app.trombito.rallycopilot.ui.theme.SobreMapa
 
 const val ETIQUETA_RESUMEN_RECONOCIMIENTO = "reconocimiento-resumen"
 const val ETIQUETA_RESUMEN_SEGUNDA_PASADA = "reconocimiento-resumen-segunda"
@@ -86,7 +86,7 @@ fun BoxScope.ResumenReconocimiento(
             text = stringResource(R.string.reconocimiento_resumen_titulo, resumen.numero),
             style = MaterialTheme.typography.titleLarge,
             fontWeight = FontWeight.Bold,
-            color = AmbarSobreCarbon,
+            color = SobreMapa.acento,
         )
         Text(
             text = textoCuenta(resumen.cambios.size),

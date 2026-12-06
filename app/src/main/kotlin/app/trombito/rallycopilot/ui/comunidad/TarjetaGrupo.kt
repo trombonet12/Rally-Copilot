@@ -24,10 +24,10 @@ import app.trombito.rallycopilot.R
 import app.trombito.rallycopilot.domain.comunidad.Grupo
 import app.trombito.rallycopilot.ui.comun.Iconos
 import app.trombito.rallycopilot.ui.comun.TarjetaWrc
-import app.trombito.rallycopilot.ui.theme.AmbarSobreCarbon
 import app.trombito.rallycopilot.ui.theme.Ayuda
 import app.trombito.rallycopilot.ui.theme.Cuerpo
 import app.trombito.rallycopilot.ui.theme.Espacio
+import app.trombito.rallycopilot.ui.theme.SobreMapa
 
 private val ICONO_TARJETA = 28.dp
 private val ICONO_PEQUENO = 20.dp
@@ -109,7 +109,7 @@ private fun LineaLider(lider: LiderGrupo?) {
             Icon(
                 imageVector = Iconos.Estrella,
                 contentDescription = null,
-                tint = AmbarSobreCarbon,
+                tint = SobreMapa.acento,
                 modifier = Modifier.size(ICONO_PEQUENO),
             )
             FlechaMiembro(lider.miembro.color)

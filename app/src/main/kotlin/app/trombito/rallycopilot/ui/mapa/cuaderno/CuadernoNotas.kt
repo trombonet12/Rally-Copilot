@@ -55,7 +55,7 @@ import app.trombito.rallycopilot.ui.navegacion.notas.descripcionNota
 import app.trombito.rallycopilot.ui.navegacion.notas.distanciaRedondeadaM
 import app.trombito.rallycopilot.ui.navegacion.notas.esCuidado
 import app.trombito.rallycopilot.ui.navegacion.notas.textoNota
-import app.trombito.rallycopilot.ui.theme.RallyOscuro
+import app.trombito.rallycopilot.ui.theme.LocalColoresRally
 import kotlinx.coroutines.launch
 
 const val ETIQUETA_CUADERNO = "mapa-cuaderno"
@@ -164,19 +164,23 @@ private fun Hoja(
     ajuste: AjusteHoja,
     modifier: Modifier,
 ) {
+    val papel = papelHoja()
+    val bordeHoja = bordeHoja()
+    val agujero = colorAgujero()
+    val renglon = colorRenglon()
     Column(
         modifier
             .testTag(ETIQUETA_CUADERNO_PAGINA_PREFIJO + pagina)
             .fillMaxSize()
-            .background(PAPEL, FORMA_HOJA)
-            .border(1.dp, BORDE_HOJA, FORMA_HOJA)
-            .drawBehind { espiral() }
+            .background(papel, FORMA_HOJA)
+            .border(1.dp, bordeHoja, FORMA_HOJA)
+            .drawBehind { espiral(agujero, bordeHoja) }
             .padding(start = 28.dp, end = 12.dp, top = RELLENO_SUPERIOR),
     ) {
         Column(Modifier.weight(1f).fillMaxWidth()) {
             repeat(RENGLONES_POR_PAGINA) { i ->
                 val entrada = entradas.getOrNull(i)
-                Box(Modifier.weight(1f).fillMaxWidth().drawBehind { lineaDeRenglon() }) {
+                Box(Modifier.weight(1f).fillMaxWidth().drawBehind { lineaDeRenglon(renglon) }) {
                     if (entrada != null) Renglon(entrada, entrada.indice < ajuste.indiceActual, ajuste)
                 }
             }
@@ -212,7 +216,8 @@ private fun Renglon(
             else -> elemento.frase
         }
     val ahora = stringResource(R.string.notas_ahora)
-    if (entrada.actual) Box(Modifier.fillMaxSize().testTag(ETIQUETA_CUADERNO_ACTUAL).drawBehind { subrayado() })
+    val laton = ColoresGuiado.Laton
+    if (entrada.actual) Box(Modifier.fillMaxSize().testTag(ETIQUETA_CUADERNO_ACTUAL).drawBehind { subrayado(laton) })
     Row(
         modifier =
             Modifier
@@ -236,7 +241,7 @@ private fun Renglon(
         )
         if (visible != null) DistanciaRenglon(visible.distanciaM, color, medidas)
         if (cuidado && elemento is ElementoHoja.DeNota) {
-            Icono(R.drawable.ic_nota_cuidado, RallyOscuro.aviso, medidas.avisoUnido)
+            Icono(R.drawable.ic_nota_cuidado, LocalColoresRally.current.aviso, medidas.avisoUnido)
         }
     }
 }

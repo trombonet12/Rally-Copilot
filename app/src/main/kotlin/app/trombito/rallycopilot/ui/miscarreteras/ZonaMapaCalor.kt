@@ -19,9 +19,9 @@ import app.trombito.rallycopilot.ui.comun.Iconos
 import app.trombito.rallycopilot.ui.comun.OpcionSegmento
 import app.trombito.rallycopilot.ui.comun.SelectorSegmentadoWrc
 import app.trombito.rallycopilot.ui.mapa.ModoCalor
-import app.trombito.rallycopilot.ui.theme.CarbonOpaco
 import app.trombito.rallycopilot.ui.theme.Espacio
 import app.trombito.rallycopilot.ui.theme.Radios
+import app.trombito.rallycopilot.ui.theme.SobreMapa
 
 /** Etiqueta del recuadro del mapa de MapLibre (no el dibujo sin base, que lleva [ETIQUETA_CARRETERAS_MAPA]). */
 const val ETIQUETA_CARRETERAS_MAPA_BASE = "carreteras-mapa-base"
@@ -59,7 +59,7 @@ internal fun ZonaMapaCalor(
                     .fillMaxWidth()
                     .height(ALTO_MAPA_CALOR)
                     .clip(RoundedCornerShape(Radios.tarjeta))
-                    .background(CarbonOpaco)
+                    .background(SobreMapa.panelOpaco)
                     .testTag(ETIQUETA_CARRETERAS_MAPA_BASE),
             ) {
                 mapa(estilo, datos.geoJson, datos.esquinas, Modifier.fillMaxSize())

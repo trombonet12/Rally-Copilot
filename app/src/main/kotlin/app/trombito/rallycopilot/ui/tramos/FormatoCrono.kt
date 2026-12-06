@@ -9,9 +9,9 @@ import app.trombito.rallycopilot.domain.tramos.TipoCorte
 import app.trombito.rallycopilot.domain.tramos.TipoSegmento
 import app.trombito.rallycopilot.domain.tramos.TramoCronometrado
 import app.trombito.rallycopilot.ui.comun.FormatoEs
-import app.trombito.rallycopilot.ui.navegacion.guiado.ColoresGuiado
 import app.trombito.rallycopilot.ui.theme.ColoresRally
 import app.trombito.rallycopilot.ui.theme.RallyOscuro
+import app.trombito.rallycopilot.ui.theme.TextoSobreCarbon
 import kotlin.math.abs
 
 private const val MS_DECIMA = 100L
@@ -59,7 +59,7 @@ internal fun signoDelta(ms: Long): SignoDelta =
 internal fun colorSigno(
     signo: SignoDelta?,
     colores: ColoresRally = RallyOscuro,
-    neutro: Color = ColoresGuiado.Texto,
+    neutro: Color = TextoSobreCarbon,
 ): Color =
     when (signo) {
         SignoDelta.MEJOR -> colores.deltaMejor
@@ -71,14 +71,14 @@ internal fun colorSigno(
 internal fun colorDelta(
     ms: Long?,
     colores: ColoresRally = RallyOscuro,
-    neutro: Color = ColoresGuiado.Texto,
+    neutro: Color = TextoSobreCarbon,
 ): Color = colorSigno(ms?.let(::signoDelta), colores, neutro)
 
 /** Color de un parcial: el del delta si lo hay, el neutro si no hay mejor pasada con la que comparar. */
 internal fun colorParcial(
     diferenciaMs: Long?,
     colores: ColoresRally = RallyOscuro,
-    neutro: Color = ColoresGuiado.Texto,
+    neutro: Color = TextoSobreCarbon,
 ): Color = colorDelta(diferenciaMs, colores, neutro)
 
 /** «mm:ss,d» (décimas truncadas, como un cronómetro) y «h:mm:ss,d» pasada la hora. Con [conDecimas] falso, «mm:ss». */

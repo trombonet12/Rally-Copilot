@@ -3,9 +3,9 @@ package app.trombito.rallycopilot.ui.tramos
 import android.content.Context
 import androidx.test.core.app.ApplicationProvider
 import app.trombito.rallycopilot.domain.tramos.TipoCorte
-import app.trombito.rallycopilot.ui.navegacion.guiado.ColoresGuiado
 import app.trombito.rallycopilot.ui.theme.RallyClaro
 import app.trombito.rallycopilot.ui.theme.RallyOscuro
+import app.trombito.rallycopilot.ui.theme.TextoSobreCarbon
 import org.junit.Assert.assertEquals
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -56,9 +56,9 @@ class FormatoCronoTest {
     fun `el delta negativo es verde, el positivo rojo y el cero neutro`() {
         assertEquals(RallyOscuro.deltaMejor, colorDelta(-300L))
         assertEquals(RallyOscuro.deltaPeor, colorDelta(1_200L))
-        assertEquals(ColoresGuiado.Texto, colorDelta(0L))
-        assertEquals(ColoresGuiado.Texto, colorDelta(20L))
-        assertEquals(ColoresGuiado.Texto, colorDelta(null))
+        assertEquals(TextoSobreCarbon, colorDelta(0L))
+        assertEquals(TextoSobreCarbon, colorDelta(20L))
+        assertEquals(TextoSobreCarbon, colorDelta(null))
         assertEquals(RallyClaro.deltaMejor, colorDelta(-300L, RallyClaro))
         assertEquals(RallyClaro.deltaPeor, colorDelta(900L, RallyClaro))
     }

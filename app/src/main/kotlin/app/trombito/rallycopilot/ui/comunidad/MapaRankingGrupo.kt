@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -36,10 +37,10 @@ import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import app.trombito.rallycopilot.R
 import app.trombito.rallycopilot.ui.theme.Ayuda
-import app.trombito.rallycopilot.ui.theme.CarbonOpaco
 import app.trombito.rallycopilot.ui.theme.Espacio
+import app.trombito.rallycopilot.ui.theme.LocalTemaOscuro
 import app.trombito.rallycopilot.ui.theme.Radios
-import app.trombito.rallycopilot.ui.theme.TextoSecundarioSobreCarbon
+import app.trombito.rallycopilot.ui.theme.SobreMapa
 
 /** Etiqueta de prueba del mapa del ranking. */
 const val ETIQUETA_GRUPO_MAPA = "comunidad-grupo-mapa"
@@ -50,8 +51,17 @@ private val GROSOR_FONDO = 1.5.dp
 private val GROSOR_CELDA = 4.5.dp
 private val GROSOR_BORDE = 8.dp
 private val GROSOR_ELEGIDA = 11.dp
-private val GRIS_SIN_TIEMPOS = Color(0xFF3A3E46)
-private val BORDE_CELDA = Color(0xCC000000)
+private val GRIS_SIN_TIEMPOS_OSCURO = Color(0xFF3A3E46)
+private val BORDE_CELDA_OSCURO = Color(0xCC000000)
+private const val OPACIDAD_BORDE_CELDA_CLARO = 0.8f
+
+/** Colores del dibujo del ranking que cambian con el tema: la red sin tiempos, el borde de cada tramo y el elegido. */
+private class ColoresRanking(
+    val sinTiempos: Color,
+    val bordeCelda: Color,
+    val elegida: Color,
+)
+
 private const val MAX_ACCIONES_ACCESIBLES = 30
 
 /** Una acción de TalkBack del mapa: abrir la clasificación de una celda (su [texto] dice tramo y líder). */
@@ -100,22 +110,35 @@ private fun DrawScope.dibujarRanking(
     trazados: Trazados,
     elegida: String?,
     proyectadas: List<CeldaProyectada>,
+    colores: ColoresRanking,
 ) {
-    linea(trazados.sinTiempos, GRIS_SIN_TIEMPOS, GROSOR_FONDO.toPx())
-    trazados.porColor.keys.forEach { linea(trazados.porColor.getValue(it), BORDE_CELDA, GROSOR_BORDE.toPx()) }
+    linea(trazados.sinTiempos, colores.sinTiempos, GROSOR_FONDO.toPx())
+    trazados.porColor.keys.forEach { linea(trazados.porColor.getValue(it), colores.bordeCelda, GROSOR_BORDE.toPx()) }
     trazados.porColor.forEach { (color, trazo) -> linea(trazo, Color(color), GROSOR_CELDA.toPx()) }
     val marcada = elegida?.let { trazados.porCelda[it] }
     if (marcada != null) {
-        linea(marcada, Color.White, GROSOR_ELEGIDA.toPx())
+        linea(marcada, colores.elegida, GROSOR_ELEGIDA.toPx())
         val color = proyectadas.firstOrNull { it.id == elegida }?.color
         if (color != null) linea(marcada, Color(color), GROSOR_CELDA.toPx())
     }
 }
 
+/** Los colores del dibujo según el tema aplicado. */
+@Composable
+private fun coloresRanking(): ColoresRanking {
+    val oscuro = LocalTemaOscuro.current
+    val esquema = MaterialTheme.colorScheme
+    return ColoresRanking(
+        sinTiempos = if (oscuro) GRIS_SIN_TIEMPOS_OSCURO else esquema.outlineVariant,
+        bordeCelda = if (oscuro) BORDE_CELDA_OSCURO else esquema.surface.copy(alpha = OPACIDAD_BORDE_CELDA_CLARO),
+        elegida = esquema.onSurface,
+    )
+}
+
 /**
  * El mapa del ranking de un grupo, sin mapa base (robusto y sin red): la red de carreteras de la rejilla en gris y,
  * encima, cada tramo con tiempos del color de su líder. Un toque sobre un tramo con tiempos llama a [onCelda] con su
- * id; el tramo [elegida] se resalta. Sobre carbón también en tema claro. Para TalkBack, [acciones] abre cada tramo sin
+ * id; el tramo [elegida] se resalta. Va sobre el panel del tema. Para TalkBack, [acciones] abre cada tramo sin
  * tocar el dibujo.
  */
 @Composable
@@ -142,6 +165,7 @@ fun MapaRankingGrupo(
             }
         }
     val trazados = remember(proyectadas) { construirTrazados(proyectadas) }
+    val colores = coloresRanking()
     val accionesAccesibles =
         remember(acciones, onCelda) {
             acciones.take(MAX_ACCIONES_ACCESIBLES).map { a ->
@@ -155,7 +179,7 @@ fun MapaRankingGrupo(
         modifier =
             modifier
                 .clip(RoundedCornerShape(Radios.tarjeta))
-                .background(CarbonOpaco)
+                .background(SobreMapa.panelOpaco)
                 .testTag(ETIQUETA_GRUPO_MAPA)
                 .semantics {
                     contentDescription = descripcion
@@ -170,12 +194,12 @@ fun MapaRankingGrupo(
                     detectTapGestures { toque: Offset -> celdaMasCercana(proyectadas, toque, umbral)?.let(onCelda) }
                 },
         ) {
-            dibujarRanking(trazados, elegida, proyectadas)
+            dibujarRanking(trazados, elegida, proyectadas, colores)
         }
         Text(
             text = stringResource(R.string.comunidad_mapa_toca),
             style = Ayuda,
-            color = TextoSecundarioSobreCarbon,
+            color = SobreMapa.textoSecundario,
             modifier = Modifier.align(Alignment.TopStart).padding(Espacio.m),
         )
     }

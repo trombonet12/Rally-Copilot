@@ -21,12 +21,10 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import app.trombito.rallycopilot.R
-import app.trombito.rallycopilot.ui.theme.AmbarSobreCarbon
-import app.trombito.rallycopilot.ui.theme.CarbonTranslucido
 import app.trombito.rallycopilot.ui.theme.Espacio
 import app.trombito.rallycopilot.ui.theme.Medidas
 import app.trombito.rallycopilot.ui.theme.Radios
-import app.trombito.rallycopilot.ui.theme.TextoSobreCarbon
+import app.trombito.rallycopilot.ui.theme.SobreMapa
 
 /** Etiqueta de prueba de la banda «Sin señal GPS». */
 const val ETIQUETA_SIN_GPS = "mapa-sin-gps"
@@ -67,14 +65,14 @@ fun BandaSinGps(
             Icon(
                 painter = painterResource(R.drawable.ic_sin_gps),
                 contentDescription = null,
-                tint = AmbarSobreCarbon,
+                tint = SobreMapa.acento,
                 modifier = Modifier.size(Medidas.iconoLista),
             )
             Text(
                 text = stringResource(R.string.mapa_sin_gps),
                 style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.Bold,
-                color = AmbarSobreCarbon,
+                color = SobreMapa.acento,
             )
         }
     }

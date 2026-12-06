@@ -31,12 +31,10 @@ import androidx.compose.ui.unit.dp
 import app.trombito.rallycopilot.R
 import app.trombito.rallycopilot.ui.comun.TarjetaWrc
 import app.trombito.rallycopilot.ui.comun.VarianteTarjeta
-import app.trombito.rallycopilot.ui.theme.AmbarSobreCarbon
 import app.trombito.rallycopilot.ui.theme.Ayuda
 import app.trombito.rallycopilot.ui.theme.Espacio
 import app.trombito.rallycopilot.ui.theme.Medidas
-import app.trombito.rallycopilot.ui.theme.TextoSecundarioSobreCarbon
-import app.trombito.rallycopilot.ui.theme.TextoSobreCarbon
+import app.trombito.rallycopilot.ui.theme.SobreMapa
 
 const val ETIQUETA_SESION_INDICADOR = "comunidad-sesion-indicador"
 const val ETIQUETA_SESION_CONVOCATORIA = "comunidad-sesion-convocatoria"
@@ -113,13 +111,13 @@ fun IndicadorSesion(
             Icon(
                 imageVector = IconosComunidad.Grupo,
                 contentDescription = null,
-                tint = AmbarSobreCarbon,
+                tint = SobreMapa.acento,
                 modifier = Modifier.size(ICONO_INDICADOR),
             )
             Text(
                 text = texto,
                 style = Ayuda,
-                color = TextoSobreCarbon,
+                color = SobreMapa.texto,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.clearAndSetSemantics {},
@@ -157,14 +155,14 @@ private fun TarjetaConvocatoria(
             Text(
                 text = stringResource(R.string.sesion_convocatoria_titulo, lider, ofrecida.grupoNombre),
                 style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
-                color = TextoSobreCarbon,
+                color = SobreMapa.texto,
             )
         }
         val conRuta = if (ofrecida.convocatoria.conRuta) stringResource(R.string.sesion_convocatoria_con_ruta) else null
         Text(
             text = listOfNotNull(stringResource(R.string.sesion_convocatoria_texto), conRuta).joinToString(" "),
             style = Ayuda,
-            color = TextoSecundarioSobreCarbon,
+            color = SobreMapa.textoSecundario,
             modifier = Modifier.padding(vertical = Espacio.xs),
         )
         if (estado.fallo) {
@@ -181,12 +179,12 @@ private fun TarjetaConvocatoria(
                     onClick = acciones.onAhoraNo,
                     enabled = !estado.uniendo,
                     modifier = Modifier.heightIn(min = Medidas.zonaTactil).testTag(ETIQUETA_SESION_AHORA_NO),
-                ) { Text(stringResource(R.string.sesion_convocatoria_ahora_no), color = TextoSecundarioSobreCarbon) }
+                ) { Text(stringResource(R.string.sesion_convocatoria_ahora_no), color = SobreMapa.textoSecundario) }
                 TextButton(
                     onClick = acciones.onUnirme,
                     enabled = !estado.uniendo,
                     modifier = Modifier.heightIn(min = Medidas.zonaTactil).testTag(ETIQUETA_SESION_UNIRME),
-                ) { Text(stringResource(R.string.sesion_convocatoria_unirme), color = AmbarSobreCarbon) }
+                ) { Text(stringResource(R.string.sesion_convocatoria_unirme), color = SobreMapa.acento) }
             }
         }
     }

@@ -16,7 +16,6 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -33,12 +32,12 @@ import app.trombito.rallycopilot.ui.comun.ETIQUETA_PILDORA_VELOCIDAD
 import app.trombito.rallycopilot.ui.comun.ETIQUETA_SENAL_LIMITE
 import app.trombito.rallycopilot.ui.comun.Iconos
 import app.trombito.rallycopilot.ui.comun.PildoraVelocidad
-import app.trombito.rallycopilot.ui.comun.RojoAcentoClaro
 import app.trombito.rallycopilot.ui.comun.rememberLectorPantallaActivo
 import app.trombito.rallycopilot.ui.theme.Espacio
 import app.trombito.rallycopilot.ui.theme.LimitarEscalaHud
+import app.trombito.rallycopilot.ui.theme.LocalColoresRally
 import app.trombito.rallycopilot.ui.theme.Medidas
-import app.trombito.rallycopilot.ui.theme.RallyOscuro
+import app.trombito.rallycopilot.ui.theme.SobreMapa
 
 /** La píldora de velocidad (la velocidad actual, con o sin límite). */
 const val ETIQUETA_VELOCIDAD = ETIQUETA_PILDORA_VELOCIDAD
@@ -52,8 +51,6 @@ const val ETIQUETA_EXCESO = "panel-exceso"
 /** Media del radar de tramo, a la derecha de la píldora. */
 const val ETIQUETA_MEDIA = "panel-media"
 
-private val FondoMedia = Color(0xFF0E0F12)
-private val TextoMedia = Color(0xFFECEDEF)
 private val ANCHO_MEDIA = 68.dp
 private val RADIO_MEDIA = 10.dp
 private val BORDE_MEDIA = 2.dp
@@ -105,7 +102,7 @@ internal fun PildoraConduccion(
             Icon(
                 imageVector = Iconos.FlechaArriba,
                 contentDescription = null,
-                tint = RojoAcentoClaro,
+                tint = MaterialTheme.colorScheme.tertiary,
                 modifier = Modifier.size(Medidas.iconoLista),
             )
         }
@@ -120,8 +117,11 @@ internal fun PildoraConduccion(
  */
 @Composable
 private fun MediaTramo(tramo: MediaTramoUi) {
-    // Fondo carbón fijo: los colores van de la paleta oscura aunque la app esté en tema claro.
-    val color = if (tramo.supera) RallyOscuro.deltaPeor else RallyOscuro.aviso
+    // Panel y colores del tema: carbón con ámbar en oscuro, superficie clara con ámbar oscuro en claro.
+    val colores = LocalColoresRally.current
+    val color = if (tramo.supera) colores.deltaPeor else colores.aviso
+    val fondo = SobreMapa.panelOpaco
+    val textoMedia = SobreMapa.texto
     val forma = RoundedCornerShape(RADIO_MEDIA)
     val media = tramo.mediaKmh
     val base =
@@ -138,7 +138,7 @@ private fun MediaTramo(tramo: MediaTramoUi) {
             Modifier
                 .width(ANCHO_MEDIA)
                 .testTag(ETIQUETA_MEDIA)
-                .background(FondoMedia, forma)
+                .background(fondo, forma)
                 .border(BORDE_MEDIA, color, forma)
                 .padding(vertical = Espacio.xs / 2)
                 .semantics(mergeDescendants = true) { contentDescription = descripcion },
@@ -153,7 +153,7 @@ private fun MediaTramo(tramo: MediaTramoUi) {
             text = media?.toString() ?: stringResource(R.string.panel_media_vacia),
             style = MaterialTheme.typography.titleLarge.copy(fontSize = 18.sp, lineHeight = 18.sp),
             fontWeight = FontWeight.Black,
-            color = if (tramo.supera) RallyOscuro.deltaPeor else TextoMedia,
+            color = if (tramo.supera) colores.deltaPeor else textoMedia,
         )
     }
 }

@@ -34,6 +34,7 @@ import app.trombito.rallycopilot.motor.ruta.TipoManiobra
 import app.trombito.rallycopilot.ui.comun.PlacaCarretera
 import app.trombito.rallycopilot.ui.comun.TamanoPlaca
 import app.trombito.rallycopilot.ui.comun.TarjetaWrc
+import app.trombito.rallycopilot.ui.comun.TemaCarbonFijo
 import app.trombito.rallycopilot.ui.comun.VarianteTarjeta
 import app.trombito.rallycopilot.ui.theme.CarbonOpaco
 import app.trombito.rallycopilot.ui.theme.CifraMedia
@@ -89,10 +90,11 @@ internal class ParalelogramoShape(
 }
 
 /**
- * Banner superior de la próxima maniobra, variante única: tarjeta de carbón opaco a todo el ancho con borde
- * ámbar, barra roja de 4 dp a la izquierda (acento, nunca relleno), flecha ámbar de 38 dp, distancia en cursiva Black
- * de 28 sp, la frase, la placa de la vía a la derecha y, si la hay, la maniobra siguiente como ficha de carbón sólido
- * de 40 dp de alto como mínimo («Luego ↰ izquierda», icono de 20 dp y texto de 12 sp o más, sin recortar).
+ * Banner superior de la próxima maniobra, variante única. Carbón fijo en los dos temas (sus iconos son ámbar sobre
+ * carbón): tarjeta de carbón opaco a todo el ancho con borde ámbar, barra roja de 4 dp a la izquierda (acento, nunca
+ * relleno), flecha ámbar de 38 dp, distancia en cursiva Black de 28 sp, la frase, la placa de la vía a la derecha y,
+ * si la hay, la maniobra siguiente como ficha de carbón sólido de 40 dp de alto como mínimo («Luego ↰ izquierda», icono
+ * de 20 dp y texto de 12 sp o más, sin recortar).
  * El escalado de la fuente del sistema se limita a 1,3 ([LimitarEscalaHud]). [salidaRotonda] pone el número de salida
  * en el icono. [via] es el `ref` de la vía de
  * la maniobra. Con [compacto] (pantalla apaisada) va en una sola línea baja y sin maniobra siguiente.
@@ -115,32 +117,40 @@ fun BannerManiobra(
     siguienteVia: String? = null,
 ) {
     LimitarEscalaHud {
-        TarjetaWrc(
-            modifier = modifier.fillMaxWidth().testTag(ETIQUETA_BANNER).semantics(mergeDescendants = true) {},
-            variante = VarianteTarjeta.MAPA,
-            activa = true,
-            acentoRojo = true,
-            forma = RoundedCornerShape(RADIO_BANNER),
-            relleno = if (compacto) RELLENO_COMPACTO else RELLENO_BANNER,
-            opaca = true,
-        ) {
-            Row(
-                horizontalArrangement = Arrangement.spacedBy(HUECO_BANNER),
-                verticalAlignment = Alignment.CenterVertically,
+        TemaCarbonFijo {
+            TarjetaWrc(
+                modifier = modifier.fillMaxWidth().testTag(ETIQUETA_BANNER).semantics(mergeDescendants = true) {},
+                variante = VarianteTarjeta.MAPA,
+                activa = true,
+                acentoRojo = true,
+                forma = RoundedCornerShape(RADIO_BANNER),
+                relleno = if (compacto) RELLENO_COMPACTO else RELLENO_BANNER,
+                opaca = true,
             ) {
-                IconoManiobra(
-                    tipo = tipo,
-                    variante = VARIANTE_BANNER,
-                    tamano = if (compacto) TAMANO_ICONO_COMPACTO else TAMANO_ICONO,
-                    salidaRotonda = salidaRotonda,
-                    decorativo = true,
-                )
-                if (compacto) {
-                    TextosCompactos(distanciaM, frase, Modifier.weight(1f))
-                } else {
-                    TextosCompletos(distanciaM, frase, siguiente, siguienteSalida to siguienteVia, Modifier.weight(1f))
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(HUECO_BANNER),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    IconoManiobra(
+                        tipo = tipo,
+                        variante = VARIANTE_BANNER,
+                        tamano = if (compacto) TAMANO_ICONO_COMPACTO else TAMANO_ICONO,
+                        salidaRotonda = salidaRotonda,
+                        decorativo = true,
+                    )
+                    if (compacto) {
+                        TextosCompactos(distanciaM, frase, Modifier.weight(1f))
+                    } else {
+                        TextosCompletos(
+                            distanciaM,
+                            frase,
+                            siguiente,
+                            siguienteSalida to siguienteVia,
+                            Modifier.weight(1f),
+                        )
+                    }
+                    if (via != null) PlacaCarretera(via, tamano = TamanoPlaca.PEQUENA)
                 }
-                if (via != null) PlacaCarretera(via, tamano = TamanoPlaca.PEQUENA)
             }
         }
     }

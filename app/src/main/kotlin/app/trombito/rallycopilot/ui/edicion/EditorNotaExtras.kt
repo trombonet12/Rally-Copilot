@@ -34,7 +34,7 @@ import app.trombito.rallycopilot.motor.notas.LONGITUD_MAX_TEXTO_LIBRE
 import app.trombito.rallycopilot.motor.notas.TipoAviso
 import app.trombito.rallycopilot.ui.navegacion.notas.iconoAviso
 import app.trombito.rallycopilot.ui.theme.Espacio
-import app.trombito.rallycopilot.ui.theme.RallyOscuro
+import app.trombito.rallycopilot.ui.theme.LocalColoresRally
 
 const val ETIQUETA_EDITOR_TEXTO = "editor-nota-texto"
 const val ETIQUETA_EDITOR_FUSIONAR = "editor-nota-fusionar"
@@ -127,7 +127,7 @@ private fun CasillaAviso(
             Icon(
                 painter = painterResource(iconoAviso(tipo)),
                 contentDescription = null,
-                tint = if (tipo.esCuidado) RallyOscuro.aviso else MaterialTheme.colorScheme.onSurface,
+                tint = if (tipo.esCuidado) LocalColoresRally.current.aviso else MaterialTheme.colorScheme.onSurface,
                 modifier = Modifier.size(ICONO_AVISO),
             )
             Text(

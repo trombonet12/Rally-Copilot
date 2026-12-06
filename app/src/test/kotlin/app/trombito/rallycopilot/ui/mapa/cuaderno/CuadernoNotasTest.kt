@@ -60,21 +60,23 @@ abstract class CuadernoNotasBase {
     private fun ventanaDesde(actual: Int): List<NotaVisible> =
         hoja.drop(actual).take(VENTANA).mapIndexed { i, e -> visible(e, 100.0 * (i + 1), activa = i == 0) }
 
-    protected fun poner(horizontal: Boolean) =
-        banco.poner {
-            RallyCopilotTheme {
-                ZonaRoadbook(
-                    ContenidoRoadbook(
-                        notas = NotasUiState(ventana),
-                        guiando = null,
-                        alertas = AlertasUiState(),
-                        crono = null,
-                        ventana = ventana,
-                    ),
-                    horizontal = horizontal,
-                )
-            }
+    protected fun poner(
+        horizontal: Boolean,
+        oscuro: Boolean = true,
+    ) = banco.poner {
+        RallyCopilotTheme(darkTheme = oscuro) {
+            ZonaRoadbook(
+                ContenidoRoadbook(
+                    notas = NotasUiState(ventana),
+                    guiando = null,
+                    alertas = AlertasUiState(),
+                    crono = null,
+                    ventana = ventana,
+                ),
+                horizontal = horizontal,
+            )
         }
+    }
 
     /** La nota [indice] de la hoja pasa a ser la actual (se ha avanzado hasta ella). */
     protected fun avanzarHasta(indice: Int) {
@@ -129,6 +131,15 @@ abstract class CuadernoNotasBase {
         assertTrue(bounds(ETIQUETA_CUADERNO_ACTUAL).overlaps(bounds(renglon(0))))
         assertFalse(bounds(ETIQUETA_CUADERNO_ACTUAL).overlaps(bounds(renglon(1))))
         assertEquals("Ahora", banco.descripcionEstado(renglon(0)))
+    }
+
+    @Test
+    fun `en tema claro el cuaderno compone la hoja, el subrayado y los seis renglones`() {
+        poner(horizontal(), oscuro = false)
+        assertEquals(RENGLONES_POR_PAGINA, banco.etiquetas(ETIQUETA_CUADERNO_RENGLON_PREFIJO).size)
+        assertEquals(1, banco.etiquetas(ETIQUETA_CUADERNO_ACTUAL).size)
+        assertTrue(bounds(ETIQUETA_CUADERNO_ACTUAL).overlaps(bounds(renglon(0))))
+        assertTrue(banco.pulsablesSinNombre().isEmpty())
     }
 
     @Test

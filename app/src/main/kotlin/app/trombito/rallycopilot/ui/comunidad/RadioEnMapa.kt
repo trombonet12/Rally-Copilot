@@ -45,15 +45,13 @@ import app.trombito.rallycopilot.domain.comunidad.HablaPorRadio
 import app.trombito.rallycopilot.ui.comun.Iconos
 import app.trombito.rallycopilot.ui.comun.TarjetaWrc
 import app.trombito.rallycopilot.ui.comun.VarianteTarjeta
-import app.trombito.rallycopilot.ui.theme.AmbarSobreCarbon
 import app.trombito.rallycopilot.ui.theme.Ayuda
-import app.trombito.rallycopilot.ui.theme.CarbonTranslucido
 import app.trombito.rallycopilot.ui.theme.Espacio
 import app.trombito.rallycopilot.ui.theme.EtiquetaIcono
 import app.trombito.rallycopilot.ui.theme.Medidas
 import app.trombito.rallycopilot.ui.theme.Radios
 import app.trombito.rallycopilot.ui.theme.RojoAcento
-import app.trombito.rallycopilot.ui.theme.TextoSobreCarbon
+import app.trombito.rallycopilot.ui.theme.SobreMapa
 
 const val ETIQUETA_RADIO_BOTON = "mapa-radio-boton"
 const val ETIQUETA_RADIO_AVISO = "mapa-radio-aviso"
@@ -83,8 +81,8 @@ fun BotonRadio(
     val color =
         when {
             grabando -> RojoAcento
-            enviando -> AmbarSobreCarbon
-            else -> TextoSobreCarbon
+            enviando -> SobreMapa.acento
+            else -> SobreMapa.texto
         }
     val pulsar by rememberUpdatedState(acciones.onPulsar)
     val soltar by rememberUpdatedState(acciones.onSoltar)
@@ -118,13 +116,13 @@ fun BotonRadio(
         Text(
             text = stringResource(R.string.radio_etiqueta),
             style = EtiquetaIcono,
-            color = TextoSobreCarbon,
+            color = SobreMapa.texto,
             textAlign = TextAlign.Center,
             maxLines = 1,
             modifier =
                 Modifier
                     .padding(top = Espacio.xs)
-                    .background(CarbonTranslucido, Radios.formaPildora)
+                    .background(SobreMapa.panel, Radios.formaPildora)
                     .padding(horizontal = Espacio.s, vertical = Espacio.xs / 2)
                     .clearAndSetSemantics {},
         )
@@ -153,7 +151,7 @@ private fun CirculoRadio(
                 .size(Medidas.botonMapa)
                 .shadow(Medidas.sombraMapa, Radios.formaCirculo, clip = false)
                 .clip(Radios.formaCirculo)
-                .background(CarbonTranslucido)
+                .background(SobreMapa.panel)
                 .then(borde)
                 .pointerInput(Unit) {
                     detectTapGestures(
@@ -199,13 +197,13 @@ fun AvisoRadio(
             Icon(
                 imageVector = Iconos.Microfono,
                 contentDescription = null,
-                tint = AmbarSobreCarbon,
+                tint = SobreMapa.acento,
                 modifier = Modifier.size(ICONO_AVISO),
             )
             Text(
                 text = habla.miembro.seudonimo,
                 style = Ayuda.copy(fontWeight = FontWeight.Bold),
-                color = TextoSobreCarbon,
+                color = SobreMapa.texto,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.clearAndSetSemantics {},

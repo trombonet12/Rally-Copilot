@@ -28,7 +28,7 @@ import app.trombito.rallycopilot.ui.comun.Iconos
 import app.trombito.rallycopilot.ui.comun.TarjetaWrc
 import app.trombito.rallycopilot.ui.comun.VarianteTarjeta
 import app.trombito.rallycopilot.ui.theme.Espacio
-import app.trombito.rallycopilot.ui.theme.TextoSobreCarbon
+import app.trombito.rallycopilot.ui.theme.SobreMapa
 
 const val ETIQUETA_AVISO_RELIEVE = "mapa-aviso-relieve"
 const val ETIQUETA_AVISO_RELIEVE_CERRAR = "mapa-aviso-relieve-cerrar"
@@ -68,7 +68,7 @@ internal fun AvisoRelieveDescargando(
                 Text(
                     text = stringResource(R.string.mapa_relieve_descargando),
                     style = MaterialTheme.typography.bodyMedium,
-                    color = TextoSobreCarbon,
+                    color = SobreMapa.texto,
                     modifier = Modifier.padding(horizontal = Espacio.s),
                 )
                 val barra = Modifier.fillMaxWidth().padding(horizontal = Espacio.s, vertical = Espacio.xs)

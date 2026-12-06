@@ -40,13 +40,11 @@ import app.trombito.rallycopilot.domain.escucha.DialogoVoz
 import app.trombito.rallycopilot.ui.comun.Iconos
 import app.trombito.rallycopilot.ui.comun.TarjetaWrc
 import app.trombito.rallycopilot.ui.comun.VarianteTarjeta
-import app.trombito.rallycopilot.ui.theme.AmbarSobreCarbon
 import app.trombito.rallycopilot.ui.theme.Cuerpo
 import app.trombito.rallycopilot.ui.theme.Espacio
 import app.trombito.rallycopilot.ui.theme.EtiquetaIcono
 import app.trombito.rallycopilot.ui.theme.Movimiento
-import app.trombito.rallycopilot.ui.theme.TextoSecundarioSobreCarbon
-import app.trombito.rallycopilot.ui.theme.TextoSobreCarbon
+import app.trombito.rallycopilot.ui.theme.SobreMapa
 import app.trombito.rallycopilot.ui.tramos.esperarEnPrincipal
 
 const val ETIQUETA_BURBUJA_ESCUCHA = "copiloto-burbuja-escucha"
@@ -105,24 +103,24 @@ private fun ContenidoBurbuja(
             MicrofonoConPulso(pulsando = escuchando)
             Column(verticalArrangement = Arrangement.spacedBy(Espacio.xs)) {
                 if (escuchando && texto == null) {
-                    Text(stringResource(R.string.burbuja_escuchando), style = EtiquetaIcono, color = AmbarSobreCarbon)
+                    Text(stringResource(R.string.burbuja_escuchando), style = EtiquetaIcono, color = SobreMapa.acento)
                 }
                 if (texto != null) {
                     LineaBurbuja(
                         stringResource(R.string.burbuja_oido, texto),
-                        TextoSecundarioSobreCarbon,
+                        SobreMapa.textoSecundario,
                         ETIQUETA_BURBUJA_TEXTO,
                     )
                 }
                 if (respuesta != null) {
                     LineaBurbuja(
                         respuesta.replaceFirstChar { it.uppercase() },
-                        TextoSobreCarbon,
+                        SobreMapa.texto,
                         ETIQUETA_BURBUJA_RESPUESTA,
                     )
                 }
                 if (!escuchando && texto == null && respuesta == null) {
-                    Text(stringResource(R.string.burbuja_sin_oir), style = Cuerpo, color = TextoSecundarioSobreCarbon)
+                    Text(stringResource(R.string.burbuja_sin_oir), style = Cuerpo, color = SobreMapa.textoSecundario)
                 }
             }
         }
@@ -160,11 +158,12 @@ private fun MicrofonoConPulso(pulsando: Boolean) {
         } else {
             0f
         }
+    val acento = SobreMapa.acento
     Box(Modifier.size(LADO_MICRO), contentAlignment = Alignment.Center) {
         if (pulsando) {
             Canvas(Modifier.size(LADO_MICRO)) {
                 drawCircle(
-                    AmbarSobreCarbon.copy(alpha = 0.7f * (1f - fase)),
+                    acento.copy(alpha = 0.7f * (1f - fase)),
                     size.minDimension / 2 * (0.5f + 0.5f * fase),
                     Offset(size.width / 2, size.height / 2),
                     style = Stroke(width = 2.dp.toPx()),
@@ -177,7 +176,7 @@ private fun MicrofonoConPulso(pulsando: Boolean) {
                 stringResource(
                     if (pulsando) R.string.microfono_escuchando else R.string.microfono_boton,
                 ),
-            tint = AmbarSobreCarbon,
+            tint = SobreMapa.acento,
             modifier = Modifier.size(ICONO_MICRO),
         )
     }

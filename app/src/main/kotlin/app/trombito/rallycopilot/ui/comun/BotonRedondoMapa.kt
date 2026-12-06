@@ -29,13 +29,11 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
-import app.trombito.rallycopilot.ui.theme.AmbarSobreCarbon
-import app.trombito.rallycopilot.ui.theme.CarbonTranslucido
 import app.trombito.rallycopilot.ui.theme.Espacio
 import app.trombito.rallycopilot.ui.theme.EtiquetaIcono
 import app.trombito.rallycopilot.ui.theme.Medidas
 import app.trombito.rallycopilot.ui.theme.Radios
-import app.trombito.rallycopilot.ui.theme.TextoSobreCarbon
+import app.trombito.rallycopilot.ui.theme.SobreMapa
 
 private const val OPACIDAD_DESHABILITADO = 0.38f
 
@@ -75,10 +73,10 @@ fun BotonRedondoMapa(
     contenido: @Composable () -> Unit,
 ) {
     val lado = if (principal) Medidas.accionPrincipal else LocalLadoBotonMapa.current
-    val colorIcono = if (activo) AmbarSobreCarbon else TextoSobreCarbon
+    val colorIcono = if (activo) SobreMapa.acento else SobreMapa.texto
     val borde =
         if (activo) {
-            Modifier.border(BorderStroke(Medidas.bordeActivo, AmbarSobreCarbon), Radios.formaCirculo)
+            Modifier.border(BorderStroke(Medidas.bordeActivo, SobreMapa.acento), Radios.formaCirculo)
         } else {
             Modifier
         }
@@ -110,7 +108,7 @@ fun BotonRedondoMapa(
                     .size(lado)
                     .shadow(Medidas.sombraMapa, Radios.formaCirculo, clip = false)
                     .clip(Radios.formaCirculo)
-                    .background(CarbonTranslucido)
+                    .background(SobreMapa.panel)
                     .then(borde)
                     .clickable(enabled = habilitado, role = Role.Button, onClick = onClick),
         ) {
@@ -120,13 +118,13 @@ fun BotonRedondoMapa(
             Text(
                 text = etiqueta,
                 style = EtiquetaIcono,
-                color = TextoSobreCarbon,
+                color = SobreMapa.texto,
                 textAlign = TextAlign.Center,
                 maxLines = 1,
                 modifier =
                     Modifier
                         .padding(top = Espacio.xs)
-                        .background(CarbonTranslucido, Radios.formaPildora)
+                        .background(SobreMapa.panel, Radios.formaPildora)
                         .padding(horizontal = Espacio.s, vertical = Espacio.xs / 2)
                         .clearAndSetSemantics {},
             )

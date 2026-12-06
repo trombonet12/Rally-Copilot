@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -63,14 +64,11 @@ import app.trombito.rallycopilot.ui.comunidad.SalirJuntosUi
 import app.trombito.rallycopilot.ui.comunidad.filaDeSesion
 import app.trombito.rallycopilot.ui.comunidad.filaMovida
 import app.trombito.rallycopilot.ui.comunidad.textoFalloRadio
-import app.trombito.rallycopilot.ui.theme.AmbarSobreCarbon
 import app.trombito.rallycopilot.ui.theme.Ayuda
 import app.trombito.rallycopilot.ui.theme.Espacio
 import app.trombito.rallycopilot.ui.theme.Medidas
 import app.trombito.rallycopilot.ui.theme.Radios
-import app.trombito.rallycopilot.ui.theme.RojoAcento
-import app.trombito.rallycopilot.ui.theme.TextoSecundarioSobreCarbon
-import app.trombito.rallycopilot.ui.theme.TextoSobreCarbon
+import app.trombito.rallycopilot.ui.theme.SobreMapa
 import app.trombito.rallycopilot.ui.tramos.formatearDelta
 
 const val ETIQUETA_PANEL_SESION = "mapa-sesion-panel"
@@ -88,12 +86,13 @@ const val ETIQUETA_PANEL_SESION_BAJAR = "mapa-sesion-bajar-"
 const val ETIQUETA_PANEL_SESION_TERMINAR = "mapa-sesion-terminar"
 const val ETIQUETA_PANEL_SESION_ORDEN_PARADO = "mapa-sesion-orden-parado"
 const val ETIQUETA_PANEL_SESION_RUTA = "mapa-sesion-ruta"
+const val ETIQUETA_PANEL_SESION_PIE = "mapa-sesion-pie"
 const val ETIQUETA_PANEL_SESION_CEDER = "mapa-sesion-ceder"
 const val ETIQUETA_PANEL_SESION_CEDER_PARADO = "mapa-sesion-ceder-parado"
 const val ETIQUETA_PANEL_RADIO_FALLO = "mapa-radio-fallo"
 
-private val ALTO_MAX_LISTA_VERTICAL = 168.dp
-private val ALTO_MAX_LISTA_APAISADO = 120.dp
+private val ALTO_MAX_LISTA_VERTICAL = 120.dp
+private val ALTO_MAX_LISTA_APAISADO = 96.dp
 private val ANCHO_MAX_NOMBRE_GRUPO = 116.dp
 private val ICONO_PANEL = 18.dp
 private const val OPACIDAD_CHIP = 0.18f
@@ -189,7 +188,10 @@ private class DatosDesplegado(
     val accionesRadio: AccionesRadio,
 )
 
-/** Lo desplegado: participantes, ruta, ceder liderazgo, radio y terminar. */
+/**
+ * Lo desplegado: la lista de coches (con la ruta al final) se desplaza dentro de su alto máximo; «Ceder liderazgo»,
+ * terminar y la radio van FIJOS al pie, siempre a la vista aunque haya muchos coches.
+ */
 @Composable
 private fun Desplegado(
     activa: EstadoSesion.Activa,
@@ -214,11 +216,14 @@ private fun Desplegado(
             Text(
                 text = stringResource(R.string.sesion_orden_parado),
                 style = Ayuda,
-                color = TextoSecundarioSobreCarbon,
+                color = SobreMapa.textoSecundario,
                 modifier = Modifier.testTag(ETIQUETA_PANEL_SESION_ORDEN_PARADO),
             )
         }
         LineaDeRuta(activa)
+    }
+    // Pie fijo: fuera del desplazable, con 2 coches o con 6 «Terminar» y la radio no se van de la vista.
+    Column(Modifier.testTag(ETIQUETA_PANEL_SESION_PIE)) {
         siguienteDeLaFila(fila)?.takeIf { activa.soyLider }?.let { CederLiderazgo(it, datos.parado, acciones.onCeder) }
         Row(
             Modifier.fillMaxWidth().padding(top = Espacio.xs),
@@ -248,10 +253,10 @@ private fun LineaDeRuta(activa: EstadoSesion.Activa) {
         Icon(
             imageVector = Iconos.Direcciones,
             contentDescription = null,
-            tint = AmbarSobreCarbon,
+            tint = SobreMapa.acento,
             modifier = Modifier.size(ICONO_PANEL),
         )
-        Text(text = texto, style = Ayuda, color = TextoSecundarioSobreCarbon)
+        Text(text = texto, style = Ayuda, color = SobreMapa.textoSecundario)
     }
 }
 
@@ -283,14 +288,14 @@ private fun CederLiderazgo(
         Text(
             text = stringResource(R.string.sesion_ceder),
             modifier = Modifier.padding(start = Espacio.s),
-            color = if (parado) TextoSobreCarbon else TextoSecundarioSobreCarbon,
+            color = if (parado) SobreMapa.texto else SobreMapa.textoSecundario,
         )
     }
     if (!parado) {
         Text(
             text = stringResource(R.string.sesion_ceder_parado),
             style = Ayuda,
-            color = TextoSecundarioSobreCarbon,
+            color = SobreMapa.textoSecundario,
             modifier = Modifier.testTag(ETIQUETA_PANEL_SESION_CEDER_PARADO),
         )
     }
@@ -313,7 +318,7 @@ private fun BotonTerminar(
         Text(
             text = stringResource(R.string.sesion_terminar),
             modifier = Modifier.padding(start = Espacio.s),
-            color = TextoSobreCarbon,
+            color = SobreMapa.texto,
         )
     }
 }
@@ -332,23 +337,27 @@ private fun EstadosDeSesion(
     if (activa.sinConexion) {
         LineaDeEstado(
             texto = stringResource(R.string.sesion_sin_conexion),
-            color = RojoAcento,
+            color = MaterialTheme.colorScheme.tertiary,
             etiqueta = ETIQUETA_PANEL_SESION_SIN_CONEXION,
         )
     }
     activa.aviso?.let {
-        LineaDeEstado(texto = textoAviso(it), color = AmbarSobreCarbon, etiqueta = ETIQUETA_PANEL_SESION_AVISO)
+        LineaDeEstado(texto = textoAviso(it), color = SobreMapa.acento, etiqueta = ETIQUETA_PANEL_SESION_AVISO)
     }
     if (fallo) {
         LineaDeEstado(
             texto = stringResource(R.string.sesion_fallo),
-            color = RojoAcento,
+            color = MaterialTheme.colorScheme.tertiary,
             etiqueta = ETIQUETA_PANEL_SESION_FALLO,
         )
     }
     radio.hablando?.let { HablaEnLinea(it) }
     radio.fallo?.let {
-        LineaDeEstado(texto = textoFalloRadio(it), color = RojoAcento, etiqueta = ETIQUETA_PANEL_RADIO_FALLO)
+        LineaDeEstado(
+            texto = textoFalloRadio(it),
+            color = MaterialTheme.colorScheme.tertiary,
+            etiqueta = ETIQUETA_PANEL_RADIO_FALLO,
+        )
     }
 }
 
@@ -385,7 +394,7 @@ private fun Linea(
         Text(
             text = numero,
             style = Ayuda.copy(fontWeight = FontWeight.SemiBold),
-            color = TextoSobreCarbon,
+            color = SobreMapa.texto,
             maxLines = 1,
             softWrap = false,
             modifier = Modifier.weight(1f).testTag(ETIQUETA_PANEL_SESION_COCHES),
@@ -393,7 +402,7 @@ private fun Linea(
         Icon(
             imageVector = if (abierto) Iconos.ExpandirMenos else Iconos.ExpandirMas,
             contentDescription = null,
-            tint = TextoSecundarioSobreCarbon,
+            tint = SobreMapa.textoSecundario,
             modifier = Modifier.size(ICONO_PANEL),
         )
     }
@@ -424,7 +433,7 @@ private fun ChipDelGrupo(activa: EstadoSesion.Activa) {
         Text(
             text = activa.grupo.nombre,
             style = Ayuda.copy(fontWeight = FontWeight.Bold),
-            color = TextoSobreCarbon,
+            color = SobreMapa.texto,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.widthIn(max = ANCHO_MAX_NOMBRE_GRUPO),
@@ -453,13 +462,13 @@ private fun HablaEnLinea(habla: HablaPorRadio) {
         Icon(
             imageVector = Iconos.Microfono,
             contentDescription = null,
-            tint = AmbarSobreCarbon,
+            tint = SobreMapa.acento,
             modifier = Modifier.size(ICONO_PANEL),
         )
         Text(
             text = habla.miembro.seudonimo,
             style = Ayuda.copy(fontWeight = FontWeight.Bold),
-            color = TextoSobreCarbon,
+            color = SobreMapa.texto,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.clearAndSetSemantics {},
@@ -539,7 +548,7 @@ private fun DatosDeParticipante(
             Text(
                 text = it.toString(),
                 style = Ayuda.copy(fontWeight = FontWeight.Bold, fontFeatureSettings = "tnum"),
-                color = AmbarSobreCarbon,
+                color = SobreMapa.acento,
             )
         }
         FlechaMiembro(p.miembro.color)
@@ -547,12 +556,12 @@ private fun DatosDeParticipante(
             Text(
                 text = nombre,
                 style = Ayuda.copy(fontWeight = if (p.esYo) FontWeight.Bold else FontWeight.Normal),
-                color = TextoSobreCarbon,
+                color = SobreMapa.texto,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
             if (detalle.isNotEmpty()) {
-                Text(text = detalle, style = Ayuda, color = TextoSecundarioSobreCarbon, maxLines = 2)
+                Text(text = detalle, style = Ayuda, color = SobreMapa.textoSecundario, maxLines = 2)
             }
         }
     }

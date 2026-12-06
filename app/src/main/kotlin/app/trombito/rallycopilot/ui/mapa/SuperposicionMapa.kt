@@ -29,9 +29,8 @@ import app.trombito.rallycopilot.ui.navegacion.NavegacionViewModel
 import app.trombito.rallycopilot.ui.reconocimiento.AccionesResumenReconocimiento
 import app.trombito.rallycopilot.ui.reconocimiento.ReconocimientoViewModel
 import app.trombito.rallycopilot.ui.reconocimiento.ResumenReconocimiento
-import app.trombito.rallycopilot.ui.theme.CarbonOpaco
 import app.trombito.rallycopilot.ui.theme.Radios
-import app.trombito.rallycopilot.ui.theme.TextoSobreCarbon
+import app.trombito.rallycopilot.ui.theme.SobreMapa
 import app.trombito.rallycopilot.ui.tramos.CuentaAtrasGuiada
 import app.trombito.rallycopilot.ui.tramos.CuentaAtrasPorVoz
 import kotlinx.coroutines.delay
@@ -95,8 +94,8 @@ internal fun BoxScope.SuperposicionDelMapa(
         Snackbar(
             it,
             shape = Radios.formaTarjeta,
-            containerColor = CarbonOpaco,
-            contentColor = TextoSobreCarbon,
+            containerColor = SobreMapa.panelOpaco,
+            contentColor = SobreMapa.texto,
         )
     }
     EdicionEnMapa(

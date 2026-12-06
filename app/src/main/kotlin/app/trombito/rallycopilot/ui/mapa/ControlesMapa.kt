@@ -23,9 +23,9 @@ import app.trombito.rallycopilot.ui.comun.BotonIcono
 import app.trombito.rallycopilot.ui.comun.BotonRedondoMapa
 import app.trombito.rallycopilot.ui.comun.EstadoBotonIcono
 import app.trombito.rallycopilot.ui.comun.Iconos
-import app.trombito.rallycopilot.ui.comun.TemaSobreCarbon
-import app.trombito.rallycopilot.ui.theme.CarbonTranslucido
+import app.trombito.rallycopilot.ui.comun.TemaSobrePanel
 import app.trombito.rallycopilot.ui.theme.Espacio
+import app.trombito.rallycopilot.ui.theme.SobreMapa
 
 const val ETIQUETA_CAPAS_BOTON = "mapa-capas-boton"
 const val ETIQUETA_CAPAS_PANEL = "mapa-capas-panel"
@@ -67,10 +67,10 @@ internal fun PanelCapas(
 ) {
     val descripcion = stringResource(R.string.mapa_capa_selector)
     // Carbón fijo, como los botones de la columna: en tema claro el panel no mezcla dos estilos.
-    TemaSobreCarbon {
+    TemaSobrePanel {
         Surface(
             shape = RoundedCornerShape(RADIO_PANEL),
-            color = CarbonTranslucido,
+            color = SobreMapa.panel,
             modifier = modifier.testTag(ETIQUETA_CAPAS_PANEL).semantics { contentDescription = descripcion },
         ) {
             Row(Modifier.padding(Espacio.xs), horizontalArrangement = Arrangement.spacedBy(Espacio.xs)) {

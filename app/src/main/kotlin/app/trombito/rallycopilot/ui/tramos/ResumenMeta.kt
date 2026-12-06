@@ -7,11 +7,11 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -26,8 +26,6 @@ import app.trombito.rallycopilot.ui.navegacion.guiado.ColoresGuiado
 
 /** Un sector del resumen final de la tarjeta de meta: `crono-meta-parcial-S1`. */
 const val ETIQUETA_CRONO_META_PARCIAL_PREFIJO = "crono-meta-parcial-"
-
-private val FONDO_CHIP = Color(0xFF22252A)
 
 /** Los sectores cerrados de la pasada (los microsectores no entran en el resumen). */
 private fun ResultadoCrono.sectores(): List<ParcialCrono> = parcialesSector.filter { it.tipo == TipoCorte.SECTOR }
@@ -95,14 +93,14 @@ private fun ChipSector(
     tamano: TextUnit,
 ) {
     val etiqueta = stringResource(R.string.crono_sector_etiqueta, parcial.numero)
-    val color = colorParcial(parcial.diferenciaMs)
+    val color = colorParcialTema(parcial.diferenciaMs)
     val valor =
         parcial.diferenciaMs?.let { "${flechaDelta(it)} ${formatearDelta(it)}".trim() }
             ?: formatearTiempo(parcial.duracionMs, conDecimas = false)
     Row(
         modifier =
             Modifier
-                .background(FONDO_CHIP, RoundedCornerShape(6.dp))
+                .background(MaterialTheme.colorScheme.surfaceContainerHighest, RoundedCornerShape(6.dp))
                 .padding(horizontal = 8.dp, vertical = 3.dp)
                 .testTag(ETIQUETA_CRONO_META_PARCIAL_PREFIJO + etiqueta),
         horizontalArrangement = Arrangement.spacedBy(5.dp),

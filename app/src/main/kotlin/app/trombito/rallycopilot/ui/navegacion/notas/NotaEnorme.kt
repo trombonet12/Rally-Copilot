@@ -26,8 +26,7 @@ import androidx.compose.ui.unit.sp
 import app.trombito.rallycopilot.R
 import app.trombito.rallycopilot.motor.notas.ElementoHoja
 import app.trombito.rallycopilot.motor.notas.NotaVisible
-import app.trombito.rallycopilot.ui.navegacion.guiado.ColoresGuiado
-import app.trombito.rallycopilot.ui.theme.RallyOscuro
+import app.trombito.rallycopilot.ui.theme.LocalColoresRally
 
 const val ETIQUETA_NOTA_ENORME = "notas-enorme"
 const val ETIQUETA_NOTA_ENORME_DISTANCIA = "notas-enorme-distancia"
@@ -50,8 +49,8 @@ fun NotaEnorme(
     val recursos = LocalContext.current.resources
     val elemento = visible.elemento
     val color = colorNota(esCuidado(elemento), visible.activa)
-    val borde = if (visible.activa) ColoresGuiado.Laton else GRIS_BORDE
-    val fondo = if (visible.activa) FONDO_ACTIVA else ColoresGuiado.Carbon
+    val borde = bordeNota(visible.activa)
+    val fondo = fondoNota(visible.activa)
     val descripcion = descripcionNota(recursos, visible, simplificadas)
     val ahora = stringResource(R.string.notas_ahora)
     val medidas = if (horizontal) MEDIDAS_ENORME_APAISADA else MEDIDAS_ENORME
@@ -118,6 +117,12 @@ private fun DistanciaEnorme(
             softWrap = false,
             modifier = Modifier.testTag(ETIQUETA_NOTA_ENORME_DISTANCIA),
         )
-        if (cuidado) Icono(R.drawable.ic_nota_cuidado, RallyOscuro.aviso, if (horizontal) 44.dp else 64.dp)
+        if (cuidado) {
+            Icono(
+                R.drawable.ic_nota_cuidado,
+                LocalColoresRally.current.aviso,
+                if (horizontal) 44.dp else 64.dp,
+            )
+        }
     }
 }

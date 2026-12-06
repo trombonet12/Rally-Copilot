@@ -56,13 +56,10 @@ import app.trombito.rallycopilot.ui.comun.Iconos
 import app.trombito.rallycopilot.ui.comun.TarjetaWrc
 import app.trombito.rallycopilot.ui.comun.VarianteTarjeta
 import app.trombito.rallycopilot.ui.mapa.VENTANA_NOTAS_MAPA_M
-import app.trombito.rallycopilot.ui.theme.AmbarSobreCarbon
-import app.trombito.rallycopilot.ui.theme.CarbonOpaco
-import app.trombito.rallycopilot.ui.theme.CarbonTranslucido
 import app.trombito.rallycopilot.ui.theme.Movimiento
 import app.trombito.rallycopilot.ui.theme.Radios
 import app.trombito.rallycopilot.ui.theme.Rotulo
-import app.trombito.rallycopilot.ui.theme.TextoSecundarioSobreCarbon
+import app.trombito.rallycopilot.ui.theme.SobreMapa
 
 /** Solo se enseñan en el carrete las notas a [VENTANA_NOTAS_MAPA_M] (1000 m) o menos; las que se están pasando, sí. */
 internal fun NotasUiState.enVentana(ventanaM: Double = VENTANA_NOTAS_MAPA_M): NotasUiState =
@@ -150,7 +147,7 @@ private fun EtiquetaEnPausa() {
         modifier =
             Modifier
                 .padding(top = SEPARACION_ETIQUETA)
-                .background(CarbonTranslucido, RoundedCornerShape(percent = 50))
+                .background(SobreMapa.panel, RoundedCornerShape(percent = 50))
                 .padding(horizontal = 8.dp, vertical = 2.dp)
                 .semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite }
                 .testTag(ETIQUETA_NOTAS_EN_PAUSA),
@@ -160,12 +157,12 @@ private fun EtiquetaEnPausa() {
         Icon(
             imageVector = Iconos.Pausa,
             contentDescription = null,
-            tint = TextoSecundarioSobreCarbon,
+            tint = SobreMapa.textoSecundario,
             modifier = Modifier.size(12.dp),
         )
         Text(
             text = stringResource(R.string.notas_en_pausa),
-            color = TextoSecundarioSobreCarbon,
+            color = SobreMapa.textoSecundario,
             style = Rotulo.copy(fontSize = 12.sp, lineHeight = TextUnit.Unspecified),
             maxLines = 1,
         )
@@ -375,12 +372,12 @@ private fun InsigniaCuidado(
     modifier: Modifier = Modifier,
 ) {
     Box(
-        modifier = modifier.size(lado).background(AmbarSobreCarbon, CircleShape),
+        modifier = modifier.size(lado).background(SobreMapa.acento, CircleShape),
         contentAlignment = Alignment.Center,
     ) {
         Text(
             text = stringResource(R.string.notas_insignia_cuidado),
-            color = CarbonOpaco,
+            color = SobreMapa.panelOpaco,
             style = estiloRotulo(lado.value * FRACCION_INSIGNIA).copy(fontWeight = FontWeight.Black),
             maxLines = 1,
         )

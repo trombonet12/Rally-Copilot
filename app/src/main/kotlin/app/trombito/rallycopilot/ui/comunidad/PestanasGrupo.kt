@@ -37,10 +37,10 @@ import app.trombito.rallycopilot.ui.comun.Iconos
 import app.trombito.rallycopilot.ui.comun.PoseMascota
 import app.trombito.rallycopilot.ui.comun.TarjetaWrc
 import app.trombito.rallycopilot.ui.comun.TrombitoAnimado
-import app.trombito.rallycopilot.ui.theme.AmbarSobreCarbon
 import app.trombito.rallycopilot.ui.theme.Ayuda
 import app.trombito.rallycopilot.ui.theme.Cuerpo
 import app.trombito.rallycopilot.ui.theme.Espacio
+import app.trombito.rallycopilot.ui.theme.SobreMapa
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.time.format.DateTimeParseException
@@ -255,7 +255,7 @@ private fun TarjetaActividad(
                 Icon(
                     imageVector = Iconos.Estrella,
                     contentDescription = null,
-                    tint = AmbarSobreCarbon,
+                    tint = SobreMapa.acento,
                     modifier = Modifier.size(ICONO_ESTRELLA).clearAndSetSemantics {},
                 )
             }

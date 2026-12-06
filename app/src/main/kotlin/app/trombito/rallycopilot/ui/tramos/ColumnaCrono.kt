@@ -18,7 +18,6 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -38,6 +37,7 @@ import app.trombito.rallycopilot.domain.tramos.TipoSegmento
 import app.trombito.rallycopilot.ui.comun.FormatoEs
 import app.trombito.rallycopilot.ui.navegacion.guiado.ColoresGuiado
 import app.trombito.rallycopilot.ui.theme.LimitarEscalaHud
+import app.trombito.rallycopilot.ui.theme.LocalColoresRally
 
 /** La columna mínima del tramo en ruta guiada: tiempo, delta y barra vertical. */
 const val ETIQUETA_CRONO_COLUMNA = "crono-columna"
@@ -155,6 +155,9 @@ private fun BarraVertical(
             marcasDeBarra(segmento.longitudM, segmento.sectoresM, segmento.microsectoresM, segmento.parciales)
         }
     val descripcion = stringResource(R.string.crono_barra_descripcion, (fraccion * PORCENTAJE).toInt())
+    val colores = LocalColoresRally.current
+    val neutro = ColoresGuiado.Texto
+    val laton = ColoresGuiado.Laton
     Canvas(
         Modifier
             .width(ANCHO_BARRA + 12.dp)
@@ -168,16 +171,16 @@ private fun BarraVertical(
         val ancho = ANCHO_BARRA.toPx()
         val izquierda = (size.width - ancho) / 2
         val radio = CornerRadius(ancho / 2)
-        drawRoundRect(Color.White.copy(OPACIDAD_VIA), Offset(izquierda, 0f), Size(ancho, size.height), radio)
+        drawRoundRect(neutro.copy(OPACIDAD_VIA), Offset(izquierda, 0f), Size(ancho, size.height), radio)
         val relleno = size.height * fraccion
-        drawRoundRect(ColoresGuiado.Laton, Offset(izquierda, size.height - relleno), Size(ancho, relleno), radio)
+        drawRoundRect(laton, Offset(izquierda, size.height - relleno), Size(ancho, relleno), radio)
         marcas.forEach { marca ->
             val y = size.height * (1f - marca.fraccion)
-            val color = marca.signo?.let { colorSigno(it) }
+            val color = marca.signo?.let { colorSigno(it, colores, neutro) }
             if (marca.tipo == TipoCorte.SECTOR) {
-                drawRect(color ?: Color.White, Offset(0f, y - 1.5.dp.toPx()), Size(size.width, 3.dp.toPx()))
+                drawRect(color ?: neutro, Offset(0f, y - 1.5.dp.toPx()), Size(size.width, 3.dp.toPx()))
             } else {
-                drawCircle(color ?: Color.White.copy(OPACIDAD_MICRO), 2.5.dp.toPx(), Offset(size.width / 2, y))
+                drawCircle(color ?: neutro.copy(OPACIDAD_MICRO), 2.5.dp.toPx(), Offset(size.width / 2, y))
             }
         }
     }

@@ -41,12 +41,12 @@ import app.trombito.rallycopilot.ui.comun.BotonIcono
 import app.trombito.rallycopilot.ui.comun.EstadoBotonIcono
 import app.trombito.rallycopilot.ui.comun.Iconos
 import app.trombito.rallycopilot.ui.comun.TarjetaWrc
-import app.trombito.rallycopilot.ui.theme.AmbarSobreCarbon
 import app.trombito.rallycopilot.ui.theme.Ayuda
 import app.trombito.rallycopilot.ui.theme.Cuerpo
 import app.trombito.rallycopilot.ui.theme.Espacio
 import app.trombito.rallycopilot.ui.theme.EtiquetaIcono
 import app.trombito.rallycopilot.ui.theme.Medidas
+import app.trombito.rallycopilot.ui.theme.SobreMapa
 import app.trombito.rallycopilot.ui.theme.Titulo
 
 const val ETIQUETA_GRUPO_BLOQUEAR_PREFIJO = "comunidad-grupo-bloquear-"
@@ -166,7 +166,7 @@ private fun InsigniaLidera(lidera: Int) {
     Icon(
         imageVector = Iconos.Estrella,
         contentDescription = null,
-        tint = AmbarSobreCarbon,
+        tint = SobreMapa.acento,
         modifier = Modifier.size(ICONO_BOTON).clearAndSetSemantics {},
     )
     Text(

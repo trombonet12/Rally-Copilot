@@ -12,6 +12,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -42,15 +43,15 @@ import app.trombito.rallycopilot.motor.notas.NotaVisible
 import app.trombito.rallycopilot.motor.notas.TipoAviso
 import app.trombito.rallycopilot.ui.maniobras.ParalelogramoShape
 import app.trombito.rallycopilot.ui.navegacion.guiado.ColoresGuiado
-import app.trombito.rallycopilot.ui.theme.RallyOscuro
+import app.trombito.rallycopilot.ui.theme.LocalColoresRally
+import app.trombito.rallycopilot.ui.theme.LocalTemaOscuro
 
 internal const val OPACIDAD_FONDO = 0.94f
 private const val REDUCCION_FUENTE = 0.92f
 private const val FRACCION_TEXTO_MINIMO = 0.7f
 private const val FRACCION_TEXTO_MINIMO_CON_DISTANCIA = 0.65f
 private const val FRACCION_TEXTO_DISTANCIA = 0.6f
-internal val GRIS_BORDE = Color(0xFF80858D)
-internal val FONDO_ACTIVA = Color(0xFF2A2008)
+private val FONDO_ACTIVA_OSCURO = Color(0xFF2A2008)
 private val SESGO = 10.dp
 private val SESGO_COMPACTO = 6.dp
 
@@ -95,8 +96,8 @@ internal fun FilaNota(
     val elemento = visible.elemento
     val cuidado = esCuidado(elemento)
     val color = colorNota(cuidado, visible.activa)
-    val borde = if (visible.activa) ColoresGuiado.Laton else GRIS_BORDE
-    val fondo = if (visible.activa) FONDO_ACTIVA else ColoresGuiado.Carbon
+    val borde = bordeNota(visible.activa)
+    val fondo = fondoNota(visible.activa)
     val descripcion = descripcionNota(recursos, visible, simplificadas)
     val ahora = stringResource(R.string.notas_ahora)
     Row(
@@ -131,7 +132,7 @@ internal fun FilaNota(
         if (cuidado && elemento is ElementoHoja.DeNota) {
             Icono(
                 recurso = R.drawable.ic_nota_cuidado,
-                color = RallyOscuro.aviso,
+                color = LocalColoresRally.current.aviso,
                 lado = medidas.avisoUnido,
                 modifier = Modifier.testTag(ETIQUETA_NOTA_CUIDADO_PREFIJO + indice),
             )
@@ -241,18 +242,37 @@ internal fun esCuidado(elemento: ElementoHoja): Boolean =
         is ElementoHoja.DeAviso -> elemento.aviso.tipo.esCuidado
     }
 
+@Composable
+@ReadOnlyComposable
 private fun colorAviso(
     tipo: TipoAviso,
     normal: Color,
-): Color = if (tipo.esCuidado) RallyOscuro.aviso else normal
+): Color = if (tipo.esCuidado) LocalColoresRally.current.aviso else normal
 
 /** Ámbar si pide precaución, latón si toca cantarla ya, y blanco roto en los demás casos. */
+@Composable
+@ReadOnlyComposable
 internal fun colorNota(
     cuidado: Boolean,
     activa: Boolean,
 ): Color =
     when {
-        cuidado -> RallyOscuro.aviso
+        cuidado -> LocalColoresRally.current.aviso
         activa -> ColoresGuiado.Laton
         else -> ColoresGuiado.Texto
+    }
+
+/** Borde de la nota: latón si toca cantarla ya, gris del tema en los demás casos. */
+@Composable
+@ReadOnlyComposable
+internal fun bordeNota(activa: Boolean): Color = if (activa) ColoresGuiado.Laton else MaterialTheme.colorScheme.outline
+
+/** Fondo de la nota activa: ámbar muy oscuro (oscuro) o contenedor del latón (claro); el panel en las demás. */
+@Composable
+@ReadOnlyComposable
+internal fun fondoNota(activa: Boolean): Color =
+    when {
+        !activa -> ColoresGuiado.Carbon
+        LocalTemaOscuro.current -> FONDO_ACTIVA_OSCURO
+        else -> MaterialTheme.colorScheme.primaryContainer
     }

@@ -93,7 +93,7 @@ import app.trombito.rallycopilot.ui.navegacion.TarjetaPunto
 import app.trombito.rallycopilot.ui.navegacion.TarjetaSeguir
 import app.trombito.rallycopilot.ui.navegacion.notas.CarreteNotas
 import app.trombito.rallycopilot.ui.theme.Espacio
-import app.trombito.rallycopilot.ui.theme.TextoSobreCarbon
+import app.trombito.rallycopilot.ui.theme.SobreMapa
 import app.trombito.rallycopilot.ui.tramos.CronoSuperior
 import app.trombito.rallycopilot.ui.tramos.EstiloCrono
 import app.trombito.rallycopilot.ui.tramos.LocalEstiloCrono
@@ -833,14 +833,14 @@ private fun AvisoActualizado(
             Text(
                 text = stringResource(R.string.mapa_aviso_actualizado),
                 style = MaterialTheme.typography.bodyMedium,
-                color = TextoSobreCarbon,
+                color = SobreMapa.texto,
                 modifier = Modifier.weight(1f),
             )
             IconButton(onClick = onCerrar, modifier = Modifier.testTag(ETIQUETA_AVISO_CERRAR)) {
                 Icon(
                     imageVector = Iconos.Cerrar,
                     contentDescription = stringResource(R.string.mapa_aviso_cerrar),
-                    tint = TextoSobreCarbon,
+                    tint = SobreMapa.texto,
                 )
             }
         }

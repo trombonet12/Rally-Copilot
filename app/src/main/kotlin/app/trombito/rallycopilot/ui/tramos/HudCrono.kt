@@ -29,7 +29,6 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
@@ -59,6 +58,7 @@ import app.trombito.rallycopilot.ui.comun.FormatoEs
 import app.trombito.rallycopilot.ui.maniobras.ParalelogramoShape
 import app.trombito.rallycopilot.ui.navegacion.guiado.ColoresGuiado
 import app.trombito.rallycopilot.ui.theme.LimitarEscalaHud
+import app.trombito.rallycopilot.ui.theme.LocalColoresRally
 
 const val ETIQUETA_CRONO_HUD = "crono-hud"
 const val ETIQUETA_CRONO_TIEMPO = "crono-tiempo"
@@ -92,7 +92,6 @@ private const val OPACIDAD_VIA = 0.18f
 private const val OPACIDAD_MICRO = 0.55f
 private const val ESCALA_DESTACADO = 1.12f
 private const val PORCENTAJE = 100
-private val FONDO_PARCIAL = Color(0xFF22252A)
 
 /** Medidas del HUD en vertical y en horizontal compacto. */
 private class MedidasHud(
@@ -329,7 +328,7 @@ private fun ChipParcial(
     val sector = parcial.tipo == TipoCorte.SECTOR
     val etiqueta =
         stringResource(if (sector) R.string.crono_sector_etiqueta else R.string.crono_micro_etiqueta, parcial.numero)
-    val color = colorParcial(parcial.diferenciaMs)
+    val color = colorParcialTema(parcial.diferenciaMs)
     val valor = parcial.diferenciaMs?.let(::formatearDelta) ?: formatearTiempo(parcial.duracionMs, conDecimas = false)
     val cuerpo =
         parcial.diferenciaMs?.let { descripcionDelta(recursos, it) }
@@ -351,7 +350,7 @@ private fun ChipParcial(
             .graphicsLayer {
                 scaleX = escala
                 scaleY = escala
-            }.background(if (destacado) color else FONDO_PARCIAL, forma)
+            }.background(if (destacado) color else MaterialTheme.colorScheme.surfaceContainerHighest, forma)
             .padding(horizontal = 8.dp, vertical = 3.dp)
             .testTag(ETIQUETA_CRONO_PARCIAL_PREFIJO + etiqueta)
             .clearAndSetSemantics {
@@ -396,6 +395,9 @@ private fun BarraTramo(
             marcasDeBarra(segmento.longitudM, segmento.sectoresM, segmento.microsectoresM, segmento.parciales)
         }
     val descripcion = stringResource(R.string.crono_barra_descripcion, (fraccion * PORCENTAJE).toInt())
+    val colores = LocalColoresRally.current
+    val neutro = ColoresGuiado.Texto
+    val laton = ColoresGuiado.Laton
     Canvas(
         Modifier
             .fillMaxWidth()
@@ -409,15 +411,15 @@ private fun BarraTramo(
         val alto = medidas.barra.toPx()
         val arriba = (size.height - alto) / 2
         val radio = CornerRadius(alto / 2)
-        drawRoundRect(Color.White.copy(OPACIDAD_VIA), Offset(0f, arriba), Size(size.width, alto), radio)
-        drawRoundRect(ColoresGuiado.Laton, Offset(0f, arriba), Size(size.width * fraccion, alto), radio)
+        drawRoundRect(neutro.copy(OPACIDAD_VIA), Offset(0f, arriba), Size(size.width, alto), radio)
+        drawRoundRect(laton, Offset(0f, arriba), Size(size.width * fraccion, alto), radio)
         marcas.forEach { marca ->
             val x = size.width * marca.fraccion
-            val color = marca.signo?.let { colorSigno(it) }
+            val color = marca.signo?.let { colorSigno(it, colores, neutro) }
             if (marca.tipo == TipoCorte.SECTOR) {
-                drawRect(color ?: Color.White, Offset(x - 1.5.dp.toPx(), 0f), Size(3.dp.toPx(), size.height))
+                drawRect(color ?: neutro, Offset(x - 1.5.dp.toPx(), 0f), Size(3.dp.toPx(), size.height))
             } else {
-                drawCircle(color ?: Color.White.copy(OPACIDAD_MICRO), 2.5.dp.toPx(), Offset(x, size.height / 2))
+                drawCircle(color ?: neutro.copy(OPACIDAD_MICRO), 2.5.dp.toPx(), Offset(x, size.height / 2))
             }
         }
     }

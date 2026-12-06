@@ -19,12 +19,14 @@ import androidx.compose.ui.unit.dp
 import app.trombito.rallycopilot.R
 import app.trombito.rallycopilot.ui.maniobras.ParalelogramoShape
 import app.trombito.rallycopilot.ui.navegacion.guiado.ColoresGuiado
+import app.trombito.rallycopilot.ui.theme.LocalTemaOscuro
 
 internal const val OPACIDAD_BORDE = 0.7f
 internal const val OPACIDAD_ETIQUETA = 0.85f
 
-/** Gris azulado de la media: el mismo que el del coche fantasma de la media en el mapa. */
-private val COLOR_MEDIA = Color(0xFF8FA6C4)
+/** Gris azulado de la media (el del fantasma de la media en el mapa); en el tema claro, más oscuro para leerse. */
+private val COLOR_MEDIA_OSCURO = Color(0xFF8FA6C4)
+private val COLOR_MEDIA_CLARO = Color(0xFF3E5A7D)
 
 /**
  * El delta contra la pasada media, pequeño: «Ø» en el gris azulado de la media y el valor con su flecha en verde o rojo
@@ -36,21 +38,22 @@ internal fun PildoraDeltaMedia(
     tamano: TextUnit,
     sesgo: Dp,
 ) {
-    val color = colorDelta(deltaMs)
+    val color = colorDeltaTema(deltaMs)
+    val colorMedia = if (LocalTemaOscuro.current) COLOR_MEDIA_OSCURO else COLOR_MEDIA_CLARO
     val forma = ParalelogramoShape(sesgo)
     Row(
         horizontalArrangement = Arrangement.spacedBy(4.dp),
         verticalAlignment = Alignment.CenterVertically,
         modifier =
             Modifier
-                .border(1.dp, COLOR_MEDIA.copy(OPACIDAD_BORDE), forma)
+                .border(1.dp, colorMedia.copy(OPACIDAD_BORDE), forma)
                 .padding(horizontal = 8.dp, vertical = 1.dp)
                 .testTag(ETIQUETA_CRONO_DELTA_MEDIA),
     ) {
         Text(
             text = stringResource(R.string.crono_media_simbolo),
             style = estiloCifras(tamano),
-            color = COLOR_MEDIA,
+            color = colorMedia,
             maxLines = 1,
             softWrap = false,
         )
@@ -76,7 +79,7 @@ internal fun PildoraDelta(
     sesgo: Dp,
     etiqueta: String = ETIQUETA_CRONO_DELTA,
 ) {
-    val color = if (deltaMs == null) ColoresGuiado.Texto.copy(alpha = OPACIDAD_ETIQUETA) else colorDelta(deltaMs)
+    val color = if (deltaMs == null) ColoresGuiado.Texto.copy(alpha = OPACIDAD_ETIQUETA) else colorDeltaTema(deltaMs)
     val forma = ParalelogramoShape(sesgo)
     val texto =
         if (deltaMs == null) {

@@ -18,9 +18,6 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.unit.Dp
-import app.trombito.rallycopilot.ui.theme.AmbarSobreCarbon
-import app.trombito.rallycopilot.ui.theme.CarbonOpaco
-import app.trombito.rallycopilot.ui.theme.CarbonTranslucido
 import app.trombito.rallycopilot.ui.theme.DarkColors
 import app.trombito.rallycopilot.ui.theme.Espacio
 import app.trombito.rallycopilot.ui.theme.LocalColoresRally
@@ -29,14 +26,24 @@ import app.trombito.rallycopilot.ui.theme.Medidas
 import app.trombito.rallycopilot.ui.theme.Radios
 import app.trombito.rallycopilot.ui.theme.RallyOscuro
 import app.trombito.rallycopilot.ui.theme.RojoAcento
+import app.trombito.rallycopilot.ui.theme.SobreMapa
 import app.trombito.rallycopilot.ui.theme.TextoSobreCarbon
 
 /**
- * Contenido sobre el carbón: aunque la app esté en tema claro, el carbón es oscuro, así que dentro se usa la paleta
- * oscura (texto claro, ámbar). Lo usan [TarjetaWrc] (variante mapa), [BotonRedondoMapa] y [PildoraVelocidad].
+ * Contenido sobre un panel del mapa: sigue el tema (claro u oscuro). Solo fija el color por defecto del contenido al
+ * texto del panel. Lo usan [TarjetaWrc] (variante mapa), [BotonRedondoMapa] y [PildoraVelocidad].
  */
 @Composable
-internal fun TemaSobreCarbon(contenido: @Composable () -> Unit) {
+internal fun TemaSobrePanel(contenido: @Composable () -> Unit) {
+    CompositionLocalProvider(LocalContentColor provides SobreMapa.texto, content = contenido)
+}
+
+/**
+ * Fuerza la paleta oscura (carbón, texto claro, ámbar) aunque la app esté en tema claro. Solo para lo que se queda
+ * fijo por legibilidad: el banner de maniobra (sus iconos son ámbar sobre carbón) y las ilustraciones del tutorial.
+ */
+@Composable
+internal fun TemaCarbonFijo(contenido: @Composable () -> Unit) {
     CompositionLocalProvider(
         LocalColoresRally provides RallyOscuro,
         LocalTemaOscuro provides true,
@@ -51,24 +58,30 @@ internal fun TemaSobreCarbon(contenido: @Composable () -> Unit) {
     }
 }
 
-/** Fondo de la tarjeta: carbón translúcido en el mapa, carbón opaco si [opaca] (el banner no deja ver el mapa). */
+/**
+ * Fondo de la tarjeta: el panel del tema (translúcido en el mapa, [panelOpaco] si [opaca]: el banner no deja ver el
+ * mapa) o la [superficie] si no va sobre el mapa.
+ */
 internal fun fondoDeTarjeta(
     enMapa: Boolean,
     opaca: Boolean,
     superficie: Color,
+    panel: Color,
+    panelOpaco: Color,
 ): Color =
     when {
-        enMapa && opaca -> CarbonOpaco
-        enMapa -> CarbonTranslucido
+        enMapa && opaca -> panelOpaco
+        enMapa -> panel
         else -> superficie
     }
 
 /**
- * Tarjeta del sistema WRC: radio 12, interior 16. [VarianteTarjeta.MAPA] = carbón translúcido (0xE60E0F12);
- * [VarianteTarjeta.OPACA] = `surfaceContainerHigh`. [activa] añade el borde ámbar de 1,5 dp (solo para lo activo);
+ * Tarjeta del sistema WRC: radio 12, interior 16. [VarianteTarjeta.MAPA] = panel del tema sobre el mapa (carbón
+ * translúcido en oscuro, superficie clara en claro); [VarianteTarjeta.OPACA] = `surfaceContainerHigh`. [activa] añade
+ * el borde ámbar de 1,5 dp (solo para lo activo);
  * [acentoRojo] pinta una barra roja de 4 dp a la izquierda (acento, nunca relleno); [biselada] corta una esquina en
  * diagonal. [forma] sustituye la forma (p. ej. radio 16 del banner de maniobra) y [relleno] el interior de 16 dp
- * (las tarjetas bajas del carrete de notas). [opaca] pone carbón sin transparencia en la variante mapa. Con
+ * (las tarjetas bajas del carrete de notas). [opaca] pone el panel sin transparencia en la variante mapa. Con
  * [onClick] es pulsable (rol botón).
  */
 @Suppress("LongParameterList") // API de componente: cada opción visual es un parámetro con valor por defecto
@@ -87,8 +100,15 @@ fun TarjetaWrc(
 ) {
     val formaTarjeta: Shape = forma ?: if (biselada) FormaBiselada() else Radios.formaTarjeta
     val enMapa = variante == VarianteTarjeta.MAPA
-    val fondo = fondoDeTarjeta(enMapa, opaca, MaterialTheme.colorScheme.surfaceContainerHigh)
-    val colorBorde = if (enMapa) AmbarSobreCarbon else MaterialTheme.colorScheme.primary
+    val fondo =
+        fondoDeTarjeta(
+            enMapa = enMapa,
+            opaca = opaca,
+            superficie = MaterialTheme.colorScheme.surfaceContainerHigh,
+            panel = SobreMapa.panel,
+            panelOpaco = SobreMapa.panelOpaco,
+        )
+    val colorBorde = MaterialTheme.colorScheme.primary
     val borde = if (activa) BorderStroke(Medidas.bordeActivo, colorBorde) else null
     val interior: @Composable () -> Unit = {
         val dibujoBarra =
@@ -112,11 +132,9 @@ fun TarjetaWrc(
             )
         }
     }
-    val contenidoTarjeta: @Composable () -> Unit = {
-        val color = if (enMapa) TextoSobreCarbon else MaterialTheme.colorScheme.onSurface
-        CompositionLocalProvider(LocalContentColor provides color) { interior() }
+    val envuelto: @Composable () -> Unit = {
+        CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.onSurface) { interior() }
     }
-    val envuelto: @Composable () -> Unit = if (enMapa) ({ TemaSobreCarbon(contenidoTarjeta) }) else contenidoTarjeta
     if (onClick != null) {
         Surface(
             onClick = onClick,
