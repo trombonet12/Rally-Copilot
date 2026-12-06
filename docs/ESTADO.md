@@ -5,7 +5,7 @@
 | Campo | Valor |
 |---|---|
 | Hito | **v2.2** (2026-12-06): fantasma de toda la ruta guiada, pasadas duplicadas, sesión con líder y panel inferior, grupos con pestañas y mapa, Mis carreteras, Ajustes en 5 secciones, cuaderno de notas, zoom dinámico, tema claro/oscuro y las 19 regiones |
-| Estado | Todo implementado y commiteado en local (sin push), gate de app y motor en verde. En curso: prueba completa en el emulador con capturas claro/oscuro a 440 dpi (docs/capturas/v2.2/) y run de datos de las 19 regiones con relieve (run 47646912002 de rally-copilot-data). **No publicar hasta que Joan vea las capturas** |
+| Estado | **En pausa por orden de Joan (2026-12-06).** Todo implementado y commiteado en local (sin push), gate de app y motor en verde. A medias: prueba completa en el emulador con capturas claro/oscuro a 440 dpi (docs/capturas/v2.2/) y run de datos de las 19 regiones con relieve (run 47646912002 de rally-copilot-data). **No publicar hasta que Joan vea las capturas** |
 | Último commit | ver `git log -1`. Push a `main` con todo en verde |
 
 ## Próxima acción
