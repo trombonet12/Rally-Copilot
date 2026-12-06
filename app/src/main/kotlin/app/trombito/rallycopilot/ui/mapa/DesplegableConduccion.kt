@@ -3,7 +3,6 @@ package app.trombito.rallycopilot.ui.mapa
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
-import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -35,8 +34,6 @@ import androidx.compose.ui.unit.dp
 import app.trombito.rallycopilot.R
 import app.trombito.rallycopilot.ui.comun.ConBotonesEnPanel
 import app.trombito.rallycopilot.ui.comun.ConLadoBotonMapa
-import app.trombito.rallycopilot.ui.comun.TarjetaWrc
-import app.trombito.rallycopilot.ui.comun.VarianteTarjeta
 import app.trombito.rallycopilot.ui.comunidad.BotonRadio
 import app.trombito.rallycopilot.ui.comunidad.DialogoTerminarSesion
 import app.trombito.rallycopilot.ui.comunidad.filaDeSesion
@@ -44,7 +41,7 @@ import app.trombito.rallycopilot.ui.theme.Espacio
 import app.trombito.rallycopilot.ui.theme.Medidas
 import app.trombito.rallycopilot.ui.theme.Radios
 
-/** El desplegable cuando no hay salida en vivo (con ella la tarjeta es [ETIQUETA_PANEL_SESION]). */
+/** El contenido de la hoja subida cuando no hay salida en vivo (con ella es [ETIQUETA_PANEL_SESION]). */
 const val ETIQUETA_DESPLEGABLE = "mapa-desplegable"
 
 /** La fila o rejilla de botones de acción del desplegable. */
@@ -53,23 +50,22 @@ const val ETIQUETA_DESPLEGABLE_ACCIONES = "mapa-desplegable-acciones"
 /** El altavoz tachado que recuerda el silencio con el desplegable plegado. */
 const val ETIQUETA_DESPLEGABLE_SILENCIO = "mapa-desplegable-silencio"
 
-/** La barrita de arriba de la hoja de conducción: es el asa del desplegable. */
+/** La barrita de arriba de la hoja de conducción: es el asa con la que sube y baja. */
 const val ETIQUETA_DESPLEGABLE_ASA = "mapa-desplegable-asa"
 
-/** El fondo transparente que cierra el desplegable al tocar el mapa. */
+/** El fondo transparente que pliega la hoja al tocar el mapa. */
 const val ETIQUETA_DESPLEGABLE_FONDO = "mapa-desplegable-fondo"
 
-private val UMBRAL_DESLIZAR = 24.dp
 internal val ALTO_ASA = 16.dp
 private val ALTO_ASA_CON_SALIDA = 24.dp
 private const val OPACIDAD_ASA = 0.5f
 private const val MAX_POR_FILA = 4
 
 /**
- * Cómo está el desplegable del panel inferior: [abierto] (lo abre arrastrar hacia arriba la hoja de conducción o tocar
- * su asa; lo cierra arrastrar hacia abajo o tocar el mapa), si el copiloto está [silenciado] (la barrita de la hoja lo
- * recuerda con un icono), la [sesion] en vivo (su chip va en la barrita y sus avisos bajo ella) y [onAbrir] para
- * cambiarlo.
+ * Cómo está la hoja de conducción que sube: [abierto] (no está plegada: la sube arrastrar su borde hacia arriba o
+ * tocar su asa; la pliega arrastrar hacia abajo, tocar el mapa o el atrás), si el copiloto está [silenciado] (la
+ * barrita de la hoja lo recuerda con un icono), la [sesion] en vivo (su chip va en la barrita y sus avisos bajo ella)
+ * y [onAbrir] para cambiarlo.
  */
 internal class ControlDesplegable(
     val abierto: Boolean = false,
@@ -80,27 +76,6 @@ internal class ControlDesplegable(
     /** El mismo control con otro valor de [abierto]. */
     fun conAbierto(abierto: Boolean) = ControlDesplegable(abierto, silenciado, sesion, onAbrir)
 }
-
-/**
- * Arrastrar hacia arriba abre y hacia abajo cierra (más de 24 dp). Solo mira lo que sus hijos no consumen: la lista de
- * coches y los botones siguen funcionando.
- */
-internal fun Modifier.deslizarDesplegable(
-    abierto: Boolean,
-    onAbrir: (Boolean) -> Unit,
-): Modifier =
-    pointerInput(abierto) {
-        val umbral = UMBRAL_DESLIZAR.toPx()
-        var total = 0f
-        detectVerticalDragGestures(
-            onDragStart = { total = 0f },
-            onDragEnd = {
-                if (!abierto && total < -umbral) onAbrir(true)
-                if (abierto && total > umbral) onAbrir(false)
-            },
-            onVerticalDrag = { _, dy -> total += dy },
-        )
-    }
 
 /**
  * La barrita de arriba de la hoja de conducción: el asa del desplegable. Un toque (o la acción de accesibilidad) lo
@@ -161,11 +136,10 @@ internal fun AvisosDeSesionEnHoja(control: ControlDesplegable) {
 }
 
 /**
- * El desplegable del panel inferior de conducción, encima de la píldora de velocidad y a la izquierda de los botones.
- * Plegado no existe: la hoja de conducción es su asa y la salida en vivo es solo un chip en su barrita. Desplegado:
- * arriba una fila o rejilla de botones de acción con icono y etiqueta (silencio, micrófono, notas, «Salir juntos» y,
- * con la salida, la radio) y debajo la información de la salida: lista desplazable de coches y pie fijo con «Ceder
- * liderazgo» y «Terminar». [compacto] (apaisado) pone los botones en una sola fila y deja menos alto a la lista.
+ * El contenido que la hoja de conducción descubre al subir, debajo de su fila: arriba una fila o rejilla de botones de
+ * acción con icono y etiqueta (silencio, micrófono, notas, «Salir juntos» y, con la salida, la radio) y debajo la
+ * información de la salida: lista desplazable de coches y pie con «Ceder liderazgo» y «Terminar». No es una tarjeta:
+ * crece desde la propia hoja. [compacto] (apaisado) pone los botones en una sola fila y deja menos alto a la lista.
  */
 @Composable
 internal fun DesplegableConduccion(
@@ -177,7 +151,7 @@ internal fun DesplegableConduccion(
 ) {
     val sesion = control.sesion
     val activa = sesion.activa
-    if (!control.abierto || (activa == null && botones.acciones.isEmpty())) return
+    if (activa == null && botones.acciones.isEmpty()) return
     var confirmando by rememberSaveable { mutableStateOf(false) }
     val fila = remember(activa) { activa?.let { filaDeSesion(it) }.orEmpty() }
     val radio: List<@Composable () -> Unit> =
@@ -186,15 +160,11 @@ internal fun DesplegableConduccion(
         } else {
             emptyList()
         }
-    TarjetaWrc(
+    Column(
         modifier =
             modifier
                 .fillMaxWidth()
-                .testTag(if (activa != null) ETIQUETA_PANEL_SESION else ETIQUETA_DESPLEGABLE)
-                .deslizarDesplegable(true, control.onAbrir),
-        variante = VarianteTarjeta.MAPA,
-        relleno = Espacio.s,
-        acentoRojo = activa?.aviso != null,
+                .testTag(if (activa != null) ETIQUETA_PANEL_SESION else ETIQUETA_DESPLEGABLE),
     ) {
         RejillaDeAcciones(botones.acciones + radio, compacto)
         if (activa != null) {

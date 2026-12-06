@@ -100,6 +100,16 @@ internal class AccionesHoja(
     val onTripACero: (() -> Unit)? = null,
 )
 
+/**
+ * La hoja de conducción que sube hasta arriba del todo de la pantalla: el [control] (abierta o plegada, silencio y
+ * salida en vivo), el [estado] de su arrastre y los [extras] (acciones y salida) que descubre debajo de su fila.
+ */
+internal class HojaDesplegable(
+    val control: ControlDesplegable,
+    val estado: EstadoHoja,
+    val extras: @Composable () -> Unit,
+)
+
 /** Los `ref` de OSM separados por «;», sin vacíos ni repetidos y como mucho [MAX_PLACAS]. */
 internal fun refsDePlaca(ref: String?): List<String> =
     ref
@@ -115,7 +125,8 @@ internal fun refsDePlaca(ref: String?): List<String> =
  * el botón «SALIDA» de la salida manual) con, debajo, la carretera y los kilómetros recorridos · lupa. Guiado: ✕
  * (termina) · tiempo restante, kilómetros y hora de llegada con el cronómetro pequeño al lado · lupa. Sin señal de
  * GPS el cronómetro lleva un icono de pausa. Con tramo conocido el cronómetro grande va arriba (HUD): aquí no se
- * repite.
+ * repite. Con [desplegable] la hoja es arrastrable: su borde de arriba sube con el dedo hasta casi arriba del todo de
+ * la pantalla y descubre debajo de su fila las acciones y la salida en vivo.
  */
 @Composable
 internal fun HojaConduccion(
@@ -123,60 +134,98 @@ internal fun HojaConduccion(
     acciones: AccionesHoja,
     modifier: Modifier = Modifier,
     reloj: () -> Long = System::currentTimeMillis,
-    desplegable: ControlDesplegable? = null,
+    desplegable: HojaDesplegable? = null,
 ) {
-    val guiando = datos.control as? EstadoNavegacion.Guiando
-    // Con desplegable la hoja es su asa: la barrita de arriba y arrastrar hacia arriba lo abre.
-    val gesto =
-        if (desplegable != null) Modifier.deslizarDesplegable(desplegable.abierto, desplegable.onAbrir) else Modifier
+    val fila: @Composable () -> Unit = { FilaDeLaHoja(datos, acciones, reloj) }
     Surface(
-        modifier = modifier.testTag(ETIQUETA_HOJA).fillMaxWidth().then(gesto),
+        modifier = modifier.testTag(ETIQUETA_HOJA).fillMaxWidth(),
         shape = Radios.formaHoja,
         color = MaterialTheme.colorScheme.surfaceContainerHigh,
         contentColor = MaterialTheme.colorScheme.onSurface,
     ) {
-        Column(
-            modifier =
-                Modifier
-                    .navigationBarsPadding()
-                    .padding(horizontal = Espacio.l)
-                    .padding(bottom = Espacio.s),
-        ) {
-            if (desplegable != null) {
-                AsaDesplegable(desplegable, Modifier.padding(top = Espacio.xs))
-                AvisosDeSesionEnHoja(desplegable)
-            } else {
-                Spacer(Modifier.height(MARGEN_SUPERIOR_HOJA))
-            }
-            Row(
-                modifier = Modifier.fillMaxWidth().heightIn(min = ALTO_FILA_HOJA),
-                horizontalArrangement = Arrangement.spacedBy(Espacio.m),
-                verticalAlignment = Alignment.CenterVertically,
+        if (desplegable == null) {
+            Column(
+                modifier =
+                    Modifier
+                        .navigationBarsPadding()
+                        .padding(horizontal = Espacio.l)
+                        .padding(bottom = Espacio.s),
             ) {
-                if (guiando != null) {
-                    BotonTerminar(acciones.onTerminar, armado = datos.cierreArmado)
-                } else {
-                    BotonSalirMapa(acciones.onSalir, armado = datos.cierreArmado)
-                }
-                Row(Modifier.weight(1f), horizontalArrangement = Arrangement.Center) {
-                    if (guiando != null) {
-                        CentroGuiado(guiando, datos, reloj)
-                    } else {
-                        CentroLibre(datos, reloj, acciones.onTripACero)
-                    }
-                }
-                if (guiando != null) {
-                    BotonBuscarGuiando(acciones.onBuscarGuiando)
-                } else if (acciones.onBuscarDestino != null) {
-                    BotonBuscarGuiando(
-                        onClick = acciones.onBuscarDestino,
-                        etiqueta = ETIQUETA_BUSCAR_DESTINO,
-                        descripcion = R.string.mapa_buscar_destino,
-                    )
-                } else {
-                    Spacer(Modifier.size(LADO_TACTIL))
-                }
+                Spacer(Modifier.height(MARGEN_SUPERIOR_HOJA))
+                fila()
             }
+        } else {
+            CuerpoSubible(desplegable, fila)
+        }
+    }
+}
+
+/**
+ * La hoja que sube: la barrita (con sus avisos) y la fila del panel arriba y, debajo, lo que descubre al subir. Los
+ * extras solo se pintan con la hoja desplegada o subiendo.
+ */
+@Composable
+private fun CuerpoSubible(
+    desplegable: HojaDesplegable,
+    fila: @Composable () -> Unit,
+) {
+    val control = desplegable.control
+    val estado = desplegable.estado
+    val mostrar = control.abierto || estado.subida
+    HojaElastica(
+        estado = estado,
+        onAbrir = control.onAbrir,
+        cabecera = {
+            Column(Modifier.padding(horizontal = Espacio.l)) {
+                AsaDesplegable(control, Modifier.padding(top = Espacio.xs))
+                AvisosDeSesionEnHoja(control)
+                fila()
+            }
+        },
+        extras =
+            if (mostrar) {
+                { Column(Modifier.padding(horizontal = Espacio.l)) { desplegable.extras() } }
+            } else {
+                null
+            },
+    )
+}
+
+/** La fila del panel: ✕ a la izquierda, el centro de cada modo y la lupa a la derecha. */
+@Composable
+private fun FilaDeLaHoja(
+    datos: DatosHoja,
+    acciones: AccionesHoja,
+    reloj: () -> Long,
+) {
+    val guiando = datos.control as? EstadoNavegacion.Guiando
+    Row(
+        modifier = Modifier.fillMaxWidth().heightIn(min = ALTO_FILA_HOJA),
+        horizontalArrangement = Arrangement.spacedBy(Espacio.m),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        if (guiando != null) {
+            BotonTerminar(acciones.onTerminar, armado = datos.cierreArmado)
+        } else {
+            BotonSalirMapa(acciones.onSalir, armado = datos.cierreArmado)
+        }
+        Row(Modifier.weight(1f), horizontalArrangement = Arrangement.Center) {
+            if (guiando != null) {
+                CentroGuiado(guiando, datos, reloj)
+            } else {
+                CentroLibre(datos, reloj, acciones.onTripACero)
+            }
+        }
+        if (guiando != null) {
+            BotonBuscarGuiando(acciones.onBuscarGuiando)
+        } else if (acciones.onBuscarDestino != null) {
+            BotonBuscarGuiando(
+                onClick = acciones.onBuscarDestino,
+                etiqueta = ETIQUETA_BUSCAR_DESTINO,
+                descripcion = R.string.mapa_buscar_destino,
+            )
+        } else {
+            Spacer(Modifier.size(LADO_TACTIL))
         }
     }
 }

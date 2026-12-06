@@ -107,12 +107,14 @@ class BotonesMapaTest {
         banco.reposo()
     }
 
+    /** Sube la hoja tocando su asa: sube hasta que cabe lo que lleva debajo de su fila. */
     private fun abrirDesplegable() {
-        banco.deslizarVertical(banco.conEtiqueta(ETIQUETA_HOJA), -DESLIZAR_PX)
+        banco.pulsar(banco.conEtiqueta(ETIQUETA_DESPLEGABLE_ASA))
     }
 
+    /** Baja la hoja arrastrando su asa hacia abajo. */
     private fun plegarDesplegable() {
-        banco.deslizarVertical(banco.conEtiqueta(ETIQUETA_HOJA), DESLIZAR_PX)
+        banco.deslizarVertical(banco.conEtiqueta(ETIQUETA_DESPLEGABLE_ASA), 2 * DESLIZAR_PX)
     }
 
     @Test
@@ -170,7 +172,7 @@ class BotonesMapaTest {
     @Test
     fun `arrastrar la hoja hacia arriba abre el desplegable con las acciones y hacia abajo lo pliega`() {
         poner(velocidadKmh = 0)
-        abrirDesplegable()
+        banco.deslizarVertical(banco.conEtiqueta(ETIQUETA_HOJA), -DESLIZAR_PX)
         assertTrue(banco.hay(ETIQUETA_DESPLEGABLE_ACCIONES))
         acciones.forEach { assertTrue("falta $it en el desplegable", banco.hay(it)) }
         derecha.forEach { assertTrue("$it sigue a la derecha", banco.hay(it)) }
@@ -187,6 +189,7 @@ class BotonesMapaTest {
         assertTrue(banco.hay(ETIQUETA_DESPLEGABLE_ACCIONES))
         val mapa = banco.conEtiqueta(ETIQUETA_DESPLEGABLE_FONDO).boundsInRoot
         banco.tocarEn(mapa.center.x, mapa.top + 200f)
+        banco.esperar(600L) // la hoja baja con una animación
         assertFalse(banco.hay(ETIQUETA_DESPLEGABLE_ACCIONES))
     }
 
@@ -260,11 +263,18 @@ class BotonesMapaTest {
     }
 
     @Test
-    fun `al abrir el desplegable los de la derecha no se mueven`() {
+    fun `al abrir la hoja los de la derecha suben con ella, sin pisarla y en el mismo orden`() {
         poner(velocidadKmh = 0)
         val plegado = derecha.associateWith { arriba(it) }
         abrirDesplegable()
-        derecha.forEach { assertEquals("$it se movió", plegado.getValue(it), arriba(it), 0.5f) }
+        val hoja = banco.conEtiqueta(ETIQUETA_HOJA).boundsInRoot
+        derecha.forEach {
+            assertTrue("$it no sube con la hoja", arriba(it) < plegado.getValue(it))
+            assertTrue("$it pisa la hoja", banco.conEtiqueta(it).boundsInRoot.bottom <= hoja.top + 1f)
+        }
+        derecha.reversed().zipWithNext().forEach { (abajo, encima) ->
+            assertTrue("$encima sobre $abajo", arriba(encima) < arriba(abajo))
+        }
     }
 
     @Test

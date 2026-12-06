@@ -148,18 +148,19 @@ abstract class MapaScreenSolapesBase {
      */
     protected fun asentar() = repeat(2) { banco.reposo() }
 
-    /** Abre el desplegable arrastrando la hoja de conducción hacia arriba (sin salida no hay otra línea que tocar). */
+    /** Sube la hoja de conducción tocando su asa: sube hasta que cabe lo que lleva debajo de su fila. */
     protected fun abrirDesplegable() {
-        banco.deslizarVertical(banco.conEtiqueta(ETIQUETA_HOJA), -300f)
+        banco.pulsar(banco.conEtiqueta(ETIQUETA_DESPLEGABLE_ASA))
         asentar()
     }
 
     /**
-     * La columna del tramo, la velocidad y, si hay, el desplegable abierto ([panel]) no se pisan entre sí ni pisan lo
-     * demás. Plegado ([panel] nulo) no hay ninguna tarjeta de la salida: solo su chip dentro de la hoja.
+     * La columna del tramo y la velocidad no se pisan entre sí ni pisan lo demás. Con la hoja subida ([panel]) lo que
+     * descubre crece desde la propia hoja: empieza dentro de ella, bajo su fila. Plegada ([panel] nulo) no hay ninguna
+     * tarjeta de la salida: solo su chip dentro de la hoja.
      */
     protected fun comprobarSinSolapes(panel: String? = null) {
-        val propios = listOfNotNull(ETIQUETA_CRONO_COLUMNA, panel, ETIQUETA_VELOCIDAD)
+        val propios = listOf(ETIQUETA_CRONO_COLUMNA, ETIQUETA_VELOCIDAD)
         val resto = listOf(ETIQUETA_BANNER, ETIQUETA_HOJA, ETIQUETA_COLUMNA_BOTONES)
         val raiz = banco.raiz().boundsInRoot
         if (panel == null) {
@@ -175,6 +176,13 @@ abstract class MapaScreenSolapesBase {
             (propios + resto).filter { it != a }.forEach { b ->
                 assertFalse("$a pisa a $b: ${bounds(a)} vs ${bounds(b)}", bounds(a).overlaps(bounds(b)))
             }
+        }
+        panel?.let {
+            val hoja = bounds(ETIQUETA_HOJA)
+            val contenido = bounds(it)
+            assertTrue("$it empieza dentro de la hoja: $contenido vs $hoja", contenido.top >= hoja.top)
+            assertTrue("$it empieza dentro de la hoja: $contenido vs $hoja", contenido.top < hoja.bottom)
+            assertFalse("$it no pisa la velocidad", contenido.overlaps(bounds(ETIQUETA_VELOCIDAD)))
         }
     }
 }
@@ -282,10 +290,16 @@ class MapaScreenSolapesHorizontalTest : MapaScreenSolapesBase() {
     }
 
     @Test
-    fun `con el panel de la salida desplegado nada se pisa`() {
+    fun `con el panel de la salida desplegado la hoja ocupa su lado y la velocidad sigue sobre ella`() {
         poner()
         abrirPanel()
-        comprobarSinSolapes(ETIQUETA_PANEL_SESION)
+        val raiz = banco.raiz().boundsInRoot
+        val hoja = bounds(ETIQUETA_HOJA)
+        val velocidad = bounds(ETIQUETA_VELOCIDAD)
+        assertTrue("la salida está en la hoja", banco.hay(ETIQUETA_PANEL_SESION))
+        assertTrue("la hoja cabe en la pantalla: $hoja vs $raiz", hoja.top >= raiz.top && hoja.bottom <= raiz.bottom)
+        assertTrue("la velocidad sobre la hoja: $velocidad vs $hoja", velocidad.bottom <= hoja.top + 1f)
+        assertFalse("los botones de la derecha no la pisan", bounds(ETIQUETA_COLUMNA_BOTONES).overlaps(hoja))
     }
 
     @Test
@@ -296,7 +310,7 @@ class MapaScreenSolapesHorizontalTest : MapaScreenSolapesBase() {
         val raiz = banco.raiz().boundsInRoot
         assertTrue("cabe: $boton vs $raiz", boton.top >= raiz.top && boton.bottom <= raiz.bottom)
         assertFalse(boton.overlaps(bounds(ETIQUETA_VELOCIDAD)))
-        assertFalse(boton.overlaps(bounds(ETIQUETA_HOJA)))
+        assertTrue("el boton esta en la hoja que sube", bounds(ETIQUETA_HOJA).contains(boton.center))
         comprobarSinSolapes(ETIQUETA_DESPLEGABLE)
     }
 }

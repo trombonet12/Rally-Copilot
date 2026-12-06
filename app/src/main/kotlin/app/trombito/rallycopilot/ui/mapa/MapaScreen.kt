@@ -16,7 +16,6 @@ import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.navigationBarsPadding
@@ -27,6 +26,8 @@ import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -38,6 +39,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -98,6 +100,7 @@ import app.trombito.rallycopilot.ui.theme.SobreMapa
 import app.trombito.rallycopilot.ui.tramos.CronoSuperior
 import app.trombito.rallycopilot.ui.tramos.EstiloCrono
 import app.trombito.rallycopilot.ui.tramos.LocalEstiloCrono
+import kotlinx.coroutines.flow.first
 import kotlin.math.roundToInt
 
 const val ETIQUETA_CARGANDO = "mapa-cargando"
@@ -200,7 +203,7 @@ fun MapaScreen(
     DialogoVozSiToca(copiloto)
     val modoAnterior = rememberModoAnterior(copiloto.estado.modo)
     val rapido = enMarcha
-    // El desplegable del panel inferior (acciones y salida): arrastrar la hoja hacia arriba lo abre.
+    // La hoja de conducción que sube (acciones y salida debajo de su fila): arrastrarla hacia arriba la abre.
     var desplegado by rememberSaveable { mutableStateOf(false) }
     val botones =
         if (estado.hayDatos || copiloto.estado.notasGrandes) {
@@ -361,7 +364,7 @@ private fun ZonaConMapa(
                 }
             }
         }
-        // Con el desplegable abierto, tocar el mapa lo cierra (el fondo va bajo la zona de abajo y los menús).
+        // Con la hoja subida, tocar el mapa la pliega (el fondo va bajo la zona de abajo y los menús).
         if (contenido.desplegableAbierto()) FondoQueCierraElDesplegable { contenido.desplegable.onAbrir(false) }
         ZonaInferior(contenido, barra)
         MenuSobreMapa(contenido.copiloto, contenido.menu, vista.horizontal, contenido.acciones.onAyudaNotas)
@@ -424,7 +427,6 @@ private fun RoadbookEnZona(
 
 private val ANCHO_HOJA_LATERAL = 320.dp
 private val ANCHO_FASE_LATERAL = 440.dp
-private val ANCHO_PANEL_SESION_LATERAL = 360.dp
 
 /** Hay una tarjeta de planificación o de fin (punto elegido, vista previa, llegada o error) que sustituye a la hoja. */
 internal fun hayFaseInferior(nav: NavegacionUiState): Boolean =
@@ -434,10 +436,12 @@ internal fun hayFaseInferior(nav: NavegacionUiState): Boolean =
         (nav.enReposo && nav.vistaPrevia != null)
 
 /**
- * Abajo del mapa. En vertical: avisos, la fila de la píldora (izquierda) y los botones (derecha) y, debajo, la hoja a
- * todo el ancho. En horizontal: la hoja de 320 dp abajo a la izquierda con la píldora y los avisos encima y los botones
- * a la derecha. Cuando hay una tarjeta de punto, vista previa, llegada o error, ella ocupa el sitio de la hoja.
- * [barra] es el campo «¿A dónde?» (null en el modo de notas grandes, que no lo tiene).
+ * Abajo del mapa. En vertical: la hoja de conducción pegada abajo a todo el ancho y, sobre ella, la píldora de
+ * velocidad (izquierda) y los botones (derecha) con los avisos encima. En horizontal: la hoja de 320 dp abajo a la
+ * izquierda con la píldora y los avisos encima y los botones a la derecha. La hoja es arrastrable: su borde sube con
+ * el dedo hasta casi arriba del todo y descubre las acciones y la salida en vivo ([ZonaInferiorElastica]); la píldora
+ * sube con ella y siempre queda a la vista. Cuando hay una tarjeta de punto, vista previa, llegada o error, ella
+ * ocupa el sitio de la hoja. [barra] es el campo «¿A dónde?» (null en el modo de notas grandes, que no lo tiene).
  */
 @Composable
 private fun BoxScope.ZonaInferior(
@@ -458,20 +462,50 @@ private fun BoxScope.ZonaInferior(
         AvisoToqueOtraVez(confirmacion)
     }
     val pildora: @Composable () -> Unit = { PildoraDelPie(contenido) }
-    // La salida en vivo: línea mínima abajo que se despliega (nunca flota en medio del mapa).
+    // La fase (punto, vista previa, llegada o error) sustituye a la hoja.
     val fase: @Composable () -> Unit = { if (estado.hayDatos) FaseInferior(contenido) }
-    // La hoja es el asa del desplegable: solo si hay hoja y algo que desplegar.
+    // La hoja arrastrable: solo si hay hoja y algo que descubrir al subirla. Con ella subida, el atrás la pliega.
     val abierto = contenido.desplegableAbierto()
     val control = contenido.desplegable.conAbierto(abierto)
-    val asa = control.takeIf { hoja && contenido.hayDesplegable() }
-    val panelSesion: @Composable (Modifier) -> Unit = { DesplegableInferior(contenido, control, it) }
-    val laHoja: @Composable (Modifier) -> Unit = { HojaDeLaZona(contenido, barra, confirmacion, asa, it) }
+    BackHandler(enabled = abierto) { control.onAbrir(false) }
+    val alcance = rememberCoroutineScope()
+    val estadoHoja = remember { EstadoHoja(alcance) }
+    SincronizarHoja(estadoHoja, abierto)
+    val desplegable =
+        if (hoja && contenido.hayDesplegable()) {
+            HojaDesplegable(control, estadoHoja) { ExtrasDeLaHoja(contenido, control) }
+        } else {
+            null
+        }
+    val laHoja: @Composable () -> Unit = { HojaDeLaZona(contenido, barra, confirmacion, desplegable) }
     val laterales = insetsSinTeclado().only(WindowInsetsSides.Horizontal)
-    val partes = PartesInferiores(hoja, avisos, pildora, panelSesion, fase, laHoja)
+    val partes = PartesInferiores(hoja, avisos, pildora, fase, laHoja, estadoHoja)
     if (vista.horizontal) {
         ZonaInferiorApaisada(contenido, partes, laterales)
     } else {
         ZonaInferiorVertical(contenido, partes, laterales)
+    }
+}
+
+/**
+ * Lleva la hoja a donde dice el estado de la pantalla: al tocar el asa o al volver a abrir sube a su anclaje (el de
+ * su contenido, o el completo si no cabe) en cuanto se ha medido; al plegarse desde fuera (tocar el mapa, el atrás,
+ * una tarjeta de fase) baja. Lo que deja la hoja soltada con el dedo ya está en su sitio.
+ */
+@Composable
+internal fun SincronizarHoja(
+    estado: EstadoHoja,
+    abierto: Boolean,
+) {
+    val medida = estado.maxExtraPx > 0f
+    LaunchedEffect(abierto, medida) {
+        if (!medida) return@LaunchedEffect
+        if (abierto && estado.destino == Anclaje.PLEGADA) {
+            snapshotFlow { estado.contenidoPx }.first { it > 0f }
+            estado.irA(estado.anclaAlAbrir())
+        } else if (!abierto && estado.destino != Anclaje.PLEGADA) {
+            estado.irA(Anclaje.PLEGADA)
+        }
     }
 }
 
@@ -480,12 +514,15 @@ private class PartesInferiores(
     val hoja: Boolean,
     val avisos: @Composable () -> Unit,
     val pildora: @Composable () -> Unit,
-    val panelSesion: @Composable (Modifier) -> Unit,
     val fase: @Composable () -> Unit,
-    val laHoja: @Composable (Modifier) -> Unit,
+    val laHoja: @Composable () -> Unit,
+    val estadoHoja: EstadoHoja,
 )
 
-/** En horizontal: la hoja a la izquierda con los avisos y la píldora encima, el panel de la salida y los botones. */
+/**
+ * En horizontal: la hoja a la izquierda con los avisos y la píldora encima, y los botones a la derecha. Con una
+ * tarjeta de fase en lugar de la hoja, esta ocupa su sitio bajo los avisos y la píldora.
+ */
 @Composable
 private fun ZonaInferiorApaisada(
     contenido: ZonaMapaContenido,
@@ -494,39 +531,32 @@ private fun ZonaInferiorApaisada(
 ) {
     val hoja = partes.hoja
     val medida = medidorZonaInferior(apaisado = true)
-    Row(Modifier.fillMaxSize().windowInsetsPadding(laterales), verticalAlignment = Alignment.Bottom) {
-        Column(Modifier.width(if (hoja) ANCHO_HOJA_LATERAL else ANCHO_FASE_LATERAL).then(medida.fondo)) {
-            Column(
-                Modifier.padding(horizontal = Espacio.s),
-                verticalArrangement = Arrangement.spacedBy(Espacio.s),
-            ) {
-                partes.avisos()
-                Box(Modifier.then(medida.pildora)) { partes.pildora() }
-                if (!hoja) {
-                    Box(
-                        Modifier.navigationBarsPadding().padding(bottom = Espacio.s),
-                    ) { Column { partes.fase() } }
+    val bordes = laterales.union(insetsSinTeclado().only(WindowInsetsSides.Top))
+    Row(Modifier.fillMaxSize().windowInsetsPadding(bordes), verticalAlignment = Alignment.Bottom) {
+        if (hoja) {
+            val piezas = PiezasZonaInferior(partes.avisos, partes.pildora, null, partes.laHoja)
+            ZonaInferiorElastica(piezas, Modifier.width(ANCHO_HOJA_LATERAL).then(medida.fondo), medida.pildora)
+        } else {
+            Column(Modifier.width(ANCHO_FASE_LATERAL).then(medida.fondo)) {
+                Column(
+                    Modifier.padding(horizontal = Espacio.s),
+                    verticalArrangement = Arrangement.spacedBy(Espacio.s),
+                ) {
+                    partes.avisos()
+                    Box(Modifier.then(medida.pildora)) { partes.pildora() }
+                    Box(Modifier.navigationBarsPadding().padding(bottom = Espacio.s)) { Column { partes.fase() } }
                 }
             }
-            if (hoja) {
-                Spacer(Modifier.height(Espacio.s))
-                partes.laHoja(Modifier)
-            }
         }
-        // El desplegable va junto a la hoja, abajo, en el hueco entre ella y los botones:
-        // en apaisado no queda alto para apilarlo sobre la píldora sin tapar el panel del tramo.
-        Box(
-            Modifier
-                .weight(1f)
-                .navigationBarsPadding()
-                .padding(start = Espacio.s, end = Espacio.s, bottom = Espacio.s),
-            contentAlignment = Alignment.BottomStart,
-        ) { partes.panelSesion(Modifier.widthIn(max = ANCHO_PANEL_SESION_LATERAL)) }
+        Spacer(Modifier.weight(1f))
         GrupoDerecho(contenido, Modifier.navigationBarsPadding().padding(end = Espacio.s, bottom = Espacio.s))
     }
 }
 
-/** En vertical: avisos, la píldora con el panel de la salida y los botones y, debajo, la hoja a todo el ancho. */
+/**
+ * En vertical: la hoja abajo a todo el ancho; sobre ella la píldora con los botones y los avisos. La columna de botones
+ * y los avisos se esconden cuando la hoja sube tanto que ya no caben.
+ */
 @Composable
 private fun BoxScope.ZonaInferiorVertical(
     contenido: ZonaMapaContenido,
@@ -535,45 +565,49 @@ private fun BoxScope.ZonaInferiorVertical(
 ) {
     val hoja = partes.hoja
     val medida = medidorZonaInferior()
-    val columna = Modifier.align(Alignment.BottomCenter).fillMaxWidth().windowInsetsPadding(laterales)
-    Column(columna.then(medida.fondo)) {
-        Column(Modifier.padding(horizontal = Espacio.s), verticalArrangement = Arrangement.spacedBy(Espacio.s)) {
-            partes.avisos()
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Bottom) {
-                // La píldora (con su burbuja) pegada abajo a la izquierda; el coche se mide sobre ella.
-                Box(Modifier.weight(1f).then(medida.pildora), contentAlignment = Alignment.BottomStart) {
-                    // La salida en vivo, sobre la píldora y a la izquierda de los botones (el coche se mide sobre
-                    // ella): una línea mínima que se despliega hacia arriba sin pisar botones ni velocidad.
-                    Column(verticalArrangement = Arrangement.spacedBy(Espacio.s)) {
-                        partes.panelSesion(Modifier)
+    val bordes = laterales.union(insetsSinTeclado().only(WindowInsetsSides.Top))
+    val columna = Modifier.align(Alignment.BottomCenter).fillMaxWidth().windowInsetsPadding(bordes)
+    if (hoja) {
+        val compacta = partes.estadoHoja.compacta
+        val botones: (@Composable () -> Unit)? =
+            if (compacta || contenido.botones.fijos.isEmpty()) null else ({ GrupoDerecho(contenido, Modifier) })
+        val piezas = PiezasZonaInferior(if (compacta) ({}) else partes.avisos, partes.pildora, botones, partes.laHoja)
+        ZonaInferiorElastica(piezas, columna.then(medida.fondo), medida.pildora)
+    } else {
+        Column(columna.then(medida.fondo)) {
+            Column(Modifier.padding(horizontal = Espacio.s), verticalArrangement = Arrangement.spacedBy(Espacio.s)) {
+                partes.avisos()
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Bottom) {
+                    // La píldora (con su burbuja) pegada abajo a la izquierda; el coche se mide sobre ella.
+                    Box(Modifier.weight(1f).then(medida.pildora), contentAlignment = Alignment.BottomStart) {
                         partes.pildora()
                     }
+                    GrupoDerecho(contenido, Modifier)
                 }
-                GrupoDerecho(contenido, Modifier)
+                Box(Modifier.navigationBarsPadding().padding(bottom = Espacio.s)) { Column { partes.fase() } }
             }
-            if (!hoja) Box(Modifier.navigationBarsPadding().padding(bottom = Espacio.s)) { Column { partes.fase() } }
-        }
-        if (hoja) {
-            Spacer(Modifier.height(Espacio.s))
-            partes.laHoja(Modifier)
         }
     }
 }
 
-/** El desplegable del panel inferior; solo parado se reordena la fila de la salida o se cede el liderazgo. */
+/** Lo que la hoja descubre al subir; solo parado se reordena la fila de la salida o se cede el liderazgo. */
 @Composable
-private fun DesplegableInferior(
+private fun ExtrasDeLaHoja(
     contenido: ZonaMapaContenido,
     control: ControlDesplegable,
-    modifier: Modifier,
 ) {
-    DesplegableConduccion(
-        botones = contenido.botones,
-        control = control,
-        parado = !contenido.enMarcha,
-        compacto = contenido.vista.horizontal,
-        modifier = modifier,
-    )
+    val horizontal = contenido.vista.horizontal
+    // En apaisado no sobra alto: el contenido se desplaza dentro de la hoja.
+    val modificador = if (horizontal) Modifier.verticalScroll(rememberScrollState()) else Modifier
+    Box(modificador) {
+        DesplegableConduccion(
+            botones = contenido.botones,
+            control = control,
+            parado = !contenido.enMarcha,
+            compacto = horizontal,
+            modifier = Modifier.padding(top = Espacio.xs),
+        )
+    }
 }
 
 /** La burbuja de escucha, justo sobre la píldora de velocidad, que va pegada abajo a la izquierda. */
@@ -598,8 +632,7 @@ private fun HojaDeLaZona(
     contenido: ZonaMapaContenido,
     barra: EstadoBarraDestino?,
     confirmacion: ConfirmacionTerminar,
-    desplegable: ControlDesplegable?,
-    modifier: Modifier,
+    desplegable: HojaDesplegable?,
 ) {
     val nav = contenido.navegacion.estado
     // Con el cronómetro o la grabación en marcha la ✕ pide un segundo toque; si no, un toque basta.
@@ -613,7 +646,6 @@ private fun HojaDeLaZona(
             onBuscarGuiando = contenido.navegacion.acciones.onAbrirBusqueda,
             onTripACero = contenido.navegacion.acciones.onTripACero,
         ),
-        modifier,
         desplegable = desplegable,
     )
 }

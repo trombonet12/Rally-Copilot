@@ -143,16 +143,19 @@ abstract class CopilotoEnMapaBase {
                     boton.bottom <= hoja.bottom
             assertTrue("$etiqueta dentro de la hoja: $boton vs $hoja", dentro)
         }
-        comprobarQueElDesplegableNoTapaNada(raiz, hoja, velocidad)
+        comprobarQueElDesplegableNoTapaNada(raiz, velocidad)
     }
 
-    /** Con el desplegable abierto sus botones caben en pantalla sin pisar la velocidad, la hoja ni la columna. */
+    /**
+     * Con la hoja subida sus botones están dentro de ella, caben en pantalla y no pisan la velocidad ni la columna de
+     * la derecha.
+     */
     private fun comprobarQueElDesplegableNoTapaNada(
         raiz: Rect,
-        hoja: Rect,
         velocidad: Rect,
     ) {
         banco.pulsar(banco.conEtiqueta(ETIQUETA_DESPLEGABLE_ASA))
+        val hoja = banco.conEtiqueta(ETIQUETA_PANEL).boundsInRoot
         val columna = banco.conEtiqueta(ETIQUETA_COLUMNA_BOTONES).boundsInRoot
         listOf(ETIQUETA_SILENCIO_BOTON, ETIQUETA_MICROFONO_BOTON, ETIQUETA_NOTAS_GRANDES_BOTON).forEach { etiqueta ->
             val boton = banco.conEtiqueta(etiqueta).boundsInRoot
@@ -160,8 +163,8 @@ abstract class CopilotoEnMapaBase {
                 boton.left >= raiz.left && boton.right <= raiz.right && boton.top >= raiz.top &&
                     boton.bottom <= raiz.bottom
             assertTrue("$etiqueta (desplegable) dentro de la pantalla: $boton vs $raiz", dentro)
+            assertTrue("$etiqueta (desplegable) dentro de la hoja: $boton vs $hoja", hoja.contains(boton.center))
             assertFalse("$etiqueta (desplegable) tapa la velocidad: $boton vs $velocidad", boton.overlaps(velocidad))
-            assertFalse("$etiqueta (desplegable) tapa la hoja: $boton vs $hoja", boton.overlaps(hoja))
             assertFalse("$etiqueta (desplegable) tapa la columna: $boton vs $columna", boton.overlaps(columna))
         }
     }

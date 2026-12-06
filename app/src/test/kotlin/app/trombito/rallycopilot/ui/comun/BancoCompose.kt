@@ -14,6 +14,7 @@ import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
+import app.trombito.rallycopilot.ui.mapa.ETIQUETA_DESPLEGABLE_ASA
 import org.junit.rules.TestRule
 import org.junit.runner.Description
 import org.junit.runners.model.Statement
@@ -75,30 +76,60 @@ class BancoCompose {
 
     /**
      * Arrastra el dedo en vertical desde el centro de [nodo] (negativo = hacia arriba, como `swipeUp`) en [pasos]
-     * movimientos y lo suelta: el gesto con el que se abre y se cierra el desplegable de abajo.
+     * movimientos y lo suelta: el gesto con el que se sube y se baja la hoja de conducción.
      */
     fun deslizarVertical(
         nodo: SemanticsNode,
         dyPx: Float,
         pasos: Int = PASOS_DESLIZAR,
     ) {
-        val vista = checkNotNull(buscarRaiz(controlador.get().window.decorView) as? View) { "No hay contenido Compose" }
-        val centro = nodo.boundsInRoot.center
-        val inicio = SystemClock.uptimeMillis()
+        mantenerArrastre(nodo, dyPx, pasos)
+        soltarArrastre()
+    }
 
-        fun enviar(
-            accion: Int,
-            ms: Long,
-            y: Float,
-        ) {
-            val evento = MotionEvent.obtain(inicio, inicio + ms, accion, centro.x, y, 0)
-            vista.dispatchTouchEvent(evento)
-            evento.recycle()
+    /** Baja el dedo en el centro de [nodo] y lo arrastra [dyPx] en vertical SIN soltarlo (ver [soltarArrastre]). */
+    fun mantenerArrastre(
+        nodo: SemanticsNode,
+        dyPx: Float,
+        pasos: Int = PASOS_DESLIZAR,
+    ) {
+        val centro = nodo.boundsInRoot.center
+        arrastre = Arrastre(SystemClock.uptimeMillis(), centro.x, centro.y + dyPx, pasos)
+        enviarArrastre(MotionEvent.ACTION_DOWN, 0L, centro.y)
+        for (paso in 1..pasos) {
+            enviarArrastre(MotionEvent.ACTION_MOVE, paso * PASO_DESLIZAR_MS, centro.y + dyPx * paso / pasos)
         }
-        enviar(MotionEvent.ACTION_DOWN, 0L, centro.y)
-        for (paso in 1..pasos) enviar(MotionEvent.ACTION_MOVE, paso * PASO_DESLIZAR_MS, centro.y + dyPx * paso / pasos)
-        enviar(MotionEvent.ACTION_UP, (pasos + 1) * PASO_DESLIZAR_MS, centro.y + dyPx)
         reposo()
+    }
+
+    /** Suelta el dedo donde lo dejó [mantenerArrastre] y espera a que la hoja se asiente en un anclaje. */
+    fun soltarArrastre() {
+        val gesto = checkNotNull(arrastre) { "No hay un arrastre en curso" }
+        enviarArrastre(MotionEvent.ACTION_UP, (gesto.pasos + 1) * PASO_DESLIZAR_MS, gesto.finalY)
+        arrastre = null
+        reposo()
+        esperar(ASENTAR_HOJA_MS) // la hoja de conducción se asienta en un anclaje con una animación
+    }
+
+    private class Arrastre(
+        val inicio: Long,
+        val x: Float,
+        val finalY: Float,
+        val pasos: Int,
+    )
+
+    private var arrastre: Arrastre? = null
+
+    private fun enviarArrastre(
+        accion: Int,
+        ms: Long,
+        y: Float,
+    ) {
+        val gesto = checkNotNull(arrastre)
+        val vista = checkNotNull(buscarRaiz(controlador.get().window.decorView) as? View) { "No hay contenido Compose" }
+        val evento = MotionEvent.obtain(gesto.inicio, gesto.inicio + ms, accion, gesto.x, y, 0)
+        vista.dispatchTouchEvent(evento)
+        evento.recycle()
     }
 
     /**
@@ -247,6 +278,8 @@ class BancoCompose {
         val accion = checkNotNull(nodo.config.getOrNull(SemanticsActions.OnClick)) { "El nodo no es pulsable" }
         accion.action?.invoke()
         reposo()
+        // Tocar el asa de la hoja de conducción la sube o la baja con una animación: se espera a que acabe.
+        if (nodo.config.getOrNull(SemanticsProperties.TestTag) == ETIQUETA_DESPLEGABLE_ASA) esperar(ASENTAR_HOJA_MS)
     }
 
     /** Primer nodo pulsable con ese texto dentro del nodo dado (o en todo el árbol). */
@@ -271,6 +304,7 @@ class BancoCompose {
 
     companion object {
         private const val PASOS_DESLIZAR = 8
+        private const val ASENTAR_HOJA_MS = 600L
         private const val PASO_DESLIZAR_MS = 16L
         private const val PULSACION_LARGA_MS = 800L
         private const val DESPLAZAMIENTO_AL_FINAL_PX = 100_000f

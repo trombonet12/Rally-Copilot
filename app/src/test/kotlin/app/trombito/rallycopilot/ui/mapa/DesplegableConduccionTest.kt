@@ -34,6 +34,7 @@ import org.robolectric.annotation.Config
 
 private const val DENSIDAD = 2.75f
 private const val DESLIZAR_PX = 300f
+private const val ARRASTRE_PX = 500f
 
 class BotonesPorFilaTest {
     @Test
@@ -53,9 +54,10 @@ class BotonesPorFilaTest {
 }
 
 /**
- * El desplegable del panel inferior con las acciones (silencio, micrófono, notas, «Salir juntos» y la radio) a 392 dp
- * y 440 dpi (el móvil de Joan), en tema oscuro y claro: se abre arrastrando la hoja hacia arriba, cada acción mide 48
- * dp o más, cabe en pantalla y no pisa la velocidad, la hoja ni los tres botones de la derecha.
+ * La hoja de conducción que sube (acciones y salida debajo de su fila) a 392 dp y 440 dpi (el móvil de Joan), en
+ * tema oscuro y claro: se sube con el dedo hasta casi arriba del todo o tocando su asa, lo que descubre crece desde
+ * la propia hoja, cada acción mide 48 dp o más, cabe en pantalla y no pisa la velocidad ni los tres botones de la
+ * derecha.
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(qualifiers = "w392dp-h851dp-440dpi")
@@ -99,6 +101,8 @@ class DesplegableConduccionTest {
 
     private fun bounds(etiqueta: String): Rect = banco.conEtiqueta(etiqueta).boundsInRoot
 
+    private fun asa() = banco.conEtiqueta(ETIQUETA_DESPLEGABLE_ASA)
+
     private fun comprobar(
         oscuro: Boolean,
         conSesion: Boolean,
@@ -106,7 +110,7 @@ class DesplegableConduccionTest {
         poner(oscuro, conSesion)
         assertFalse("plegado no se ven las acciones", banco.hay(ETIQUETA_DESPLEGABLE_ACCIONES))
         assertTrue("la hoja lleva el asa", banco.hay(ETIQUETA_DESPLEGABLE_ASA))
-        banco.deslizarVertical(banco.conEtiqueta(ETIQUETA_HOJA), -DESLIZAR_PX)
+        banco.pulsar(asa())
         // Con salida va la radio y no «Salir juntos»; sin salida, al revés.
         val esperadas = acciones + if (conSesion) ETIQUETA_RADIO_BOTON else ETIQUETA_SALIR_JUNTOS_BOTON
         val raiz = banco.raiz().boundsInRoot
@@ -121,14 +125,14 @@ class DesplegableConduccionTest {
             assertTrue("$etiqueta mide ${nodo.size}", b.width >= 48 * DENSIDAD - 1f && b.height >= 48 * DENSIDAD - 1f)
             assertTrue("$etiqueta sale de la pantalla: $b vs $raiz", b.left >= raiz.left && b.right <= raiz.right)
             assertTrue("$etiqueta fuera de la rejilla: $b vs $rejilla", rejilla.contains(b.center))
+            assertTrue("$etiqueta fuera de la hoja: $b vs $hoja", hoja.contains(b.center))
             assertFalse("$etiqueta pisa la velocidad", b.overlaps(velocidad))
-            assertFalse("$etiqueta pisa la hoja", b.overlaps(hoja))
             assertFalse("$etiqueta pisa la columna de la derecha", b.overlaps(columna))
         }
         assertTrue("los tres de la derecha siguen", banco.hay(ETIQUETA_MODO_BOTON))
         assertTrue(banco.pulsablesSinNombre().isEmpty())
-        banco.deslizarVertical(banco.conEtiqueta(ETIQUETA_HOJA), DESLIZAR_PX)
-        assertFalse("hacia abajo se pliega", banco.hay(ETIQUETA_DESPLEGABLE_ACCIONES))
+        banco.pulsar(asa())
+        assertFalse("tocar el asa otra vez la pliega", banco.hay(ETIQUETA_DESPLEGABLE_ACCIONES))
     }
 
     @Test
@@ -150,10 +154,10 @@ class DesplegableConduccionTest {
         assertFalse("ninguna tarjeta de la salida sobre el mapa", banco.hay(ETIQUETA_PANEL_SESION))
         assertFalse(banco.hay(ETIQUETA_DESPLEGABLE_ACCIONES))
         // El chip está dentro del asa: tocarlo abre y cerrar con el asa funciona igual.
-        banco.pulsar(banco.conEtiqueta(ETIQUETA_DESPLEGABLE_ASA))
+        banco.pulsar(asa())
         assertTrue(banco.hay(ETIQUETA_PANEL_SESION))
         assertTrue(banco.hay(ETIQUETA_DESPLEGABLE_ACCIONES))
-        banco.pulsar(banco.conEtiqueta(ETIQUETA_DESPLEGABLE_ASA))
+        banco.pulsar(asa())
         assertFalse(banco.hay(ETIQUETA_DESPLEGABLE_ACCIONES))
         assertFalse(banco.hay(ETIQUETA_PANEL_SESION))
     }
@@ -165,5 +169,122 @@ class DesplegableConduccionTest {
         val hoja = bounds(ETIQUETA_HOJA)
         assertTrue("el asa dentro de la hoja: $asa vs $hoja", asa.top >= hoja.top && asa.bottom <= hoja.bottom)
         assertTrue("en el borde de arriba: $asa vs $hoja", asa.top - hoja.top < 24 * DENSIDAD)
+    }
+
+    @Test
+    fun `tocar el asa sube la hoja desde abajo y lo que descubre crece de ella, no aparece en medio`() {
+        poner(oscuro = true, conSesion = true)
+        val plegada = bounds(ETIQUETA_HOJA)
+        banco.pulsar(asa())
+        val subida = bounds(ETIQUETA_HOJA)
+        val raiz = banco.raiz().boundsInRoot
+        assertEquals("sigue pegada abajo", plegada.bottom, subida.bottom, 1f)
+        assertTrue("ha subido: $subida vs $plegada", subida.top < plegada.top - 48 * DENSIDAD)
+        assertTrue("a todo el ancho: $subida", subida.left <= raiz.left + 1f && subida.right >= raiz.right - 1f)
+        val fila = bounds(ETIQUETA_DESPLEGABLE_ASA)
+        val rejilla = bounds(ETIQUETA_DESPLEGABLE_ACCIONES)
+        assertTrue("la fila de la hoja arriba y las acciones debajo: $fila vs $rejilla", rejilla.top >= fila.bottom)
+        assertTrue("las acciones dentro de la hoja: $rejilla vs $subida", subida.contains(rejilla.center))
+        assertTrue("el mapa sigue visible encima: $subida", subida.top > raiz.top + 48 * DENSIDAD)
+    }
+
+    @Test
+    fun `la hoja sigue al dedo mientras se arrastra y se asienta en un anclaje al soltar`() {
+        poner(oscuro = true, conSesion = true)
+        val plegada = bounds(ETIQUETA_HOJA)
+        banco.mantenerArrastre(asa(), -ARRASTRE_PX)
+        val siguiendo = bounds(ETIQUETA_HOJA)
+        val subido = plegada.top - siguiendo.top
+        assertTrue("la hoja sube lo que el dedo (menos el umbral): $subido", subido in 0.8f * ARRASTRE_PX..ARRASTRE_PX)
+        assertTrue("el contenido aparece mientras sube", banco.hay(ETIQUETA_DESPLEGABLE_ACCIONES))
+        banco.soltarArrastre()
+        val suelta = bounds(ETIQUETA_HOJA)
+        assertTrue("se queda subida: $suelta", suelta.height > plegada.height)
+        assertTrue(banco.hay(ETIQUETA_DESPLEGABLE_ACCIONES))
+    }
+
+    @Test
+    fun `arrastrar hasta arriba del todo deja la hoja a mas del 85 por ciento y arrastrar abajo la pliega`() {
+        poner(oscuro = true, conSesion = true)
+        val raiz = banco.raiz().boundsInRoot
+        val plegada = bounds(ETIQUETA_HOJA)
+        banco.deslizarVertical(asa(), -raiz.height)
+        val arriba = bounds(ETIQUETA_HOJA)
+        assertTrue("la hoja llega arriba: ${arriba.height} de ${raiz.height}", arriba.height >= 0.85f * raiz.height)
+        assertTrue("sin salirse por arriba: $arriba", arriba.top >= raiz.top - 1f)
+        assertTrue(banco.hay(ETIQUETA_DESPLEGABLE_ACCIONES))
+        val velocidad = bounds(ETIQUETA_VELOCIDAD)
+        assertTrue("la velocidad sigue a la vista sobre la hoja: $velocidad", velocidad.top >= raiz.top - 1f)
+        assertTrue("la velocidad no la tapa la hoja: $velocidad vs $arriba", velocidad.bottom <= arriba.top + 1f)
+        banco.deslizarVertical(asa(), raiz.height)
+        val abajo = bounds(ETIQUETA_HOJA)
+        assertEquals("vuelve a plegada", plegada.height, abajo.height, 1f)
+        assertFalse(banco.hay(ETIQUETA_DESPLEGABLE_ACCIONES))
+    }
+
+    @Test
+    fun `una pasada corta se queda en la media y desde el contenido tambien se baja`() {
+        poner(oscuro = true, conSesion = true)
+        val raiz = banco.raiz().boundsInRoot
+        banco.deslizarVertical(asa(), -DESLIZAR_PX)
+        val media = bounds(ETIQUETA_HOJA)
+        assertTrue("a medio camino: ${media.height}", media.height < 0.85f * raiz.height)
+        assertTrue(banco.hay(ETIQUETA_DESPLEGABLE_ACCIONES))
+        banco.deslizarVertical(banco.conEtiqueta(ETIQUETA_DESPLEGABLE_ACCIONES), raiz.height)
+        assertFalse("arrastrando desde las acciones tambien se pliega", banco.hay(ETIQUETA_DESPLEGABLE_ACCIONES))
+    }
+}
+
+/** Lo mismo en apaisado (851 x 392 dp a 440 dpi): la hoja queda en el lado izquierdo con ancho limitado. */
+@RunWith(RobolectricTestRunner::class)
+@Config(qualifiers = "w851dp-h392dp-land-440dpi")
+class DesplegableConduccionApaisadoTest {
+    @get:Rule val limpieza = LimpiezaCompose()
+
+    private val banco = BancoCompose()
+    private val datos = EstadoDatosMapa(instalados = DatosInstalados("2026.10.1", 1_000_000, conSatelite = false))
+
+    private fun poner() {
+        val sesion =
+            SesionEnMapa(
+                activa = EjemploSesion.activa(lider = EjemploComunidad.yo),
+                radio = EstadoRadio(disponible = true),
+            )
+        banco.poner {
+            RallyCopilotTheme(darkTheme = true) {
+                MapaScreen(
+                    estado =
+                        MapaUiState(
+                            cargando = false,
+                            datos = datos,
+                            estilos = EstilosMapa("{}", null),
+                            velocidadKmh = 0,
+                        ),
+                    vista = EstadoVistaMapa(),
+                    acciones = AccionesMapa(),
+                    mapa = { _, m -> Box(m.fillMaxSize().testTag("mapa-falso")) },
+                    navegacion = NavegacionEnMapa(NavegacionUiState(control = EstadoNavegacion.Libre(0L, 0.0))),
+                    sesion = sesion,
+                )
+            }
+        }
+    }
+
+    @Test
+    fun `en apaisado la hoja sube por la izquierda hasta arriba, con la velocidad sobre ella`() {
+        poner()
+        val raiz = banco.raiz().boundsInRoot
+        val plegada = banco.conEtiqueta(ETIQUETA_HOJA).boundsInRoot
+        banco.deslizarVertical(banco.conEtiqueta(ETIQUETA_DESPLEGABLE_ASA), -raiz.height)
+        val arriba = banco.conEtiqueta(ETIQUETA_HOJA).boundsInRoot
+        val velocidad = banco.conEtiqueta(ETIQUETA_VELOCIDAD).boundsInRoot
+        assertTrue("sube bastante: ${arriba.height} de ${raiz.height}", arriba.height >= 0.7f * raiz.height)
+        assertTrue("sin salirse por arriba: $arriba", arriba.top >= raiz.top - 1f)
+        assertEquals("ancho limitado, como plegada", plegada.width, arriba.width, 1f)
+        assertTrue("en el lado izquierdo: $arriba", arriba.right <= raiz.width / 2f)
+        assertTrue("la velocidad sobre la hoja: $velocidad vs $arriba", velocidad.bottom <= arriba.top + 1f)
+        assertTrue(banco.hay(ETIQUETA_DESPLEGABLE_ACCIONES))
+        banco.deslizarVertical(banco.conEtiqueta(ETIQUETA_DESPLEGABLE_ASA), raiz.height)
+        assertFalse(banco.hay(ETIQUETA_DESPLEGABLE_ACCIONES))
     }
 }
