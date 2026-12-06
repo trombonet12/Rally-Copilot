@@ -35,10 +35,18 @@ class ManejadorCrashes(
     companion object {
         private const val ETIQUETA = "Crash"
 
+        /**
+         * Instala el manejador. Si ya hay uno propio (la app se vuelve a crear en el mismo proceso, p. ej. en cada test
+         * de Robolectric) lo sustituye en vez de encadenarlo: así no se acumulan manejadores, cada uno reteniendo su
+         * registro y con él toda la aplicación anterior.
+         */
         fun instalar(registro: RegistroDiagnostico) {
-            Thread.setDefaultUncaughtExceptionHandler(
-                ManejadorCrashes(registro, Thread.getDefaultUncaughtExceptionHandler()),
-            )
+            val actual = Thread.getDefaultUncaughtExceptionHandler()
+            Thread.setDefaultUncaughtExceptionHandler(ManejadorCrashes(registro, anteriorDe(actual)))
         }
+
+        /** El manejador del sistema que hay detrás de [manejador] (él mismo si no es uno nuestro). */
+        internal fun anteriorDe(manejador: Thread.UncaughtExceptionHandler?): Thread.UncaughtExceptionHandler? =
+            if (manejador is ManejadorCrashes) manejador.anterior else manejador
     }
 }
