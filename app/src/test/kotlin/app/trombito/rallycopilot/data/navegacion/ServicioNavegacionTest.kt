@@ -282,6 +282,47 @@ class ServicioNavegacionTest {
     }
 
     @Test
+    fun `una conduccion nueva cierra la anterior antes de abrir su recorrido y nunca hay dos abiertos`() {
+        val controlador = crearServicio()
+        val servicio = controlador.get()
+        servicio.fuente = FuenteSinPosiciones
+        servicio.control.empezarReconocimiento("t1")
+        controlador.withIntent(shadowOf(app).nextStartedService).startCommand(0, 1)
+        val primero = esperarUnRecorridoAbierto(servicio)
+
+        // Sustituye a la anterior: la vieja se cierra y se espera antes de que corra la nueva.
+        servicio.control.empezarSegundaPasada("t1")
+        controlador.withIntent(shadowOf(app).nextStartedService).startCommand(0, 2)
+        var maximo = 0
+        var ids = emptyList<Long>()
+        runBlocking {
+            withTimeout(PLAZO_ESPERA_MS) {
+                while (ids.singleOrNull()?.let { it != primero } != true) {
+                    ids = servicio.recorridos.idsEnCurso()
+                    maximo = maxOf(maximo, ids.size)
+                    delay(PASO_ESPERA_MS)
+                }
+            }
+        }
+
+        assertEquals(1, maximo)
+        assertEquals(1, ids.size)
+        controlador.destroy()
+    }
+
+    private fun esperarUnRecorridoAbierto(servicio: ServicioNavegacion): Long =
+        runBlocking {
+            withTimeout(PLAZO_ESPERA_MS) {
+                var ids = servicio.recorridos.idsEnCurso()
+                while (ids.size != 1) {
+                    delay(PASO_ESPERA_MS)
+                    ids = servicio.recorridos.idsEnCurso()
+                }
+                ids.single()
+            }
+        }
+
+    @Test
     fun `al crearse cierra el recorrido que dejo abierto un proceso anterior`() {
         // Un recorrido sin fin, como el que deja un proceso muerto en plena conducción.
         val previa =

@@ -463,6 +463,29 @@ val MIGRATION_25_26: Migration =
     }
 
 /**
+ * v26 -> v27 (pasadas guardadas dos veces): borra las pasadas idénticas (mismo `tramoId`, `inicio` y `totalMs`) que dejó
+ * el guardado doble de la conducción y del troceado, en `pasada` y en `pasada_sector`, y se queda con la de menor `id`;
+ * después crea el índice único que impide que vuelva a pasar. Nada más cambia: las columnas no se tocan y lo que
+ * cuelga de la pasada (ninguna tabla la referencia) no se ve afectado. El SQL de los índices es el `createSql` de
+ * `schemas/.../27.json`.
+ */
+val MIGRATION_26_27: Migration =
+    object : Migration(26, 27) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            for (tabla in listOf("pasada", "pasada_sector")) {
+                db.execSQL(
+                    "DELETE FROM `$tabla` WHERE `id` NOT IN " +
+                        "(SELECT MIN(`id`) FROM `$tabla` GROUP BY `tramoId`, `inicio`, `totalMs`)",
+                )
+                db.execSQL(
+                    "CREATE UNIQUE INDEX IF NOT EXISTS `index_${tabla}_tramoId_inicio_totalMs` ON `$tabla` " +
+                        "(`tramoId`, `inicio`, `totalMs`)",
+                )
+            }
+        }
+    }
+
+/**
  * Todas las migraciones, en orden, de la v1 a la versión actual de [RallyDatabase]. Es la única lista: la usan la base
  * de producción y los tests; una migración nueva se añade aquí y `MigracionRoomTest` vigila que la cadena no tenga
  * huecos hasta `RallyDatabase.version`.
@@ -494,4 +517,5 @@ val TODAS_LAS_MIGRACIONES: Array<Migration> =
         MIGRATION_23_24,
         MIGRATION_24_25,
         MIGRATION_25_26,
+        MIGRATION_26_27,
     )

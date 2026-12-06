@@ -80,7 +80,7 @@ class MigracionRoomV26Test {
             val dao = db.comunidadDao()
 
             assertEquals(1, db.rejillaDao().contar())
-            assertEquals(26, RallyDatabase.VERSION)
+            assertTrue(RallyDatabase.VERSION >= 26)
             assertEquals(RallyDatabase.VERSION, db.openHelper.writableDatabase.version)
             assertTrue(dao.grupos().first().isEmpty())
             assertTrue(dao.miembros().first().isEmpty())
