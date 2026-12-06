@@ -552,12 +552,11 @@ private class ControladorMapa(
         m.setStyle(Style.Builder().fromJson(json)) { cargado ->
             estilo = cargado
             aplicarRelieve(cargado, preferencias.relieve)
-            // Antes de activar la ubicación: la línea de la ruta queda debajo de la flecha de posición, y la estela
-            // (que se instala antes) debajo de la ruta.
+            // Antes de activar la ubicación: la línea de la ruta queda debajo de la flecha de posición. Orden de abajo
+            // arriba: calor, tramos (línea ámbar), estela gris (encima de los tramos, decisión de Joan) y ruta roja.
             capaCalor.instalar(cargado, preferencias.calor)
-            capaEstela.instalar(cargado, preferencias.estela)
-            // Los tramos, antes que la ruta: su línea ámbar queda debajo de la línea roja.
             CapaTramos.instalar(cargado, vista.context, preferencias.tramos)
+            capaEstela.instalar(cargado, preferencias.estela)
             CapaRuta.instalar(cargado, vista.context, preferencias.ruta)
             CapaRadares.instalar(cargado, vista.context, preferencias.radares)
             CapaIncidencias.instalar(cargado, vista.context, preferencias.incidencias)
