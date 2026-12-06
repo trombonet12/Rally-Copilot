@@ -5,6 +5,7 @@ import app.trombito.rallycopilot.data.db.PasadaEntity
 import app.trombito.rallycopilot.data.db.SubtramoEntity
 import app.trombito.rallycopilot.data.db.SubtramosDao
 import app.trombito.rallycopilot.data.db.TIPO_VIA
+import app.trombito.rallycopilot.data.db.TIPO_VIAJE
 import app.trombito.rallycopilot.data.db.TramosDao
 import app.trombito.rallycopilot.di.DispatcherIo
 import app.trombito.rallycopilot.domain.datos.PrecargaDetalle
@@ -88,6 +89,9 @@ class RepositorioTramosRoom
 
         override suspend fun mejorPasada(tramoId: String): Pasada? =
             withContext(dispatcher) { dao.mejorPasada(tramoId)?.let { leer(it) } }
+
+        override suspend fun viajes(): List<Tramo> =
+            withContext(dispatcher) { dao.tramosPorTipo(TIPO_VIAJE).mapNotNull { it.aTramo() } }
 
         override suspend fun pasadasDeSector(tramoId: String): List<PasadaDeSector> =
             withContext(dispatcher) {

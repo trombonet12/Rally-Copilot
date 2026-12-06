@@ -1,9 +1,12 @@
 package app.trombito.rallycopilot.data.tramos
 
+import app.trombito.rallycopilot.data.recorridos.PuntoRecorrido
+import app.trombito.rallycopilot.data.recorridos.Recorrido
 import app.trombito.rallycopilot.domain.tramos.CronoEnCurso
 import app.trombito.rallycopilot.domain.tramos.OrigenPasada
 import app.trombito.rallycopilot.domain.tramos.PasadaDeSector
 import app.trombito.rallycopilot.domain.tramos.RepositorioTramos
+import app.trombito.rallycopilot.domain.tramos.TipoFantasma
 import app.trombito.rallycopilot.domain.tramos.TipoTramo
 import app.trombito.rallycopilot.domain.tramos.TramoCronometrable
 import app.trombito.rallycopilot.motor.geo.PuntoGeo
@@ -52,12 +55,30 @@ private fun conduccion(hastaM: Double): List<Fijacion> =
         Fijacion(alEste(-100.0 + it * 20.0), 5_000_000L + it * 1_000L, 20.0, null, 5.0)
     }
 
-/** Repositorio que anota las pasadas guardadas y da las pasadas de sector indicadas. */
+/** Repositorio que anota lo guardado y da las pasadas de sector, los viajes y sus pasadas indicados. */
 private class RepoDeSecciones(
     private val base: FalsoRepositorioTramos,
     private val sectores: Map<String, List<PasadaDeSector>> = emptyMap(),
+    private val viajes: List<Tramo> = emptyList(),
+    private val pasadasPorTramo: Map<String, List<Pasada>> = emptyMap(),
 ) : RepositorioTramos by base {
     val guardadas = mutableListOf<Pasada>()
+    val creados = mutableListOf<Tramo>()
+
+    override suspend fun viajes(): List<Tramo> = viajes
+
+    override suspend fun pasadasParaSubtramos(): Map<String, List<Pasada>> = pasadasPorTramo
+
+    override suspend fun crear(
+        tramo: Tramo,
+        nombre: String?,
+        nombreAutomatico: String?,
+        creadoEnMs: Long,
+        primera: Pasada,
+        origen: OrigenPasada,
+    ) {
+        creados += tramo
+    }
 
     override suspend fun guardarPasada(
         pasada: Pasada,
@@ -76,6 +97,10 @@ private fun viaConPasada(
     largoM: Double,
     totalMs: Long?,
 ) = TramoCronometrable(recto(id, desdeM, largoM), totalMs?.let { pasada(id, largoM, it) }, TipoTramo.VIA)
+
+/** Los puntos grabados de la conduccion: una fijacion por segundo, de 100 m antes del origen a [hastaM]. */
+private fun grabados(hastaM: Double): List<PuntoRecorrido> =
+    conduccion(hastaM).map { PuntoRecorrido(it.punto.lat, it.punto.lon, it.tiempoMs - 5_000_000L, 20.0) }
 
 class SesionCronoSeccionTest {
     private val publicados = mutableListOf<CronoEnCurso?>()
@@ -214,5 +239,137 @@ class SesionCronoSeccionTest {
             assertTrue(enMarcha.isNotEmpty())
             assertTrue(enMarcha.none { it.hayMejorPasada })
             assertNull(enMarcha.last().deltaMs)
+        }
+
+    /** Un viaje anterior que cubre de 1000 a 3000 m, con dos pasadas (la mejor a 20 m/s y otra mas lenta). */
+    private val viajeAnterior = recto("V", 1_000.0, 2_000.0)
+    private val pasadasDelViaje =
+        mapOf("V" to listOf(pasada("V", 2_000.0, 99_500L), pasada("V", 2_000.0, 120_000L)))
+
+    private fun repoConViajeAnterior() =
+        RepoDeSecciones(FalsoRepositorioTramos(), viajes = listOf(viajeAnterior), pasadasPorTramo = pasadasDelViaje)
+
+    @Test
+    fun `en guiado un viaje anterior da fantasma desde donde empieza lo conocido y dos fantasmas`() =
+        runTest {
+            val repo = repoConViajeAnterior()
+            val crono = sesion(repo)
+            crono.arrancar(this)
+            runCurrent()
+            crono.fijarRuta(ruta(3_100.0))
+
+            val frases = conducir(crono, 3_050.0)
+            runCurrent()
+
+            val enSeccion = estados.filter { it.tramo != null && it.resultado == null }
+            assertTrue(enSeccion.isNotEmpty())
+            // La seccion es la del viaje y empieza donde empieza lo conocido: ni un metro de ruta antes.
+            assertEquals(setOf("V"), enSeccion.mapNotNull { it.tramo?.id }.toSet())
+            assertTrue(enSeccion.first().transcurridoMs < 3_000L)
+            assertTrue(enSeccion.first().progresoM < 100.0)
+            // Desde el principio hay fantasma de record y de media, con delta contra los dos.
+            val tipos = enSeccion.first().fantasmas.map { it.tipo }.toSet()
+            assertEquals(setOf(TipoFantasma.RECORD, TipoFantasma.MEDIA), tipos)
+            val avanzados = enSeccion.filter { it.progresoM > 200.0 }
+            assertTrue(avanzados.isNotEmpty())
+            assertTrue(avanzados.all { it.hayMejorPasada && it.deltaMs != null && it.deltaMediaMs != null })
+            // Una sola tarjeta de meta, la de la seccion; el tramo virtual no se guarda como pasada.
+            val metas = estados.filter { it.resultado != null }
+            assertTrue(metas.isNotEmpty())
+            assertTrue(metas.all { it.tramo?.id == "V" && it.resultado?.tramoId == null })
+            assertTrue(repo.guardadas.isEmpty())
+            assertEquals(1, frases.count { it.id.startsWith("crono:V:") && it.id.endsWith(":meta") })
+        }
+
+    @Test
+    fun `en guiado el viaje y los tramos de via se combinan y el hueco entre conocidos no rompe la seccion`() =
+        runTest {
+            val via = viaConPasada("C", 2_500.0, 1_000.0, 45_000L)
+            val base = FalsoRepositorioTramos(cronometrablesIniciales = listOf(via))
+            val repo =
+                RepoDeSecciones(
+                    base,
+                    viajes = listOf(recto("V", 0.0, 1_000.0)),
+                    pasadasPorTramo = mapOf("V" to listOf(pasada("V", 1_000.0, 50_000L))),
+                )
+            val crono = sesion(repo)
+            crono.arrancar(this)
+            runCurrent()
+            crono.fijarRuta(ruta(3_600.0))
+
+            val frases = conducir(crono, 3_550.0)
+            runCurrent()
+
+            // Un solo crono de 0 a 3500 m con 1500 m sin conocer en medio (mas que los 500 m de un hueco corriente).
+            assertEquals(setOf("V+C"), estados.mapNotNull { it.tramo?.id }.toSet())
+            val enMarcha = estados.filter { it.tramo != null && it.resultado == null && it.progresoM > 100.0 }
+            assertTrue(enMarcha.all { it.hayMejorPasada && it.deltaMs != null })
+            val enElHueco = enMarcha.filter { it.progresoM in 1_200.0..2_300.0 }
+            assertTrue(enElHueco.isNotEmpty())
+            assertTrue(enElHueco.all { it.fantasmas.isNotEmpty() })
+            assertTrue(estados.any { it.resultado != null && it.tramo?.id == "V+C" })
+            // El tramo de via sigue guardando su pasada; el viaje no se cronometra por su cuenta.
+            assertEquals(listOf("C"), repo.guardadas.map { it.tramoId })
+            assertEquals(1, frases.count { it.id.startsWith("crono:V+C:") && it.id.endsWith(":meta") })
+        }
+
+    @Test
+    fun `en libre un viaje anterior no se cronometra`() =
+        runTest {
+            val repo = repoConViajeAnterior()
+            val crono = sesion(repo)
+            crono.arrancar(this)
+            runCurrent()
+
+            conducir(crono, 3_050.0)
+            runCurrent()
+
+            assertTrue(estados.none { it.tramo != null })
+            assertTrue(repo.guardadas.isEmpty())
+        }
+
+    @Test
+    fun `un viaje guiado que repite uno anterior suma su pasada a ese viaje y no crea otro`() =
+        runTest {
+            val repo =
+                RepoDeSecciones(
+                    FalsoRepositorioTramos(),
+                    viajes = listOf(recto("V", 0.0, 3_000.0)),
+                    pasadasPorTramo = mapOf("V" to listOf(pasada("V", 3_000.0, 149_500L))),
+                )
+            val crono = sesion(repo)
+            crono.arrancar(this)
+            runCurrent()
+            crono.fijarRuta(ruta(3_100.0))
+            conducir(crono, 3_050.0)
+            runCurrent()
+
+            crono.cerrar(Recorrido(1L, 0L, 160_000L, 3_150.0, null)) { grabados(3_050.0) }
+
+            assertEquals(listOf("V"), repo.guardadas.map { it.tramoId })
+            assertTrue(repo.creados.isEmpty())
+        }
+
+    @Test
+    fun `un viaje guiado distinto de los anteriores crea su propio viaje`() =
+        runTest {
+            val otro = Tramo("W", listOf(PuntoGeo(40.50, 2.70), PuntoGeo(40.50, 2.75)), 4_000.0)
+            val repo =
+                RepoDeSecciones(
+                    FalsoRepositorioTramos(),
+                    viajes = listOf(otro),
+                    pasadasPorTramo = mapOf("W" to listOf(pasada("W", 4_000.0, 200_000L))),
+                )
+            val crono = sesion(repo)
+            crono.arrancar(this)
+            runCurrent()
+            crono.fijarRuta(ruta(3_100.0))
+            conducir(crono, 3_050.0)
+            runCurrent()
+
+            crono.cerrar(Recorrido(1L, 0L, 160_000L, 3_150.0, null)) { grabados(3_050.0) }
+
+            assertEquals(1, repo.creados.size)
+            assertTrue(repo.guardadas.none { it.tramoId == "W" })
         }
 }

@@ -38,12 +38,15 @@ object FantasmaIdeal {
      *   total entre su tiempo total, no la media de las velocidades. Es un error pequeño y acotado, y mejor que
      *   descartar toda la referencia por unos metros sin datos.
      * - Null también si no hay trozos, ninguno tiene pasada, o alguna pasada no cubre su trozo.
+     *
+     * [huecoMaxM] sustituye a [HUECO_MAX_M]: la ruta guiada (siempre con fantasma) rellena huecos de cualquier tamaño.
      */
     fun de(
         tramoId: String,
         trozos: List<TrozoIdeal>,
+        huecoMaxM: Double = HUECO_MAX_M,
     ): Pasada? {
-        val duraciones = duracionesCompletas(trozos) ?: return null
+        val duraciones = duracionesCompletas(trozos, huecoMaxM) ?: return null
         val marcas = ArrayList<MarcaTiempo>()
         var distanciaM = 0.0
         var tiempoMs = 0L
@@ -71,7 +74,10 @@ object FantasmaIdeal {
      * Duración (ms) de cada trozo (la de su pasada, o la interpolada si es un hueco admisible); null si no hay ninguna
      * pasada, alguna no cubre su trozo o algún hueco no se puede rellenar.
      */
-    private fun duracionesCompletas(trozos: List<TrozoIdeal>): List<Long>? {
+    private fun duracionesCompletas(
+        trozos: List<TrozoIdeal>,
+        huecoMaxM: Double,
+    ): List<Long>? {
         val propias = trozos.map { duracionMs(it) }
         // Una pasada que no cubre su trozo invalida la referencia (no se confunde con «sin pasada»).
         val validas =
@@ -83,6 +89,7 @@ object FantasmaIdeal {
                         trozos,
                         propias,
                         it,
+                        huecoMaxM,
                     )
                 }
             } else {
@@ -104,9 +111,10 @@ object FantasmaIdeal {
         trozos: List<TrozoIdeal>,
         duraciones: List<Long?>,
         i: Int,
+        huecoMaxM: Double,
     ): Long? {
         val vecinos =
-            if (trozos[i].longitudM > HUECO_MAX_M) {
+            if (trozos[i].longitudM > huecoMaxM) {
                 emptyList<Int>()
             } else {
                 listOfNotNull(

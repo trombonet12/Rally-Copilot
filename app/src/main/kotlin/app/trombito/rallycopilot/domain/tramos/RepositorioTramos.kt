@@ -141,6 +141,12 @@ interface RepositorioTramos {
     suspend fun mejorPasada(tramoId: String): Pasada?
 
     /**
+     * Los tramos-viaje (el historial de viajes; no entran en [cronometrables]): en guiado, el que cubre la ruta es su
+     * referencia y un viaje repetido suma su pasada a uno de ellos. Sus pasadas salen de [pasadasParaSubtramos].
+     */
+    suspend fun viajes(): List<Tramo> = emptyList()
+
+    /**
      * Las pasadas de los trozos (sectores) de un tramo de vía que ha crecido, por trozo y tiempo (una pasada dañada se
      * ignora). Nunca cuentan como pasada del tramo entero: de ellas sale el fantasma ideal mientras no haya una
      * completa. Vacío si el tramo no ha crecido.

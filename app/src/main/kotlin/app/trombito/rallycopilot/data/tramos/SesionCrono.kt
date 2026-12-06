@@ -17,6 +17,7 @@ import app.trombito.rallycopilot.domain.tramos.TipoFantasma
 import app.trombito.rallycopilot.domain.tramos.TipoTramo
 import app.trombito.rallycopilot.domain.tramos.TramoCronometrado
 import app.trombito.rallycopilot.motor.geo.PuntoGeo
+import app.trombito.rallycopilot.motor.geo.distanciaRecorrido
 import app.trombito.rallycopilot.motor.tramos.Cobertura
 import app.trombito.rallycopilot.motor.tramos.Cronometro
 import app.trombito.rallycopilot.motor.tramos.Delta
@@ -81,13 +82,16 @@ private fun fantasmaDe(
  * Por debajo, y solo desde la salida, [celdas] sigue por qué celda de la rejilla del grupo se va (H41: puesto
  * provisional del HUD y sesión en vivo); no afecta al cronómetro ni al estado publicado.
  *
- * En guiado ([fijarRuta]) los tramos de vía conocidos consecutivos de la ruta forman una sección ([SeccionViva]): un
- * solo cronómetro, un solo panel y un solo «Fin de tramo» (al cruzar la meta de su último tramo), con el fantasma IDEAL
- * (la mejor pasada de cada tramo encadenada) como referencia. Por debajo cada tramo de vía se sigue cronometrando y
- * guardando por su cuenta al cruzar su meta (récords sueltos). No se guarda una pasada real de la sección entera: el
- * modelo (`pasada` y `pasada_sector` cuelgan de un tramo) no tiene sitio sin migración, así que su récord es el ideal.
- * Un tramo de vía que ha crecido y aún no tiene pasada completa usa como referencia el fantasma ideal de sus trozos
- * ([RepositorioTramos.pasadasDeSector]).
+ * En guiado ([fijarRuta]) siempre hay fantasma si se conoce algo de la ruta: lo conocido de ella, de la primera a la
+ * última parte (tu mejor viaje anterior que la cubra, combinado por trozos con los tramos de vía conocidos; los
+ * huecos entre conocidos se rellenan a la velocidad media vecina), forma una sección ([SeccionViva]): un tramo virtual
+ * («ruta») que se detecta al cruzar su salida y se cronometra como cualquier tramo, sin guardarse. Un solo
+ * cronómetro, un solo panel y un solo «Fin de tramo» (al cruzar su meta), con dos fantasmas: el récord (lo mejor de
+ * cada trozo) y la media. Por debajo cada tramo de vía se sigue cronometrando y guardando por su cuenta al cruzar su
+ * meta (récords sueltos) y, dentro de la sección, solo anota un parcial de ella. Al [cerrar], un viaje guiado que
+ * repite al menos [UMBRAL_COINCIDENCIA] de un viaje anterior en su sentido suma su pasada a ese viaje. Un tramo de vía
+ * que ha crecido y aún no tiene pasada completa usa como referencia el fantasma ideal de sus trozos
+ * ([RepositorioTramos.pasadasDeSector]). En libre solo se cronometran los tramos conocidos de vía.
  */
 @Suppress("TooManyFunctions", "LongParameterList") // un estado por conducción; colaboradores de guardado y cierre
 class SesionCrono(
@@ -166,10 +170,22 @@ class SesionCrono(
     /** Fantasma ideal (lo mejor de cada trozo) de los tramos crecidos que aún no tienen pasada completa. */
     private val ideales = HashMap<String, Pasada>()
 
-    /** La ruta guiada (null en libre) y las secciones de ≥ 2 tramos conocidos que recorre. */
+    /** La ruta guiada (null en libre) y su sección: el tramo virtual con lo conocido de ella (a lo sumo una). */
     @Volatile private var rutaGuiada: List<PuntoGeo>? = null
     private var planes: List<PlanSeccion> = emptyList()
     private var seccionViva: SeccionViva? = null
+
+    /** La sección que acaba de cruzar su meta y cuándo (reloj de las fijaciones): sus tramos de vía aún abiertos callan. */
+    private var seccionCerradaId: String? = null
+    private var seccionCerradaMs = 0L
+
+    /** Los tramos-viaje (historial): referencia de la ruta guiada y viajes que un viaje repetido no duplica. */
+    @Volatile private var viajes: List<Tramo> = emptyList()
+
+    /** Detector de los tramos virtuales (la sección de la ruta); sus tramos no están en [catalogo] ni se guardan. */
+    private var detectorRuta: DetectorTramo? = null
+
+    @Volatile private var virtuales: Map<String, Tramo> = emptyMap()
 
     /** Todas las pasadas guardadas por tramo (más las de esta conducción): de ellas sale la media de cada tramo. */
     @Volatile private var pasadasPorTramo: Map<String, List<Pasada>> = emptyMap()
@@ -222,8 +238,9 @@ class SesionCrono(
                 val pasadas = repositorio.pasadasParaSubtramos()
                 pasadasPorTramo = pasadas
                 detector = DetectorTramo(lista.map { it.tramo }, reloj = { ultimaFijacionMs })
-                val viajes = lista.filter { it.tipo == TipoTramo.VIAJE }.map { it.tramo }
-                detectorSubtramos = DetectorSubtramo(viajes, pasadas)
+                val deViaje = lista.filter { it.tipo == TipoTramo.VIAJE }.map { it.tramo }
+                detectorSubtramos = DetectorSubtramo(deViaje, pasadas)
+                viajes = repositorio.viajes()
                 recalcularSecciones()
             } catch (e: SQLiteException) {
                 alFallar(e)
@@ -245,9 +262,9 @@ class SesionCrono(
     }
 
     /**
-     * Fija la ruta de la conducción guiada (también al recalcularla): los tramos de vía conocidos consecutivos que
-     * recorre forman una sección que se cronometra como un solo tramo. Si aún no hay tramos cargados, las secciones
-     * se calculan al cargarlos.
+     * Fija la ruta de la conducción guiada (también al recalcularla): lo conocido de ella (tu mejor viaje anterior que
+     * la cubra y los tramos de vía) forma una sección que se cronometra como un solo tramo con su fantasma. Si aún no
+     * hay tramos cargados, la sección se calcula al cargarlos.
      */
     fun fijarRuta(ruta: List<PuntoGeo>) {
         rutaGuiada = ruta
@@ -257,15 +274,38 @@ class SesionCrono(
     private fun recalcularSecciones() {
         val ruta = rutaGuiada ?: return
         val deVia = catalogo.values.filter { tipos[it.id] == TipoTramo.VIA }
-        val nuevos =
+        // Las referencias se leen aquí (copia bajo el cerrojo): el cálculo es largo y no debe bloquear las fijaciones.
+        val vistas = synchronized(cerrojo) { HashMap(mejores) to HashMap(ideales) }
+        val pasadas =
+            PasadasDeRuta(
+                referenciaVia = { id -> vistas.first[id] ?: vistas.second[id] },
+                mejorViaje = ::mejorCompleta,
+                media = { tramo -> calcularMedia(tramo, vistas.first[tramo.id] ?: vistas.second[tramo.id]) },
+            )
+        val nuevo =
             try {
-                planesDeSecciones(deVia, ruta)
+                planDeRuta(deVia, viajes, ruta, pasadas)
             } catch (e: IllegalArgumentException) {
                 alFallar(e)
-                emptyList()
+                null
             }
-        synchronized(cerrojo) { planes = nuevos }
+        synchronized(cerrojo) {
+            virtuales.keys.forEach { vivos.remove(it) }
+            seccionViva = null
+            seccionCerradaId = null
+            planes = listOfNotNull(nuevo)
+            virtuales = planes.associate { it.tramoVirtual.id to it.tramoVirtual }
+            val tramos = planes.map { it.tramoVirtual }
+            detectorRuta = if (tramos.isEmpty()) null else DetectorTramo(tramos, reloj = { ultimaFijacionMs })
+        }
     }
+
+    /** La mejor pasada de [tramo] que cubre de su salida a su meta; null si no tiene ninguna. */
+    private fun mejorCompleta(tramo: Tramo): Pasada? =
+        pasadasPorTramo[tramo.id]
+            .orEmpty()
+            .filter { PasadaMedia.cubreTodoElTramo(tramo, it) }
+            .minByOrNull { it.totalMs }
 
     /** Una fijación válida (en orden temporal). Devuelve las frases CRONO nuevas. */
     fun alFijar(f: Fijacion): List<Frase> =
@@ -277,6 +317,7 @@ class SesionCrono(
             // Antes de la salida no se cronometra: ni tramos ni subtramos (y por tanto ni fantasmas ni pasadas).
             if (salidaEpochMs != null) {
                 detector?.alFijar(f)?.forEach { procesar(it, f, frases) }
+                detectorRuta?.alFijar(f)?.forEach { procesar(it, f, frases) }
                 soltarSeccionCaducada(f)
                 detectorSubtramos?.alFijar(f)?.let { r ->
                     subtramoVivo = seguimientoSubtramo.actualizar(r.enCurso)
@@ -335,7 +376,8 @@ class SesionCrono(
      */
     fun tramoActivo(): Tramo? =
         synchronized(cerrojo) {
-            (vivos.values.lastOrNull { tipos[it.tramo.id] != TipoTramo.VIA } ?: vivos.values.lastOrNull())?.tramo
+            val reales = vivos.values.filter { it.tramo.id !in virtuales }
+            (reales.lastOrNull { tipos[it.tramo.id] != TipoTramo.VIA } ?: reales.lastOrNull())?.tramo
         }
 
     /**
@@ -343,8 +385,19 @@ class SesionCrono(
      * en que se entró.
      */
     private fun activo(): Vivo? {
-        val deVia = vivos.values.filter { tipos[it.tramo.id] == TipoTramo.VIA }
-        return if (deVia.isEmpty()) vivos.values.lastOrNull() else deVia.minByOrNull { restanteM(it) }
+        val visibles = vivos.values.filter { !cubiertoPorRutaTerminada(it.tramo.id) }
+        val deVia = visibles.filter { tipos[it.tramo.id] == TipoTramo.VIA }
+        return if (deVia.isEmpty()) visibles.lastOrNull() else deVia.minByOrNull { restanteM(it) }
+    }
+
+    /**
+     * Si [tramoId] es un tramo de vía de la sección de la ruta que acaba de terminar (su meta cae unos metros después
+     * de la de la sección): ya no manda en el panel ni dice su delta, la tarjeta de meta es la de la sección.
+     */
+    private fun cubiertoPorRutaTerminada(tramoId: String): Boolean {
+        val cerrada = seccionCerradaId ?: return false
+        return ultimaFijacionMs - seccionCerradaMs <= RUTA_TERMINADA_MS &&
+            planes.any { it.seccion.id == cerrada && it.incluyeVia(tramoId) }
     }
 
     /** Una sección que lleva demasiado en un hueco sin entrar en su siguiente tramo se da por perdida. */
@@ -354,7 +407,10 @@ class SesionCrono(
     }
 
     private fun restanteM(vivo: Vivo): Double =
-        vivo.tramo.metaM - (detector?.cronometro(vivo.tramo.id)?.progresoM ?: 0.0)
+        vivo.tramo.metaM - (cronometroDe(vivo.tramo.id)?.progresoM ?: 0.0)
+
+    /** El cronómetro del tramo en curso [tramoId], sea de la base o virtual (la sección de la ruta). */
+    private fun cronometroDe(tramoId: String) = detector?.cronometro(tramoId) ?: detectorRuta?.cronometro(tramoId)
 
     private fun procesar(
         evento: EventoTramo,
@@ -379,7 +435,7 @@ class SesionCrono(
         evento: EventoTramo.Entrada,
         f: Fijacion,
     ) {
-        val tramo = catalogo[evento.tramoId] ?: return
+        val tramo = catalogo[evento.tramoId] ?: virtuales[evento.tramoId] ?: return
         val inicioMs = ahoraMs() - (f.tiempoMs - evento.tInicioMs)
         vivos.remove(tramo.id)
         vivos[tramo.id] = Vivo(tramo, evento.tInicioMs, inicioMs, referencia(tramo.id), mediaDe(tramo))
@@ -408,7 +464,7 @@ class SesionCrono(
                 }
 
                 else -> {
-                    SeccionViva(plan, ::referencia, tramoId, tInicioMs)
+                    SeccionViva(plan, tramoId, tInicioMs)
                 }
             }
     }
@@ -421,12 +477,18 @@ class SesionCrono(
      * base, sus marcas se quedan a veces a un milímetro de la meta.
      */
     private fun mediaDe(tramo: Tramo): Pasada? =
-        medias.getOrPut(tramo.id) {
-            val pasadas = pasadasPorTramo[tramo.id].orEmpty()
-            val completas = pasadas.count { PasadaMedia.cubreTodoElTramo(tramo, it) }
-            val media = if (completas >= 2) PasadaMedia.de(tramo, pasadas) else null
-            media?.takeUnless { igualARecord(it, referencia(tramo.id)) }
-        }
+        medias.getOrPut(tramo.id) { calcularMedia(tramo, referencia(tramo.id)) }
+
+    /** La media de [tramo] (sin guardarla), distinta del [record]; ver [mediaDe]. */
+    private fun calcularMedia(
+        tramo: Tramo,
+        record: Pasada?,
+    ): Pasada? {
+        val pasadas = pasadasPorTramo[tramo.id].orEmpty()
+        val completas = pasadas.count { PasadaMedia.cubreTodoElTramo(tramo, it) }
+        val media = if (completas >= 2) PasadaMedia.de(tramo, pasadas) else null
+        return media?.takeUnless { igualARecord(it, record) }
+    }
 
     /** La [media] no se distingue del [record]: en cada una de sus marcas el récord marca el mismo tiempo (± 1 ms). */
     private fun igualARecord(
@@ -479,12 +541,22 @@ class SesionCrono(
                 parcial(vivo, TipoCorte.MICROSECTOR, tramo.microsectores.size + 1, tramo.metaM, pasada.totalMs)
             val hecha = Completada(pasada, vivo.inicioMs, vivo.inicioFijacionMs)
             val seccion = seccionViva?.takeIf { it.contiene(id) }
-            // El tramo de una sección no muestra su «Fin de tramo»: lo cierra la sección al llegar al último tramo.
-            if (seccion != null) cerrarEnSeccion(seccion, vivo, pasada, frases) else cerrarSuelto(vivo, hecha, frases)
+            val deLaRuta = seccionViva?.takeIf { it.incluyeVia(id) }
+            // El tramo de una sección no muestra su «Fin de tramo»: lo cierra la sección al llegar a su meta.
+            when {
+                seccion != null -> cerrarEnSeccion(seccion, vivo, pasada, frases)
+                deLaRuta != null -> cerrarCorteVia(deLaRuta, vivo, pasada, frases)
+                cubiertoPorRutaTerminada(id) -> Unit
+                else -> cerrarSuelto(vivo, hecha, frases)
+            }
             vivos.remove(id)
-            completadas += hecha
-            guardarYa(hecha)
+            // La sección de la ruta es un tramo virtual: no es de la base y no se guarda.
+            if (id !in virtuales) {
+                completadas += hecha
+                guardarYa(hecha)
+            }
         }
+        if (id in virtuales) return
         if (mejores[id].let { it == null || pasada.totalMs < it.totalMs }) mejores[id] = pasada
         // Cuenta para la media de la próxima vez que se entre en el tramo.
         pasadasPorTramo = pasadasPorTramo + (id to pasadasPorTramo[id].orEmpty() + pasada)
@@ -530,6 +602,26 @@ class SesionCrono(
         if (ultimo) {
             terminado = Terminado(null, seccion.descripcion, seccion.resultado(parcial), seccion.parciales.toList())
             seccionViva = null
+            seccionCerradaId = seccion.id
+            seccionCerradaMs = ultimaFijacionMs
+        }
+    }
+
+    /**
+     * Un tramo de vía de la ruta cruza su meta dentro de la sección: la sección anota su parcial en ese punto (y dice
+     * el delta acumulado). La pasada del tramo se guarda por su cuenta (récord suelto) y no muestra su «Fin de tramo».
+     */
+    private fun cerrarCorteVia(
+        seccion: SeccionViva,
+        vivo: Vivo,
+        pasada: Pasada,
+        frases: MutableList<Frase>,
+    ) {
+        val corteM = seccion.corteDe(vivo.tramo.id) ?: return
+        val tMs = (vivo.inicioFijacionMs - seccion.inicioFijacionMs) + pasada.totalMs
+        val parcial = seccion.cerrarCorte(corteM, tMs, ultimaFijacionMs) ?: return
+        parcial.deltaAcumuladoMs?.let { delta ->
+            frases += Delta.fraseSector(seccion.id, seccion.idPasada, parcial.numero, delta)
         }
     }
 
@@ -663,7 +755,7 @@ class SesionCrono(
         f: Fijacion,
         ahora: Long,
     ): CronoEnCurso {
-        val cronometro = detector?.cronometro(vivo.tramo.id)
+        val cronometro = cronometroDe(vivo.tramo.id)
         val transcurrido = cronometro?.transcurridoMs() ?: (f.tiempoMs - vivo.inicioFijacionMs)
         val progreso = cronometro?.progresoM ?: 0.0
         val delta = vivo.mejor?.let { m -> tiempoEn(m, progreso)?.let { Math.round(transcurrido - it) } }
@@ -688,8 +780,8 @@ class SesionCrono(
     }
 
     /**
-     * El panel de una sección en marcha: un solo cronómetro desde la salida de su primer tramo, el progreso sobre la
-     * sección entera y el delta contra su fantasma ideal. En un hueco entre dos tramos, los del último cierre.
+     * El panel de la sección en marcha: un solo cronómetro desde su salida, el progreso sobre la sección entera y el
+     * delta contra sus fantasmas (récord y media).
      */
     private fun estadoSeccion(
         seccion: SeccionViva,
@@ -702,7 +794,7 @@ class SesionCrono(
             if (miembro == null) {
                 seccion.progresoBaseM
             } else {
-                seccion.inicioDe(miembro.tramo.id) + (detector?.cronometro(miembro.tramo.id)?.progresoM ?: 0.0)
+                seccion.inicioDe(miembro.tramo.id) + (cronometroDe(miembro.tramo.id)?.progresoM ?: 0.0)
             }
         val delta = if (miembro == null) seccion.deltaCongeladoMs else seccion.deltaEn(transcurrido, progreso)
         return CronoEnCurso(
@@ -717,7 +809,9 @@ class SesionCrono(
             fantasmas =
                 listOfNotNull(
                     seccion.posicionFantasma(transcurrido)?.let { FantasmaEnCurso(TipoFantasma.RECORD, it) },
+                    seccion.posicionFantasmaMedia(transcurrido)?.let { FantasmaEnCurso(TipoFantasma.MEDIA, it) },
                 ),
+            deltaMediaMs = if (miembro == null) null else seccion.deltaMediaEn(transcurrido, progreso),
         )
     }
 
@@ -819,6 +913,7 @@ class SesionCrono(
                 val guardado = catalogo[c.pasada.tramoId]?.takeIf { tipos[it.id] != TipoTramo.VIA }
                 guardado != null && Cobertura.fraccion(traza, guardado.traza) > UMBRAL_COINCIDENCIA
             }
+        if (!repetido && sumarAViajeAnterior(recorridoId, puntos, traza)) return null
         val tramo = if (repetido || puntos.isEmpty()) null else TramoDesdeRecorrido.crear(nuevoId(), traza)
         val primera = tramo?.let { pasadaDelRecorrido(it, puntos) }
         if (tramo != null && primera != null) {
@@ -826,6 +921,32 @@ class SesionCrono(
             return tramo
         }
         return null
+    }
+
+    /**
+     * Un viaje guiado que repite al menos [UMBRAL_COINCIDENCIA] de un viaje anterior (y a la inversa) en su sentido no
+     * crea otro viaje: su pasada se suma al anterior. Devuelve si lo hizo; si el recorrido no cruza la salida y la
+     * meta del viaje (la repetición es parcial) no hay pasada que sumar y se crea un viaje nuevo como siempre.
+     */
+    private suspend fun sumarAViajeAnterior(
+        recorridoId: Long,
+        puntos: List<PuntoRecorrido>,
+        traza: List<PuntoGeo>,
+    ): Boolean {
+        if (rutaGuiada == null || traza.size < 2) return false
+        val largoM = traza.distanciaRecorrido()
+        val candidatos =
+            viajes.filter { v ->
+                v.longitudM in largoM * RAZON_LONGITUD_MIN..largoM * RAZON_LONGITUD_MAX &&
+                    Cobertura.fraccion(traza, v.traza) >= UMBRAL_COINCIDENCIA &&
+                    Cobertura.fraccion(v.traza, traza) >= UMBRAL_COINCIDENCIA
+            }
+        for (viaje in candidatos) {
+            val hecha = pasadaDelRecorrido(viaje, puntos) ?: continue
+            repositorio.guardarPasada(hecha.pasada, hecha.origen(recorridoId))
+            return true
+        }
+        return false
     }
 
     /** Repite el recorrido por el cronómetro del [tramo] recién creado: los tiempos salen de los puntos grabados. */
@@ -844,6 +965,13 @@ class SesionCrono(
     companion object {
         /** Fracción del recorrido sobre un tramo completado a partir de la cual no se crea otro tramo. */
         const val UMBRAL_COINCIDENCIA = 0.9
+
+        /** Un viaje coincide con otro solo si sus longitudes se parecen: entre estas razones de la del recorrido. */
+        private const val RAZON_LONGITUD_MIN = 0.8
+        private const val RAZON_LONGITUD_MAX = 1.25
         private const val MS_POR_SEGUNDO = 1000.0
+
+        /** Tiempo (ms) tras la meta de la sección en que sus tramos de vía aún abiertos no toman el panel. */
+        private const val RUTA_TERMINADA_MS = 30_000L
     }
 }
