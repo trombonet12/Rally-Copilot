@@ -6,6 +6,7 @@ import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -13,6 +14,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -137,9 +140,11 @@ internal fun AvisosDeSesionEnHoja(control: ControlDesplegable) {
 
 /**
  * El contenido que la hoja de conducción descubre al subir, debajo de su fila: arriba una fila o rejilla de botones de
- * acción con icono y etiqueta (silencio, micrófono, notas, «Salir juntos» y, con la salida, la radio) y debajo la
- * información de la salida: lista desplazable de coches y pie con «Ceder liderazgo» y «Terminar». No es una tarjeta:
- * crece desde la propia hoja. [compacto] (apaisado) pone los botones en una sola fila y deja menos alto a la lista.
+ * acción con icono y etiqueta (micrófono, notas, «Salir juntos» y, con la salida, la radio), debajo la información de
+ * la salida (lista desplazable de coches y pie con «Ceder liderazgo» y «Terminar») y al final «Qué canta» (los
+ * interruptores de lo que dice el copiloto, [BotonesMapa.queCanta]), que se desplaza si no cabe. No es una tarjeta:
+ * crece desde la propia hoja. [compacto] (apaisado) pone los botones en una sola fila, deja menos alto a la lista y
+ * da por hecho que el desplazamiento lo pone quien la contiene.
  */
 @Composable
 internal fun DesplegableConduccion(
@@ -151,7 +156,7 @@ internal fun DesplegableConduccion(
 ) {
     val sesion = control.sesion
     val activa = sesion.activa
-    if (activa == null && botones.acciones.isEmpty()) return
+    if (activa == null && botones.acciones.isEmpty() && botones.queCanta == null) return
     var confirmando by rememberSaveable { mutableStateOf(false) }
     val fila = remember(activa) { activa?.let { filaDeSesion(it) }.orEmpty() }
     val radio: List<@Composable () -> Unit> =
@@ -170,6 +175,7 @@ internal fun DesplegableConduccion(
         if (activa != null) {
             ContenidoDeSesion(activa, fila, EstadoDelCoche(parado, compacto), sesion.acciones) { confirmando = true }
         }
+        botones.queCanta?.let { ZonaQueCanta(compacto, it) }
     }
     if (confirmando && activa != null) {
         DialogoTerminarSesion(
@@ -180,6 +186,21 @@ internal fun DesplegableConduccion(
             onCancelar = { confirmando = false },
         )
     }
+}
+
+/**
+ * El hueco de «Qué canta» al final de la hoja. Con la hoja en vertical ocupa lo que le queda de alto y, si el
+ * contenido es más alto, se desplaza por dentro (la salida de arriba no pierde su pie). En apaisado ([compacto]) todo
+ * el desplegable ya está en un desplazamiento y va en línea.
+ */
+@Composable
+private fun ColumnScope.ZonaQueCanta(
+    compacto: Boolean,
+    contenido: @Composable () -> Unit,
+) {
+    val modificador =
+        if (compacto) Modifier else Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState())
+    Column(modificador.padding(top = Espacio.m)) { contenido() }
 }
 
 /** Botones por fila: hasta 4 en vertical (con más, repartidos en dos filas) y una sola fila en apaisado. */

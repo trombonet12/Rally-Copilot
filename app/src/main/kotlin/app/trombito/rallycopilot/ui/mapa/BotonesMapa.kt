@@ -15,9 +15,7 @@ import app.trombito.rallycopilot.motor.voz.ModoCopiloto
 import app.trombito.rallycopilot.ui.comun.ConLadoBotonMapa
 import app.trombito.rallycopilot.ui.copiloto.BotonMicrofono
 import app.trombito.rallycopilot.ui.copiloto.BotonModoCopiloto
-import app.trombito.rallycopilot.ui.copiloto.BotonSilencio
 import app.trombito.rallycopilot.ui.copiloto.CopilotoEnMapa
-import app.trombito.rallycopilot.ui.copiloto.modoAlAlternarSilencio
 import app.trombito.rallycopilot.ui.navegacion.NavegacionEnMapa
 import app.trombito.rallycopilot.ui.theme.Espacio
 import app.trombito.rallycopilot.ui.theme.Medidas
@@ -29,25 +27,27 @@ const val ETIQUETA_COLUMNA_BOTONES = "mapa-columna-botones"
 /**
  * Los botones del mapa. A la derecha, siempre a la vista (también en marcha), solo [fijos]: capas, modo del copiloto y
  * brújula (o recentrar), con `null` donde falta el botón (su hueco queda reservado para que ninguno se desplace). Todo
- * lo demás son [acciones] del desplegable del panel inferior ([DesplegableConduccion]).
+ * lo demás son [acciones] del desplegable del panel inferior ([DesplegableConduccion]), con [queCanta] debajo.
  */
 internal class BotonesMapa(
     /** De arriba abajo: capas, modo del copiloto y brújula (o recentrar). */
     val fijos: List<(@Composable () -> Unit)?> = emptyList(),
     /**
-     * Los botones de acción del desplegable, en orden: silencio, micrófono (solo guiando o en libre), notas grandes y
-     * «Salir juntos» (solo con grupos y sin salida en marcha). La radio la añade el propio desplegable.
+     * Los botones de acción del desplegable, en orden: micrófono (solo guiando o en libre), notas grandes y «Salir
+     * juntos» (solo con grupos y sin salida en marcha). La radio la añade el propio desplegable.
      */
     val acciones: List<@Composable () -> Unit> = emptyList(),
     /** El copiloto está en silencio: la línea plegada del desplegable lo recuerda con un icono. */
     val silenciado: Boolean = false,
+    /** «Qué canta»: los interruptores de lo que dice el copiloto, bajo los botones de acción ([SeccionQueCanta]). */
+    val queCanta: (@Composable () -> Unit)? = null,
 )
 
 /**
  * Los tres botones de la columna derecha, todos de 56 dp y siempre en su hueco. De abajo arriba: brújula (o «mi
- * ubicación» si el mapa se movió), modo del copiloto y capas. Sin mapa (modo de notas grandes) no hay capas ni brújula,
- * pero su hueco se respeta. Silencio, micrófono, notas grandes y «Salir juntos» van como [BotonesMapa.acciones] al
- * desplegable. [modoAnterior] es el último modo del copiloto con voz.
+ * ubicación» si el mapa se movió), modo del copiloto (solo cambia de modo, con un menú a su izquierda) y capas. Sin
+ * mapa (modo de notas grandes) no hay capas ni brújula, pero su hueco se respeta. Micrófono, notas grandes y «Salir
+ * juntos» van como [BotonesMapa.acciones] al desplegable, con los interruptores de «Qué canta».
  */
 @Suppress("LongParameterList") // estado, vista, acciones, navegación, copiloto y menú son los bloques de la pantalla
 internal fun botonesDeLaColumna(
@@ -57,7 +57,6 @@ internal fun botonesDeLaColumna(
     navegacion: NavegacionEnMapa,
     copiloto: CopilotoEnMapa,
     menu: MenuAbierto,
-    modoAnterior: ModoCopiloto,
     sesion: SesionEnMapa = SesionEnMapa(),
 ): BotonesMapa {
     val control = navegacion.estado.control
@@ -71,7 +70,12 @@ internal fun botonesDeLaColumna(
             if (grandes) null else ({ BotonCapas(menu.actual == MenuMapa.CAPAS, { menu.alternar(MenuMapa.CAPAS) }) }),
             {
                 ConPista(Pista.MAPA, stringResource(R.string.pista_mapa)) {
-                    BotonModoCopiloto(modo, menu.actual == MenuMapa.COPILOTO, { menu.alternar(MenuMapa.COPILOTO) })
+                    BotonModoCopiloto(
+                        modo = modo,
+                        abierto = menu.actual == MenuMapa.COPILOTO,
+                        onAbrir = { menu.cambiar(if (it) MenuMapa.COPILOTO else MenuMapa.NINGUNO) },
+                        onModo = copiloto.acciones.onModo,
+                    )
                 }
             },
             if (grandes) {
@@ -87,8 +91,13 @@ internal fun botonesDeLaColumna(
                 }
             },
         )
-    val botonesAccion = botonesDeAccion(copiloto, sesion, modoAnterior, hablar)
-    return BotonesMapa(fijos, botonesAccion, silenciado = modo == ModoCopiloto.SILENCIO)
+    val botonesAccion = botonesDeAccion(copiloto, sesion, hablar)
+    return BotonesMapa(
+        fijos,
+        botonesAccion,
+        silenciado = modo == ModoCopiloto.SILENCIO,
+        queCanta = { SeccionQueCanta(copiloto) },
+    )
 }
 
 /**
@@ -112,25 +121,16 @@ internal fun ColumnaBotonesMapa(
 }
 
 /**
- * Los botones de acción del desplegable: silencio, micrófono (solo guiando o en libre), notas grandes y «Salir juntos»
- * (con grupos y sin salida en marcha).
+ * Los botones de acción del desplegable: micrófono (solo guiando o en libre), notas grandes y «Salir juntos» (con
+ * grupos y sin salida en marcha). El silencio es un modo más del menú del casco.
  */
 private fun botonesDeAccion(
     copiloto: CopilotoEnMapa,
     sesion: SesionEnMapa,
-    modoAnterior: ModoCopiloto,
     hablar: Boolean,
 ): List<@Composable () -> Unit> {
     val grandes = copiloto.estado.notasGrandes
-    val modo = copiloto.estado.modo
     return listOfNotNull<@Composable () -> Unit>(
-        {
-            BotonSilencio(
-                silenciado = modo == ModoCopiloto.SILENCIO,
-                onClick = { copiloto.acciones.onModo(modoAlAlternarSilencio(modo, modoAnterior)) },
-                etiqueta = stringResource(R.string.desplegable_silencio),
-            )
-        },
         if (hablar) {
             {
                 BotonMicrofono(

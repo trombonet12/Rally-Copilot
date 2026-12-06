@@ -38,7 +38,7 @@ private val LADO_ICONO = 28.dp
 
 /**
  * Los tres interruptores de avisos por voz (radares, incidencias y velocidad) como iconos con su nombre debajo; apagado
- * = esa familia no se dice (el banner y la píldora siguen igual). Los usan la hoja del copiloto y Ajustes > Voz.
+ * = esa familia no se dice (el banner y la píldora siguen igual). Los usan «Qué canta» de la hoja y Ajustes > Voz.
  */
 @Composable
 internal fun InterruptoresAvisos(

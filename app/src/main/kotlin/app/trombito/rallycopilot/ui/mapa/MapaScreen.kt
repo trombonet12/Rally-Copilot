@@ -63,7 +63,6 @@ import app.trombito.rallycopilot.domain.navegacion.Destino
 import app.trombito.rallycopilot.domain.navegacion.EstadoNavegacion
 import app.trombito.rallycopilot.domain.tramos.CronoEnCurso
 import app.trombito.rallycopilot.motor.datos.Complemento
-import app.trombito.rallycopilot.motor.voz.ModoCopiloto
 import app.trombito.rallycopilot.ui.alertas.AlertasUiState
 import app.trombito.rallycopilot.ui.alertas.BannerAlerta
 import app.trombito.rallycopilot.ui.comun.BandaSinGps
@@ -154,8 +153,6 @@ data class AccionesMapa(
     val onModoCalor: (ModoCalor) -> Unit = {},
     /** Cierra la ficha de la carretera de la capa de calor tocada en el mapa. */
     val onCerrarCalor: () -> Unit = {},
-    /** El «?» de la hoja del copiloto: abre «Qué significan las notas». */
-    val onAyudaNotas: () -> Unit = {},
     /** La ✕ de la hoja en modo libre: sale del mapa. */
     val onSalir: () -> Unit = {},
     /** Píxeles que tapa la tarjeta del punto elegido (su alto más el margen; 0 sin tarjeta): el mapa los reserva. */
@@ -201,13 +198,12 @@ fun MapaScreen(
     var abierto by rememberSaveable { mutableStateOf(MenuMapa.NINGUNO) }
     val menu = MenuAbierto(abierto) { abierto = it }
     DialogoVozSiToca(copiloto)
-    val modoAnterior = rememberModoAnterior(copiloto.estado.modo)
     val rapido = enMarcha
     // La hoja de conducción que sube (acciones y salida debajo de su fila): arrastrarla hacia arriba la abre.
     var desplegado by rememberSaveable { mutableStateOf(false) }
     val botones =
         if (estado.hayDatos || copiloto.estado.notasGrandes) {
-            botonesDeLaColumna(estado, vista, acciones, navegacion, copiloto, menu, modoAnterior, sesion)
+            botonesDeLaColumna(estado, vista, acciones, navegacion, copiloto, menu, sesion)
         } else {
             BotonesMapa()
         }
@@ -239,14 +235,6 @@ fun MapaScreen(
             superposicion()
         }
     }
-}
-
-/** El último modo del copiloto con voz: al quitar el silencio se vuelve a él. */
-@Composable
-private fun rememberModoAnterior(modo: ModoCopiloto): ModoCopiloto {
-    var anterior by rememberSaveable { mutableStateOf(ModoCopiloto.POR_DEFECTO) }
-    if (modo != ModoCopiloto.SILENCIO && modo != anterior) anterior = modo
-    return anterior
 }
 
 /** Lo que pinta la zona del mapa, agrupado. */
@@ -367,12 +355,12 @@ private fun ZonaConMapa(
         // Con la hoja subida, tocar el mapa la pliega (el fondo va bajo la zona de abajo y los menús).
         if (contenido.desplegableAbierto()) FondoQueCierraElDesplegable { contenido.desplegable.onAbrir(false) }
         ZonaInferior(contenido, barra)
-        MenuSobreMapa(contenido.copiloto, contenido.menu, vista.horizontal, contenido.acciones.onAyudaNotas)
     }
 }
 
-/** Hay algo que desplegar: botones de acción o una salida en vivo. */
-private fun ZonaMapaContenido.hayDesplegable(): Boolean = sesion.activa != null || botones.acciones.isNotEmpty()
+/** Hay algo que desplegar: botones de acción, «Qué canta» o una salida en vivo. */
+private fun ZonaMapaContenido.hayDesplegable(): Boolean =
+    sesion.activa != null || botones.acciones.isNotEmpty() || botones.queCanta != null
 
 /**
  * El desplegable está a la vista: está abierto y existe su asa (la hoja de conducción). Con una tarjeta de punto,

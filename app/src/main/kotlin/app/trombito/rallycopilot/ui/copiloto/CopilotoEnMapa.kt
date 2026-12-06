@@ -32,8 +32,8 @@ data class AccionesCopiloto(
 )
 
 /**
- * Estado y acciones del copiloto que la pantalla de mapa pinta: selector de modo y diálogo de voz. [vozSharvard] es
- * cómo está la descarga de Sharvard (por defecto, instalada: el diálogo no enseña nada de descarga).
+ * Estado y acciones del copiloto que la pantalla de mapa pinta: menú de modo del casco, «Qué canta» y diálogo de voz.
+ * [vozSharvard] es cómo está la descarga de Sharvard (por defecto, instalada: el diálogo no enseña nada de descarga).
  */
 data class CopilotoEnMapa(
     val estado: CopilotoUiState = CopilotoUiState(),

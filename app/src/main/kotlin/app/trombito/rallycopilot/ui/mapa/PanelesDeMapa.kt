@@ -17,7 +17,10 @@ internal fun DialogoVozSiToca(copiloto: CopilotoEnMapa) {
     )
 }
 
-/** Menú desplegado desde la columna de botones: solo uno a la vez. */
+/**
+ * Menú desplegado desde la columna de botones: solo uno a la vez. [COPILOTO] es el menú de modos del casco (lo pinta
+ * el propio botón, [app.trombito.rallycopilot.ui.copiloto.BotonModoCopiloto]) y [CAPAS] el panel de capas.
+ */
 internal enum class MenuMapa { NINGUNO, CAPAS, COPILOTO }
 
 internal class MenuAbierto(
@@ -26,30 +29,4 @@ internal class MenuAbierto(
 ) {
     /** Abre [menu], o lo cierra si ya estaba abierto. */
     fun alternar(menu: MenuMapa) = cambiar(if (actual == menu) MenuMapa.NINGUNO else menu)
-}
-
-/**
- * La hoja del copiloto, si está abierta (el panel de capas va junto a su botón, en [ColumnaBotonesMapa]). Es una hoja
- * modal a todo el ancho: se cierra al tocar fuera, al arrastrarla o con atrás.
- */
-@Composable
-internal fun MenuSobreMapa(
-    copiloto: CopilotoEnMapa,
-    menu: MenuAbierto,
-    horizontal: Boolean,
-    onAyudaNotas: () -> Unit = {},
-) {
-    if (menu.actual == MenuMapa.COPILOTO) {
-        PanelAjustesRapidos(
-            estado = copiloto.estado,
-            acciones = copiloto.acciones,
-            onCerrar = { menu.cambiar(MenuMapa.NINGUNO) },
-            horizontal = horizontal,
-            onAyudaNotas = {
-                // La hoja es modal: al ir a la ayuda se cierra, para no encontrarla abierta al volver.
-                menu.cambiar(MenuMapa.NINGUNO)
-                onAyudaNotas()
-            },
-        )
-    }
 }

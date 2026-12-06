@@ -6,8 +6,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.semantics.SemanticsProperties
-import androidx.compose.ui.semantics.getOrNull
 import app.trombito.rallycopilot.domain.datos.DatosInstalados
 import app.trombito.rallycopilot.domain.datos.EstadoDatosMapa
 import app.trombito.rallycopilot.domain.datos.EstilosMapa
@@ -21,8 +19,6 @@ import app.trombito.rallycopilot.ui.copiloto.CopilotoEnMapa
 import app.trombito.rallycopilot.ui.copiloto.CopilotoUiState
 import app.trombito.rallycopilot.ui.copiloto.ETIQUETA_MICROFONO_BOTON
 import app.trombito.rallycopilot.ui.copiloto.ETIQUETA_MODO_BOTON
-import app.trombito.rallycopilot.ui.copiloto.ETIQUETA_SILENCIO_BOTON
-import app.trombito.rallycopilot.ui.copiloto.modoAlAlternarSilencio
 import app.trombito.rallycopilot.ui.navegacion.NavegacionEnMapa
 import app.trombito.rallycopilot.ui.navegacion.NavegacionUiState
 import app.trombito.rallycopilot.ui.theme.RallyCopilotTheme
@@ -38,6 +34,9 @@ import org.robolectric.annotation.Config
 private const val ETIQUETA_MAPA_FALSO = "mapa-falso"
 private const val DESLIZAR_PX = 300f
 
+/** Un gesto largo y rápido: la hoja, con todo lo que lleva debajo, lo toma como «subir del todo» o «plegar». */
+private const val DESLIZAR_LARGO_PX = 4 * DESLIZAR_PX
+
 class LogicaBotonesMapaTest {
     @Test
     fun `la velocidad cae en rapida, intermedia o lenta con histeresis entre 10 y 20`() {
@@ -48,20 +47,6 @@ class LogicaBotonesMapaTest {
         assertEquals(ZonaVelocidad.LENTA, zonaDeVelocidad(9))
         assertEquals(ZonaVelocidad.LENTA, zonaDeVelocidad(0))
         assertEquals("sin dato cuenta como parado", ZonaVelocidad.LENTA, zonaDeVelocidad(null))
-    }
-
-    @Test
-    fun `silenciar alterna entre el silencio y el modo anterior`() {
-        assertEquals(ModoCopiloto.SILENCIO, modoAlAlternarSilencio(ModoCopiloto.NOTAS, ModoCopiloto.COMPLETO))
-        assertEquals(ModoCopiloto.NOTAS, modoAlAlternarSilencio(ModoCopiloto.SILENCIO, ModoCopiloto.NOTAS))
-    }
-
-    @Test
-    fun `si no hay modo anterior con voz se vuelve al modo por defecto`() {
-        assertEquals(
-            ModoCopiloto.POR_DEFECTO,
-            modoAlAlternarSilencio(ModoCopiloto.SILENCIO, ModoCopiloto.SILENCIO),
-        )
     }
 }
 
@@ -112,9 +97,9 @@ class BotonesMapaTest {
         banco.pulsar(banco.conEtiqueta(ETIQUETA_DESPLEGABLE_ASA))
     }
 
-    /** Baja la hoja arrastrando su asa hacia abajo. */
+    /** Baja la hoja arrastrando su asa hacia abajo, con un gesto largo. */
     private fun plegarDesplegable() {
-        banco.deslizarVertical(banco.conEtiqueta(ETIQUETA_DESPLEGABLE_ASA), 2 * DESLIZAR_PX)
+        banco.deslizarVertical(banco.conEtiqueta(ETIQUETA_DESPLEGABLE_ASA), DESLIZAR_LARGO_PX)
     }
 
     @Test
@@ -144,8 +129,8 @@ class BotonesMapaTest {
     /** Los tres de la derecha: capas, modo del copiloto y brújula. */
     private val derecha = listOf(ETIQUETA_CAPAS_BOTON, ETIQUETA_MODO_BOTON, ETIQUETA_ORIENTACION)
 
-    /** Los del desplegable: silencio, micrófono y notas grandes. */
-    private val acciones = listOf(ETIQUETA_SILENCIO_BOTON, ETIQUETA_MICROFONO_BOTON, ETIQUETA_NOTAS_GRANDES_BOTON)
+    /** Los del desplegable: micrófono y notas grandes (el silencio es un modo del menú del casco). */
+    private val acciones = listOf(ETIQUETA_MICROFONO_BOTON, ETIQUETA_NOTAS_GRANDES_BOTON)
 
     private fun arriba(etiqueta: String) = banco.conEtiqueta(etiqueta).boundsInRoot.top
 
@@ -172,10 +157,10 @@ class BotonesMapaTest {
     @Test
     fun `arrastrar la hoja hacia arriba abre el desplegable con las acciones y hacia abajo lo pliega`() {
         poner(velocidadKmh = 0)
-        banco.deslizarVertical(banco.conEtiqueta(ETIQUETA_HOJA), -DESLIZAR_PX)
+        banco.deslizarVertical(banco.conEtiqueta(ETIQUETA_HOJA), -DESLIZAR_LARGO_PX)
         assertTrue(banco.hay(ETIQUETA_DESPLEGABLE_ACCIONES))
         acciones.forEach { assertTrue("falta $it en el desplegable", banco.hay(it)) }
-        derecha.forEach { assertTrue("$it sigue a la derecha", banco.hay(it)) }
+        assertTrue("lleva Qué canta debajo", banco.hay(ETIQUETA_QUE_CANTA))
         plegarDesplegable()
         assertFalse(banco.hay(ETIQUETA_DESPLEGABLE_ACCIONES))
         acciones.forEach { assertFalse("$it sigue tras plegar", banco.hay(it)) }
@@ -198,34 +183,27 @@ class BotonesMapaTest {
         poner(velocidadKmh = 60)
         abrirDesplegable()
         acciones.forEach { assertTrue("$it en marcha", banco.hay(it)) }
-        derecha.forEach { assertTrue("$it en marcha", banco.hay(it)) }
+        assertTrue("Qué canta en marcha", banco.hay(ETIQUETA_QUE_CANTA))
     }
 
     @Test
-    fun `el boton de silenciar activa el silencio y devuelve el modo anterior`() {
+    fun `el desplegable ya no tiene boton de silencio`() {
         poner(velocidadKmh = 0)
         abrirDesplegable()
-        val boton = banco.conEtiqueta(ETIQUETA_SILENCIO_BOTON)
-        assertEquals("Silenciar el copiloto", banco.descripcion(boton))
-        assertEquals(false, boton.config.getOrNull(SemanticsProperties.Selected))
-        banco.pulsar(boton)
-        assertEquals(ModoCopiloto.SILENCIO, copiloto.modo)
-        banco.reposo()
-        val activo = banco.conEtiqueta(ETIQUETA_SILENCIO_BOTON)
-        assertEquals(true, activo.config.getOrNull(SemanticsProperties.Selected))
-        assertEquals("En silencio", banco.descripcionEstado(ETIQUETA_SILENCIO_BOTON))
-        banco.pulsar(activo)
-        assertEquals(ModoCopiloto.NOTAS, copiloto.modo)
+        assertFalse(banco.hay("copiloto-silencio-boton"))
     }
 
     @Test
-    fun `con el desplegable plegado el silencio se recuerda con el altavoz tachado en el asa`() {
+    fun `con el copiloto en silencio y la hoja plegada el asa lo recuerda con el altavoz tachado`() {
+        copiloto = copiloto.copy(modo = ModoCopiloto.NOTAS)
         poner(velocidadKmh = 0)
         assertFalse(banco.hay(ETIQUETA_DESPLEGABLE_SILENCIO))
-        abrirDesplegable()
-        banco.pulsar(banco.conEtiqueta(ETIQUETA_SILENCIO_BOTON))
-        plegarDesplegable()
+        copiloto = copiloto.copy(modo = ModoCopiloto.SILENCIO)
+        banco.reposo()
         assertTrue(banco.hay(ETIQUETA_DESPLEGABLE_SILENCIO))
+        copiloto = copiloto.copy(modo = ModoCopiloto.COMPLETO)
+        banco.reposo()
+        assertFalse(banco.hay(ETIQUETA_DESPLEGABLE_SILENCIO))
     }
 
     @Test
@@ -263,15 +241,13 @@ class BotonesMapaTest {
     }
 
     @Test
-    fun `al abrir la hoja los de la derecha suben con ella, sin pisarla y en el mismo orden`() {
+    fun `con la hoja subida del todo los de la derecha se esconden y al plegarla vuelven en su sitio`() {
         poner(velocidadKmh = 0)
         val plegado = derecha.associateWith { arriba(it) }
-        abrirDesplegable()
-        val hoja = banco.conEtiqueta(ETIQUETA_HOJA).boundsInRoot
-        derecha.forEach {
-            assertTrue("$it no sube con la hoja", arriba(it) < plegado.getValue(it))
-            assertTrue("$it pisa la hoja", banco.conEtiqueta(it).boundsInRoot.bottom <= hoja.top + 1f)
-        }
+        banco.deslizarVertical(banco.conEtiqueta(ETIQUETA_HOJA), -DESLIZAR_LARGO_PX)
+        assertFalse("la columna no cabe con la hoja arriba del todo", banco.hay(ETIQUETA_COLUMNA_BOTONES))
+        plegarDesplegable()
+        derecha.forEach { assertEquals("$it vuelve a su sitio", plegado.getValue(it), arriba(it), 1f) }
         derecha.reversed().zipWithNext().forEach { (abajo, encima) ->
             assertTrue("$encima sobre $abajo", arriba(encima) < arriba(abajo))
         }

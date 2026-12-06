@@ -74,7 +74,6 @@ fun MapaRoute(
     modifier: Modifier = Modifier,
     onVerAnalisis: ((tramoId: String, pasadaId: Long) -> Unit)? = null,
     onSalir: () -> Unit = {},
-    onAyudaNotas: () -> Unit = {},
     panelGuiado: PanelGuiado? = null,
     viewModel: MapaViewModel = hiltViewModel(),
     navegacionViewModel: NavegacionViewModel = hiltViewModel(),
@@ -146,7 +145,6 @@ fun MapaRoute(
             onAbrirMapasOffline,
             onSalir,
             calorViewModel,
-            onAyudaNotas,
         )
     val accionesNav = remember(navegacionViewModel) { accionesNavegacion(navegacionViewModel) }
     val accionesCop = remember(copilotoViewModel) { accionesCopiloto(copilotoViewModel) }

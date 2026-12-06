@@ -220,9 +220,9 @@ class NotasGrandesVerticalTest : NotasGrandesBase() {
         copiloto = copiloto.copy(notasGrandes = false)
         marcha = true
         poner(navegacion = guiando)
+        assertTrue("las capas siguen a la vista en marcha", banco.hay(ETIQUETA_CAPAS_BOTON))
         abrirDesplegable()
         assertTrue(banco.hay(ETIQUETA_NOTAS_GRANDES_BOTON))
-        assertTrue("las capas siguen a la vista en marcha", banco.hay(ETIQUETA_CAPAS_BOTON))
         banco.pulsar(banco.conEtiqueta(ETIQUETA_NOTAS_GRANDES_BOTON))
         assertEquals(listOf(true), pedidas)
         assertTrue(banco.hay(ETIQUETA_ROADBOOK))
@@ -241,7 +241,6 @@ class NotasGrandesVerticalTest : NotasGrandesBase() {
         val deprisa = bounds(ETIQUETA_NOTAS_GRANDES_BOTON)
         marcha = false
         banco.reposo()
-        assertTrue(banco.hay(ETIQUETA_CAPAS_BOTON))
         assertEquals(deprisa, bounds(ETIQUETA_NOTAS_GRANDES_BOTON))
     }
 

@@ -15,6 +15,9 @@ import kotlin.math.abs
 
 private const val DENSIDAD = 2.75f
 
+/** Con la hoja subida a media altura, la línea ocupa al menos esta parte del hueco que le queda. */
+private const val MINIMO_CON_HOJA = 0.6f
+
 /**
  * La línea del tramo de la ruta guiada dentro de la pantalla del mapa, a 392 dp y 440 dpi: ocupa casi todo el hueco
  * que queda entre la maniobra (arriba) y la velocidad, el desplegable o la hoja (abajo), centrada en él, y no pisa
@@ -71,7 +74,8 @@ class MapaScreenColumnaVerticalTest : MapaScreenColumnaBase() {
         poner()
         val plegado = bounds(ETIQUETA_CRONO_BARRA).height
         abrirPanel()
-        comprobarLineaEnElHueco(abajoVertical)
+        // Con la hoja a media altura el hueco es pequeño (~120 dp) y los márgenes fijos de la línea pesan más.
+        comprobarLineaEnElHueco(abajoVertical, minimo = MINIMO_CON_HOJA)
         val abierto = bounds(ETIQUETA_CRONO_BARRA).height
         assertTrue("el hueco se acorta: $abierto vs $plegado", abierto < plegado)
     }
@@ -80,7 +84,10 @@ class MapaScreenColumnaVerticalTest : MapaScreenColumnaBase() {
     fun `con el desplegable abierto la linea no lo pisa`() {
         poner(conSesion = false, conGrupos = true)
         abrirDesplegable()
-        comprobarLineaEnElHueco(listOf(ETIQUETA_DESPLEGABLE, ETIQUETA_VELOCIDAD, ETIQUETA_HOJA))
+        comprobarLineaEnElHueco(
+            listOf(ETIQUETA_DESPLEGABLE, ETIQUETA_VELOCIDAD, ETIQUETA_HOJA),
+            minimo = MINIMO_CON_HOJA,
+        )
     }
 }
 

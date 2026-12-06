@@ -2,6 +2,7 @@ package app.trombito.rallycopilot.ui.mapa
 
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.platform.testTag
 import app.trombito.rallycopilot.domain.datos.DatosInstalados
 import app.trombito.rallycopilot.domain.datos.EstadoDatosMapa
@@ -17,6 +18,8 @@ import app.trombito.rallycopilot.ui.copiloto.AccionesCopiloto
 import app.trombito.rallycopilot.ui.copiloto.CopilotoEnMapa
 import app.trombito.rallycopilot.ui.copiloto.CopilotoUiState
 import app.trombito.rallycopilot.ui.copiloto.ETIQUETA_MODO_BOTON
+import app.trombito.rallycopilot.ui.copiloto.ETIQUETA_MODO_MENU
+import app.trombito.rallycopilot.ui.copiloto.LocalMenuModoEnLinea
 import app.trombito.rallycopilot.ui.navegacion.NavegacionEnMapa
 import app.trombito.rallycopilot.ui.navegacion.NavegacionUiState
 import app.trombito.rallycopilot.ui.navegacion.SOLLER
@@ -56,16 +59,19 @@ class NombresPulsablesMapaTest {
         navegacion: NavegacionUiState,
         crono: CronoEnCurso? = null,
     ) = banco.poner {
-        RallyCopilotTheme {
-            MapaScreen(
-                estado = mapa,
-                vista = EstadoVistaMapa(),
-                acciones = AccionesMapa(),
-                mapa = { _, m -> Box(m.fillMaxSize().testTag("mapa-falso")) },
-                navegacion = NavegacionEnMapa(navegacion, panelGuiado = panelGuiadoMapa()),
-                copiloto = CopilotoEnMapa(CopilotoUiState(cargado = true), AccionesCopiloto()),
-                crono = crono,
-            )
+        // El menú del casco es un popup (otra ventana que el banco no lee): se dibuja en línea.
+        CompositionLocalProvider(LocalMenuModoEnLinea provides true) {
+            RallyCopilotTheme {
+                MapaScreen(
+                    estado = mapa,
+                    vista = EstadoVistaMapa(),
+                    acciones = AccionesMapa(),
+                    mapa = { _, m -> Box(m.fillMaxSize().testTag("mapa-falso")) },
+                    navegacion = NavegacionEnMapa(navegacion, panelGuiado = panelGuiadoMapa()),
+                    copiloto = CopilotoEnMapa(CopilotoUiState(cargado = true), AccionesCopiloto()),
+                    crono = crono,
+                )
+            }
         }
     }
 
@@ -102,11 +108,19 @@ class NombresPulsablesMapaTest {
     }
 
     @Test
-    fun `con la hoja del copiloto abierta`() {
+    fun `con el menu de modos del casco abierto`() {
         poner(libre)
         banco.pulsar(banco.conEtiqueta(ETIQUETA_MODO_BOTON))
-        assertTrue(banco.hay(ETIQUETA_RAPIDOS_PANEL))
-        comprobar("hoja del copiloto")
+        assertTrue(banco.hay(ETIQUETA_MODO_MENU))
+        comprobar("menu del casco")
+    }
+
+    @Test
+    fun `con la hoja subida y la seccion Que canta`() {
+        poner(libre)
+        banco.pulsar(banco.conEtiqueta(ETIQUETA_DESPLEGABLE_ASA))
+        assertTrue(banco.hay(ETIQUETA_QUE_CANTA))
+        comprobar("hoja subida")
     }
 
     @Test

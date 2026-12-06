@@ -24,11 +24,18 @@ import app.trombito.rallycopilot.ui.copiloto.CopilotoUiState
 import app.trombito.rallycopilot.ui.theme.Espacio
 import app.trombito.rallycopilot.ui.theme.EtiquetaIcono
 
+const val ETIQUETA_AVISAR_CRUCES = "rapidos-avisar-cruces"
+const val ETIQUETA_AVISAR_PUENTES = "rapidos-avisar-puentes"
+const val ETIQUETA_AVISAR_RESALTOS = "rapidos-avisar-resaltos"
+const val ETIQUETA_AVISAR_RASANTES = "rapidos-avisar-rasantes"
+const val ETIQUETA_AVISAR_SALIDAS_AUTOPISTA = "rapidos-avisar-salidas-autopista"
+const val ETIQUETA_AVISAR_ROTONDAS = "rapidos-avisar-rotondas"
+
 private val LADO_ICONO = 28.dp
 
 /**
  * Interruptores con icono y su nombre debajo, en dos filas: cruces, puentes, resaltos, rasantes, salidas y entradas
- * de autopista y rotondas.
+ * de autopista y rotondas. Los usa la sección «Qué canta» de la hoja de conducción.
  */
 @Composable
 internal fun InterruptoresIndicaciones(

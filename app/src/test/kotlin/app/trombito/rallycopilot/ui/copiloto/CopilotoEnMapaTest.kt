@@ -1,12 +1,14 @@
 package app.trombito.rallycopilot.ui.copiloto
 
 import androidx.compose.foundation.layout.Box
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import app.trombito.rallycopilot.domain.datos.DatosInstalados
@@ -31,7 +33,7 @@ import app.trombito.rallycopilot.ui.mapa.ETIQUETA_COLUMNA_BOTONES
 import app.trombito.rallycopilot.ui.mapa.ETIQUETA_DESPLEGABLE_ASA
 import app.trombito.rallycopilot.ui.mapa.ETIQUETA_NOTAS_GRANDES_BOTON
 import app.trombito.rallycopilot.ui.mapa.ETIQUETA_ORIENTACION
-import app.trombito.rallycopilot.ui.mapa.ETIQUETA_RAPIDOS_PANEL
+import app.trombito.rallycopilot.ui.mapa.ETIQUETA_QUE_CANTA
 import app.trombito.rallycopilot.ui.mapa.ETIQUETA_VELOCIDAD
 import app.trombito.rallycopilot.ui.mapa.EstadoVistaMapa
 import app.trombito.rallycopilot.ui.mapa.MapaScreen
@@ -58,7 +60,7 @@ import org.robolectric.shadows.ShadowDialog
 private const val ETIQUETA_MAPA_FALSO = "mapa-falso"
 private const val ETIQUETA_PANEL = "panel"
 
-/** Prueba el selector de modo y el diálogo de voz del copiloto montados en [MapaScreen]. */
+/** Prueba el menú de modo del casco y el diálogo de voz del copiloto montados en [MapaScreen]. */
 abstract class CopilotoEnMapaBase {
     @get:Rule val limpieza = LimpiezaCompose()
 
@@ -99,21 +101,24 @@ abstract class CopilotoEnMapaBase {
                 NavegacionUiState()
             }
         banco.poner {
-            RallyCopilotTheme {
-                MapaScreen(
-                    estado =
-                        MapaUiState(
-                            cargando = false,
-                            datos = datos,
-                            estilos = EstilosMapa("{}", null),
-                            velocidadKmh = 0,
-                        ),
-                    vista = EstadoVistaMapa(),
-                    acciones = AccionesMapa(),
-                    mapa = { _, m -> Box(m.testTag(ETIQUETA_MAPA_FALSO)) },
-                    navegacion = NavegacionEnMapa(navegacion, AccionesNavegacion(onTerminar = {})),
-                    copiloto = CopilotoEnMapa(copiloto, acciones, vozSharvard),
-                )
+            // El menú del casco es un popup (otra ventana que el banco no lee): las pruebas lo dibujan en línea.
+            CompositionLocalProvider(LocalMenuModoEnLinea provides true) {
+                RallyCopilotTheme {
+                    MapaScreen(
+                        estado =
+                            MapaUiState(
+                                cargando = false,
+                                datos = datos,
+                                estilos = EstilosMapa("{}", null),
+                                velocidadKmh = 0,
+                            ),
+                        vista = EstadoVistaMapa(),
+                        acciones = AccionesMapa(),
+                        mapa = { _, m -> Box(m.testTag(ETIQUETA_MAPA_FALSO)) },
+                        navegacion = NavegacionEnMapa(navegacion, AccionesNavegacion(onTerminar = {})),
+                        copiloto = CopilotoEnMapa(copiloto, acciones, vozSharvard),
+                    )
+                }
             }
         }
     }
@@ -148,7 +153,7 @@ abstract class CopilotoEnMapaBase {
 
     /**
      * Con la hoja subida sus botones están dentro de ella, caben en pantalla y no pisan la velocidad ni la columna de
-     * la derecha.
+     * la derecha (que se esconde cuando la hoja sube tanto que ya no cabe).
      */
     private fun comprobarQueElDesplegableNoTapaNada(
         raiz: Rect,
@@ -156,8 +161,9 @@ abstract class CopilotoEnMapaBase {
     ) {
         banco.pulsar(banco.conEtiqueta(ETIQUETA_DESPLEGABLE_ASA))
         val hoja = banco.conEtiqueta(ETIQUETA_PANEL).boundsInRoot
-        val columna = banco.conEtiqueta(ETIQUETA_COLUMNA_BOTONES).boundsInRoot
-        listOf(ETIQUETA_SILENCIO_BOTON, ETIQUETA_MICROFONO_BOTON, ETIQUETA_NOTAS_GRANDES_BOTON).forEach { etiqueta ->
+        val columna =
+            if (banco.hay(ETIQUETA_COLUMNA_BOTONES)) banco.conEtiqueta(ETIQUETA_COLUMNA_BOTONES).boundsInRoot else null
+        listOf(ETIQUETA_MICROFONO_BOTON, ETIQUETA_NOTAS_GRANDES_BOTON).forEach { etiqueta ->
             val boton = banco.conEtiqueta(etiqueta).boundsInRoot
             val dentro =
                 boton.left >= raiz.left && boton.right <= raiz.right && boton.top >= raiz.top &&
@@ -165,7 +171,9 @@ abstract class CopilotoEnMapaBase {
             assertTrue("$etiqueta (desplegable) dentro de la pantalla: $boton vs $raiz", dentro)
             assertTrue("$etiqueta (desplegable) dentro de la hoja: $boton vs $hoja", hoja.contains(boton.center))
             assertFalse("$etiqueta (desplegable) tapa la velocidad: $boton vs $velocidad", boton.overlaps(velocidad))
-            assertFalse("$etiqueta (desplegable) tapa la columna: $boton vs $columna", boton.overlaps(columna))
+            columna?.let {
+                assertFalse("$etiqueta (desplegable) tapa la columna: $boton vs $it", boton.overlaps(it))
+            }
         }
     }
 }
@@ -178,10 +186,7 @@ class CopilotoEnMapaVerticalTest : CopilotoEnMapaBase() {
         poner()
         val boton = banco.conEtiqueta(ETIQUETA_MODO_BOTON)
         assertTrue(banco.textos(boton).isEmpty())
-        assertEquals(
-            "Copiloto: modo Completo. Pulsa para cambiar el modo y los ajustes rápidos",
-            banco.descripcion(boton),
-        )
+        assertEquals("Copiloto: modo Completo. Pulsa para cambiar de modo", banco.descripcion(boton))
         assertTrue("Objetivo táctil de 48 dp", boton.size.width >= 48 * 3 && boton.size.height >= 48 * 3)
     }
 
@@ -190,73 +195,90 @@ class CopilotoEnMapaVerticalTest : CopilotoEnMapaBase() {
         copiloto = copiloto.copy(modo = ModoCopiloto.SILENCIO)
         poner()
         assertEquals(
-            "Copiloto: modo Silencio. Pulsa para cambiar el modo y los ajustes rápidos",
+            "Copiloto: modo Silencio. Pulsa para cambiar de modo",
             banco.descripcion(banco.conEtiqueta(ETIQUETA_MODO_BOTON)),
         )
         copiloto = copiloto.copy(modo = ModoCopiloto.NOTAS)
         banco.reposo()
         assertEquals(
-            "Copiloto: modo Notas. Pulsa para cambiar el modo y los ajustes rápidos",
+            "Copiloto: modo Notas. Pulsa para cambiar de modo",
             banco.descripcion(banco.conEtiqueta(ETIQUETA_MODO_BOTON)),
         )
     }
 
     @Test
-    fun `tocar el boton abre la hoja con los cuatro modos como iconos y el nombre del elegido`() {
-        poner()
-        assertFalse(banco.hay(ETIQUETA_RAPIDOS_PANEL))
-        banco.pulsar(banco.conEtiqueta(ETIQUETA_MODO_BOTON))
-        assertTrue(banco.hay(ETIQUETA_RAPIDOS_PANEL))
-        val nombresModos = banco.textos(banco.conEtiqueta(ETIQUETA_MODO_SELECTOR))
-        assertEquals("el nombre bajo su icono y el del elegido", 2, nombresModos.count { it == "Completo" })
-        assertEquals(
-            "cada icono lleva su nombre debajo",
-            listOf("Silencio", "Solo alertas", "Notas", "Completo"),
-            nombresModos.take(4),
-        )
-        assertEquals(
-            "Todo, con los tiempos y parciales del tramo",
-            banco.textos(banco.conEtiqueta(ETIQUETA_MODO_DETALLE)).single(),
-        )
-        val opciones = banco.etiquetas(ETIQUETA_MODO_PREFIJO)
-        assertEquals(ModoCopiloto.entries.size, opciones.size)
-        val nombres = mutableListOf<String?>()
-        opciones.forEach {
-            val nodo = banco.conEtiqueta(it)
-            assertTrue("$it sin texto", banco.textos(nodo).isEmpty())
-            nombres += banco.descripcion(nodo)
+    fun `el boton muestra siempre el icono del modo actual, tambien en silencio`() {
+        ModoCopiloto.entries.forEach { modo ->
+            copiloto = copiloto.copy(modo = modo)
+            poner()
+            val esperado = listOf(ETIQUETA_MODO_ICONO_PREFIJO + modo.name.lowercase())
+            assertEquals("un solo icono con $modo", esperado, banco.etiquetas(ETIQUETA_MODO_ICONO_PREFIJO))
         }
-        assertEquals(listOf("Silencio", "Solo alertas", "Notas", "Completo"), nombres)
     }
 
     @Test
-    fun `el menu marca el modo actual`() {
+    fun `tocar el boton abre un menu pequeno con los cuatro modos, icono y nombre, y no la hoja de ajustes`() {
+        poner()
+        assertFalse(banco.hay(ETIQUETA_MODO_MENU))
+        banco.pulsar(banco.conEtiqueta(ETIQUETA_MODO_BOTON))
+        assertTrue(banco.hay(ETIQUETA_MODO_MENU))
+        assertEquals(
+            listOf("Silencio", "Solo alertas", "Notas", "Completo"),
+            banco.textos(banco.conEtiqueta(ETIQUETA_MODO_MENU)),
+        )
+        val opciones = banco.etiquetas(ETIQUETA_MODO_PREFIJO)
+        assertEquals(ModoCopiloto.entries.size, opciones.size)
+        val nombres = opciones.map { banco.descripcion(banco.conEtiqueta(it)) }
+        assertEquals(listOf("Silencio", "Solo alertas", "Notas", "Completo"), nombres)
+        opciones.forEach {
+            val nodo = banco.conEtiqueta(it)
+            assertTrue("$it mide ${nodo.size}", nodo.size.height >= 48 * 3)
+        }
+        assertFalse("la hoja de ajustes rápidos ya no existe", banco.hay("mapa-rapidos-panel"))
+        assertFalse("ni lo que cantaba, que está en la hoja de abajo", banco.hay(ETIQUETA_QUE_CANTA))
+        assertTrue(banco.pulsablesSinNombre().isEmpty())
+    }
+
+    @Test
+    fun `el menu marca el modo actual con su rol y su estado`() {
         copiloto = copiloto.copy(modo = ModoCopiloto.NOTAS)
         poner()
         banco.pulsar(banco.conEtiqueta(ETIQUETA_MODO_BOTON))
         val elegido = banco.conEtiqueta(ETIQUETA_MODO_PREFIJO + "notas")
         assertEquals("Seleccionado", elegido.config.getOrNull(SemanticsProperties.StateDescription))
+        assertEquals(true, elegido.config.getOrNull(SemanticsProperties.Selected))
+        assertEquals(Role.RadioButton, elegido.config.getOrNull(SemanticsProperties.Role))
         val otro = banco.conEtiqueta(ETIQUETA_MODO_PREFIJO + "silencio")
         assertNull(otro.config.getOrNull(SemanticsProperties.StateDescription))
+        assertEquals(false, otro.config.getOrNull(SemanticsProperties.Selected))
     }
 
     @Test
-    fun `elegir un modo lo pide y la hoja sigue abierta para ajustar el resto`() {
+    fun `elegir un modo lo aplica y cierra el menu`() {
         poner()
         banco.pulsar(banco.conEtiqueta(ETIQUETA_MODO_BOTON))
         banco.pulsar(banco.conEtiqueta(ETIQUETA_MODO_PREFIJO + "solo_alertas"))
         assertEquals(listOf(ModoCopiloto.SOLO_ALERTAS), modos)
-        assertTrue(banco.hay(ETIQUETA_RAPIDOS_PANEL))
+        assertFalse(banco.hay(ETIQUETA_MODO_MENU))
     }
 
     @Test
-    fun `hay un solo boton para el modo y los ajustes rapidos y uno para las notas grandes`() {
+    fun `el silencio se elige desde el menu y no hay otro boton de silencio en la hoja`() {
+        poner()
+        banco.pulsar(banco.conEtiqueta(ETIQUETA_MODO_BOTON))
+        banco.pulsar(banco.conEtiqueta(ETIQUETA_MODO_PREFIJO + "silencio"))
+        assertEquals(listOf(ModoCopiloto.SILENCIO), modos)
+        banco.pulsar(banco.conEtiqueta(ETIQUETA_DESPLEGABLE_ASA))
+        assertFalse(banco.hay("copiloto-silencio-boton"))
+    }
+
+    @Test
+    fun `hay un solo boton para el modo y las notas grandes estan en el desplegable`() {
         poner()
         assertTrue(banco.hay(ETIQUETA_MODO_BOTON))
         assertFalse("las notas grandes ya no van a la derecha", banco.hay(ETIQUETA_NOTAS_GRANDES_BOTON))
         banco.pulsar(banco.conEtiqueta(ETIQUETA_DESPLEGABLE_ASA))
         assertTrue("las notas grandes están en el desplegable", banco.hay(ETIQUETA_NOTAS_GRANDES_BOTON))
-        assertFalse("ya no hay un boton aparte de ajustes rapidos", banco.hay("mapa-rapidos-boton"))
     }
 
     @Test
@@ -264,21 +286,21 @@ class CopilotoEnMapaVerticalTest : CopilotoEnMapaBase() {
         poner()
         banco.pulsar(banco.conEtiqueta(ETIQUETA_MODO_BOTON))
         banco.pulsar(banco.conEtiqueta(ETIQUETA_MODO_BOTON))
-        assertFalse(banco.hay(ETIQUETA_RAPIDOS_PANEL))
+        assertFalse(banco.hay(ETIQUETA_MODO_MENU))
         assertTrue(modos.isEmpty())
     }
 
     @Test
-    fun `la hoja del copiloto y la de capas no estan abiertas a la vez`() {
+    fun `el menu del casco y el panel de capas no estan abiertos a la vez`() {
         poner()
         banco.pulsar(banco.conEtiqueta(ETIQUETA_CAPAS_BOTON))
         assertTrue(banco.hay(ETIQUETA_CAPAS_PANEL))
         banco.pulsar(banco.conEtiqueta(ETIQUETA_MODO_BOTON))
-        assertTrue(banco.hay(ETIQUETA_RAPIDOS_PANEL))
+        assertTrue(banco.hay(ETIQUETA_MODO_MENU))
         assertFalse(banco.hay(ETIQUETA_CAPAS_PANEL))
         banco.pulsar(banco.conEtiqueta(ETIQUETA_CAPAS_BOTON))
         assertTrue(banco.hay(ETIQUETA_CAPAS_PANEL))
-        assertFalse(banco.hay(ETIQUETA_RAPIDOS_PANEL))
+        assertFalse(banco.hay(ETIQUETA_MODO_MENU))
     }
 
     @Test
@@ -429,10 +451,10 @@ class CopilotoEnMapaHorizontalTest : CopilotoEnMapaBase() {
     }
 
     @Test
-    fun `en horizontal el selector abre su menu`() {
+    fun `en horizontal el casco abre su menu con los cuatro modos`() {
         poner()
         banco.pulsar(banco.conEtiqueta(ETIQUETA_MODO_BOTON))
-        assertTrue(banco.hay(ETIQUETA_RAPIDOS_PANEL))
+        assertTrue(banco.hay(ETIQUETA_MODO_MENU))
         assertEquals(ModoCopiloto.entries.size, banco.etiquetas(ETIQUETA_MODO_PREFIJO).size)
     }
 }

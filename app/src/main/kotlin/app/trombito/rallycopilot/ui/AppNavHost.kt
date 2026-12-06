@@ -97,7 +97,6 @@ internal fun DestinoMapa(
         onAbrirMapasOffline = { nav.navigate(RutaMapasOffline) },
         onVerAnalisis = { tramoId, pasadaId -> nav.navigate(RutaAnalisis(tramoId, pasadaId)) },
         onSalir = { nav.popBackStack() },
-        onAyudaNotas = { nav.navigate(RutaAyudaNotas) },
     )
 }
 

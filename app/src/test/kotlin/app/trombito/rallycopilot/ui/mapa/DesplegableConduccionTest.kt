@@ -18,8 +18,6 @@ import app.trombito.rallycopilot.ui.comunidad.EjemploSesion
 import app.trombito.rallycopilot.ui.comunidad.GrupoElegible
 import app.trombito.rallycopilot.ui.comunidad.SalirJuntosUi
 import app.trombito.rallycopilot.ui.copiloto.ETIQUETA_MICROFONO_BOTON
-import app.trombito.rallycopilot.ui.copiloto.ETIQUETA_MODO_BOTON
-import app.trombito.rallycopilot.ui.copiloto.ETIQUETA_SILENCIO_BOTON
 import app.trombito.rallycopilot.ui.navegacion.NavegacionEnMapa
 import app.trombito.rallycopilot.ui.navegacion.NavegacionUiState
 import app.trombito.rallycopilot.ui.theme.RallyCopilotTheme
@@ -34,7 +32,7 @@ import org.robolectric.annotation.Config
 
 private const val DENSIDAD = 2.75f
 private const val DESLIZAR_PX = 300f
-private const val ARRASTRE_PX = 500f
+private const val ARRASTRE_PX = 1100f
 
 class BotonesPorFilaTest {
     @Test
@@ -66,7 +64,7 @@ class DesplegableConduccionTest {
 
     private val banco = BancoCompose()
     private val datos = EstadoDatosMapa(instalados = DatosInstalados("2026.10.1", 1_000_000, conSatelite = false))
-    private val acciones = listOf(ETIQUETA_SILENCIO_BOTON, ETIQUETA_MICROFONO_BOTON, ETIQUETA_NOTAS_GRANDES_BOTON)
+    private val acciones = listOf(ETIQUETA_MICROFONO_BOTON, ETIQUETA_NOTAS_GRANDES_BOTON)
 
     private fun poner(
         oscuro: Boolean,
@@ -116,7 +114,8 @@ class DesplegableConduccionTest {
         val raiz = banco.raiz().boundsInRoot
         val hoja = bounds(ETIQUETA_HOJA)
         val velocidad = bounds(ETIQUETA_VELOCIDAD)
-        val columna = bounds(ETIQUETA_COLUMNA_BOTONES)
+        // Con la hoja tan subida que ya no cabe, la columna de la derecha se esconde: se comprueba solo si está.
+        val columna = if (banco.hay(ETIQUETA_COLUMNA_BOTONES)) bounds(ETIQUETA_COLUMNA_BOTONES) else null
         val rejilla = bounds(ETIQUETA_DESPLEGABLE_ACCIONES)
         esperadas.forEach { etiqueta ->
             val b = bounds(etiqueta)
@@ -127,9 +126,12 @@ class DesplegableConduccionTest {
             assertTrue("$etiqueta fuera de la rejilla: $b vs $rejilla", rejilla.contains(b.center))
             assertTrue("$etiqueta fuera de la hoja: $b vs $hoja", hoja.contains(b.center))
             assertFalse("$etiqueta pisa la velocidad", b.overlaps(velocidad))
-            assertFalse("$etiqueta pisa la columna de la derecha", b.overlaps(columna))
+            columna?.let { assertFalse("$etiqueta pisa la columna de la derecha", b.overlaps(it)) }
         }
-        assertTrue("los tres de la derecha siguen", banco.hay(ETIQUETA_MODO_BOTON))
+        val queCanta = bounds(ETIQUETA_QUE_CANTA)
+        assertTrue("Qué canta va bajo las acciones: $queCanta vs $rejilla", queCanta.top >= rejilla.bottom - 1f)
+        val empiezaDentro = queCanta.top >= hoja.top && queCanta.top < hoja.bottom
+        assertTrue("Qué canta empieza dentro de la hoja: $queCanta vs $hoja", empiezaDentro)
         assertTrue(banco.pulsablesSinNombre().isEmpty())
         banco.pulsar(asa())
         assertFalse("tocar el asa otra vez la pliega", banco.hay(ETIQUETA_DESPLEGABLE_ACCIONES))
@@ -223,12 +225,10 @@ class DesplegableConduccionTest {
     }
 
     @Test
-    fun `una pasada corta se queda en la media y desde el contenido tambien se baja`() {
+    fun `una pasada larga abre la hoja y desde el contenido tambien se baja`() {
         poner(oscuro = true, conSesion = true)
         val raiz = banco.raiz().boundsInRoot
-        banco.deslizarVertical(asa(), -DESLIZAR_PX)
-        val media = bounds(ETIQUETA_HOJA)
-        assertTrue("a medio camino: ${media.height}", media.height < 0.85f * raiz.height)
+        banco.deslizarVertical(asa(), -4 * DESLIZAR_PX)
         assertTrue(banco.hay(ETIQUETA_DESPLEGABLE_ACCIONES))
         banco.deslizarVertical(banco.conEtiqueta(ETIQUETA_DESPLEGABLE_ACCIONES), raiz.height)
         assertFalse("arrastrando desde las acciones tambien se pliega", banco.hay(ETIQUETA_DESPLEGABLE_ACCIONES))

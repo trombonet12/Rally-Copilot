@@ -48,6 +48,9 @@ internal class PuntoAnclaje(
 private const val DURACION_HOJA_MS = 260
 private const val MINIMO_MEDIA = 0.03f
 private const val MAXIMO_MEDIA = 0.85f
+
+/** La media nunca pasa de esta fracción de lo que puede subir: lo que no quepa se desplaza dentro de la hoja. */
+private const val TOPE_MEDIA = 0.55f
 private const val FRACCION_COMPACTA = 0.62f
 private const val MARGEN_ANCLA_PX = 1f
 private const val PROYECCION_S = 0.12f
@@ -55,9 +58,9 @@ private val VELOCIDAD_FUERTE = 2_500.dp
 
 /**
  * Cuánto ha subido la hoja de conducción sobre su altura plegada, con los anclajes entre los que se suelta: plegada
- * (0), media (lo que mide su contenido, si cabe con holgura) y completa (hasta debajo de la píldora de velocidad).
- * El valor [extraPx] lo mueve el dedo ([arrastrar]) o una animación ([irA]); lo demás lo escribe la medida de la
- * hoja.
+ * (0), media (lo que mide su contenido, como mucho el 55 % de lo que puede subir) y completa (hasta debajo de
+ * la píldora de velocidad). El valor [extraPx] lo mueve el dedo ([arrastrar]) o una animación ([irA]); lo demás lo
+ * escribe la medida de la hoja.
  */
 internal class EstadoHoja(
     private val alcance: CoroutineScope,
@@ -90,7 +93,7 @@ internal class EstadoHoja(
     fun anclas(): List<PuntoAnclaje> {
         val max = maxExtraPx
         if (max <= 0f) return listOf(PuntoAnclaje(Anclaje.PLEGADA, 0f))
-        val media = contenidoPx
+        val media = minOf(contenidoPx, TOPE_MEDIA * max)
         val conMedia = media > MINIMO_MEDIA * max && media < MAXIMO_MEDIA * max
         return buildList {
             add(PuntoAnclaje(Anclaje.PLEGADA, 0f))

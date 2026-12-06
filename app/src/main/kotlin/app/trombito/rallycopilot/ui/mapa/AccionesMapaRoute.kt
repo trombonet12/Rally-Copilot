@@ -124,7 +124,6 @@ internal fun rememberAccionesDelMapa(
     onAbrirMapasOffline: () -> Unit,
     onSalir: () -> Unit,
     calor: CalorViewModel,
-    onAyudaNotas: () -> Unit,
 ): AccionesMapa =
     remember(
         viewModel,
@@ -134,13 +133,11 @@ internal fun rememberAccionesDelMapa(
         onAbrirMapasOffline,
         onSalir,
         calor,
-        onAyudaNotas,
     ) {
         accionesMapa(viewModel, permiso, alertas, reservaPuntoPx)
             .copy(
                 onAbrirMapasOffline = onAbrirMapasOffline,
                 onSalir = onSalir,
-                onAyudaNotas = onAyudaNotas,
                 onCalor = calor::onActivo,
                 onModoCalor = calor::onModo,
                 onCerrarCalor = calor::onCerrarFicha,

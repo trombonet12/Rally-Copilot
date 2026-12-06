@@ -139,13 +139,7 @@
     <string name="hoja_trip_a_cero">Trip a cero</string>
     <string name="hoja_trip_accion">Poner el trip a cero</string>
     <string name="hoja_crono_en_pausa">Cronómetro en pausa: sin señal GPS</string>
-    <!-- Hoja del copiloto -->
-    <string name="rapidos_pestana_canta">Qué canta</string>
-    <string name="rapidos_pestana_suena">Cómo suena</string>
-    <string name="rapidos_seccion_modo">Modo</string>
-    <string name="rapidos_seccion_anticipacion">Anticipación: %1$s s</string>
-    <string name="rapidos_seccion_indicaciones">Indicaciones</string>
-    <string name="rapidos_seccion_volumen">Volumen</string>
+    <!-- Indicaciones de la carretera (interruptores de «Qué canta» en la hoja de conducción) -->
     <string name="rapidos_indicacion_cruces">Cruces</string>
     <string name="rapidos_indicacion_puentes">Puentes</string>
     <string name="rapidos_indicacion_resaltos">Resaltos</string>

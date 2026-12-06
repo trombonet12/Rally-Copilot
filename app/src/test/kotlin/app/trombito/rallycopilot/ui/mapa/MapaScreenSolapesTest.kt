@@ -161,7 +161,9 @@ abstract class MapaScreenSolapesBase {
      */
     protected fun comprobarSinSolapes(panel: String? = null) {
         val propios = listOf(ETIQUETA_CRONO_COLUMNA, ETIQUETA_VELOCIDAD)
-        val resto = listOf(ETIQUETA_BANNER, ETIQUETA_HOJA, ETIQUETA_COLUMNA_BOTONES)
+        // Con la hoja subida (con Qué canta no cabe junto a ella) la columna de la derecha se esconde: solo si está.
+        val columna = listOf(ETIQUETA_COLUMNA_BOTONES).filter { banco.hay(it) }
+        val resto = listOf(ETIQUETA_BANNER, ETIQUETA_HOJA) + columna
         val raiz = banco.raiz().boundsInRoot
         if (panel == null) {
             assertFalse("no hay tarjeta de la salida flotando", banco.hay(ETIQUETA_PANEL_SESION))
@@ -247,7 +249,9 @@ class MapaScreenSolapesVerticalTest : MapaScreenSolapesBase() {
         val boton = bounds(ETIQUETA_SALIR_JUNTOS_BOTON)
         val acciones = bounds(ETIQUETA_DESPLEGABLE_ACCIONES)
         assertTrue("dentro de las acciones: $boton vs $acciones", acciones.contains(boton.center))
-        assertFalse("ya no va en la columna de la derecha", bounds(ETIQUETA_COLUMNA_BOTONES).overlaps(boton))
+        if (banco.hay(ETIQUETA_COLUMNA_BOTONES)) {
+            assertFalse("ya no va en la columna de la derecha", bounds(ETIQUETA_COLUMNA_BOTONES).overlaps(boton))
+        }
         assertTrue("objetivo de 48 dp", boton.width >= 48 * 2.75f && boton.height >= 48 * 2.75f)
         assertFalse(banco.hay(ETIQUETA_PANEL_SESION))
         comprobarSinSolapes(ETIQUETA_DESPLEGABLE)
