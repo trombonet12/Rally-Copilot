@@ -44,5 +44,7 @@ las contradicciones se reescriben, no se acumulan. Se mantiene con la skill `rec
 
 - 2026-12-02 · interfaz · En el móvil de Joan (Poco F3, ~440 dpi, letra normal) se cortaban textos que en el emulador no · antes de cerrar algo de interfaz, probarlo a 440 dpi (`adb shell wm density 440` o tests con esa densidad) además del emulador por defecto.
 
+- 2026-12-06 · interfaz · «Antes de publicar, quiero capturas de todo lo nuevo de la interfaz» · antes de subir una versión con cambios de interfaz, capturas de cada pantalla nueva o cambiada en tema claro y oscuro a 440 dpi, enseñarlas (página) y esperar su visto bueno; y todo botón o panel debe seguir el tema claro/oscuro.
+
 ## Correcciones
 - 2026-10-28 · git · «El push no es que esté prohibido» · no bloquear el push con deny ni hooks (cuándo se hace: ver la entrada de permisos del 2026-11-01).
