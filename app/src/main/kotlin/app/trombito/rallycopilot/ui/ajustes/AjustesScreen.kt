@@ -55,6 +55,7 @@ data class AccionesAjustes(
     val onVolver: () -> Unit = {},
     val onSeccion: (SeccionAjustes) -> Unit = {},
     val onMapasOffline: () -> Unit = {},
+    val onGrupos: () -> Unit = {},
     val onNivelZoom: (Int) -> Unit = {},
     val onIcono: (IconoPosicion) -> Unit = {},
     val onOrientacion: (Orientacion) -> Unit = {},
@@ -129,7 +130,10 @@ fun AjustesScreen(
     }
 }
 
-/** Fila de una categoría: icono ámbar de 32 dp, título de 16 sp, el valor actual de 14 sp debajo y la flecha. */
+/**
+ * Fila de una categoría: icono ámbar de 32 dp, título de 16 sp, el valor actual de 14 sp debajo (sin recortar, aunque
+ * ocupe varias líneas con la letra grande) y la flecha.
+ */
 @Composable
 private fun FilaPortada(
     seccion: SeccionAjustes,
@@ -169,8 +173,6 @@ private fun FilaPortada(
                     text = valor,
                     style = Ayuda,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
                 )
             }
             Icon(Iconos.Siguiente, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)

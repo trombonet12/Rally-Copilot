@@ -1,18 +1,18 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <!-- Portada de Ajustes: una fila por categoría con su valor actual -->
-    <string name="ajustes_seccion_copiloto">Copiloto y notas</string>
+    <string name="ajustes_seccion_copiloto">Copiloto</string>
     <string name="ajustes_grupo_copiloto">Copiloto</string>
     <string name="ajustes_grupo_notas">Notas</string>
-    <string name="ajustes_seccion_voz">Voz y avisos</string>
     <string name="ajustes_grupo_voz">Voz</string>
     <string name="ajustes_grupo_indicaciones">Indicaciones</string>
+    <string name="ajustes_seccion_conduccion">Conducción</string>
     <string name="ajustes_seccion_tramos">Tramos</string>
     <string name="ajustes_seccion_mapa">Mapa</string>
     <string name="ajustes_seccion_escucha">Escucha</string>
     <string name="ajustes_seccion_tema">Tema</string>
     <string name="ajustes_seccion_apariencia">Apariencia</string>
-    <string name="ajustes_seccion_datos">Datos</string>
+    <string name="ajustes_seccion_datos">Grupos y datos</string>
     <string name="ajustes_seccion_acerca">Acerca de</string>
     <string name="ajustes_valor_unido">%1$s · %2$s</string>
     <string name="ajustes_valor_notas">Anticipación %1$s s</string>
@@ -27,7 +27,8 @@
     <string name="ajustes_valor_mapa_normal">Mapa</string>
     <string name="ajustes_valor_escucha_si">«Copiloto» activado</string>
     <string name="ajustes_valor_escucha_no">Desactivada</string>
-    <string name="ajustes_valor_datos">Copia y mapas offline</string>
+    <string name="ajustes_valor_datos">Grupos de amigos, copia y privacidad</string>
+    <string name="ajustes_valor_lineas3">%1$s\n%2$s\n%3$s</string>
     <string name="ajustes_valor_acerca">Versión y licencias</string>
 
     <!-- Nombre de cada voz: el del catálogo -->
@@ -98,8 +99,8 @@
     <string name="ajustes_prevista_crono_listo">LISTO</string>
     <string name="ajustes_prevista_crono_pie_manual">Pulsas SALIDA y empieza la cuenta atrás</string>
     <string name="ajustes_notas_grandes">Notas grandes al conducir</string>
-    <string name="ajustes_notas_grandes_corto">Roadbook: la nota enorme y casi sin mapa.</string>
-    <string name="ajustes_notas_grandes_detalle">Pantalla de roadbook: la nota enorme y casi sin mapa. También con el botón del panel.</string>
+    <string name="ajustes_notas_grandes_corto">Cuaderno de notas en grande y casi sin mapa.</string>
+    <string name="ajustes_notas_grandes_detalle">Cuaderno de copiloto: páginas de notas en grande, con la actual subrayada, que pasas deslizando, y casi sin mapa. También con el botón del panel.</string>
 
     <!-- Intercom del casco (permiso Bluetooth) -->
     <string name="ajustes_intercom_titulo">Intercom del casco</string>
@@ -144,6 +145,10 @@
     <string name="ajustes_mapas_offline_voz">voz Sharvard</string>
     <string name="ajustes_mapas_offline_y">" y "</string>
     <string name="ajustes_datos_copia_titulo">Copia de seguridad</string>
+    <string name="ajustes_datos_grupos_titulo">Grupos de amigos</string>
+    <string name="ajustes_datos_grupos_detalle">Tus grupos, tu seudónimo y tu color.</string>
+    <string name="ajustes_datos_privacidad_titulo">Privacidad</string>
+    <string name="ajustes_datos_privacidad_texto">Todo se queda en tu móvil. Solo los grupos de amigos comparten tu mejor tiempo en cada tramo, tu seudónimo y tu color; nunca tu recorrido ni coordenadas. No hay servidor ni cuentas.</string>
 
     <!-- Acerca de -->
     <string name="acerca_licencia_corta">GPL-3.0</string>

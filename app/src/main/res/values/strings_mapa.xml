@@ -106,7 +106,7 @@
 
     <!-- Ajustes y Acerca de -->
     <string name="ajustes_titulo">Ajustes</string>
-    <string name="ajustes_mapas_offline">Mapas offline</string>
+    <string name="ajustes_mapas_offline">Mapas offline y regiones</string>
     <string name="ajustes_zoom_titulo">Zoom del mapa</string>
     <string name="ajustes_zoom_muy_lejos">Mucho más lejos</string>
     <string name="ajustes_zoom_lejos">Más lejos</string>

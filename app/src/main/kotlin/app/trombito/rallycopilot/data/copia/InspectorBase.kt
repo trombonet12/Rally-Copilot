@@ -124,6 +124,8 @@ internal object EstructuraRoom {
             "index_pasada_recorridoId",
             "index_pasada_sector_recorridoId",
             "index_pasada_sector_tramoId_desdeM",
+            "index_pasada_sector_tramoId_inicio_totalMs",
+            "index_pasada_tramoId_inicio_totalMs",
             "index_pasada_tramoId_totalMs",
             "index_subtramo_recorridoId",
             "index_subtramo_tramoRefId",

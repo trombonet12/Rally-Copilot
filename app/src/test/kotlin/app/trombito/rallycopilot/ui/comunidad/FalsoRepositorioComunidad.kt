@@ -66,9 +66,12 @@ class FalsoRepositorioComunidad(
     val unidos = mutableListOf<Invitacion>()
     val salidos = mutableListOf<String>()
     val importados = mutableListOf<String>()
+    val regenerados = mutableListOf<String>()
+    val bloqueadosMutable = MutableStateFlow<Set<String>>(emptySet())
 
     override val estado: Flow<EstadoComunidad> = estadoMutable
     override val grupos: Flow<List<Grupo>> = gruposMutable
+    override val bloqueados: Flow<Set<String>> = bloqueadosMutable
 
     private fun comprobar() {
         fallo?.let { throw it }
@@ -111,6 +114,23 @@ class FalsoRepositorioComunidad(
         salidos += grupoId
         gruposMutable.value = gruposMutable.value.filterNot { it.id == grupoId }
         resumenes.value -= grupoId
+    }
+
+    override suspend fun bloquear(autor: String) {
+        comprobar()
+        bloqueadosMutable.value += autor
+    }
+
+    override suspend fun desbloquear(autor: String) {
+        comprobar()
+        bloqueadosMutable.value -= autor
+    }
+
+    override suspend fun regenerarInvitacion(grupoId: String): Grupo {
+        comprobar()
+        regenerados += grupoId
+        val viejo = gruposMutable.value.first { it.id == grupoId }
+        return crearGrupo(viejo.nombre)
     }
 
     override fun resumen(grupoId: String): Flow<ResumenGrupo?> = resumenes.map { it[grupoId] }

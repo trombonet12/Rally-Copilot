@@ -2,6 +2,7 @@ package app.trombito.rallycopilot.domain.comunidad
 
 import app.trombito.rallycopilot.motor.comunidad.Invitacion
 import app.trombito.rallycopilot.motor.comunidad.PasadaCompartida
+import app.trombito.rallycopilot.motor.geo.PuntoGeo
 import app.trombito.rallycopilot.motor.tramos.Pasada
 import kotlinx.coroutines.flow.Flow
 
@@ -50,11 +51,22 @@ data class ClasificacionCelda(
     val puestos: List<PuestoCelda>,
 )
 
-/** Resumen de un grupo para su pantalla: líderes por celda y los últimos récords recibidos o enviados. */
+/** Geometría de una celda de la rejilla (puntos en el sentido de la marcha), para pintarla en el mapa del grupo. */
+data class TrazaCelda(
+    val celdaId: String,
+    val puntos: List<PuntoGeo>,
+)
+
+/**
+ * Resumen de un grupo para su pantalla: líderes por celda y los últimos récords recibidos o enviados, sin los de los
+ * miembros bloqueados en este móvil. [rejilla] es la geometría de todas las celdas de la región (vacía si la rejilla
+ * no está descargada): el mapa pinta cada celda con tiempos del color de su líder.
+ */
 data class ResumenGrupo(
     val grupo: Grupo,
     val lideres: List<ClasificacionCelda>,
     val ultimos: List<PasadaCompartida>,
+    val rejilla: List<TrazaCelda> = emptyList(),
 )
 
 /** Resultado de importar un paquete `.rcgrupo` o de una sincronización. */
@@ -85,6 +97,23 @@ interface RepositorioComunidad {
     suspend fun unirse(invitacion: Invitacion): Grupo
 
     suspend fun salir(grupoId: String)
+
+    /**
+     * Autores (16 hex) que he bloqueado en este móvil. Su clasificación, su actividad, su coche en la sesión en vivo y
+     * su radio se ocultan SOLO aquí: no sale nada hacia el grupo.
+     */
+    val bloqueados: Flow<Set<String>>
+
+    /** Bloquea a [autor] en este móvil (no se puede bloquear a uno mismo). */
+    suspend fun bloquear(autor: String)
+
+    suspend fun desbloquear(autor: String)
+
+    /**
+     * «Regenerar invitación»: crea un grupo NUEVO con el mismo nombre, otra clave y otra invitación, para dársela
+     * solo a quien se elija. El grupo viejo no cambia (se abandona con [salir] cuando todos hayan pasado al nuevo).
+     */
+    suspend fun regenerarInvitacion(grupoId: String): Grupo
 
     fun resumen(grupoId: String): Flow<ResumenGrupo?>
 

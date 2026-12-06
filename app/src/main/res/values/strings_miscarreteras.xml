@@ -3,6 +3,9 @@
     <!-- Mis carreteras -->
     <string name="carreteras_titulo">Mis carreteras</string>
     <string name="carreteras_acceso">Mis carreteras</string>
+    <string name="carreteras_pestana_mapa">Mapa</string>
+    <string name="carreteras_pestana_tramos">Tramos</string>
+    <string name="carreteras_pestana_viajes">Viajes</string>
     <string name="carreteras_calculando">Calculando tus carreteras…</string>
     <string name="carreteras_vacio_titulo">Aún no has conducido ninguna carretera</string>
     <string name="carreteras_vacio_texto">Cuando termines tu primer recorrido de más de 1 km, aquí verás el mapa de las carreteras que más conduces y tus curvas.</string>

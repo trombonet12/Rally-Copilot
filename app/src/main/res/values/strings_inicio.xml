@@ -2,7 +2,6 @@
 <resources>
     <string name="inicio_lema">Tu copiloto en cada curva</string>
     <string name="inicio_conducir">Conducir</string>
-    <string name="inicio_mis_tramos">Mis tramos</string>
     <string name="inicio_grupos">Grupos</string>
     <string name="inicio_perfil">Perfil del piloto</string>
     <string name="inicio_ajustes">Ajustes</string>

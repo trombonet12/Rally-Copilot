@@ -5,6 +5,7 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -72,14 +73,21 @@ data class AccionesMisTramos(
     val onCancelarImportacion: () -> Unit = {},
 )
 
-/** «Mis tramos»: tramos por último uso, filtro Todos/Favoritos/Viajes (historial), borrar deslizando y renombrar. */
+/**
+ * Los tramos por último uso con su selector de [filtros] (Todos/Favoritos/Viajes; sin selector si la lista va vacía),
+ * borrar deslizando y renombrar. Con [conMarco] es una pantalla entera con barra superior y [titulo]; sin él es solo el
+ * contenido, para las pestañas de «Mis carreteras» (que pone su propia barra, con los botones de importar y dibujar).
+ */
 @Composable
+@Suppress("LongParameterList") // la pantalla recibe estado, acciones y las variantes de marco y filtros
 fun MisTramosScreen(
     estado: MisTramosUiState,
     acciones: AccionesMisTramos,
     modifier: Modifier = Modifier,
-    @StringRes titulo: Int = R.string.inicio_mis_tramos,
+    @StringRes titulo: Int = R.string.carreteras_titulo,
     importacion: EstadoImportacion = EstadoImportacion.Inactivo,
+    conMarco: Boolean = true,
+    filtros: List<FiltroTramos> = FILTROS_VISIBLES,
 ) {
     val avisos = remember { SnackbarHostState() }
     AvisoDeshacer(estado.borradoPendiente, avisos, acciones)
@@ -87,28 +95,43 @@ fun MisTramosScreen(
     AvisoImportacion(importacion, avisos, acciones.onImportacionVista)
     // La ayuda de la estrella no sale con un diálogo abierto: quedaría detrás, en su propia ventana.
     val pistaLibre = estado.renombrando == null && importacion !is EstadoImportacion.Pendiente
-    PantallaWrc(
-        titulo = stringResource(titulo),
-        onVolver = acciones.onVolver,
-        modifier = modifier,
-        acciones = { BotonesCrear(acciones) },
-    ) {
-        if (importacion == EstadoImportacion.Importando) {
-            LinearProgressIndicator(Modifier.fillMaxWidth().testTag(ETIQUETA_TRAMOS_IMPORTANDO))
-        }
-        FiltrosTramos(estado.filtro, acciones.onFiltro)
-        Box(Modifier.weight(1f).fillMaxWidth()) {
-            when {
-                estado.cargando -> Cargando()
-                estado.tramos.isEmpty() -> VacioTramos(estado.filtro)
-                else -> ListaTramos(estado.tramos, estado.trazas, acciones, pistaLibre)
-            }
-            SnackbarHost(avisos, Modifier.align(Alignment.BottomCenter).padding(Espacio.l))
-        }
+    if (conMarco) {
+        PantallaWrc(
+            titulo = stringResource(titulo),
+            onVolver = acciones.onVolver,
+            modifier = modifier,
+            acciones = { BotonesCrear(acciones) },
+        ) { CuerpoTramos(estado, acciones, importacion, avisos, pistaLibre, filtros) }
+    } else {
+        Column(modifier.fillMaxSize()) { CuerpoTramos(estado, acciones, importacion, avisos, pistaLibre, filtros) }
     }
     estado.renombrando?.let { DialogoRenombrarTramo(it, acciones.onRenombrar, acciones.onCancelarRenombrar) }
     if (importacion is EstadoImportacion.Pendiente) {
         DialogoConfirmarImportacion(importacion, acciones.onConfirmarImportacion, acciones.onCancelarImportacion)
+    }
+}
+
+@Composable
+@Suppress("LongParameterList") // el cuerpo comparte los avisos y el estado con el marco de la pantalla
+private fun ColumnScope.CuerpoTramos(
+    estado: MisTramosUiState,
+    acciones: AccionesMisTramos,
+    importacion: EstadoImportacion,
+    avisos: SnackbarHostState,
+    pistaLibre: Boolean,
+    filtros: List<FiltroTramos>,
+) {
+    if (importacion == EstadoImportacion.Importando) {
+        LinearProgressIndicator(Modifier.fillMaxWidth().testTag(ETIQUETA_TRAMOS_IMPORTANDO))
+    }
+    FiltrosTramos(filtros, estado.filtro, acciones.onFiltro)
+    Box(Modifier.weight(1f).fillMaxWidth()) {
+        when {
+            estado.cargando -> Cargando()
+            estado.tramos.isEmpty() -> VacioTramos(estado.filtro)
+            else -> ListaTramos(estado.tramos, estado.trazas, acciones, pistaLibre)
+        }
+        SnackbarHost(avisos, Modifier.align(Alignment.BottomCenter).padding(Espacio.l))
     }
 }
 
@@ -147,9 +170,11 @@ private fun AvisoFallo(
 
 @Composable
 private fun FiltrosTramos(
+    filtros: List<FiltroTramos>,
     actual: FiltroTramos,
     onFiltro: (FiltroTramos) -> Unit,
 ) {
+    if (filtros.isEmpty()) return
     Row(
         modifier =
             Modifier
@@ -158,7 +183,7 @@ private fun FiltrosTramos(
                 .padding(horizontal = Espacio.l, vertical = Espacio.xs),
         horizontalArrangement = Arrangement.spacedBy(Espacio.s),
     ) {
-        FILTROS_VISIBLES.forEach { filtro ->
+        filtros.forEach { filtro ->
             ChipIconoWrc(
                 icono = iconoFiltro(filtro),
                 texto = stringResource(textoFiltro(filtro)),
@@ -172,6 +197,9 @@ private fun FiltrosTramos(
 
 /** «Repetidos» no se enseña: casi ningún tramo tiene dos pasadas todavía. */
 private val FILTROS_VISIBLES = listOf(FiltroTramos.TODOS, FiltroTramos.FAVORITOS, FiltroTramos.VIAJES)
+
+/** Los filtros de la pestaña «Tramos» de «Mis carreteras»: los viajes tienen su propia pestaña. */
+val FILTROS_PESTANA_TRAMOS: List<FiltroTramos> = listOf(FiltroTramos.TODOS, FiltroTramos.FAVORITOS)
 
 private fun textoFiltro(filtro: FiltroTramos): Int =
     when (filtro) {

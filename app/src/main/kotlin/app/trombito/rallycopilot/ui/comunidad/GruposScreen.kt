@@ -6,7 +6,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
@@ -30,10 +29,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
-import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
@@ -43,7 +40,6 @@ import app.trombito.rallycopilot.domain.comunidad.Grupo
 import app.trombito.rallycopilot.motor.comunidad.Invitacion
 import app.trombito.rallycopilot.ui.comun.BotonIcono
 import app.trombito.rallycopilot.ui.comun.EstadoVacioWrc
-import app.trombito.rallycopilot.ui.comun.FilaWrc
 import app.trombito.rallycopilot.ui.comun.Iconos
 import app.trombito.rallycopilot.ui.comun.ListaEsqueletoWrc
 import app.trombito.rallycopilot.ui.comun.PantallaWrc
@@ -204,28 +200,11 @@ private fun ColumnScope.ContenidoGrupos(
                 }
             }
             items(estado.grupos, key = { it.id }) { grupo ->
-                FilaGrupo(grupo) { acciones.onAbrirGrupo(grupo.id) }
+                TarjetaGrupo(grupo, estado.lideres[grupo.id], onClick = { acciones.onAbrirGrupo(grupo.id) })
             }
         }
     }
     BarraAcciones(acciones.onAbrirCrear, acciones.onAbrirUnirse)
-}
-
-@Composable
-private fun FilaGrupo(
-    grupo: Grupo,
-    onClick: () -> Unit,
-) {
-    val miembros = pluralStringResource(R.plurals.comunidad_miembros, grupo.miembros.size, grupo.miembros.size)
-    val descripcion = stringResource(R.string.comunidad_grupo_fila, grupo.nombre, miembros)
-    FilaWrc(
-        titulo = grupo.nombre,
-        detalle = miembros,
-        icono = IconosComunidad.Grupo,
-        navega = true,
-        onClick = onClick,
-        modifier = Modifier.testTag(ETIQUETA_GRUPO_PREFIJO + grupo.id).semantics { contentDescription = descripcion },
-    )
 }
 
 @Composable

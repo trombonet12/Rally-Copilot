@@ -393,4 +393,98 @@ class RepositorioComunidadTest {
             assertEquals(grupo, otra)
             assertEquals(mensajes, mensajesDe(a, grupo.id))
         }
+
+    @Test
+    fun `bloquear a un miembro lo oculta en la clasificacion y en el resumen, y desbloquear lo devuelve`() =
+        runBlocking {
+            val a = movil()
+            val b = movil()
+            val joan = a.repo.aceptarNormas("Joan", rojo)
+            val pere = b.repo.aceptarNormas("Pere", azul)
+            a.pasada(totalMs = 90_000)
+            b.pasada(totalMs = 85_000)
+            val grupoA = a.repo.crearGrupo("Amigos")
+            val grupoB = b.repo.unirse(grupoA.invitacion)
+            a.repo.importar(b.repo.exportar(grupoB.id))
+
+            a.repo.bloquear(pere.autor)
+
+            assertEquals(setOf(pere.autor), a.repo.bloqueados.first())
+            assertEquals(setOf(pere.autor), a.bloqueos.autores)
+            val clasificacion = a.repo.clasificacion(celda).first().values.single()
+            assertEquals(listOf(joan), clasificacion.puestos.map { it.miembro })
+            val resumen = a.repo.resumen(grupoA.id).first()!!
+            assertEquals(listOf(joan), resumen.lideres.single().puestos.map { it.miembro })
+            assertEquals(listOf(joan.autor), resumen.ultimos.map { it.autor })
+            // El miembro sigue en el grupo (solo se oculta en este móvil).
+            assertEquals(setOf(joan, pere), resumen.grupo.miembros.toSet())
+
+            a.repo.desbloquear(pere.autor)
+
+            assertEquals(emptySet<String>(), a.repo.bloqueados.first())
+            val todos = a.repo.clasificacion(celda).first().values.single()
+            assertEquals(listOf(pere, joan), todos.puestos.map { it.miembro })
+        }
+
+    @Test
+    fun `uno no puede bloquearse a si mismo`() =
+        runBlocking {
+            val a = movil()
+            val joan = a.repo.aceptarNormas("Joan", rojo)
+
+            a.repo.bloquear(joan.autor)
+
+            assertEquals(emptySet<String>(), a.repo.bloqueados.first())
+        }
+
+    @Test
+    fun `el resumen trae la geometria de la rejilla para pintar el mapa`() =
+        runBlocking {
+            val a = movil()
+            a.repo.aceptarNormas("Joan", rojo)
+            val grupo = a.repo.crearGrupo("Amigos")
+
+            val resumen = a.repo.resumen(grupo.id).first()!!
+
+            assertEquals(listOf(celda), resumen.rejilla.map { it.celdaId })
+            assertEquals(2, resumen.rejilla.single().puntos.size)
+            a.rejilla.datos = null
+            assertEquals(emptyList<Any>(), a.repo.resumen(grupo.id).first()!!.rejilla)
+        }
+
+    @Test
+    fun `regenerar la invitacion crea un grupo nuevo con el mismo nombre y deja el viejo`() =
+        runBlocking {
+            val a = movil()
+            a.repo.aceptarNormas("Joan", rojo)
+            a.pasada(totalMs = 90_000)
+            val viejo = a.repo.crearGrupo("Amigos")
+
+            val nuevo = a.repo.regenerarInvitacion(viejo.id)
+
+            assertEquals("Amigos", nuevo.nombre)
+            assertNotEquals(viejo.id, nuevo.id)
+            assertNotEquals(viejo.invitacion.enlace(), nuevo.invitacion.enlace())
+            assertEquals(setOf(viejo.id, nuevo.id), a.repo.grupos.first().map { it.id }.toSet())
+            // Mis tiempos se publican en el grupo nuevo desde el primer momento.
+            val enNuevo = a.repo.clasificacion(celda).first().getValue(nuevo)
+            assertEquals(listOf(90_000L), enNuevo.puestos.map { it.totalMs })
+
+            a.repo.salir(viejo.id)
+
+            assertEquals(listOf(nuevo.id), a.repo.grupos.first().map { it.id })
+        }
+
+    @Test
+    fun `regenerar la invitacion de un grupo que no es mio falla con un mensaje`() =
+        runBlocking {
+            val a = movil()
+            a.repo.aceptarNormas("Joan", rojo)
+            try {
+                a.repo.regenerarInvitacion("0123456789abcdef")
+                fail("debía rechazar el grupo ajeno")
+            } catch (e: IllegalArgumentException) {
+                assertTrue(e.message.orEmpty().contains("grupo"))
+            }
+        }
 }

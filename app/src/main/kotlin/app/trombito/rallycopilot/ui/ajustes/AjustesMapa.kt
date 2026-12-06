@@ -55,11 +55,15 @@ private fun IconoPosicion.etiqueta(): Int =
         IconoPosicion.CASCO -> R.string.ajustes_icono_corto_casco
     }
 
-/** Mapa: orientación, icono de posición, mapa por defecto, relieve y zoom; el mapa de ejemplo de arriba los refleja. */
+/**
+ * Mapa: orientación, icono de posición, mapa por defecto, relieve, el enlace a Mapas offline y regiones, zoom y Casa;
+ * el mapa de ejemplo de arriba los refleja. [mapas] es el resumen de lo descargado, para el detalle del enlace.
+ */
 @Composable
 internal fun ControlesMapa(
     ajustes: AjustesConduccion,
     acciones: AccionesAjustes,
+    mapas: ResumenMapas? = null,
 ) {
     Opcion(R.string.ajustes_orientacion_titulo, R.string.ajustes_orientacion_detalle) {
         OpcionesOrientacion(ajustes.orientacion, acciones.onOrientacion)
@@ -77,6 +81,14 @@ internal fun ControlesMapa(
         etiqueta = ETIQUETA_AJUSTES_RELIEVE,
         detalle = stringResource(R.string.ajustes_relieve_corto),
         info = stringResource(R.string.ajustes_relieve_detalle),
+    )
+    FilaAccion(
+        titulo = stringResource(R.string.ajustes_mapas_offline),
+        detalle = mapas?.let { textoMapasOffline(it) },
+        etiqueta = ETIQUETA_AJUSTES_MAPAS,
+        onClick = acciones.onMapasOffline,
+        icono = Iconos.Descarga,
+        navega = true,
     )
     Opcion(R.string.ajustes_zoom_titulo, R.string.ajustes_zoom_detalle) {
         OpcionesZoom(ajustes.nivelZoom, acciones.onNivelZoom)

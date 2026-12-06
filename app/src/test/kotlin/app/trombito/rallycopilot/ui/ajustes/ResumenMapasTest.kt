@@ -34,7 +34,7 @@ class ResumenMapasTest {
     private fun detalle(resumen: ResumenMapas?): String {
         banco.poner {
             RallyCopilotTheme {
-                AjustesSeccionScreen(SeccionAjustes.DATOS, AjustesConduccion(), AccionesAjustes(), mapas = resumen)
+                AjustesSeccionScreen(SeccionAjustes.MAPA, AjustesConduccion(), AccionesAjustes(), mapas = resumen)
             }
         }
         return banco.todosLosTextos().first { it.contains("Mallorca") || it.contains("mapas descargados") }

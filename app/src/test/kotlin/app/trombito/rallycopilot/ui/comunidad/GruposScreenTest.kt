@@ -14,7 +14,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
 @RunWith(RobolectricTestRunner::class)
-@Config(qualifiers = "w411dp-h1600dp-xxhdpi")
+@Config(qualifiers = "w411dp-h1600dp-440dpi")
 class GruposScreenTest {
     @get:Rule val limpieza = LimpiezaCompose()
 
@@ -65,6 +65,25 @@ class GruposScreenTest {
         assertEquals("Grupo Amigos, 3 miembros", banco.descripcion(fila))
         banco.pulsar(fila)
         assertEquals(listOf(grupo.id), abiertos)
+    }
+
+    @Test
+    fun `cada grupo es una tarjeta con las flechas de sus miembros y su lider`() {
+        val lider = LiderGrupo(EjemploComunidad.ana, lidera = 2, tramos = 3)
+        poner(activo.copy(lideres = mapOf(grupo.id to lider)))
+        val tarjeta = banco.conEtiqueta(ETIQUETA_GRUPO_PREFIJO + grupo.id)
+        assertEquals("Grupo Amigos, 3 miembros, líder Ana", banco.descripcion(tarjeta))
+        val textos = banco.textos(tarjeta)
+        assertTrue(textos.contains("Amigos"))
+        assertTrue(textos.contains("3 miembros"))
+        assertTrue(textos.contains("Líder: Ana · 2 de 3 tramos"))
+    }
+
+    @Test
+    fun `un grupo sin tiempos lo dice en su tarjeta`() {
+        poner(activo)
+        val tarjeta = banco.conEtiqueta(ETIQUETA_GRUPO_PREFIJO + grupo.id)
+        assertTrue(banco.textos(tarjeta).contains("Sin tiempos todavía"))
     }
 
     @Test

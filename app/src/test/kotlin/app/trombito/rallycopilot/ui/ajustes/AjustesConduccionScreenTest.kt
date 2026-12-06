@@ -35,7 +35,8 @@ class AjustesConduccionScreenTest {
         seccion: SeccionAjustes,
         ajustes: AjustesConduccion = AjustesConduccion(),
         acciones: AccionesAjustes = AccionesAjustes(),
-    ) = banco.ponerAjustes(ajustes, seccion, acciones)
+        previa: String? = null,
+    ) = banco.ponerAjustes(ajustes, seccion, acciones, previa = previa)
 
     @Test
     fun `el zoom ofrece cinco niveles con icono y etiqueta bajo el boton y marca el elegido`() {
@@ -157,7 +158,7 @@ class AjustesConduccionScreenTest {
 
     @Test
     fun `la voz ofrece dos opciones con probar y avisa si no hay ninguna elegida`() {
-        poner(SeccionAjustes.VOZ, AjustesConduccion(voz = null))
+        poner(SeccionAjustes.COPILOTO, AjustesConduccion(voz = null), previa = "voz")
         assertEquals(VozCopiloto.entries.size, banco.etiquetas(ETIQUETA_VOZ_OPCION_PREFIJO).size)
         assertTrue(banco.hay(ETIQUETA_AJUSTES_VOZ_SIN_ELEGIR))
         val textos = banco.textos(banco.raiz())
@@ -172,7 +173,7 @@ class AjustesConduccionScreenTest {
 
     @Test
     fun `con voz elegida no sale el aviso y se marca la elegida`() {
-        poner(SeccionAjustes.VOZ, AjustesConduccion(voz = VozCopiloto.SHARVARD))
+        poner(SeccionAjustes.COPILOTO, AjustesConduccion(voz = VozCopiloto.SHARVARD), previa = "voz")
         assertFalse(banco.hay(ETIQUETA_AJUSTES_VOZ_SIN_ELEGIR))
         val elegida = banco.conEtiqueta(ETIQUETA_VOZ_OPCION_PREFIJO + "sharvard")
         assertEquals(true, elegida.config.getOrNull(SemanticsProperties.Selected))
@@ -185,7 +186,8 @@ class AjustesConduccionScreenTest {
         val elegidas = mutableListOf<VozCopiloto>()
         val probadas = mutableListOf<VozCopiloto>()
         poner(
-            SeccionAjustes.VOZ,
+            SeccionAjustes.COPILOTO,
+            previa = "voz",
             acciones = AccionesAjustes(onVozCopiloto = { elegidas += it }, onProbarVoz = { probadas += it }),
         )
         banco.pulsar(banco.conEtiqueta(ETIQUETA_VOZ_OPCION_PREFIJO + "sharvard"))

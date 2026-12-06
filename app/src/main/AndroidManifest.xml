@@ -109,6 +109,14 @@
                 Grupos de amigos (H38): la invitación llega como rallycopilot://unirse#rc1.… (la abre la página
                 de invitación y los QR) y los paquetes de sincronización como archivos .rcgrupo (JSON). El
                 contenido se valida al leerlo: lo que no sea un paquete de un grupo propio se rechaza.
+
+                Un .rcgrupo compartido por WhatsApp o un gestor de archivos llega casi siempre como
+                application/octet-stream y con un content:// SIN extensión (documentos de Descargas, WhatsApp):
+                por eso el filtro de octet-stream no mira el nombre y el reconocimiento se hace por el contenido o
+                por el nombre que da el proveedor (ProveedorInvitacionEntrante). Los .gpx y .kml no se tocan: se
+                reconocen por su tipo o por el nombre y siguen su propio camino. El filtro con */* solo se ofrece
+                con nombre .rcgrupo; el patrón se repite con varios puntos porque pathPattern no retrocede (un
+                nombre como «mis.amigos.v2.rcgrupo» no encajaría con un solo «.*\\.rcgrupo»).
             -->
             <intent-filter>
                 <action android:name="android.intent.action.VIEW" />
@@ -123,20 +131,25 @@
                 <data android:scheme="content" />
                 <data android:mimeType="application/json" />
                 <data android:mimeType="application/vnd.rallycopilot.grupo+json" />
+                <data android:mimeType="application/octet-stream" />
             </intent-filter>
             <intent-filter>
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />
                 <data android:scheme="content" />
-                <data android:mimeType="application/octet-stream" />
+                <data android:mimeType="*/*" />
                 <data android:host="*" />
                 <data android:pathPattern=".*\\.rcgrupo" />
+                <data android:pathPattern=".*\\..*\\.rcgrupo" />
+                <data android:pathPattern=".*\\..*\\..*\\.rcgrupo" />
+                <data android:pathPattern=".*\\..*\\..*\\..*\\.rcgrupo" />
             </intent-filter>
             <intent-filter>
                 <action android:name="android.intent.action.SEND" />
                 <category android:name="android.intent.category.DEFAULT" />
                 <data android:mimeType="application/json" />
                 <data android:mimeType="application/vnd.rallycopilot.grupo+json" />
+                <data android:mimeType="application/octet-stream" />
             </intent-filter>
         </activity>
 

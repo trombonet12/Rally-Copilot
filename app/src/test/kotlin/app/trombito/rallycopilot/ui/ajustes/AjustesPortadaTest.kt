@@ -34,17 +34,15 @@ class AjustesPortadaTest {
         banco.ponerAjustes()
         val titulos =
             mapOf(
-                SeccionAjustes.COPILOTO to "Copiloto y notas",
-                SeccionAjustes.VOZ to "Voz y avisos",
-                SeccionAjustes.TRAMOS to "Tramos",
+                SeccionAjustes.COPILOTO to "Copiloto",
+                SeccionAjustes.CONDUCCION to "Conducción",
                 SeccionAjustes.MAPA to "Mapa",
-                SeccionAjustes.ESCUCHA to "Escucha",
-                SeccionAjustes.TEMA to "Apariencia",
-                SeccionAjustes.DATOS to "Datos",
+                SeccionAjustes.DATOS to "Grupos y datos",
                 SeccionAjustes.AYUDA to "Ayuda y acerca de",
             )
         assertEquals(SeccionAjustes.entries.toSet(), titulos.keys)
-        assertEquals(8, SeccionAjustes.entries.size)
+        val claves = SeccionAjustes.entries.map { it.clave }
+        assertEquals(listOf("copiloto", "conduccion", "mapa", "datos", "ayuda"), claves)
         titulos.forEach { (seccion, titulo) ->
             assertTrue("Falta $titulo", tarjeta(seccion).startsWith(titulo))
             assertTrue(banco.esPulsable(banco.conEtiqueta(ETIQUETA_SECCION_PREFIJO + seccion.clave)))
@@ -68,14 +66,13 @@ class AjustesPortadaTest {
         banco.ponerAjustes()
         assertTrue(tarjeta(SeccionAjustes.COPILOTO), "Completo · Anticipación 5 s" in tarjeta(SeccionAjustes.COPILOTO))
         assertTrue(
-            tarjeta(SeccionAjustes.VOZ),
-            "Sin elegir · 100 % · 4 de 6 indicaciones" in tarjeta(SeccionAjustes.VOZ),
+            tarjeta(SeccionAjustes.COPILOTO),
+            "Sin elegir · 100 % · 4 de 6 indicaciones" in tarjeta(SeccionAjustes.COPILOTO),
         )
-        assertTrue("Salida manual" in tarjeta(SeccionAjustes.TRAMOS))
-        assertTrue("Rumbo arriba · Mapa" in tarjeta(SeccionAjustes.MAPA))
-        assertTrue("«Copiloto» activado" in tarjeta(SeccionAjustes.ESCUCHA))
-        assertTrue("Día y noche" in tarjeta(SeccionAjustes.TEMA))
-        assertTrue("Copia y mapas offline" in tarjeta(SeccionAjustes.DATOS))
+        assertTrue("«Copiloto» activado" in tarjeta(SeccionAjustes.COPILOTO))
+        assertTrue("Salida manual" in tarjeta(SeccionAjustes.CONDUCCION))
+        assertTrue("Rumbo arriba · Mapa · Día y noche" in tarjeta(SeccionAjustes.MAPA))
+        assertTrue("Grupos de amigos, copia y privacidad" in tarjeta(SeccionAjustes.DATOS))
         assertTrue("Tutorial, notas, voz y licencias" in tarjeta(SeccionAjustes.AYUDA))
     }
 
@@ -97,11 +94,10 @@ class AjustesPortadaTest {
             ),
         )
         assertTrue("Silencio · Anticipación 8 s" in tarjeta(SeccionAjustes.COPILOTO))
-        assertTrue("Sharvard · 120 % · 5 de 6 indicaciones" in tarjeta(SeccionAjustes.VOZ))
-        assertTrue("Salida manual" in tarjeta(SeccionAjustes.TRAMOS))
-        assertTrue("Norte arriba · Satélite" in tarjeta(SeccionAjustes.MAPA))
-        assertTrue("«Copiloto» activado" in tarjeta(SeccionAjustes.ESCUCHA))
-        assertTrue("Claro" in tarjeta(SeccionAjustes.TEMA))
+        assertTrue("Sharvard · 120 % · 5 de 6 indicaciones" in tarjeta(SeccionAjustes.COPILOTO))
+        assertTrue("«Copiloto» activado" in tarjeta(SeccionAjustes.COPILOTO))
+        assertTrue("Salida manual" in tarjeta(SeccionAjustes.CONDUCCION))
+        assertTrue("Norte arriba · Satélite · Claro" in tarjeta(SeccionAjustes.MAPA))
     }
 
     @Test
@@ -117,8 +113,8 @@ class AjustesPortadaTest {
                 avisarRasantes = false,
             ),
         )
-        assertTrue("Sin cronómetro" in tarjeta(SeccionAjustes.TRAMOS))
-        assertTrue("Sin indicaciones" in tarjeta(SeccionAjustes.VOZ))
+        assertTrue("Sin cronómetro" in tarjeta(SeccionAjustes.CONDUCCION))
+        assertTrue("Sin indicaciones" in tarjeta(SeccionAjustes.COPILOTO))
     }
 
     @Test

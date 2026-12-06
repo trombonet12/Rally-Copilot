@@ -4,6 +4,7 @@ import app.trombito.rallycopilot.ui.comun.BancoCompose
 import app.trombito.rallycopilot.ui.comun.LimpiezaCompose
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -23,23 +24,17 @@ class AjustesGruposTest {
         PrevistaAjustes.entries.filter { banco.hay(ETIQUETA_SECCION_PREVISTA_PREFIJO + it.clave) }
 
     @Test
-    fun `copiloto y notas reune el modo la anticipacion y las dos opciones de notas con sus subtitulos`() {
+    fun `copiloto reune modo notas voz indicaciones y escucha con sus subtitulos`() {
         banco.ponerAjustes(seccion = SeccionAjustes.COPILOTO)
         val textos = banco.todosLosTextos()
-        assertTrue("Copiloto" in textos)
-        assertTrue("Notas" in textos)
+        listOf("Copiloto", "Notas", "Voz", "Indicaciones", "Escucha").forEach {
+            assertTrue("Falta el subtítulo $it en $textos", it in textos)
+        }
         assertTrue(banco.hay(ETIQUETA_AJUSTES_MODO_PREFIJO + "completo"))
         assertTrue(banco.hay(ETIQUETA_ANTICIPACION_PREFIJO + "normal"))
-        listOf(ETIQUETA_NOTAS_SIMPLIFICADAS, ETIQUETA_NOTAS_GRANDES).forEach { assertTrue(it, banco.hay(it)) }
-    }
-
-    @Test
-    fun `voz y avisos reune voz volumen casco habla avisos e indicaciones`() {
-        banco.ponerAjustes(seccion = SeccionAjustes.VOZ)
-        val textos = banco.todosLosTextos()
-        assertTrue("Voz" in textos)
-        assertTrue("Indicaciones" in textos)
         listOf(
+            ETIQUETA_NOTAS_SIMPLIFICADAS,
+            ETIQUETA_NOTAS_GRANDES,
             ETIQUETA_AJUSTES_AUDIO_CASCO,
             ETIQUETA_AJUSTES_ESCUCHA_CASCO,
             ETIQUETA_AJUSTES_VOLUMEN,
@@ -47,13 +42,51 @@ class AjustesGruposTest {
             ETIQUETA_AJUSTES_PUENTES,
             ETIQUETA_AJUSTES_SALIDAS,
             ETIQUETA_AJUSTES_ROTONDAS,
+            ETIQUETA_AJUSTES_ACTIVAR_COPILOTO,
         ).forEach { assertTrue(it, banco.hay(it)) }
     }
 
     @Test
-    fun `una subpantalla de un solo grupo no pone subtitulo`() {
-        banco.ponerAjustes(seccion = SeccionAjustes.TRAMOS)
+    fun `conduccion lleva el cronometro con una sola vista previa y sin subtitulo`() {
+        banco.ponerAjustes(seccion = SeccionAjustes.CONDUCCION)
         assertEquals(listOf(PrevistaAjustes.TRAMOS), previaActual())
+        assertTrue(banco.hay(ETIQUETA_AJUSTES_CRONOMETRAR))
+        assertTrue("Conducción" in banco.todosLosTextos())
+    }
+
+    @Test
+    fun `mapa reune estilo capas mapas offline y regiones y el tema, y los mapas ya no estan en datos`() {
+        banco.ponerAjustes(seccion = SeccionAjustes.MAPA)
+        listOf(
+            ETIQUETA_ORIENTACION_RUMBO,
+            ETIQUETA_CAPA_PREFIJO + "satelite",
+            ETIQUETA_AJUSTES_RELIEVE,
+            ETIQUETA_AJUSTES_MAPAS,
+            ETIQUETA_TEMA_PREFIJO + "oscuro",
+        ).forEach { assertTrue(it, banco.hay(it)) }
+        assertTrue("Mapas offline y regiones" in banco.todosLosTextos())
+        assertEquals(listOf(PrevistaAjustes.MAPA), previaActual())
+
+        banco.ponerAjustes(seccion = SeccionAjustes.DATOS)
+        assertFalse(banco.hay(ETIQUETA_AJUSTES_MAPAS))
+    }
+
+    @Test
+    fun `grupos y datos lleva grupos copias y privacidad`() {
+        var grupos = 0
+        banco.ponerAjustes(seccion = SeccionAjustes.DATOS, acciones = AccionesAjustes(onGrupos = { grupos++ }))
+        listOf(
+            ETIQUETA_AJUSTES_GRUPOS,
+            ETIQUETA_AJUSTES_COPIA_AUTOMATICA,
+            ETIQUETA_AJUSTES_COPIAR_AHORA,
+            ETIQUETA_AJUSTES_EXPORTAR,
+            ETIQUETA_AJUSTES_IMPORTAR,
+            ETIQUETA_AJUSTES_PRIVACIDAD,
+        ).forEach { assertTrue(it, banco.hay(it)) }
+        banco.pulsar(banco.conEtiqueta(ETIQUETA_AJUSTES_GRUPOS))
+        assertEquals(1, grupos)
+        assertTrue(banco.textoDe(ETIQUETA_AJUSTES_PRIVACIDAD).contains("Todo se queda en tu móvil"))
+        assertTrue(previaActual().isEmpty())
     }
 
     @Test
@@ -67,13 +100,62 @@ class AjustesGruposTest {
     }
 
     @Test
-    fun `en voz y avisos tocar una indicacion cambia a la vista previa de indicaciones`() {
-        banco.ponerAjustes(seccion = SeccionAjustes.VOZ)
+    fun `en copiloto tocar un aviso de voz, una indicacion o la escucha cambia a su vista previa`() {
+        banco.ponerAjustes(seccion = SeccionAjustes.COPILOTO)
+        banco.pulsarInterruptor(ETIQUETA_AJUSTES_AUDIO_CASCO)
         assertEquals(listOf(PrevistaAjustes.VOZ), previaActual())
         banco.pulsarInterruptor(ETIQUETA_AJUSTES_CRUCES)
         assertEquals(listOf(PrevistaAjustes.INDICACIONES), previaActual())
+        banco.pulsarInterruptor(ETIQUETA_AJUSTES_ACTIVAR_COPILOTO)
+        assertEquals(listOf(PrevistaAjustes.ESCUCHA), previaActual())
         banco.pulsarInterruptor(ETIQUETA_AJUSTES_AUDIO_CASCO)
         assertEquals(listOf(PrevistaAjustes.VOZ), previaActual())
-        assertFalse(banco.hay(ETIQUETA_SECCION_PREVISTA_PREFIJO + "indicaciones"))
+    }
+
+    @Test
+    fun `en mapa tocar el tema cambia a su vista previa y tocar el mapa vuelve a la del mapa`() {
+        banco.ponerAjustes(seccion = SeccionAjustes.MAPA)
+        assertEquals(listOf(PrevistaAjustes.MAPA), previaActual())
+        banco.pulsar(banco.conEtiqueta(ETIQUETA_TEMA_PREFIJO + "claro"))
+        assertEquals(listOf(PrevistaAjustes.TEMA), previaActual())
+        banco.pulsar(banco.conEtiqueta(ETIQUETA_ORIENTACION_NORTE))
+        assertEquals(listOf(PrevistaAjustes.MAPA), previaActual())
+    }
+
+    @Test
+    fun `con una vista previa inicial la subpantalla se abre con la de ese grupo`() {
+        banco.ponerAjustes(seccion = SeccionAjustes.COPILOTO, previa = "escucha")
+        assertEquals(listOf(PrevistaAjustes.ESCUCHA), previaActual())
+        banco.ponerAjustes(seccion = SeccionAjustes.MAPA, previa = "tema")
+        assertEquals(listOf(PrevistaAjustes.TEMA), previaActual())
+        banco.ponerAjustes(seccion = SeccionAjustes.COPILOTO, previa = "no-existe")
+        assertEquals(listOf(PrevistaAjustes.COPILOTO), previaActual())
+    }
+
+    @Test
+    fun `las ocho claves antiguas se traducen a las cinco categorias nuevas`() {
+        val esperadas =
+            mapOf(
+                "copiloto" to DestinoAjustes(SeccionAjustes.COPILOTO),
+                "voz" to DestinoAjustes(SeccionAjustes.COPILOTO, "voz"),
+                "escucha" to DestinoAjustes(SeccionAjustes.COPILOTO, "escucha"),
+                "tramos" to DestinoAjustes(SeccionAjustes.CONDUCCION),
+                "mapa" to DestinoAjustes(SeccionAjustes.MAPA),
+                "tema" to DestinoAjustes(SeccionAjustes.MAPA, "tema"),
+                "datos" to DestinoAjustes(SeccionAjustes.DATOS),
+                "ayuda" to DestinoAjustes(SeccionAjustes.AYUDA),
+            )
+        esperadas.forEach { (clave, destino) -> assertEquals(clave, destino, SeccionAjustes.deClave(clave)) }
+        SeccionAjustes.entries.forEach { assertEquals(DestinoAjustes(it), SeccionAjustes.deClave(it.clave)) }
+        assertNull(SeccionAjustes.deClave("desconocida"))
+    }
+
+    @Test
+    fun `toda clave antigua con vista previa existe como grupo de su categoria`() {
+        listOf("voz", "escucha", "notas", "indicaciones", "tema").forEach { clave ->
+            val destino = checkNotNull(SeccionAjustes.deClave(clave))
+            val claves = destino.seccion.grupos().map { it.previa.clave }
+            assertTrue("«$clave» no está en ${destino.seccion}: $claves", destino.previa in claves)
+        }
     }
 }

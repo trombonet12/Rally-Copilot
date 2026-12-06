@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
@@ -17,10 +18,13 @@ import androidx.compose.ui.res.stringResource
 import app.trombito.rallycopilot.R
 import app.trombito.rallycopilot.domain.copia.MotivoCopiaInvalida
 import app.trombito.rallycopilot.ui.comun.Iconos
+import app.trombito.rallycopilot.ui.comunidad.IconosComunidad
 import app.trombito.rallycopilot.ui.theme.Ayuda
 import app.trombito.rallycopilot.ui.theme.Espacio
 import java.time.LocalDate
 
+const val ETIQUETA_AJUSTES_GRUPOS = "ajustes-datos-grupos"
+const val ETIQUETA_AJUSTES_PRIVACIDAD = "ajustes-datos-privacidad"
 const val ETIQUETA_AJUSTES_EXPORTAR = "ajustes-copia-exportar"
 const val ETIQUETA_AJUSTES_IMPORTAR = "ajustes-copia-importar"
 const val ETIQUETA_AJUSTES_COPIA_AUTOMATICA = "ajustes-copia-automatica"
@@ -34,20 +38,23 @@ const val ETIQUETA_COPIA_EXPORTAR_CANCELAR = "ajustes-copia-exportar-cancelar"
 /** Nombre propuesto al guardar la copia: `rally-copilot-AAAA-MM-DD.zip`. */
 fun nombreArchivoCopia(fecha: LocalDate = LocalDate.now()): String = "rally-copilot-$fecha.zip"
 
-/** Datos: Mapas offline y, bajo «Copia de seguridad», exportar e importar (con progreso mientras trabaja). */
+/**
+ * Grupos y datos: la entrada a los grupos de amigos (tu seudónimo y tu color se eligen allí), la copia de seguridad
+ * (automática, ahora, exportar e importar, con progreso mientras trabaja) y una nota de privacidad. Los mapas offline y
+ * las regiones están en Mapa.
+ */
 @Composable
 internal fun ControlesDatos(
     acciones: AccionesAjustes,
     copiaEnCurso: Boolean,
-    mapas: ResumenMapas? = null,
     copiaAutomatica: Boolean = true,
 ) {
     FilaAccion(
-        titulo = stringResource(R.string.ajustes_mapas_offline),
-        detalle = mapas?.let { textoMapasOffline(it) },
-        etiqueta = ETIQUETA_AJUSTES_MAPAS,
-        onClick = acciones.onMapasOffline,
-        icono = Iconos.Mapa,
+        titulo = stringResource(R.string.ajustes_datos_grupos_titulo),
+        detalle = stringResource(R.string.ajustes_datos_grupos_detalle),
+        etiqueta = ETIQUETA_AJUSTES_GRUPOS,
+        onClick = acciones.onGrupos,
+        icono = IconosComunidad.Grupo,
         navega = true,
     )
     Opcion(R.string.ajustes_datos_copia_titulo, null) {
@@ -88,6 +95,14 @@ internal fun ControlesDatos(
                 Text(stringResource(R.string.copia_progreso), style = Ayuda)
             }
         }
+    }
+    Opcion(R.string.ajustes_datos_privacidad_titulo, null) {
+        Text(
+            text = stringResource(R.string.ajustes_datos_privacidad_texto),
+            style = Ayuda,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.testTag(ETIQUETA_AJUSTES_PRIVACIDAD),
+        )
     }
 }
 

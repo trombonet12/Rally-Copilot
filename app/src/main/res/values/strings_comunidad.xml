@@ -51,6 +51,9 @@
         <item quantity="other">%d miembros</item>
     </plurals>
     <string name="comunidad_grupo_fila">Grupo %1$s, %2$s</string>
+    <string name="comunidad_grupo_fila_lider">Grupo %1$s, %2$s, líder %3$s</string>
+    <string name="comunidad_grupo_lider">Líder: %1$s · %2$d de %3$d tramos</string>
+    <string name="comunidad_grupo_sin_lider">Sin tiempos todavía</string>
     <string name="comunidad_crear">Crear grupo</string>
     <string name="comunidad_crear_titulo">Nuevo grupo</string>
     <string name="comunidad_crear_campo">Nombre del grupo</string>
@@ -120,9 +123,57 @@
     <string name="comunidad_fallo_salir_juntos">No se ha podido empezar la salida. Inténtalo otra vez.</string>
     <string name="comunidad_miembros_titulo">Miembros</string>
     <string name="comunidad_miembro_yo">%1$s (tú)</string>
-    <string name="comunidad_lideres_titulo">Líderes por tramo</string>
+
+    <!-- Pantalla del grupo: pestañas, mapa del ranking, miembros y actividad. -->
+    <string name="comunidad_pestana_ranking">Ranking</string>
+    <string name="comunidad_pestana_actividad">Actividad</string>
+    <plurals name="comunidad_grupo_tramos">
+        <item quantity="one">%d tramo con tiempos</item>
+        <item quantity="other">%d tramos con tiempos</item>
+    </plurals>
+    <string name="comunidad_mapa_toca">Toca un tramo para ver su clasificación</string>
+    <string name="comunidad_mapa_accion">Abrir la clasificación de %1$s, líder %2$s</string>
+    <plurals name="comunidad_mapa_descripcion">
+        <item quantity="one">Mapa del grupo: %d tramo con tiempos, pintado del color de su líder</item>
+        <item quantity="other">Mapa del grupo: %d tramos con tiempos, pintados del color de su líder</item>
+    </plurals>
+    <string name="comunidad_leyenda_lider">%1$s · %2$d</string>
+    <string name="comunidad_hoja_subtitulo">Clasificación del tramo</string>
+    <string name="comunidad_ranking_vacio_titulo">Aún no hay tiempos</string>
+    <string name="comunidad_ranking_sin_mapa">La rejilla de tramos no está descargada, así que no hay mapa: solo la lista de tramos.</string>
+    <string name="comunidad_actividad_vacio_titulo">Sin actividad todavía</string>
+    <string name="comunidad_actividad_vacio_texto">Cuando alguien del grupo complete un tramo de la rejilla, su récord saldrá aquí.</string>
+    <string name="comunidad_actividad_lider">tiempo líder del tramo</string>
+    <string name="comunidad_gestion_titulo">Gestión del grupo</string>
+    <plurals name="comunidad_miembro_records">
+        <item quantity="one">%d récord</item>
+        <item quantity="other">%d récords</item>
+    </plurals>
+    <plurals name="comunidad_miembro_lidera">
+        <item quantity="one">lidera %d tramo</item>
+        <item quantity="other">lidera %d tramos</item>
+    </plurals>
+    <string name="comunidad_miembro_sin_tiempos">Sin tiempos todavía</string>
+    <string name="comunidad_miembro_bloqueado">Bloqueado en este móvil</string>
+
+    <!-- Bloquear a un miembro (solo en este móvil) y regenerar la invitación. -->
+    <string name="comunidad_bloquear">Bloquear</string>
+    <string name="comunidad_desbloquear">Desbloquear</string>
+    <string name="comunidad_bloquear_descripcion">Bloquear a %1$s en este móvil</string>
+    <string name="comunidad_desbloquear_descripcion">Desbloquear a %1$s</string>
+    <string name="comunidad_bloquear_titulo">¿Bloquear a %1$s?</string>
+    <string name="comunidad_bloquear_texto">Dejarás de ver sus tiempos, su coche en las salidas y su radio. Solo en este móvil: nadie se entera y el grupo no cambia. Podrás desbloquear cuando quieras.</string>
+    <string name="comunidad_fallo_bloquear">No se ha podido cambiar el bloqueo. Inténtalo otra vez.</string>
+    <string name="comunidad_regenerar">Regenerar invitación</string>
+    <string name="comunidad_regenerar_titulo">Regenerar la invitación de %1$s</string>
+    <string name="comunidad_regenerar_texto">Se creará un grupo nuevo con el mismo nombre, otra clave y otra invitación; quien no la reciba se queda fuera. Este grupo sigue existiendo y podrás salir de él cuando todos hayan pasado al nuevo. Los tiempos se publican de nuevo al unirse.</string>
+    <string name="comunidad_regenerar_elegir">¿A quién le darás la invitación nueva?</string>
+    <string name="comunidad_regenerar_confirmar">Crear grupo nuevo</string>
+    <string name="comunidad_regenerado_nota">Dale esta invitación a: %1$s</string>
+    <string name="comunidad_regenerado_sin_elegidos">Invitación nueva del grupo. Dásela solo a quien quieras.</string>
+    <string name="comunidad_regenerado_ir">Ir al grupo nuevo</string>
+    <string name="comunidad_fallo_regenerar">No se ha podido crear el grupo nuevo. Inténtalo otra vez.</string>
     <string name="comunidad_lideres_vacio">Aún no hay tiempos en el grupo. Cuando alguien complete un tramo de la rejilla, saldrá aquí.</string>
-    <string name="comunidad_ultimos_titulo">Últimos récords</string>
     <string name="comunidad_ultimo_fila">%1$s · %2$s · %3$s</string>
     <string name="comunidad_salir_grupo">Salir del grupo</string>
     <string name="comunidad_salir_titulo">¿Salir de %1$s?</string>

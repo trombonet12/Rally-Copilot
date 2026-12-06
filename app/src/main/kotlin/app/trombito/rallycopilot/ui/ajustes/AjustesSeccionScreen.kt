@@ -41,8 +41,8 @@ private val MARGEN_VERTICAL_APAISADO = 8.dp
 /**
  * Subpantalla de una categoría: arriba la vista previa fija (no se desplaza, 160 a 200 dp) que cambia en vivo al tocar,
  * y debajo los controles con su desplazamiento, agrupados con subtítulos si la categoría reúne varias secciones. La
- * vista previa es la del último grupo tocado (al abrir, la del primero). En apaisado, la vista previa a la izquierda
- * y los controles a la derecha, para que ambos se vean.
+ * vista previa es la del último grupo tocado (al abrir, la de [previaInicial] o, sin ella, la del primero). En
+ * apaisado, la vista previa a la izquierda y los controles a la derecha, para que ambos se vean.
  */
 @Composable
 @Suppress("LongParameterList") // sección, ajustes, acciones y los dos estados extra (copia y voz Sharvard)
@@ -55,9 +55,12 @@ fun AjustesSeccionScreen(
     vozSharvard: EstadoVozDescarga = EstadoVozDescarga(),
     mapas: ResumenMapas? = null,
     copiaAutomatica: Boolean = true,
+    previaInicial: String? = null,
 ) {
     val grupos = seccion.grupos()
-    var activo by rememberSaveable(seccion) { mutableIntStateOf(0) }
+    var activo by rememberSaveable(seccion, previaInicial) {
+        mutableIntStateOf(grupos.indexOfFirst { it.previa.clave == previaInicial }.coerceAtLeast(0))
+    }
     SeguirGrupoCambiado(grupos, ajustes) { activo = it }
     val previa = grupos.getOrNull(activo)?.previa
     val extra = EstadosExtra(copiaEnCurso, vozSharvard, mapas, copiaAutomatica)
@@ -95,7 +98,7 @@ fun AjustesSeccionScreen(
     }
 }
 
-/** Lo que llega a la subpantalla aparte de [AjustesConduccion]: copia, voz Sharvard, mapas y copia automática. */
+/** Lo que llega a la subpantalla aparte de [AjustesConduccion]: copia, voz Sharvard, resumen de mapas y copia. */
 private class EstadosExtra(
     val copiaEnCurso: Boolean,
     val vozSharvard: EstadoVozDescarga,
@@ -135,7 +138,7 @@ private fun Controles(
     ) {
         when (seccion) {
             SeccionAjustes.DATOS -> {
-                ControlesDatos(acciones, extra.copiaEnCurso, extra.mapas, extra.copiaAutomatica)
+                ControlesDatos(acciones, extra.copiaEnCurso, extra.copiaAutomatica)
             }
 
             SeccionAjustes.AYUDA -> {
@@ -149,7 +152,7 @@ private fun Controles(
                         verticalArrangement = Arrangement.spacedBy(Espacio.l),
                     ) {
                         if (grupos.size > 1) SubtituloGrupo(grupo.subtitulo)
-                        ControlesDe(grupo.previa, ajustes, acciones, extra.vozSharvard)
+                        ControlesDe(grupo.previa, ajustes, acciones, extra)
                     }
                 }
             }
@@ -174,15 +177,15 @@ private fun ControlesDe(
     previa: PrevistaAjustes,
     ajustes: AjustesConduccion,
     acciones: AccionesAjustes,
-    vozSharvard: EstadoVozDescarga,
+    extra: EstadosExtra,
 ) {
     when (previa) {
         PrevistaAjustes.COPILOTO -> ControlesCopiloto(ajustes, acciones)
         PrevistaAjustes.NOTAS -> ControlesNotas(ajustes, acciones)
-        PrevistaAjustes.VOZ -> ControlesVoz(ajustes, acciones, vozSharvard)
+        PrevistaAjustes.VOZ -> ControlesVoz(ajustes, acciones, extra.vozSharvard)
         PrevistaAjustes.INDICACIONES -> ControlesIndicaciones(ajustes, acciones)
         PrevistaAjustes.TRAMOS -> ControlesTramos(ajustes, acciones)
-        PrevistaAjustes.MAPA -> ControlesMapa(ajustes, acciones)
+        PrevistaAjustes.MAPA -> ControlesMapa(ajustes, acciones, extra.mapas)
         PrevistaAjustes.ESCUCHA -> ControlesEscucha(ajustes, acciones)
         PrevistaAjustes.TEMA -> ControlesTema(ajustes.tema, acciones.onTema)
     }

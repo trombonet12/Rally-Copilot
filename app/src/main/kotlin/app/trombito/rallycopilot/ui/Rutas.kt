@@ -1,6 +1,7 @@
 package app.trombito.rallycopilot.ui
 
 import app.trombito.rallycopilot.ui.ajustes.SeccionAjustes
+import app.trombito.rallycopilot.ui.miscarreteras.PestanaCarreteras
 import kotlinx.serialization.Serializable
 
 /** Pantalla de mapa (modo libre provisional hasta que existan los tramos). */
@@ -18,10 +19,14 @@ data object RutaZonaDetalle
 @Serializable
 data object RutaAjustes
 
-/** Subpantalla de una sección de Ajustes: vista previa fija arriba y los controles debajo. */
+/**
+ * Subpantalla de una sección de Ajustes: vista previa fija arriba y los controles debajo. [previa] es la clave del
+ * grupo cuya vista previa se enseña al abrir (null = la del primero).
+ */
 @Serializable
 data class RutaAjustesSeccion(
     val seccion: SeccionAjustes,
+    val previa: String? = null,
 )
 
 /** Bienvenida del primer arranque (y «Ver el tutorial otra vez» de Ajustes > Ayuda). */
@@ -39,13 +44,14 @@ data object RutaAyudaVoz
 @Serializable
 data object RutaAcercaDe
 
-/** Lista de «Mis tramos». */
+/**
+ * «Mis carreteras», con las pestañas Mapa (mapa de calor y ficha de cada carretera), Tramos y Viajes; [pestana] es la
+ * que se abre. Sustituye a las antiguas pantallas «Mis tramos» y «Mis carreteras».
+ */
 @Serializable
-data object RutaMisTramos
-
-/** «Mis carreteras»: mapa de calor de las vías conducidas y estadísticas. */
-@Serializable
-data object RutaMisCarreteras
+data class RutaMisCarreteras(
+    val pestana: PestanaCarreteras = PestanaCarreteras.MAPA,
+)
 
 /**
  * Ficha de una carretera conducida: [ref] es su identidad estable (`FichaCarretera.id`, p. ej. `MA10`, o el nombre

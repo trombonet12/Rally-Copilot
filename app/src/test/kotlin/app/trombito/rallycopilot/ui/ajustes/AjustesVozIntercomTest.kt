@@ -65,7 +65,7 @@ class AjustesVozIntercomTest {
 
     @Test
     fun `en Ajustes Voz la fila aparece sin permiso desde Android 12`() {
-        banco.ponerAjustes(seccion = SeccionAjustes.VOZ)
+        banco.ponerAjustes(seccion = SeccionAjustes.COPILOTO, previa = "voz")
 
         assertTrue(banco.hay(ETIQUETA_INTERCOM_ESTADO))
         assertTrue(banco.hay(ETIQUETA_INTERCOM_BOTON))
@@ -74,7 +74,7 @@ class AjustesVozIntercomTest {
     @Test
     @Config(sdk = [SDK_ANDROID_11])
     fun `en Ajustes Voz la fila no existe antes de Android 12`() {
-        banco.ponerAjustes(seccion = SeccionAjustes.VOZ)
+        banco.ponerAjustes(seccion = SeccionAjustes.COPILOTO, previa = "voz")
 
         assertFalse(banco.hay(ETIQUETA_INTERCOM_ESTADO))
     }

@@ -1,6 +1,7 @@
 package app.trombito.rallycopilot.ui.miscarreteras
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
@@ -44,9 +45,10 @@ class AccionesMisCarreteras(
 )
 
 /**
- * «Mis carreteras»: arriba el mapa de calor de lo conducido (por uso o por velocidad media) y debajo una tarjeta por
- * carretera con sus kilómetros, viajes, ritmo y curvas por kilómetro, ordenable por uso, curvas o reciente; cada una
- * abre su ficha. Cierra con las curvas por grado de todo lo conducido.
+ * La pestaña «Mapa» de «Mis carreteras»: arriba el mapa de calor de lo conducido (por uso o por velocidad media) y
+ * debajo una tarjeta por carretera con sus kilómetros, viajes, ritmo y curvas por kilómetro, ordenable por uso, curvas
+ * o reciente; cada una abre su ficha. Cierra con las curvas por grado de todo lo conducido. Con [conMarco] es una
+ * pantalla entera con su barra superior; sin él es solo el contenido, para la pantalla con pestañas.
  */
 @Composable
 fun MisCarreterasScreen(
@@ -54,41 +56,53 @@ fun MisCarreterasScreen(
     acciones: AccionesMisCarreteras,
     modifier: Modifier = Modifier,
     mapa: MapaDelCalor = MapaCalorReal,
+    conMarco: Boolean = true,
 ) {
-    PantallaWrc(
-        titulo = stringResource(R.string.carreteras_titulo),
-        onVolver = acciones.onVolver,
-        modifier = modifier,
-    ) {
-        when {
-            estado.cargando -> {
-                CargandoWrc(stringResource(R.string.carreteras_calculando), Modifier.fillMaxSize())
-            }
+    if (conMarco) {
+        PantallaWrc(
+            titulo = stringResource(R.string.carreteras_titulo),
+            onVolver = acciones.onVolver,
+            modifier = modifier,
+        ) { CuerpoCarreteras(estado, acciones, mapa) }
+    } else {
+        Box(modifier.fillMaxSize()) { CuerpoCarreteras(estado, acciones, mapa) }
+    }
+}
 
-            estado.error -> {
-                EstadoVacioWrc(
-                    icono = Iconos.Informacion,
-                    titulo = stringResource(R.string.carreteras_error_titulo),
-                    texto = stringResource(R.string.carreteras_error_texto),
-                    etiqueta = ETIQUETA_CARRETERAS_ERROR,
-                    variante = VarianteVacio.ERROR,
-                    modifier = Modifier.fillMaxSize(),
-                )
-            }
+@Composable
+private fun CuerpoCarreteras(
+    estado: MisCarreterasUiState,
+    acciones: AccionesMisCarreteras,
+    mapa: MapaDelCalor,
+) {
+    when {
+        estado.cargando -> {
+            CargandoWrc(stringResource(R.string.carreteras_calculando), Modifier.fillMaxSize())
+        }
 
-            estado.vacio -> {
-                EstadoVacioWrc(
-                    icono = Iconos.Curvas,
-                    titulo = stringResource(R.string.carreteras_vacio_titulo),
-                    texto = stringResource(R.string.carreteras_vacio_texto),
-                    etiqueta = ETIQUETA_CARRETERAS_VACIO,
-                    modifier = Modifier.fillMaxSize(),
-                )
-            }
+        estado.error -> {
+            EstadoVacioWrc(
+                icono = Iconos.Informacion,
+                titulo = stringResource(R.string.carreteras_error_titulo),
+                texto = stringResource(R.string.carreteras_error_texto),
+                etiqueta = ETIQUETA_CARRETERAS_ERROR,
+                variante = VarianteVacio.ERROR,
+                modifier = Modifier.fillMaxSize(),
+            )
+        }
 
-            else -> {
-                Contenido(estado, acciones, mapa)
-            }
+        estado.vacio -> {
+            EstadoVacioWrc(
+                icono = Iconos.Curvas,
+                titulo = stringResource(R.string.carreteras_vacio_titulo),
+                texto = stringResource(R.string.carreteras_vacio_texto),
+                etiqueta = ETIQUETA_CARRETERAS_VACIO,
+                modifier = Modifier.fillMaxSize(),
+            )
+        }
+
+        else -> {
+            Contenido(estado, acciones, mapa)
         }
     }
 }

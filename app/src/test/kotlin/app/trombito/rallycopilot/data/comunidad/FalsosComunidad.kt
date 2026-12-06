@@ -78,8 +78,19 @@ class MovilFalso(
     val ajustes = AjustesComunidadMemoria()
     val almacen = AlmacenIdentidadMemoria()
     val identidades = GestorIdentidad(almacen, ajustes)
+    val bloqueos = AlmacenBloqueadosMemoria()
     val repo =
-        RepositorioComunidadImpl(base, rejilla, identidades, ajustes, Dispatchers.Unconfined, { reloj }, { zona })
+        RepositorioComunidadImpl(
+            base,
+            rejilla,
+            identidades,
+            ajustes,
+            Dispatchers.Unconfined,
+            { reloj },
+            { zona },
+            {},
+            bloqueos,
+        )
 
     /** Guarda una pasada propia por la celda, con curva de 0 a 1000 m. */
     fun pasada(

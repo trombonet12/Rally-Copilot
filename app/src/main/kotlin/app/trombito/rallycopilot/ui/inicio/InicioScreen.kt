@@ -35,7 +35,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -69,12 +68,12 @@ private val ICONO_CONDUCIR = 56.dp
 private val ICONO_MENU = 32.dp
 private val LADO_MASCOTA = 120.dp
 private val ANCHO_FRANJA = 96.dp
-private const val ESCALA_FILA_MENU_MAX = 1.15f
 private val TAMANO_ETIQUETA_MIN = 11.sp
 private val TAMANO_ETIQUETA_MAX = 14.sp
 private const val RETARDO_ESCALON_MS = 70L
 private const val DESPLAZAMIENTO_ENTRADA_DP = 24f
 private const val ESCALONES_MAX = 6
+private const val COLUMNAS_MENU = 2
 
 /**
  * Pantalla de inicio sobre el fondo WRC. En vertical se reparte el alto: la mascota arriba, CONDUCIR con la última
@@ -182,15 +181,14 @@ private fun BloqueConducir(
 private fun HuecoTemporada() = Unit
 
 /**
- * El resto del menú (Mis tramos, Mis carreteras, Grupos, Perfil, Ajustes) en tarjetas iguales. Cinco en fila a 392 dp
- * dejan 65 dp por tarjeta (no cabe «carreteras»): 3 + 2 con la última fila centrada. Con la letra del sistema grande,
- * 2 por fila.
+ * El resto del menú (Mis carreteras, Grupos, Perfil, Ajustes) en cuatro tarjetas iguales, 2 × 2: a 392 dp y 440 dpi
+ * dejan unos 176 dp por tarjeta, de sobra para «Perfil del piloto» aun con la letra del sistema agrandada.
  */
 @Composable
 private fun FilaMenu(onEntrada: (EntradaInicio) -> Unit) {
     Aparece(2) {
         val entradas = EntradaInicio.entries.filter { it != EntradaInicio.CONDUCIR }
-        val columnas = if (LocalDensity.current.fontScale > ESCALA_FILA_MENU_MAX) 2 else 3
+        val columnas = COLUMNAS_MENU
         BoxWithConstraints(Modifier.fillMaxWidth()) {
             val ancho = (maxWidth - Espacio.s * (columnas - 1)) / columnas
             Column(
@@ -281,7 +279,6 @@ private fun TarjetaConducir(onClick: () -> Unit) {
 private fun EntradaInicio.icono(): ImageVector =
     when (this) {
         EntradaInicio.CONDUCIR -> Iconos.Rumbo
-        EntradaInicio.MIS_TRAMOS -> Iconos.Bandera
         EntradaInicio.MIS_CARRETERAS -> Iconos.Curvas
         EntradaInicio.GRUPOS -> IconosComunidad.Grupo
         EntradaInicio.PERFIL -> Iconos.Piloto

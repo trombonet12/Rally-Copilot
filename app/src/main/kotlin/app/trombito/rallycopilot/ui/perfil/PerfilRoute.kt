@@ -31,8 +31,9 @@ private fun abrirCompartir(
 
 /**
  * Conecta el perfil del piloto con su ViewModel. [onVerViaje] abre el resumen del viaje con ese id; [onVerViajes],
- * [onVerCarreteras] y [onVerGrupos] abren «Mis tramos» (viajes), «Mis carreteras» y los grupos de amigos. Compartir
- * el resumen del mes dibuja la imagen fuera del hilo principal y abre el menú Compartir de Android.
+ * [onVerCarreteras] y [onVerGrupos] abren «Mis carreteras» en la pestaña Viajes, en la del mapa y los grupos de
+ * amigos. Compartir el resumen del mes dibuja la imagen fuera del hilo principal y abre el menú Compartir de
+ * Android.
  */
 @Suppress("LongParameterList") // cinco destinos de navegación, el modificador y el ViewModel inyectado
 @Composable

@@ -1,20 +1,21 @@
-@file:Suppress("TooManyFunctions") // la pantalla del grupo agrupa cabecera, acciones, miembros, líderes y últimos
+@file:Suppress("TooManyFunctions") // la pantalla del grupo agrupa cabecera, pestañas, avisos y los dos diseños
 
 package app.trombito.rallycopilot.ui.comunidad
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyListScope
-import androidx.compose.material3.AlertDialog
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
@@ -22,7 +23,6 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -36,39 +36,30 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.LiveRegionMode
-import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.heading
-import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.dp
 import app.trombito.rallycopilot.R
 import app.trombito.rallycopilot.domain.comunidad.ClasificacionCelda
-import app.trombito.rallycopilot.domain.comunidad.EstadoSincroWifi
+import app.trombito.rallycopilot.domain.comunidad.Miembro
 import app.trombito.rallycopilot.domain.comunidad.ResumenGrupo
-import app.trombito.rallycopilot.motor.comunidad.PasadaCompartida
-import app.trombito.rallycopilot.ui.comun.BotonIcono
 import app.trombito.rallycopilot.ui.comun.CargandoWrc
-import app.trombito.rallycopilot.ui.comun.EstadoBotonIcono
 import app.trombito.rallycopilot.ui.comun.EstadoVacioWrc
-import app.trombito.rallycopilot.ui.comun.FormatoEs
-import app.trombito.rallycopilot.ui.comun.Iconos
+import app.trombito.rallycopilot.ui.comun.OpcionSegmento
 import app.trombito.rallycopilot.ui.comun.PantallaWrc
+import app.trombito.rallycopilot.ui.comun.SelectorSegmentadoWrc
 import app.trombito.rallycopilot.ui.comun.TarjetaWrc
 import app.trombito.rallycopilot.ui.comun.VarianteVacio
 import app.trombito.rallycopilot.ui.theme.Ayuda
-import app.trombito.rallycopilot.ui.theme.Cuerpo
 import app.trombito.rallycopilot.ui.theme.Espacio
-import app.trombito.rallycopilot.ui.theme.EtiquetaIcono
+import app.trombito.rallycopilot.ui.theme.Medidas
 import app.trombito.rallycopilot.ui.theme.Titulo
 
 const val ETIQUETA_GRUPO_CARGANDO = "comunidad-grupo-cargando"
 const val ETIQUETA_GRUPO_NO_EXISTE = "comunidad-grupo-no-existe"
 const val ETIQUETA_GRUPO_ERROR = "comunidad-grupo-error"
-const val ETIQUETA_GRUPO_LISTA = "comunidad-grupo-lista"
+const val ETIQUETA_GRUPO_CABECERA = "comunidad-grupo-cabecera"
 const val ETIQUETA_GRUPO_INVITAR = "comunidad-grupo-invitar"
 const val ETIQUETA_GRUPO_ENVIAR = "comunidad-grupo-enviar"
 const val ETIQUETA_GRUPO_RECIBIR = "comunidad-grupo-recibir"
@@ -84,8 +75,12 @@ const val ETIQUETA_GRUPO_LIDER_PREFIJO = "comunidad-grupo-lider-"
 const val ETIQUETA_GRUPO_ULTIMO_PREFIJO = "comunidad-grupo-ultimo-"
 const val ETIQUETA_GRUPO_OCUPADO = "comunidad-grupo-ocupado"
 
-private val ICONO_ACCION = 24.dp
-private const val MAX_ULTIMOS = 10
+private val ICONO_BOTON = 20.dp
+private val ICONO_GRUPO = 32.dp
+private const val FRACCION_CABECERA_HORIZONTAL = 0.4f
+
+/** Las tres pestañas de un grupo, en el orden en que se ven. */
+enum class PestanaGrupo { RANKING, MIEMBROS, ACTIVIDAD }
 
 /** Callbacks de la pantalla de un grupo. */
 @Suppress("LongParameterList") // un callback por acción de la pantalla
@@ -100,13 +95,21 @@ class AccionesGrupo(
     val onSalirJuntos: (conRuta: Boolean) -> Unit = {},
     val onTerminarSesion: () -> Unit = {},
     val onAvisoVisto: () -> Unit = {},
+    /** Bloquea o desbloquea a un miembro en este móvil. */
+    val onBloquear: (autor: String) -> Unit = {},
+    val onDesbloquear: (autor: String) -> Unit = {},
+    /** «Regenerar invitación»: crea el grupo nuevo; el conjunto son los autores a los que se la daré. */
+    val onRegenerar: (invitar: Set<String>) -> Unit = {},
+    val onCerrarRegenerado: () -> Unit = {},
+    /** Abre otro grupo (el recién regenerado). */
+    val onAbrirGrupo: (grupoId: String) -> Unit = {},
 )
 
 /**
- * Un grupo: arriba, cuatro acciones con icono (invitar con QR o enlace, enviar el archivo del grupo, recibir uno y
- * «Salir juntos», que con una salida en marcha pasa a «Terminar»); debajo, los miembros con su flecha de color, el
- * líder de cada tramo, los últimos récords y «Salir del grupo». Los avisos (importación, fallos) salen en una barra
- * que TalkBack anuncia.
+ * Un grupo: arriba, su cabecera (nombre, miembros y los dos botones «Invitar» y «Salir juntos», que con una salida en
+ * marcha pasa a «Terminar»); debajo, tres pestañas: Ranking (mapa con los tramos del color de su líder), Miembros
+ * (con bloquear y la gestión del grupo) y Actividad (últimos récords). En horizontal, la cabecera va a la izquierda.
+ * Los avisos (importación, fallos) salen en una barra que TalkBack anuncia.
  */
 @Composable
 fun GrupoScreen(
@@ -197,6 +200,14 @@ private fun textoAviso(aviso: AvisoGrupo): String =
         AvisoGrupo.FalloSalirJuntos -> {
             stringResource(R.string.comunidad_fallo_salir_juntos)
         }
+
+        AvisoGrupo.FalloBloquear -> {
+            stringResource(R.string.comunidad_fallo_bloquear)
+        }
+
+        AvisoGrupo.FalloRegenerar -> {
+            stringResource(R.string.comunidad_fallo_regenerar)
+        }
     }
 
 @Composable
@@ -206,261 +217,236 @@ private fun ContenidoGrupo(
     acciones: AccionesGrupo,
 ) {
     var dialogo by rememberSaveable { mutableStateOf<DialogoGrupo?>(null) }
-    Column(Modifier.fillMaxSize()) {
-        if (estado.ocupado) LinearProgressIndicator(Modifier.fillMaxWidth().testTag(ETIQUETA_GRUPO_OCUPADO))
-        LazyColumn(
-            modifier = Modifier.weight(1f).fillMaxWidth().testTag(ETIQUETA_GRUPO_LISTA),
-            contentPadding = PaddingValues(Espacio.l),
-            verticalArrangement = Arrangement.spacedBy(Espacio.m),
-        ) {
-            item(key = "cabecera") { Cabecera(resumen) }
-            item(key = "acciones") {
-                AccionesDelGrupo(
-                    ocupado = estado.ocupado,
-                    wifiActivo = estado.wifiActivo,
-                    sesionActiva = estado.sesionActiva,
-                    onJuntos = {
-                        when {
-                            estado.sesionActiva -> dialogo = DialogoGrupo.TERMINAR_SESION
-                            estado.rutaGuiada -> dialogo = DialogoGrupo.SALIR_JUNTOS
-                            else -> acciones.onSalirJuntos(false)
-                        }
+    var autorElegido by rememberSaveable { mutableStateOf<String?>(null) }
+    var pestana by rememberSaveable { mutableStateOf(PestanaGrupo.RANKING) }
+    var celdaElegida by rememberSaveable { mutableStateOf<String?>(null) }
+    val cabecera: @Composable (Modifier) -> Unit = { modificador ->
+        CabeceraGrupo(
+            resumen = resumen,
+            ocupado = estado.ocupado,
+            sesionActiva = estado.sesionActiva,
+            onInvitar = { dialogo = DialogoGrupo.INVITAR },
+            onJuntos = {
+                when {
+                    estado.sesionActiva -> dialogo = DialogoGrupo.TERMINAR_SESION
+                    estado.rutaGuiada -> dialogo = DialogoGrupo.SALIR_JUNTOS
+                    else -> acciones.onSalirJuntos(false)
+                }
+            },
+            modifier = modificador,
+        )
+    }
+    val contenido: @Composable (Modifier) -> Unit = { modificador ->
+        PestanasDelGrupo(
+            resumen = resumen,
+            estado = estado,
+            pestana = pestana,
+            onPestana = { pestana = it },
+            celdaElegida = celdaElegida,
+            onCelda = { celdaElegida = it },
+            acciones =
+                AccionesMiembros(
+                    onPedirBloqueo = {
+                        autorElegido = it
+                        dialogo = DialogoGrupo.BLOQUEAR
                     },
-                    onInvitar = { dialogo = DialogoGrupo.INVITAR },
+                    onDesbloquear = acciones.onDesbloquear,
                     onEnviar = acciones.onCompartirArchivo,
                     onRecibir = acciones.onImportar,
                     onWifi = acciones.onAlternarWifi,
-                )
-            }
-            if (estado.wifiActivo) item(key = "wifi-estado") { EstadoWifi(estado.wifi) }
-            seccionMiembros(resumen, estado.yoAutor)
-            seccionLideres(resumen, estado.yoAutor)
-            seccionUltimos(resumen)
-            item(key = "salir") {
-                OutlinedButton(
-                    onClick = { dialogo = DialogoGrupo.SALIR },
-                    enabled = !estado.ocupado,
-                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag(ETIQUETA_GRUPO_SALIR),
-                ) {
-                    Icon(IconosComunidad.Salir, contentDescription = null, modifier = Modifier.size(20.dp))
-                    Text(
-                        text = stringResource(R.string.comunidad_salir_grupo),
-                        style = MaterialTheme.typography.labelLarge,
-                        modifier = Modifier.padding(start = Espacio.s),
+                    onRegenerar = { dialogo = DialogoGrupo.REGENERAR },
+                    onSalir = { dialogo = DialogoGrupo.SALIR },
+                ),
+            modifier = modificador,
+        )
+    }
+    Column(Modifier.fillMaxSize()) {
+        if (estado.ocupado) LinearProgressIndicator(Modifier.fillMaxWidth().testTag(ETIQUETA_GRUPO_OCUPADO))
+        BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
+            val anchoCabecera = maxWidth * FRACCION_CABECERA_HORIZONTAL
+            if (maxWidth > maxHeight) {
+                Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(Espacio.l)) {
+                    cabecera(
+                        Modifier
+                            .width(anchoCabecera)
+                            .verticalScroll(rememberScrollState())
+                            .padding(start = Espacio.l, bottom = Espacio.l),
                     )
+                    contenido(Modifier.weight(1f).padding(end = Espacio.l, bottom = Espacio.l))
+                }
+            } else {
+                Column(
+                    modifier = Modifier.fillMaxSize().padding(horizontal = Espacio.l),
+                    verticalArrangement = Arrangement.spacedBy(Espacio.m),
+                ) {
+                    cabecera(Modifier)
+                    contenido(Modifier.weight(1f))
                 }
             }
         }
     }
-    DialogosDelGrupo(resumen, acciones, dialogo) { dialogo = null }
+    DialogosDelGrupo(resumen, estado, acciones, dialogo, autorElegido) { dialogo = null }
 }
 
+/** El selector de pestañas y, debajo, la que toca. */
 @Composable
-private fun Cabecera(resumen: ResumenGrupo) {
+private fun PestanasDelGrupo(
+    resumen: ResumenGrupo,
+    estado: GrupoUiState,
+    pestana: PestanaGrupo,
+    onPestana: (PestanaGrupo) -> Unit,
+    celdaElegida: String?,
+    onCelda: (String?) -> Unit,
+    acciones: AccionesMiembros,
+    modifier: Modifier = Modifier,
+) {
+    val opciones =
+        listOf(
+            OpcionSegmento(PestanaGrupo.RANKING, stringResource(R.string.comunidad_pestana_ranking)),
+            OpcionSegmento(PestanaGrupo.MIEMBROS, stringResource(R.string.comunidad_miembros_titulo)),
+            OpcionSegmento(PestanaGrupo.ACTIVIDAD, stringResource(R.string.comunidad_pestana_actividad)),
+        )
+    Column(modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(Espacio.s)) {
+        SelectorSegmentadoWrc(opciones, pestana, onPestana)
+        val cuerpo = Modifier.weight(1f).fillMaxWidth()
+        when (pestana) {
+            PestanaGrupo.RANKING -> {
+                PestanaRanking(resumen, estado.yoAutor, estado.bloqueados, celdaElegida, onCelda, cuerpo)
+            }
+
+            PestanaGrupo.MIEMBROS -> {
+                val bloqueados = estado.bloqueados
+                val estadisticas = remember(resumen, bloqueados) { estadisticasMiembros(resumen, bloqueados) }
+                PestanaMiembros(estadisticas, estado, acciones, cuerpo)
+            }
+
+            PestanaGrupo.ACTIVIDAD -> {
+                PestanaActividad(resumen, cuerpo)
+            }
+        }
+    }
+}
+
+/** Nombre del grupo, cuántos sois y cuántos tramos tienen tiempos, más «Invitar» y «Salir juntos» (o «Terminar»). */
+@Composable
+private fun CabeceraGrupo(
+    resumen: ResumenGrupo,
+    ocupado: Boolean,
+    sesionActiva: Boolean,
+    onInvitar: () -> Unit,
+    onJuntos: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
     val miembros = resumen.grupo.miembros.size
-    TarjetaWrc(Modifier.fillMaxWidth(), acentoRojo = true) {
+    val tramos = resumen.tramosConTiempos
+    val resumenTexto =
+        pluralStringResource(R.plurals.comunidad_miembros, miembros, miembros) +
+            " · " + pluralStringResource(R.plurals.comunidad_grupo_tramos, tramos, tramos)
+    TarjetaWrc(modifier.fillMaxWidth().testTag(ETIQUETA_GRUPO_CABECERA), acentoRojo = true) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Espacio.m)) {
             Icon(
                 imageVector = IconosComunidad.Grupo,
                 contentDescription = null,
                 tint = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.size(32.dp),
+                modifier = Modifier.size(ICONO_GRUPO),
             )
             Column(Modifier.weight(1f)) {
-                Text(resumen.grupo.nombre, style = Titulo, color = MaterialTheme.colorScheme.onSurface)
                 Text(
-                    text = pluralStringResource(R.plurals.comunidad_miembros, miembros, miembros),
-                    style = Ayuda,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    text = resumen.grupo.nombre,
+                    style = Titulo,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    maxLines = 2,
                 )
+                Text(text = resumenTexto, style = Ayuda, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
+            FlechasApiladas(resumen.grupo.miembros)
         }
-    }
-}
-
-/** Las cuatro acciones del grupo: icono de 48 dp con una palabra debajo; TalkBack lee la descripción larga. */
-@Composable
-@Suppress("LongParameterList") // una acción por botón más el estado de ocupado y de Wi-Fi
-private fun AccionesDelGrupo(
-    ocupado: Boolean,
-    wifiActivo: Boolean,
-    sesionActiva: Boolean,
-    onJuntos: () -> Unit,
-    onInvitar: () -> Unit,
-    onEnviar: () -> Unit,
-    onRecibir: () -> Unit,
-    onWifi: () -> Unit,
-) {
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
-        AccionIcono(
-            IconosComunidad.Qr,
-            R.string.comunidad_invitar,
-            R.string.comunidad_corto_invitar,
-            ETIQUETA_GRUPO_INVITAR,
-            habilitada = !ocupado,
-            onClick = onInvitar,
-        )
-        AccionIcono(
-            IconosComunidad.Compartir,
-            R.string.comunidad_sincronizar_enviar,
-            R.string.comunidad_corto_enviar,
-            ETIQUETA_GRUPO_ENVIAR,
-            habilitada = !ocupado,
-            onClick = onEnviar,
-        )
-        AccionIcono(
-            Iconos.Importar,
-            R.string.comunidad_sincronizar_recibir,
-            R.string.comunidad_corto_recibir,
-            ETIQUETA_GRUPO_RECIBIR,
-            habilitada = !ocupado,
-            onClick = onRecibir,
-        )
-        AccionIcono(
-            IconosComunidad.Wifi,
-            R.string.comunidad_wifi_descripcion,
-            R.string.comunidad_corto_wifi,
-            ETIQUETA_GRUPO_WIFI,
-            habilitada = true,
-            seleccionada = wifiActivo,
-            onClick = onWifi,
-        )
-        AccionIcono(
-            IconosComunidad.Bandera,
-            if (sesionActiva) {
-                R.string.comunidad_terminar_sesion_descripcion
-            } else {
-                R.string.comunidad_salir_juntos_descripcion
-            },
-            if (sesionActiva) R.string.comunidad_corto_terminar_sesion else R.string.comunidad_corto_salir_juntos,
-            ETIQUETA_GRUPO_SALIR_JUNTOS,
-            habilitada = !ocupado,
-            seleccionada = sesionActiva,
-            estadoHablado = R.string.comunidad_sesion_en_marcha,
-            onClick = onJuntos,
-        )
-    }
-}
-
-@Composable
-@Suppress("LongParameterList") // icono, dos textos, etiqueta, estado y acción: son los datos de cada botón
-private fun AccionIcono(
-    icono: ImageVector,
-    descripcion: Int,
-    corto: Int,
-    etiqueta: String,
-    habilitada: Boolean,
-    onClick: () -> Unit,
-    seleccionada: Boolean = false,
-    estadoHablado: Int = R.string.comunidad_wifi_activado,
-) {
-    Column(
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(Espacio.xs),
-    ) {
-        BotonIcono(
-            descripcion = stringResource(descripcion),
-            onClick = onClick,
-            modifier = Modifier.testTag(etiqueta),
-            estado =
-                EstadoBotonIcono(
-                    seleccionado = seleccionada,
-                    habilitado = habilitada,
-                    descripcionEstado = if (seleccionada) stringResource(estadoHablado) else null,
-                ),
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(top = Espacio.m),
+            horizontalArrangement = Arrangement.spacedBy(Espacio.m),
         ) {
-            Icon(icono, contentDescription = null, modifier = Modifier.size(ICONO_ACCION))
-        }
-        Text(
-            text = stringResource(corto),
-            style = EtiquetaIcono,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            textAlign = TextAlign.Center,
-            modifier = Modifier.clearAndSetSemantics {},
-        )
-    }
-}
-
-/** Una línea discreta con lo que hace la sincronización por Wi-Fi: buscando, sincronizado con N o el error. */
-@Composable
-private fun EstadoWifi(wifi: EstadoSincroWifi) {
-    val texto =
-        when (wifi) {
-            EstadoSincroWifi.Inactivo, EstadoSincroWifi.Buscando -> {
-                stringResource(R.string.comunidad_wifi_buscando)
-            }
-
-            is EstadoSincroWifi.Sincronizado -> {
-                pluralStringResource(R.plurals.comunidad_wifi_sincronizado, wifi.pares, wifi.pares)
-            }
-
-            is EstadoSincroWifi.Error -> {
-                wifi.mensaje
-            }
-        }
-    val error = wifi is EstadoSincroWifi.Error
-    Text(
-        text = texto,
-        style = Ayuda,
-        color = if (error) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
-        textAlign = TextAlign.Center,
-        modifier =
-            Modifier
-                .fillMaxWidth()
-                .testTag(ETIQUETA_GRUPO_WIFI_ESTADO)
-                .semantics { liveRegion = LiveRegionMode.Polite },
-    )
-}
-
-@Composable
-private fun Encabezado(texto: String) {
-    Text(
-        text = texto,
-        style = Titulo,
-        color = MaterialTheme.colorScheme.primary,
-        modifier = Modifier.padding(top = Espacio.s).semantics { heading() },
-    )
-}
-
-private fun LazyListScope.seccionMiembros(
-    resumen: ResumenGrupo,
-    yoAutor: String?,
-) {
-    item(key = "miembros-titulo") { Encabezado(stringResource(R.string.comunidad_miembros_titulo)) }
-    item(key = "miembros") {
-        TarjetaWrc(Modifier.fillMaxWidth()) {
-            resumen.grupo.miembros.forEach { FilaMiembro(it, esYo = it.autor == yoAutor) }
-        }
-    }
-}
-
-private fun LazyListScope.seccionLideres(
-    resumen: ResumenGrupo,
-    yoAutor: String?,
-) {
-    item(key = "lideres-titulo") { Encabezado(stringResource(R.string.comunidad_lideres_titulo)) }
-    if (resumen.lideres.isEmpty()) {
-        item(key = "lideres-vacio") {
-            Text(
-                text = stringResource(R.string.comunidad_lideres_vacio),
-                style = Ayuda,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.testTag(ETIQUETA_GRUPO_LIDERES_VACIO),
+            BotonCabecera(
+                texto = R.string.comunidad_corto_invitar,
+                descripcion = R.string.comunidad_invitar,
+                icono = IconosComunidad.Qr,
+                etiqueta = ETIQUETA_GRUPO_INVITAR,
+                habilitado = !ocupado,
+                principal = false,
+                onClick = onInvitar,
+                modifier = Modifier.weight(1f),
+            )
+            BotonCabecera(
+                texto =
+                    if (sesionActiva) {
+                        R.string.comunidad_corto_terminar_sesion
+                    } else {
+                        R.string.comunidad_corto_salir_juntos
+                    },
+                descripcion =
+                    if (sesionActiva) {
+                        R.string.comunidad_terminar_sesion_descripcion
+                    } else {
+                        R.string.comunidad_salir_juntos_descripcion
+                    },
+                icono = IconosComunidad.Bandera,
+                etiqueta = ETIQUETA_GRUPO_SALIR_JUNTOS,
+                habilitado = !ocupado,
+                principal = true,
+                onClick = onJuntos,
+                modifier = Modifier.weight(1f),
+                estadoHablado = if (sesionActiva) stringResource(R.string.comunidad_sesion_en_marcha) else null,
             )
         }
     }
-    resumen.lideres.forEach { clasificacion ->
-        val lider = clasificacion.puestos.firstOrNull() ?: return@forEach
-        item(key = "lider-${clasificacion.celdaId}") {
-            TarjetaWrc(Modifier.fillMaxWidth().testTag(ETIQUETA_GRUPO_LIDER_PREFIJO + clasificacion.celdaId)) {
-                Text(
-                    text = nombreDeTramo(clasificacion),
-                    style = Cuerpo.copy(fontWeight = FontWeight.SemiBold),
-                    color = MaterialTheme.colorScheme.onSurface,
-                )
-                FilaPuesto(lider, esYo = lider.miembro.autor == yoAutor)
+}
+
+/** Las flechas de los primeros miembros, solapadas: el grupo de un vistazo (decorativas; el recuento va al lado). */
+@Composable
+internal fun FlechasApiladas(
+    miembros: List<Miembro>,
+    maximo: Int = MAX_FLECHAS,
+) {
+    Row(horizontalArrangement = Arrangement.spacedBy(-ICONO_BOTON / 2)) {
+        miembros.take(maximo).forEach { FlechaMiembro(it.color) }
+    }
+}
+
+private const val MAX_FLECHAS = 4
+
+@Composable
+@Suppress("LongParameterList") // texto, descripción, icono, etiqueta, estado y acción: los datos de cada botón
+private fun BotonCabecera(
+    texto: Int,
+    descripcion: Int,
+    icono: ImageVector,
+    etiqueta: String,
+    habilitado: Boolean,
+    principal: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    estadoHablado: String? = null,
+) {
+    val largo = stringResource(descripcion)
+    val boton =
+        modifier
+            .heightIn(min = Medidas.accionPrincipal)
+            .testTag(etiqueta)
+            .semantics {
+                contentDescription = largo
+                estadoHablado?.let { stateDescription = it }
             }
-        }
+    val contenido: @Composable () -> Unit = {
+        Icon(icono, contentDescription = null, modifier = Modifier.size(ICONO_BOTON))
+        Text(
+            text = stringResource(texto),
+            style = MaterialTheme.typography.labelLarge,
+            modifier = Modifier.padding(start = Espacio.s),
+        )
+    }
+    if (principal) {
+        Button(onClick = onClick, enabled = habilitado, modifier = boton) { contenido() }
+    } else {
+        OutlinedButton(onClick = onClick, enabled = habilitado, modifier = boton) { contenido() }
     }
 }
 
@@ -468,42 +454,3 @@ private fun LazyListScope.seccionLideres(
 @Composable
 internal fun nombreDeTramo(clasificacion: ClasificacionCelda): String =
     clasificacion.nombre?.takeIf { it.isNotBlank() } ?: stringResource(R.string.comunidad_tramo_sin_nombre)
-
-private fun LazyListScope.seccionUltimos(resumen: ResumenGrupo) {
-    if (resumen.ultimos.isEmpty()) return
-    item(key = "ultimos-titulo") { Encabezado(stringResource(R.string.comunidad_ultimos_titulo)) }
-    val ultimos = resumen.ultimos.take(MAX_ULTIMOS)
-    item(key = "ultimos") {
-        val nombres = resumen.lideres.associate { it.celdaId to it.nombre }
-        TarjetaWrc(Modifier.fillMaxWidth()) {
-            ultimos.forEachIndexed { i, pasada -> FilaUltimo(i, pasada, nombres[pasada.celda]) }
-        }
-    }
-}
-
-@Composable
-private fun FilaUltimo(
-    indice: Int,
-    pasada: PasadaCompartida,
-    nombreTramo: String?,
-) {
-    val tramo = nombreTramo?.takeIf { it.isNotBlank() } ?: stringResource(R.string.comunidad_tramo_sin_nombre)
-    val tiempo = FormatoEs.tiempo(pasada.totalMs)
-    val linea = stringResource(R.string.comunidad_ultimo_fila, pasada.seudonimo, tiempo, pasada.dia)
-    Row(
-        modifier =
-            Modifier
-                .fillMaxWidth()
-                .heightIn(min = 48.dp)
-                .testTag(ETIQUETA_GRUPO_ULTIMO_PREFIJO + indice)
-                .semantics(mergeDescendants = true) { contentDescription = "$linea, $tramo" },
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(Espacio.m),
-    ) {
-        FlechaMiembro(pasada.color)
-        Column {
-            Text(linea, style = Cuerpo, color = MaterialTheme.colorScheme.onSurface)
-            Text(tramo, style = Ayuda, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        }
-    }
-}

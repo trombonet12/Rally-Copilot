@@ -256,7 +256,7 @@ class MisCarreterasScreenTest {
     @Composable
     private fun Navegacion() {
         val nav = rememberNavController()
-        NavHost(nav, startDestination = RutaMisCarreteras) {
+        NavHost(nav, startDestination = RutaMisCarreteras()) {
             composable<RutaMisCarreteras> {
                 MisCarreterasScreen(
                     lleno,

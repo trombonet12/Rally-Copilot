@@ -52,14 +52,12 @@ class AjustesVistaPreviaTest {
         banco.reposo()
     }
 
-    /** Abre [seccion]; si [tocar] no es null lo ejecuta antes de comprobar la vista previa de clave [clave]. */
+    /** Abre [seccion] con la vista previa de clave [clave] (la de la sección si no se dice otra). */
     private fun comprobarVistaPrevia(
         seccion: SeccionAjustes,
         clave: String = seccion.clave,
-        tocar: (() -> Unit)? = null,
     ) {
-        banco.ponerAjustes(seccion = seccion)
-        tocar?.invoke()
+        banco.ponerAjustes(seccion = seccion, previa = clave)
         val previa = banco.conEtiqueta(ETIQUETA_SECCION_PREVISTA_PREFIJO + clave)
         val alto = previa.size.height
         assertTrue("$clave mide $alto px", alto in (160 * 3)..(200 * 3))
@@ -82,18 +80,19 @@ class AjustesVistaPreviaTest {
 
     @Test
     fun `la vista previa de notas va arriba, fija y mide entre 160 y 200 dp`() =
-        comprobarVistaPrevia(SeccionAjustes.COPILOTO, "notas", ::tocarNotas)
+        comprobarVistaPrevia(SeccionAjustes.COPILOTO, "notas")
 
     @Test
-    fun `la vista previa de voz va arriba, fija y mide entre 160 y 200 dp`() = comprobarVistaPrevia(SeccionAjustes.VOZ)
+    fun `la vista previa de voz va arriba, fija y mide entre 160 y 200 dp`() =
+        comprobarVistaPrevia(SeccionAjustes.COPILOTO, "voz")
 
     @Test
     fun `la vista previa de indicaciones va arriba, fija y mide entre 160 y 200 dp`() =
-        comprobarVistaPrevia(SeccionAjustes.VOZ, "indicaciones") { banco.pulsarInterruptor(ETIQUETA_AJUSTES_CRUCES) }
+        comprobarVistaPrevia(SeccionAjustes.COPILOTO, "indicaciones")
 
     @Test
     fun `la vista previa de tramos va arriba, fija y mide entre 160 y 200 dp`() =
-        comprobarVistaPrevia(SeccionAjustes.TRAMOS)
+        comprobarVistaPrevia(SeccionAjustes.CONDUCCION, "tramos")
 
     @Test
     fun `la vista previa de mapa va arriba, fija y mide entre 160 y 200 dp`() =
@@ -101,11 +100,11 @@ class AjustesVistaPreviaTest {
 
     @Test
     fun `la vista previa de escucha va arriba, fija y mide entre 160 y 200 dp`() =
-        comprobarVistaPrevia(SeccionAjustes.ESCUCHA)
+        comprobarVistaPrevia(SeccionAjustes.COPILOTO, "escucha")
 
     @Test
     fun `la vista previa de tema va arriba, fija y mide entre 160 y 200 dp`() =
-        comprobarVistaPrevia(SeccionAjustes.TEMA)
+        comprobarVistaPrevia(SeccionAjustes.MAPA, "tema")
 
     @Test
     fun `datos no tiene vista previa`() {
@@ -115,7 +114,7 @@ class AjustesVistaPreviaTest {
 
     @Test
     fun `el interruptor de cronometrar trayectos esta activado por defecto y la vista previa lo explica`() {
-        banco.ponerAjustes(seccion = SeccionAjustes.TRAMOS)
+        banco.ponerAjustes(seccion = SeccionAjustes.CONDUCCION)
         assertEquals(ToggleableState.On, estadoDe(ETIQUETA_AJUSTES_CRONOMETRAR))
         assertTrue("Cronometrar trayectos" in banco.textos(banco.conEtiqueta(ETIQUETA_AJUSTES_CRONOMETRAR)))
         assertTrue(descripcionDe(ETIQUETA_PREVISTA_CRONO)!!.startsWith("Cronómetro listo"))
@@ -123,7 +122,7 @@ class AjustesVistaPreviaTest {
 
     @Test
     fun `desactivar cronometrar cambia la vista previa a solo notas y guiado`() {
-        banco.ponerAjustes(seccion = SeccionAjustes.TRAMOS)
+        banco.ponerAjustes(seccion = SeccionAjustes.CONDUCCION)
         banco.pulsarInterruptor(ETIQUETA_AJUSTES_CRONOMETRAR)
         assertEquals(ToggleableState.Off, estadoDe(ETIQUETA_AJUSTES_CRONOMETRAR))
         assertEquals("Sin cronómetro: solo notas y guiado", descripcionDe(ETIQUETA_PREVISTA_CRONO))
@@ -195,8 +194,8 @@ class AjustesVistaPreviaTest {
     fun `escuchar ejemplo se pide desde la vista previa de copiloto y de voz`() {
         var pedidos = 0
         val acciones = AccionesAjustes(onEscucharEjemplo = { pedidos++ })
-        listOf(SeccionAjustes.COPILOTO, SeccionAjustes.VOZ).forEach { seccion ->
-            banco.ponerAjustes(seccion = seccion, acciones = acciones)
+        listOf(null, "voz").forEach { previa ->
+            banco.ponerAjustes(seccion = SeccionAjustes.COPILOTO, acciones = acciones, previa = previa)
             val botones =
                 banco.nodos().filter { it.config.getOrNull(SemanticsProperties.TestTag) == ETIQUETA_PREVISTA_ESCUCHAR }
             assertEquals(1, botones.size)
@@ -208,7 +207,7 @@ class AjustesVistaPreviaTest {
 
     @Test
     fun `la vista previa de voz enseña el nombre real de la voz y cambia al elegirla`() {
-        banco.ponerAjustes(seccion = SeccionAjustes.VOZ)
+        banco.ponerAjustes(seccion = SeccionAjustes.COPILOTO, previa = "voz")
         assertEquals("Elige una voz para que hable", banco.textoDe(ETIQUETA_PREVISTA_VOZ_NOMBRE))
         banco.pulsar(banco.conEtiqueta(ETIQUETA_VOZ_OPCION_PREFIJO + VozCopiloto.SHARVARD.name.lowercase()))
         assertEquals("Sharvard", banco.textoDe(ETIQUETA_PREVISTA_VOZ_NOMBRE))
@@ -220,7 +219,7 @@ class AjustesVistaPreviaTest {
 
     @Test
     fun `el deslizador de volumen va de 50 a 150 de diez en diez y la vista previa lo refleja`() {
-        banco.ponerAjustes(AjustesConduccion(voz = VozCopiloto.DAVEFX), SeccionAjustes.VOZ)
+        banco.ponerAjustes(AjustesConduccion(voz = VozCopiloto.DAVEFX), SeccionAjustes.COPILOTO, previa = "voz")
         assertEquals("100 %", banco.textoDe(ETIQUETA_AJUSTES_VOLUMEN_VALOR))
         ponerProgreso(banco.conEtiqueta(ETIQUETA_AJUSTES_VOLUMEN), 130f)
         assertEquals("130 %", banco.textoDe(ETIQUETA_AJUSTES_VOLUMEN_VALOR))
@@ -232,7 +231,7 @@ class AjustesVistaPreviaTest {
 
     @Test
     fun `la vista previa de indicaciones tacha la que se desactiva`() {
-        banco.ponerAjustes(seccion = SeccionAjustes.VOZ)
+        banco.ponerAjustes(seccion = SeccionAjustes.COPILOTO, previa = "voz")
         banco.pulsarInterruptor(ETIQUETA_AJUSTES_CRUCES)
         banco.pulsarInterruptor(ETIQUETA_AJUSTES_CRUCES)
         // De base cruces y puentes están apagados; salidas y rotondas, activas.
@@ -288,20 +287,20 @@ class AjustesVistaPreviaTest {
 
     @Test
     fun `la vista previa de escucha refleja si la palabra Copiloto esta activa`() {
-        banco.ponerAjustes(AjustesConduccion(activarConCopiloto = false), SeccionAjustes.ESCUCHA)
+        banco.ponerAjustes(AjustesConduccion(activarConCopiloto = false), SeccionAjustes.COPILOTO, previa = "escucha")
         assertEquals("No escucha: usa el botón del micrófono", descripcionDe(ETIQUETA_PREVISTA_ESCUCHA))
     }
 
     @Test
     fun `con la palabra Copiloto activa la vista previa enseña el micro escuchando`() {
         // Activada por defecto (decisión de Joan, 2026-11-06).
-        banco.ponerAjustes(seccion = SeccionAjustes.ESCUCHA)
+        banco.ponerAjustes(seccion = SeccionAjustes.COPILOTO, previa = "escucha")
         assertEquals("Escucha la palabra Copiloto mientras conduces", descripcionDe(ETIQUETA_PREVISTA_ESCUCHA))
     }
 
     @Test
     fun `las miniaturas del tema resaltan la elegida y la muestra cambia al tocar oscuro claro o automatico`() {
-        banco.ponerAjustes(seccion = SeccionAjustes.TEMA)
+        banco.ponerAjustes(seccion = SeccionAjustes.MAPA, previa = "tema")
         // Día y noche es el tema por defecto (decisión de Joan, 2026-11-08).
         assertEquals("Muestra del tema Día y noche", descripcionDe(ETIQUETA_TEMA_MUESTRA))
         assertTrue(banco.hay(ETIQUETA_TEMA_MINIATURA_PREFIJO + "oscuro"))

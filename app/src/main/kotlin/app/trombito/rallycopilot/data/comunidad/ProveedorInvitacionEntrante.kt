@@ -3,6 +3,7 @@ package app.trombito.rallycopilot.data.comunidad
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import android.provider.OpenableColumns
 import android.util.Log
 import androidx.core.content.IntentCompat
 import app.trombito.rallycopilot.di.ApplicationScope
@@ -33,6 +34,12 @@ fun interface LectorUriEntrante {
     /** Los primeros [TAMANO_CABECERA] bytes (para reconocer el tipo sin leer un archivo grande); null si no se abre. */
     fun cabecera(uri: Uri): ByteArray? = leer(uri)?.let { it.copyOf(minOf(it.size, TAMANO_CABECERA)) }
 
+    /**
+     * El nombre visible del archivo según su proveedor (`OpenableColumns.DISPLAY_NAME`); null si no lo da. Los
+     * `content://` de WhatsApp o de Descargas no llevan la extensión en la ruta, pero sí en este nombre.
+     */
+    fun nombre(uri: Uri): String? = null
+
     companion object {
         const val TAMANO_CABECERA = 256
     }
@@ -41,7 +48,8 @@ fun interface LectorUriEntrante {
 /**
  * Lo que llega a la app desde fuera para los grupos (H38): la invitación (`rallycopilot://unirse#rc1.…`, de la página
  * de invitación o de un QR) y los archivos `.rcgrupo` (ACTION_VIEW o ACTION_SEND con `application/json` o
- * [MIME_GRUPO], o con la extensión `.rcgrupo`). `MainActivity` llama a [recibir] con cada intent; la interfaz
+ * [MIME_GRUPO], con la extensión `.rcgrupo` en la ruta o en el nombre que da el proveedor, o de tipo genérico con
+ * cabecera de paquete de grupo; nunca un GPX o KML). `MainActivity` llama a [recibir] con cada intent; la interfaz
  * consume [invitacion] (para ofrecer unirse) y [avisos] (texto para un aviso breve: resultado de una importación o
  * un error). La invitación lleva la clave del grupo: nunca se registra.
  */
@@ -106,12 +114,15 @@ class ProveedorInvitacionEntrante internal constructor(
         val uri =
             when (intent.action) {
                 Intent.ACTION_VIEW -> intent.data
-                Intent.ACTION_SEND -> IntentCompat.getParcelableExtra(intent, Intent.EXTRA_STREAM, Uri::class.java)
+                Intent.ACTION_SEND -> uriDeEnvio(intent)
                 else -> null
             }?.takeIf { it.scheme == "content" } ?: return null
         val porTipo = intent.type in MIMES_GRUPO
-        val porNombre = uri.lastPathSegment?.endsWith(EXTENSION, ignoreCase = true) == true
-        return uri.takeIf { porTipo || porNombre || porContenido(intent.type, uri) }
+        val porRuta = uri.lastPathSegment?.endsWith(EXTENSION, ignoreCase = true) == true
+        if (porTipo || porRuta) return uri
+        // El proveedor puede dar el nombre con extensión aunque la ruta no la lleve (WhatsApp, Descargas).
+        val nombre = lector.nombre(uri).orEmpty().lowercase()
+        return uri.takeIf { nombre.endsWith(EXTENSION) || porContenido(intent.type, uri, nombre) }
     }
 
     /**
@@ -122,12 +133,18 @@ class ProveedorInvitacionEntrante internal constructor(
     private fun porContenido(
         tipo: String?,
         uri: Uri,
+        nombreVisible: String,
     ): Boolean {
-        val nombre = uri.lastPathSegment.orEmpty().lowercase()
+        val nombres = listOf(uri.lastPathSegment.orEmpty().lowercase(), nombreVisible)
         val generico = tipo == null || tipo in TIPOS_GENERICOS
-        val esMapa = nombre.endsWith(".gpx") || nombre.endsWith(".kml")
+        val esMapa = nombres.any { n -> EXTENSIONES_MAPA.any { n.endsWith(it) } }
         return generico && !esMapa && esPaqueteDeGrupo(lector.cabecera(uri))
     }
+
+    /** El archivo de un «Compartir»: `EXTRA_STREAM` o, si la app lo pone solo ahí, el primero del `ClipData`. */
+    private fun uriDeEnvio(intent: Intent): Uri? =
+        IntentCompat.getParcelableExtra(intent, Intent.EXTRA_STREAM, Uri::class.java)
+            ?: intent.clipData?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.uri
 
     @Suppress("TooGenericExceptionCaught") // lo recibido de fuera nunca debe tumbar la app: se avisa y ya
     private fun importarArchivo(uri: Uri) {
@@ -173,6 +190,7 @@ class ProveedorInvitacionEntrante internal constructor(
         private val MIMES_GRUPO = setOf("application/json", MIME_GRUPO)
         private const val BOM_CODIGO = 0xFEFF
         private val TIPOS_GENERICOS = setOf("application/octet-stream", "text/plain", "*/*")
+        private val EXTENSIONES_MAPA = listOf(".gpx", ".kml", ".kmz")
 
         /** La cabecera [bytes] de un archivo es la de un paquete de grupo: un objeto JSON con `grupo` y `mensajes`. */
         internal fun esPaqueteDeGrupo(bytes: ByteArray?): Boolean {
@@ -191,6 +209,22 @@ private class LectorContentResolver(
     override fun leer(uri: Uri): ByteArray? = abrir(uri, "Archivo de grupo", ::leerHastaElTope)
 
     override fun cabecera(uri: Uri): ByteArray? = abrir(uri, "Cabecera", ::leerCabecera)
+
+    override fun nombre(uri: Uri): String? =
+        try {
+            contexto.contentResolver
+                .query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)
+                ?.use { cursor -> if (cursor.moveToFirst()) cursor.getString(0) else null }
+        } catch (e: SecurityException) {
+            Log.w("InvitacionEntrante", "Nombre sin permiso: ${e.javaClass.simpleName}")
+            null
+        } catch (e: IllegalArgumentException) {
+            Log.w("InvitacionEntrante", "Nombre no disponible: ${e.javaClass.simpleName}")
+            null
+        } catch (e: UnsupportedOperationException) {
+            Log.w("InvitacionEntrante", "Nombre no disponible: ${e.javaClass.simpleName}")
+            null
+        }
 
     private fun leerHastaElTope(entrada: InputStream): ByteArray {
         val salida = ByteArrayOutputStream()

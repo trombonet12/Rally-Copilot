@@ -9,6 +9,7 @@ import app.trombito.rallycopilot.data.db.MiembroEntity
 import app.trombito.rallycopilot.data.db.PasadaCeldaEntity
 import app.trombito.rallycopilot.data.db.PasadaGrupoEntity
 import app.trombito.rallycopilot.data.db.RallyDatabase
+import app.trombito.rallycopilot.data.rejilla.DatosRejilla
 import app.trombito.rallycopilot.data.rejilla.FuenteRejilla
 import app.trombito.rallycopilot.data.tramos.CodecTramos
 import app.trombito.rallycopilot.di.ApplicationScope
@@ -21,6 +22,7 @@ import app.trombito.rallycopilot.domain.comunidad.PuestoCelda
 import app.trombito.rallycopilot.domain.comunidad.RepositorioComunidad
 import app.trombito.rallycopilot.domain.comunidad.ResultadoSync
 import app.trombito.rallycopilot.domain.comunidad.ResumenGrupo
+import app.trombito.rallycopilot.domain.comunidad.TrazaCelda
 import app.trombito.rallycopilot.motor.comunidad.ClasificacionGrupo
 import app.trombito.rallycopilot.motor.comunidad.ComunidadInvalida
 import app.trombito.rallycopilot.motor.comunidad.Firmante
@@ -73,6 +75,8 @@ class RepositorioComunidadImpl internal constructor(
     private val zona: () -> ZoneId,
     /** Se avisa tras cambiar algo que conviene sincronizar fuera (grupo nuevo, identidad, récords); no bloquea. */
     private val alCambiar: () -> Unit = {},
+    /** Los autores bloqueados en este móvil. */
+    private val bloqueos: AlmacenBloqueados = AlmacenBloqueadosMemoria(),
 ) : RepositorioComunidad {
     @Inject
     constructor(
@@ -83,6 +87,7 @@ class RepositorioComunidadImpl internal constructor(
         @DispatcherIo dispatcher: CoroutineDispatcher,
         @ApplicationScope ambito: CoroutineScope,
         sincro: Provider<SincroNostr>,
+        bloqueos: AlmacenBloqueadosPreferencias,
     ) : this(
         base,
         rejilla,
@@ -93,11 +98,16 @@ class RepositorioComunidadImpl internal constructor(
         ZoneId::systemDefault,
         // Provider (no la instancia): SincroNostr depende de este repositorio y así se rompe el ciclo.
         { ambito.launch { sincro.get().sincronizar() } },
+        bloqueos,
     )
 
     private val dao get() = base.comunidadDao()
     private val cerrojoPublicar = Mutex()
     private val cambiosEstado = MutableStateFlow(0)
+    private val bloqueadosActuales by lazy { MutableStateFlow(bloqueos.autores) }
+
+    @Volatile
+    private var trazasEnCache: Pair<DatosRejilla, List<TrazaCelda>>? = null
 
     override val estado: Flow<EstadoComunidad> =
         cambiosEstado
@@ -165,27 +175,63 @@ class RepositorioComunidadImpl internal constructor(
         withContext(dispatcher) { dao.borrarGrupo(grupoId) }
     }
 
+    override val bloqueados: Flow<Set<String>> get() = bloqueadosActuales
+
+    override suspend fun bloquear(autor: String) {
+        withContext(dispatcher) {
+            val yo = identidades.identidad()?.autor
+            if (autor != yo) cambiarBloqueados { it + autor }
+        }
+    }
+
+    override suspend fun desbloquear(autor: String) {
+        withContext(dispatcher) { cambiarBloqueados { it - autor } }
+    }
+
+    private fun cambiarBloqueados(cambio: (Set<String>) -> Set<String>) {
+        bloqueadosActuales.update { actual ->
+            cambio(actual).also { nuevo -> if (nuevo != actual) bloqueos.autores = nuevo }
+        }
+    }
+
+    override suspend fun regenerarInvitacion(grupoId: String): Grupo {
+        val viejo = withContext(dispatcher) { requireNotNull(dao.grupo(grupoId)) { "No perteneces a ese grupo" } }
+        return crearGrupo(viejo.nombre)
+    }
+
     override fun resumen(grupoId: String): Flow<ResumenGrupo?> =
         combine(
             grupos.map { lista -> lista.firstOrNull { it.id == grupoId } },
             dao.ligerasDeGrupo(grupoId),
-            dao.ultimas(grupoId, ULTIMOS),
-        ) { grupo, ligeras, ultimas ->
+            dao.ultimas(grupoId, ULTIMOS * 2),
+            bloqueadosActuales,
+        ) { grupo, ligeras, ultimas, bloqueados ->
             if (grupo == null) return@combine null
-            val celdas = celdasPorId()
+            val datos = rejilla.datos()
+            val celdas = datos?.celdas.orEmpty().associateBy { it.id }
             val lideres =
                 ligeras
+                    .filter { it.autor !in bloqueados }
                     .groupBy { it.celdaId }
                     .toSortedMap()
                     .map { (celdaId, filas) -> clasificarCelda(grupo, celdaId, celdas[celdaId], filas) }
                     .filter { it.puestos.isNotEmpty() }
-            ResumenGrupo(grupo, lideres, ultimas.mapNotNull { it.comoCompartida() })
+            val recientes = ultimas.filter { it.autor !in bloqueados }.take(ULTIMOS).mapNotNull { it.comoCompartida() }
+            ResumenGrupo(grupo, lideres, recientes, trazasDe(datos))
         }.flowOn(dispatcher)
 
+    /** Las trazas de todas las celdas; se reutiliza la lista mientras sean los mismos datos de rejilla. */
+    private fun trazasDe(datos: DatosRejilla?): List<TrazaCelda> {
+        if (datos == null) return emptyList()
+        trazasEnCache?.takeIf { it.first === datos }?.let { return it.second }
+        return datos.celdas.map { TrazaCelda(it.id, it.traza) }.also { trazasEnCache = datos to it }
+    }
+
     override fun clasificacion(celdaId: String): Flow<Map<Grupo, ClasificacionCelda>> =
-        combine(grupos, dao.ligerasDeCelda(celdaId)) { grupos, filas ->
+        combine(grupos, dao.ligerasDeCelda(celdaId), bloqueadosActuales) { grupos, filas, bloqueados ->
             val celda = celdasPorId()[celdaId]
-            grupos.associateWith { g -> clasificarCelda(g, celdaId, celda, filas.filter { it.grupoId == g.id }) }
+            val visibles = filas.filter { it.autor !in bloqueados }
+            grupos.associateWith { g -> clasificarCelda(g, celdaId, celda, visibles.filter { it.grupoId == g.id }) }
         }.flowOn(dispatcher)
 
     /** Clasifica una celda en un grupo con las filas ya filtradas por grupo; solo cuentan las de la huella vigente. */

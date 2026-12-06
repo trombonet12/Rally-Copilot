@@ -19,30 +19,23 @@ internal fun valorDeSeccion(
 ): String =
     when (seccion) {
         SeccionAjustes.COPILOTO -> {
-            unir(
-                stringResource(ajustes.modoCopiloto.nombre()),
-                stringResource(R.string.ajustes_valor_notas, segundosEscritos(ajustes.anticipacion)),
+            stringResource(
+                R.string.ajustes_valor_lineas3,
+                unir(
+                    stringResource(ajustes.modoCopiloto.nombre()),
+                    stringResource(R.string.ajustes_valor_notas, segundosEscritos(ajustes.anticipacion)),
+                ),
+                unir(valorVoz(ajustes), valorIndicaciones(ajustes.indicacionesActivas())),
+                valorEscucha(ajustes.activarConCopiloto),
             )
         }
 
-        SeccionAjustes.VOZ -> {
-            unir(valorVoz(ajustes), valorIndicaciones(ajustes.indicacionesActivas()))
-        }
-
-        SeccionAjustes.TRAMOS -> {
+        SeccionAjustes.CONDUCCION -> {
             valorTramos(ajustes)
         }
 
         SeccionAjustes.MAPA -> {
-            valorMapa(ajustes)
-        }
-
-        SeccionAjustes.ESCUCHA -> {
-            valorEscucha(ajustes.activarConCopiloto)
-        }
-
-        SeccionAjustes.TEMA -> {
-            stringResource(ajustes.tema.nombre())
+            unir(valorMapa(ajustes), stringResource(ajustes.tema.nombre()))
         }
 
         SeccionAjustes.DATOS -> {

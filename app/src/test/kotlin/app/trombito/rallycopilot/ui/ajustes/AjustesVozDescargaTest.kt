@@ -58,9 +58,10 @@ class AjustesVozDescargaTest {
         acciones: AccionesAjustes = AccionesAjustes(),
     ) = banco.ponerAjustes(
         AjustesConduccion(voz = VozCopiloto.DAVEFX),
-        SeccionAjustes.VOZ,
+        SeccionAjustes.COPILOTO,
         acciones,
         vozSharvard = estado,
+        previa = "voz",
     )
 
     @Test

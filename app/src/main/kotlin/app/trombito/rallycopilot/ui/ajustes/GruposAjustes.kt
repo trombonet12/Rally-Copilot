@@ -59,22 +59,25 @@ private val GRUPO_INDICACIONES =
         )
     }
 
+private val GRUPO_ESCUCHA =
+    GrupoAjustes(PrevistaAjustes.ESCUCHA, R.string.ajustes_seccion_escucha) { listOf(it.activarConCopiloto) }
+private val GRUPO_TRAMOS =
+    GrupoAjustes(PrevistaAjustes.TRAMOS, R.string.ajustes_seccion_tramos) { listOf(it.cronometrar) }
+private val GRUPO_MAPA =
+    GrupoAjustes(PrevistaAjustes.MAPA, R.string.ajustes_seccion_mapa) {
+        listOf(it.orientacion, it.icono, it.capa, it.relieve, it.nivelZoom, it.casa)
+    }
+private val GRUPO_TEMA =
+    GrupoAjustes(PrevistaAjustes.TEMA, R.string.ajustes_seccion_apariencia) { listOf(it.tema) }
+
 /**
  * Los grupos de controles de la subpantalla, en orden; el primero es el de la vista previa al abrirla. Datos y Ayuda
  * no tienen vista previa ni grupos.
  */
 internal fun SeccionAjustes.grupos(): List<GrupoAjustes> =
     when (this) {
-        SeccionAjustes.COPILOTO -> listOf(GRUPO_COPILOTO, GRUPO_NOTAS)
-        SeccionAjustes.VOZ -> listOf(GRUPO_VOZ, GRUPO_INDICACIONES)
-        SeccionAjustes.TRAMOS -> listOf(grupoUnico(PrevistaAjustes.TRAMOS, R.string.ajustes_seccion_tramos))
-        SeccionAjustes.MAPA -> listOf(grupoUnico(PrevistaAjustes.MAPA, R.string.ajustes_seccion_mapa))
-        SeccionAjustes.ESCUCHA -> listOf(grupoUnico(PrevistaAjustes.ESCUCHA, R.string.ajustes_seccion_escucha))
-        SeccionAjustes.TEMA -> listOf(grupoUnico(PrevistaAjustes.TEMA, R.string.ajustes_seccion_apariencia))
+        SeccionAjustes.COPILOTO -> listOf(GRUPO_COPILOTO, GRUPO_NOTAS, GRUPO_VOZ, GRUPO_INDICACIONES, GRUPO_ESCUCHA)
+        SeccionAjustes.CONDUCCION -> listOf(GRUPO_TRAMOS)
+        SeccionAjustes.MAPA -> listOf(GRUPO_MAPA, GRUPO_TEMA)
         SeccionAjustes.DATOS, SeccionAjustes.AYUDA -> emptyList()
     }
-
-private fun grupoUnico(
-    previa: PrevistaAjustes,
-    @StringRes titulo: Int,
-) = GrupoAjustes(previa, titulo) { emptyList() }

@@ -53,11 +53,11 @@ import app.trombito.rallycopilot.ui.mapasoffline.MapasOfflineRoute
 import app.trombito.rallycopilot.ui.mapasoffline.ZonaDetalleRoute
 import app.trombito.rallycopilot.ui.miscarreteras.FichaCarreteraRoute
 import app.trombito.rallycopilot.ui.miscarreteras.MisCarreterasRoute
+import app.trombito.rallycopilot.ui.miscarreteras.PestanaCarreteras
 import app.trombito.rallycopilot.ui.mistramos.DetalleTramoRoute
 import app.trombito.rallycopilot.ui.mistramos.DibujarRoute
 import app.trombito.rallycopilot.ui.mistramos.EditarTramoRoute
 import app.trombito.rallycopilot.ui.mistramos.ImportarViewModel
-import app.trombito.rallycopilot.ui.mistramos.MisTramosRoute
 import app.trombito.rallycopilot.ui.navegacion.NavegacionViewModel
 import app.trombito.rallycopilot.ui.perfil.PerfilRoute
 import app.trombito.rallycopilot.ui.reconocimiento.ReconocimientoViewModel
@@ -208,15 +208,7 @@ private fun NavGraphBuilder.destinos(
     destinosAjustes(nav, tutorial)
     destinosTutorial(nav, tutorial)
     composable<RutaAcercaDe> { AcercaDeRoute(onVolver = { nav.popBackStack() }) }
-    composable<RutaMisTramos> {
-        MisTramosRoute(
-            onVolver = { nav.popBackStack() },
-            onAbrirTramo = { nav.navigate(RutaTramo(it)) },
-            importacion = importacion,
-            onDibujar = { nav.navigate(RutaDibujar) },
-        )
-    }
-    destinosCarreteras(nav)
+    destinosCarreteras(nav, importacion)
     composable<RutaDibujar> {
         DibujarRoute(
             onVolver = { nav.popBackStack() },
@@ -245,8 +237,8 @@ private fun NavGraphBuilder.destinos(
         PerfilRoute(
             onVolver = { nav.popBackStack() },
             onVerViaje = { nav.navigate(RutaResumenViaje(it)) },
-            onVerViajes = { nav.navigate(RutaMisTramos) },
-            onVerCarreteras = { nav.navigate(RutaMisCarreteras) },
+            onVerViajes = { nav.navigate(RutaMisCarreteras(PestanaCarreteras.VIAJES)) },
+            onVerCarreteras = { nav.navigate(RutaMisCarreteras()) },
             onVerGrupos = { nav.navigate(RutaGrupos) },
         )
     }
@@ -272,6 +264,7 @@ private fun NavGraphBuilder.destinosComunidad(
             onVolver = { nav.popBackStack() },
             onSalido = { nav.popBackStack() },
             onAbrirMapa = { nav.navigate(RutaMapa) { popUpTo<RutaInicio>() } },
+            onAbrirGrupo = { nav.navigate(RutaGrupo(it)) },
         )
     }
     composable<RutaEscanearInvitacion> { EscanearRoute(unirse, onVolver = { nav.popBackStack() }) }
@@ -331,12 +324,19 @@ private fun NavegarAlUnirse(
     }
 }
 
-/** «Mis carreteras» y la ficha de cada carretera, desde la que se abre cada tramo. */
-private fun NavGraphBuilder.destinosCarreteras(nav: NavHostController) {
-    composable<RutaMisCarreteras> {
+/** «Mis carreteras» (mapa, tramos y viajes) y la ficha de cada carretera, desde la que se abre cada tramo. */
+private fun NavGraphBuilder.destinosCarreteras(
+    nav: NavHostController,
+    importacion: ImportarViewModel,
+) {
+    composable<RutaMisCarreteras> { entrada ->
         MisCarreterasRoute(
             onVolver = { nav.popBackStack() },
             onFicha = { ref -> nav.navigate(RutaFichaCarretera(ref)) },
+            onAbrirTramo = { id -> nav.navigate(RutaTramo(id)) },
+            pestanaInicial = entrada.toRoute<RutaMisCarreteras>().pestana,
+            importacion = importacion,
+            onDibujar = { nav.navigate(RutaDibujar) },
         )
     }
     composable<RutaFichaCarretera> {
@@ -385,7 +385,9 @@ private fun NavGraphBuilder.destinosAjustes(
         val portada = remember(entrada) { nav.getBackStackEntry<RutaAjustes>() }
         AjustesSeccionRoute(
             seccion = entrada.toRoute<RutaAjustesSeccion>().seccion,
+            previa = entrada.toRoute<RutaAjustesSeccion>().previa,
             onMapasOffline = { nav.navigate(RutaMapasOffline) },
+            onGrupos = { nav.navigate(RutaGrupos) },
             onVolver = { nav.popBackStack() },
             ayuda =
                 AccionesAyuda(
@@ -403,7 +405,7 @@ private fun NavGraphBuilder.destinosAjustes(
     }
 }
 
-/** Un GPX/KML que llega de otra app se muestra en «Mis tramos», con el resultado de la importación. */
+/** Un GPX/KML que llega de otra app se muestra en la pestaña Tramos de «Mis carreteras», con el resultado. */
 @Composable
 private fun NavegarAlImportarDeFuera(
     importacion: ImportarViewModel,
@@ -411,8 +413,7 @@ private fun NavegarAlImportarDeFuera(
 ) {
     LaunchedEffect(importacion, nav) {
         importacion.irAMisTramos.collect {
-            val yaEsta = nav.currentDestination?.hasRoute<RutaMisTramos>() == true
-            if (!yaEsta) nav.navigate(RutaMisTramos) { launchSingleTop = true }
+            nav.navigate(RutaMisCarreteras(PestanaCarreteras.TRAMOS)) { launchSingleTop = true }
         }
     }
 }

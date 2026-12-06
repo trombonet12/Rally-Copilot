@@ -64,8 +64,8 @@ const val ETIQUETA_PERFIL_VER_VIAJES = "perfil-ver-viajes"
 const val ETIQUETA_PERFIL_VER_CARRETERAS = "perfil-ver-carreteras"
 const val ETIQUETA_PERFIL_VER_GRUPOS = "perfil-ver-grupos"
 
-/** Las dos pestañas del perfil: el tablero de conclusiones y la temporada (modo carrera). */
-enum class PestanaPerfil { TABLERO, TEMPORADA }
+/** Las dos pestañas del perfil, en este orden: la temporada (modo carrera) y el tablero de conclusiones. */
+enum class PestanaPerfil { TEMPORADA, TABLERO }
 
 const val ETIQUETA_PERFIL_PESTANAS = "perfil-pestanas"
 
@@ -83,11 +83,10 @@ data class AccionesPerfil(
 )
 
 /**
- * Perfil del piloto: con viajes, dos pestañas. El tablero lleva la cabecera, el último viaje y una tarjeta por
- * conclusión; la temporada, la ficha con el nivel, la racha, los kilómetros por semana, los hitos, el carné de
- * carreteras, los récords y el resumen del mes compartible. [falloCompartir] avisa de que no se pudo preparar la
- * imagen y
- * [pestanaInicial] es la pestaña con la que se abre.
+ * Perfil del piloto: con viajes, dos pestañas, primero la temporada y luego el tablero. La temporada lleva la ficha
+ * con el nivel, la racha, los kilómetros por semana, los hitos, el carné de carreteras, los récords y el resumen del
+ * mes compartible; el tablero, la cabecera, el último viaje y una tarjeta por conclusión. [falloCompartir] avisa de
+ * que no se pudo preparar la imagen y [pestanaInicial] es la pestaña con la que se abre (por defecto, la temporada).
  */
 @Composable
 fun PerfilScreen(
@@ -95,7 +94,7 @@ fun PerfilScreen(
     acciones: AccionesPerfil,
     modifier: Modifier = Modifier,
     falloCompartir: Boolean = false,
-    pestanaInicial: PestanaPerfil = PestanaPerfil.TABLERO,
+    pestanaInicial: PestanaPerfil = PestanaPerfil.TEMPORADA,
 ) {
     PantallaWrc(titulo = stringResource(R.string.inicio_perfil), onVolver = acciones.onVolver, modifier = modifier) {
         when {
@@ -142,8 +141,8 @@ private fun PerfilConPestanas(
     var pestana by rememberSaveable { mutableStateOf(pestanaInicial) }
     val opciones =
         listOf(
-            OpcionSegmento(PestanaPerfil.TABLERO, stringResource(R.string.perfil_pestana_tablero), Iconos.Grafico),
             OpcionSegmento(PestanaPerfil.TEMPORADA, stringResource(R.string.perfil_pestana_temporada), Iconos.Piloto),
+            OpcionSegmento(PestanaPerfil.TABLERO, stringResource(R.string.perfil_pestana_tablero), Iconos.Grafico),
         )
     Column(Modifier.fillMaxSize()) {
         SelectorSegmentadoWrc(

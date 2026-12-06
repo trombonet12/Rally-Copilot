@@ -9,6 +9,7 @@ import androidx.navigation.toRoute
 import app.trombito.rallycopilot.di.DispatcherIo
 import app.trombito.rallycopilot.domain.comunidad.EstadoSesion
 import app.trombito.rallycopilot.domain.comunidad.EstadoSincroWifi
+import app.trombito.rallycopilot.domain.comunidad.Grupo
 import app.trombito.rallycopilot.domain.comunidad.RepositorioComunidad
 import app.trombito.rallycopilot.domain.comunidad.ResumenGrupo
 import app.trombito.rallycopilot.domain.comunidad.SesionVivo
@@ -54,7 +55,20 @@ sealed interface AvisoGrupo {
 
     /** No se pudo empezar o terminar la salida en vivo («Salir juntos»). */
     data object FalloSalirJuntos : AvisoGrupo
+
+    /** No se pudo bloquear o desbloquear a un miembro. */
+    data object FalloBloquear : AvisoGrupo
+
+    /** No se pudo crear el grupo nuevo de «Regenerar invitación». */
+    data object FalloRegenerar : AvisoGrupo
 }
+
+/** El grupo nuevo de «Regenerar invitación» y los seudónimos de a quién se le dará su invitación. */
+@Immutable
+data class GrupoRegenerado(
+    val grupo: Grupo,
+    val invitar: List<String>,
+)
 
 /** Cosas de una sola vez de la pantalla del grupo: el archivo ya preparado para compartir y la salida del grupo. */
 sealed interface EventoGrupo {
@@ -85,6 +99,10 @@ data class GrupoUiState(
     val rutaGuiada: Boolean = false,
     /** Hay una salida en vivo en marcha: «Salir juntos» pasa a «Terminar». */
     val sesionActiva: Boolean = false,
+    /** Autores que he bloqueado en este móvil (su tiempo y actividad ya vienen ocultos en [resumen]). */
+    val bloqueados: Set<String> = emptySet(),
+    /** Acaba de regenerarse la invitación: el grupo nuevo, para darle su QR a quien se elija. */
+    val regenerado: GrupoRegenerado? = null,
 ) {
     /** La sincronización por Wi-Fi local está encendida (buscando, sincronizada o con error). */
     val wifiActivo: Boolean get() = wifi != EstadoSincroWifi.Inactivo
@@ -112,6 +130,8 @@ private const val MAX_NOMBRE_ARCHIVO = 40
 private data class ExtrasGrupo(
     val rutaGuiada: Boolean = false,
     val sesionActiva: Boolean = false,
+    val bloqueados: Set<String> = emptySet(),
+    val regenerado: GrupoRegenerado? = null,
 )
 
 private data class LocalGrupo(
@@ -139,9 +159,11 @@ class GrupoViewModel
         private val grupoId = guardado.toRoute<RutaGrupo>().grupoId
         private val local = MutableStateFlow(LocalGrupo())
 
+        private val regenerado = MutableStateFlow<GrupoRegenerado?>(null)
+
         private val extras =
-            combine(navegacion.estado, sesion.estado) { nav, ses ->
-                ExtrasGrupo(nav is EstadoNavegacion.Guiando, ses is EstadoSesion.Activa)
+            combine(navegacion.estado, sesion.estado, repositorio.bloqueados, regenerado) { nav, ses, bloq, nuevo ->
+                ExtrasGrupo(nav is EstadoNavegacion.Guiando, ses is EstadoSesion.Activa, bloq, nuevo)
             }
 
         val uiState: StateFlow<GrupoUiState> =
@@ -161,6 +183,8 @@ class GrupoViewModel
                     wifi = wifi,
                     rutaGuiada = extra.rutaGuiada,
                     sesionActiva = extra.sesionActiva,
+                    bloqueados = extra.bloqueados,
+                    regenerado = extra.regenerado,
                 )
             }.catch { fallo ->
                 if (fallo is SQLiteException || fallo is IOException || fallo is IllegalStateException) {
@@ -252,6 +276,46 @@ class GrupoViewModel
                 intentarComunidad { sesion.terminar() }
                     .onFailure { local.update { LocalGrupo(aviso = AvisoGrupo.FalloSalirJuntos) } }
             }
+        }
+
+        /** Bloquea a [autor] en este móvil: oculta sus tiempos, su coche en sesión y su radio. Nadie más se entera. */
+        fun onBloquear(autor: String) {
+            viewModelScope.launch {
+                intentarComunidad { repositorio.bloquear(autor) }
+                    .onFailure { local.update { it.copy(aviso = AvisoGrupo.FalloBloquear) } }
+            }
+        }
+
+        fun onDesbloquear(autor: String) {
+            viewModelScope.launch {
+                intentarComunidad { repositorio.desbloquear(autor) }
+                    .onFailure { local.update { it.copy(aviso = AvisoGrupo.FalloBloquear) } }
+            }
+        }
+
+        /**
+         * «Regenerar invitación»: crea un grupo nuevo con el mismo nombre; [invitar] son los autores a los que se les
+         * dará su invitación (el estado lleva sus seudónimos para recordarlo). El grupo viejo no cambia.
+         */
+        fun onRegenerar(invitar: Set<String>) {
+            val resumen = uiState.value.resumen ?: return
+            if (local.value.ocupado) return
+            local.update { LocalGrupo(ocupado = true) }
+            viewModelScope.launch {
+                intentarComunidad { repositorio.regenerarInvitacion(grupoId) }
+                    .onSuccess { nuevo ->
+                        local.update { LocalGrupo() }
+                        val nombres = resumen.grupo.miembros.filter { it.autor in invitar }.map { it.seudonimo }
+                        regenerado.value = GrupoRegenerado(nuevo, nombres)
+                    }.onFailure {
+                        local.update { LocalGrupo(aviso = AvisoGrupo.FalloRegenerar) }
+                    }
+            }
+        }
+
+        /** Cierra el aviso de la invitación regenerada. */
+        fun onCerrarRegenerado() {
+            regenerado.value = null
         }
 
         fun onAvisoVisto() = local.update { it.copy(aviso = null) }

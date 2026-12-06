@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- Mis tramos -->
+    <!-- Mis carreteras › Tramos y Viajes -->
     <string name="mistramos_filtro_todos">Todos</string>
     <string name="mistramos_filtro_favoritos">Favoritos</string>
     <string name="mistramos_filtro_viajes">Viajes</string>
@@ -26,7 +26,7 @@
     <string name="mistramos_dibujar">Dibujar una ruta</string>
     <string name="mistramos_confirmar_titulo">¿Importar «%1$s» (%2$s)?</string>
     <string name="mistramos_confirmar_titulo_sin_nombre">¿Importar este tramo (%1$s)?</string>
-    <string name="mistramos_confirmar_texto">Te lo ha enviado otra app. Si lo importas, se guardará como un tramo en Mis tramos.</string>
+    <string name="mistramos_confirmar_texto">Te lo ha enviado otra app. Si lo importas, se guardará como un tramo en Mis carreteras.</string>
     <string name="mistramos_confirmar_aceptar">Importar</string>
     <string name="mistramos_confirmar_cancelar">Cancelar</string>
     <string name="mistramos_importado">«%1$s» importado. Ya puedes conducirlo o reconocerlo.</string>

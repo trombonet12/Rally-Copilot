@@ -25,6 +25,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import app.trombito.rallycopilot.R
@@ -62,12 +63,17 @@ fun DialogoInvitar(
     enlace: String,
     onCompartir: () -> Unit,
     onCerrar: () -> Unit,
+    modifier: Modifier = Modifier,
+    /** Una línea de más bajo el texto (p. ej. a quién darle la invitación nueva). */
+    nota: String? = null,
+    /** Rótulo del botón de cerrar si no es «Cerrar». */
+    textoCerrar: String? = null,
 ) {
     val qr = remember(enlace) { matrizQrONula(enlace)?.comoBitmap()?.asImageBitmap() }
     val descripcionQr = stringResource(R.string.comunidad_invitar_qr, nombre)
     AlertDialog(
         onDismissRequest = onCerrar,
-        modifier = Modifier.testTag(ETIQUETA_INVITAR_DIALOGO),
+        modifier = modifier.testTag(ETIQUETA_INVITAR_DIALOGO),
         title = { Text(stringResource(R.string.comunidad_invitar_titulo, nombre)) },
         text = {
             Column(
@@ -78,6 +84,14 @@ fun DialogoInvitar(
                     text = stringResource(R.string.comunidad_invitar_texto),
                     style = MaterialTheme.typography.bodyMedium,
                 )
+                if (nota != null) {
+                    Text(
+                        text = nota,
+                        style = MaterialTheme.typography.bodyMedium,
+                        fontWeight = FontWeight.SemiBold,
+                        textAlign = TextAlign.Center,
+                    )
+                }
                 CodigoQr(qr, descripcionQr)
                 Text(
                     text = stringResource(R.string.comunidad_invitar_aviso),
@@ -98,7 +112,7 @@ fun DialogoInvitar(
         },
         dismissButton = {
             TextButton(onClick = onCerrar, modifier = Modifier.testTag(ETIQUETA_INVITAR_CERRAR)) {
-                Text(stringResource(R.string.comunidad_cerrar))
+                Text(textoCerrar ?: stringResource(R.string.comunidad_cerrar))
             }
         },
     )

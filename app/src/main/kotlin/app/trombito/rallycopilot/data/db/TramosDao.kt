@@ -2,10 +2,14 @@ package app.trombito.rallycopilot.data.db
 
 import androidx.room.Dao
 import androidx.room.Insert
+import androidx.room.OnConflictStrategy
 import androidx.room.Query
 import androidx.room.Transaction
 import androidx.room.Update
 import kotlinx.coroutines.flow.Flow
+
+/** Lo que devuelve un `@Insert(IGNORE)` cuando la fila ya estaba (índice único). */
+private const val SIN_INSERTAR = -1L
 
 /** Resultados de los subtramos cronometrados durante las conducciones. */
 @Dao
@@ -53,8 +57,16 @@ abstract class TramosDao {
     @Insert
     abstract suspend fun insertarTramo(tramo: TramoEntity)
 
-    @Insert
+    /** Devuelve -1 sin insertar si ya hay una pasada idéntica (mismo tramo, salida y tiempo): índice único. */
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
     abstract suspend fun insertarPasada(pasada: PasadaEntity): Long
+
+    @Query("SELECT id FROM pasada WHERE tramoId = :tramoId AND inicio = :inicio AND totalMs = :totalMs")
+    abstract suspend fun idPasadaIdentica(
+        tramoId: String,
+        inicio: Long,
+        totalMs: Long,
+    ): Long?
 
     @Query("SELECT * FROM tramo ORDER BY creadoEn, id")
     abstract suspend fun tramos(): List<TramoEntity>
@@ -186,8 +198,16 @@ abstract class TramosDao {
         return anadirPasada(primera.copy(tramoId = tramo.id))
     }
 
-    @Insert
+    /** Devuelve -1 sin insertar si ya hay una pasada de sector idéntica (mismo tramo, salida y tiempo). */
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
     abstract suspend fun insertarPasadaSector(pasada: PasadaSectorEntity): Long
+
+    @Query("SELECT id FROM pasada_sector WHERE tramoId = :tramoId AND inicio = :inicio AND totalMs = :totalMs")
+    abstract suspend fun idPasadaSectorIdentica(
+        tramoId: String,
+        inicio: Long,
+        totalMs: Long,
+    ): Long?
 
     /** Las pasadas de sector de un tramo (nunca cuentan como pasadas del tramo entero), por trozo y tiempo. */
     @Query("SELECT * FROM pasada_sector WHERE tramoId = :tramoId ORDER BY desdeM, totalMs, id")
@@ -286,16 +306,21 @@ abstract class TramosDao {
     /** Guarda la pasada de sector y adelanta el último uso de su tramo a su salida. */
     @Transaction
     open suspend fun anadirPasadaSector(pasada: PasadaSectorEntity): Long {
-        val id = insertarPasadaSector(pasada)
+        val nueva = insertarPasadaSector(pasada)
+        // Ya estaba guardada (índice único): se devuelve la que hay, sin repetirla.
+        val id =
+            if (nueva != SIN_INSERTAR) nueva else idPasadaSectorIdentica(pasada.tramoId, pasada.inicio, pasada.totalMs)
         registrarUso(pasada.tramoId, pasada.inicio)
-        return id
+        return checkNotNull(id) { "La pasada de sector no se guardó" }
     }
 
     /** Guarda la pasada y adelanta el último uso de su tramo a su salida. */
     @Transaction
     open suspend fun anadirPasada(pasada: PasadaEntity): Long {
-        val id = insertarPasada(pasada)
+        val nueva = insertarPasada(pasada)
+        // Ya estaba guardada (índice único): se devuelve la que hay, sin repetirla.
+        val id = if (nueva != SIN_INSERTAR) nueva else idPasadaIdentica(pasada.tramoId, pasada.inicio, pasada.totalMs)
         registrarUso(pasada.tramoId, pasada.inicio)
-        return id
+        return checkNotNull(id) { "La pasada no se guardó" }
     }
 }

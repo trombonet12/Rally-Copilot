@@ -22,12 +22,19 @@ class AjustesYAcercaDeTest {
     private val banco = BancoCompose()
 
     @Test
-    fun `datos ofrece mapas offline y lo abre`() {
+    fun `mapa ofrece mapas offline y regiones y lo abre`() {
         var mapas = 0
-        banco.ponerAjustes(seccion = SeccionAjustes.DATOS, acciones = AccionesAjustes(onMapasOffline = { mapas++ }))
+        banco.ponerAjustes(seccion = SeccionAjustes.MAPA, acciones = AccionesAjustes(onMapasOffline = { mapas++ }))
         banco.pulsar(banco.conEtiqueta(ETIQUETA_AJUSTES_MAPAS))
         assertEquals(1, mapas)
-        assertTrue("Mapas offline" in banco.textos(banco.raiz()))
+        assertTrue("Mapas offline y regiones" in banco.textos(banco.raiz()))
+    }
+
+    @Test
+    fun `grupos y datos ya no lleva los mapas offline`() {
+        banco.ponerAjustes(seccion = SeccionAjustes.DATOS)
+        assertFalse(banco.hay(ETIQUETA_AJUSTES_MAPAS))
+        assertTrue(banco.hay(ETIQUETA_AJUSTES_GRUPOS))
     }
 
     @Test
@@ -36,7 +43,7 @@ class AjustesYAcercaDeTest {
         banco.poner {
             RallyCopilotTheme {
                 AjustesSeccionScreen(
-                    SeccionAjustes.TEMA,
+                    SeccionAjustes.MAPA,
                     AjustesConduccion(),
                     AccionesAjustes(onVolver = { volver++ }),
                 )

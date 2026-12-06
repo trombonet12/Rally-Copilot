@@ -54,10 +54,10 @@ class TemporadaPerfilTest {
     }
 
     @Test
-    fun `por defecto se ve el tablero y la temporada espera en su pestana`() {
+    fun `por defecto se ve la temporada y el tablero espera en su pestana`() {
         banco.poner { RallyCopilotTheme { PerfilScreen(estado, AccionesPerfil()) } }
-        assertTrue(banco.hay(ETIQUETA_PERFIL_CABECERA))
-        assertFalse(banco.hay(ETIQUETA_TEMPORADA_FICHA))
+        assertTrue(banco.hay(ETIQUETA_TEMPORADA_FICHA))
+        assertFalse(banco.hay(ETIQUETA_PERFIL_CABECERA))
         val pestanas = banco.textos(banco.conEtiqueta(ETIQUETA_PERFIL_PESTANAS))
         assertTrue(pestanas.toString(), "Tablero" in pestanas && "Temporada" in pestanas)
     }
@@ -67,7 +67,7 @@ class TemporadaPerfilTest {
         abrirTemporada()
         assertTrue(banco.hay(ETIQUETA_TEMPORADA_FICHA))
         assertFalse(banco.hay(ETIQUETA_PERFIL_CABECERA))
-        assertEquals(true, banco.conEtiqueta("${ETIQUETA_SEGMENTO}1").config.getOrNull(SemanticsProperties.Selected))
+        assertEquals(true, banco.conEtiqueta("${ETIQUETA_SEGMENTO}0").config.getOrNull(SemanticsProperties.Selected))
     }
 
     @Test

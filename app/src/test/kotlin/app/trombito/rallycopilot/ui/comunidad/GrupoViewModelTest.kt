@@ -258,4 +258,65 @@ class GrupoViewModelTest {
         assertEquals("grupo.rcgrupo", nombreArchivoGrupo("???"))
         assertTrue(nombreArchivoGrupo("a".repeat(100)).length <= 40 + ".rcgrupo".length)
     }
+
+    @Test
+    fun `bloquear a un miembro lo anota en el estado y desbloquear lo quita`() =
+        runTest {
+            val repo = repositorio()
+            val vm = vm(repo)
+            assertTrue(vm.uiState.value.bloqueados.isEmpty())
+
+            vm.onBloquear(EjemploComunidad.ana.autor)
+            assertEquals(setOf(EjemploComunidad.ana.autor), vm.uiState.value.bloqueados)
+            assertNull(vm.uiState.value.aviso)
+
+            vm.onDesbloquear(EjemploComunidad.ana.autor)
+            assertTrue(vm.uiState.value.bloqueados.isEmpty())
+        }
+
+    @Test
+    fun `si bloquear falla avisa`() =
+        runTest {
+            val repo = repositorio()
+            repo.fallarConDisco()
+            val vm = vm(repo)
+            vm.onBloquear(EjemploComunidad.ana.autor)
+            assertEquals(AvisoGrupo.FalloBloquear, vm.uiState.value.aviso)
+            vm.onAvisoVisto()
+            vm.onDesbloquear(EjemploComunidad.ana.autor)
+            assertEquals(AvisoGrupo.FalloBloquear, vm.uiState.value.aviso)
+        }
+
+    @Test
+    fun `regenerar la invitacion crea el grupo nuevo y recuerda a quien dárselo`() =
+        runTest {
+            val repo = repositorio()
+            val vm = vm(repo)
+
+            vm.onRegenerar(setOf(EjemploComunidad.ana.autor))
+
+            assertEquals(listOf(grupo.id), repo.regenerados)
+            val regenerado = vm.uiState.value.regenerado
+            assertNotNull(regenerado)
+            assertEquals(grupo.nombre, regenerado!!.grupo.nombre)
+            assertEquals(listOf("Ana"), regenerado.invitar)
+            assertFalse(vm.uiState.value.ocupado)
+            // El viejo sigue ahí hasta que se abandone.
+            assertNotNull(vm.uiState.value.resumen)
+
+            vm.onCerrarRegenerado()
+            assertNull(vm.uiState.value.regenerado)
+        }
+
+    @Test
+    fun `si regenerar falla avisa y no hay grupo nuevo`() =
+        runTest {
+            val repo = repositorio()
+            repo.fallarConDisco()
+            val vm = vm(repo)
+            vm.onRegenerar(setOf(EjemploComunidad.ana.autor))
+            assertEquals(AvisoGrupo.FalloRegenerar, vm.uiState.value.aviso)
+            assertNull(vm.uiState.value.regenerado)
+            assertFalse(vm.uiState.value.ocupado)
+        }
 }

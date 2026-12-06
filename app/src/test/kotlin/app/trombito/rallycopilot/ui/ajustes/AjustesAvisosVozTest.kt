@@ -52,7 +52,7 @@ class AjustesAvisosVozTest {
 
     @Test
     fun `la seccion de voz ofrece los tres avisos y las dos velocidades`() {
-        banco.ponerAjustes(AjustesConduccion(voz = VozCopiloto.DAVEFX), SeccionAjustes.VOZ)
+        banco.ponerAjustes(AjustesConduccion(voz = VozCopiloto.DAVEFX), SeccionAjustes.COPILOTO, previa = "voz")
 
         listOf(ETIQUETA_AVISAR_RADARES, ETIQUETA_AVISAR_INCIDENCIAS, ETIQUETA_AVISAR_VELOCIDAD).forEach {
             assertEquals("Activado", banco.descripcionEstado(it))
@@ -67,8 +67,9 @@ class AjustesAvisosVozTest {
         val pedidos = mutableListOf<Boolean>()
         banco.ponerAjustes(
             AjustesConduccion(voz = VozCopiloto.DAVEFX),
-            SeccionAjustes.VOZ,
+            SeccionAjustes.COPILOTO,
             AccionesAjustes(onAvisarRadares = { pedidos += it }),
+            previa = "voz",
         )
         assertEquals("Radares: avisa", descripcionDe(ETIQUETA_PREVISTA_INDICACION_PREFIJO + "radares"))
 
@@ -86,8 +87,9 @@ class AjustesAvisosVozTest {
         val pedidas = mutableListOf<VelocidadHabla>()
         banco.ponerAjustes(
             AjustesConduccion(voz = VozCopiloto.DAVEFX),
-            SeccionAjustes.VOZ,
+            SeccionAjustes.COPILOTO,
             AccionesAjustes(onVelocidadHabla = { pedidas += it }),
+            previa = "voz",
         )
         assertEquals("Habla normal", descripcionDe(ETIQUETA_PREVISTA_HABLA))
 
@@ -100,7 +102,7 @@ class AjustesAvisosVozTest {
 
     @Test
     fun `la vista previa de voz sigue midiendo entre 160 y 200 dp con los avisos`() {
-        banco.ponerAjustes(AjustesConduccion(voz = VozCopiloto.DAVEFX), SeccionAjustes.VOZ)
+        banco.ponerAjustes(AjustesConduccion(voz = VozCopiloto.DAVEFX), SeccionAjustes.COPILOTO, previa = "voz")
 
         val alto = banco.conEtiqueta(ETIQUETA_SECCION_PREVISTA_PREFIJO + "voz").size.height
         val densidad = 3 // xxhdpi

@@ -1,6 +1,8 @@
 package app.trombito.rallycopilot.ui.comunidad
 
 import app.trombito.rallycopilot.domain.comunidad.EstadoComunidad
+import app.trombito.rallycopilot.domain.comunidad.Miembro
+import app.trombito.rallycopilot.domain.comunidad.ResumenGrupo
 import app.trombito.rallycopilot.motor.comunidad.PaletaMiembros
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -171,5 +173,47 @@ class GruposViewModelTest {
             val vm = vm(FalsoRepositorioComunidad(aceptadas))
             vm.onAbrirUnirse()
             assertEquals(DialogoGrupos.UNIRSE, vm.uiState.value.dialogo)
+        }
+
+    @Test
+    fun `cada grupo con tiempos enseña su lider y el que no tiene tiempos no`() =
+        runTest {
+            val ana = EjemploComunidad.ana
+            val yo = EjemploComunidad.yo
+            val conTiempos = EjemploComunidad.grupo(id = "0123456789abcdef", nombre = "Amigos")
+            val sinTiempos = EjemploComunidad.grupo(id = "fedcba9876543210", nombre = "Vacío")
+            val repo = FalsoRepositorioComunidad(aceptadas, listOf(conTiempos, sinTiempos))
+            fun lider(
+                celda: String,
+                miembro: Miembro,
+                total: Long,
+            ) = EjemploComunidad.clasificacion(celda, "Tramo", EjemploComunidad.puesto(1, miembro, total))
+            repo.resumenes.value =
+                mapOf(
+                    conTiempos.id to
+                        ResumenGrupo(
+                            conTiempos,
+                            lideres =
+                                listOf(
+                                    lider("c1", ana, 80_000L),
+                                    lider("c2", ana, 90_000L),
+                                    lider("c3", yo, 70_000L),
+                                ),
+                            ultimos = emptyList(),
+                        ),
+                    sinTiempos.id to ResumenGrupo(sinTiempos, lideres = emptyList(), ultimos = emptyList()),
+                )
+
+            val vm = vm(repo)
+
+            assertEquals(setOf(conTiempos.id), vm.uiState.value.lideres.keys)
+            assertEquals(LiderGrupo(ana, lidera = 2, tramos = 3), vm.uiState.value.lideres.getValue(conTiempos.id))
+        }
+
+    @Test
+    fun `sin grupos no hay lideres`() =
+        runTest {
+            val vm = vm(FalsoRepositorioComunidad(aceptadas, emptyList()))
+            assertTrue(vm.uiState.value.lideres.isEmpty())
         }
 }

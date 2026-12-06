@@ -66,7 +66,13 @@ const val TIPO_VIA = "VIA"
             onDelete = ForeignKey.SET_NULL,
         ),
     ],
-    indices = [Index(value = ["tramoId", "totalMs"]), Index(value = ["recorridoId"])],
+    indices =
+        [
+            Index(value = ["tramoId", "totalMs"]),
+            Index(value = ["recorridoId"]),
+            // Salvaguarda (v27): la misma pasada (tramo, salida y tiempo) no se guarda dos veces.
+            Index(value = ["tramoId", "inicio", "totalMs"], unique = true),
+        ],
 )
 data class PasadaEntity(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
@@ -106,7 +112,13 @@ data class PasadaEntity(
             onDelete = ForeignKey.SET_NULL,
         ),
     ],
-    indices = [Index(value = ["tramoId", "desdeM"]), Index(value = ["recorridoId"])],
+    indices =
+        [
+            Index(value = ["tramoId", "desdeM"]),
+            Index(value = ["recorridoId"]),
+            // Salvaguarda (v27): la misma pasada (tramo, salida y tiempo) no se guarda dos veces.
+            Index(value = ["tramoId", "inicio", "totalMs"], unique = true),
+        ],
 )
 data class PasadaSectorEntity(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,

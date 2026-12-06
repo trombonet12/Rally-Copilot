@@ -34,7 +34,7 @@ class AjustesVozCascoTest {
 
     @Test
     fun `por defecto el audio por el casco es automatico y la escucha solo al pulsar`() {
-        banco.ponerAjustes(seccion = SeccionAjustes.VOZ)
+        banco.ponerAjustes(seccion = SeccionAjustes.COPILOTO, previa = "voz")
 
         assertEquals(ToggleableState.On, estadoDe(ETIQUETA_AJUSTES_AUDIO_CASCO))
         assertEquals(ToggleableState.Off, estadoDe(ETIQUETA_AJUSTES_ESCUCHA_CASCO))
@@ -48,7 +48,8 @@ class AjustesVozCascoTest {
         val audio = mutableListOf<Boolean>()
         val escucha = mutableListOf<Boolean>()
         banco.ponerAjustes(
-            seccion = SeccionAjustes.VOZ,
+            seccion = SeccionAjustes.COPILOTO,
+            previa = "voz",
             acciones = AccionesAjustes(onAudioCasco = { audio += it }, onEscuchaCascoSiempre = { escucha += it }),
         )
 
@@ -67,7 +68,7 @@ class AjustesVozCascoTest {
     @Test
     @Config(sdk = [SDK_ANDROID_11])
     fun `antes de Android 12 los dos ajustes tambien existen aunque no haya permiso que pedir`() {
-        banco.ponerAjustes(seccion = SeccionAjustes.VOZ)
+        banco.ponerAjustes(seccion = SeccionAjustes.COPILOTO, previa = "voz")
 
         assertFalse(banco.hay(ETIQUETA_INTERCOM_ESTADO))
         assertTrue(banco.hay(ETIQUETA_AJUSTES_AUDIO_CASCO))

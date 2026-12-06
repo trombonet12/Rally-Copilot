@@ -36,6 +36,7 @@ class PerfilGruposTest {
                 PerfilScreen(
                     PerfilUiState(cargando = false, tablero = tablero),
                     AccionesPerfil(onVerGrupos = { abiertos++ }),
+                    pestanaInicial = PestanaPerfil.TABLERO,
                 )
             }
         }

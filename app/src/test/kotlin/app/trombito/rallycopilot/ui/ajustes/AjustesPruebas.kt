@@ -13,7 +13,8 @@ import app.trombito.rallycopilot.ui.theme.RallyCopilotTheme
 
 /**
  * Pone Ajustes con estado propio, como con el ViewModel: lo que se toca se aplica. Con [seccion] abre esa subpantalla;
- * sin ella arranca en la portada y tocar una tarjeta navega a su subpantalla (volver regresa a la portada).
+ * sin ella arranca en la portada y tocar una tarjeta navega a su subpantalla (volver regresa a la portada). Con
+ * [previa] se abre con la vista previa de ese grupo (la clave de `PrevistaAjustes`).
  * Los callbacks de [acciones] se llaman además de aplicar el cambio.
  */
 @Suppress("LongMethod") // un callback por ajuste: es la lista de lo que el ViewModel aplica
@@ -23,6 +24,8 @@ internal fun BancoCompose.ponerAjustes(
     acciones: AccionesAjustes = AccionesAjustes(),
     copiaEnCurso: Boolean = false,
     vozSharvard: EstadoVozDescarga = EstadoVozDescarga(),
+    mapas: ResumenMapas? = null,
+    previa: String? = null,
 ) {
     poner {
         var ajustes by remember { mutableStateOf(inicial) }
@@ -75,6 +78,10 @@ internal fun BancoCompose.ponerAjustes(
                 onEscuchaCascoSiempre = {
                     ajustes = ajustes.copy(escuchaCascoSiempre = it)
                     acciones.onEscuchaCascoSiempre(it)
+                },
+                onActivarConCopiloto = {
+                    ajustes = ajustes.copy(activarConCopiloto = it)
+                    acciones.onActivarConCopiloto(it)
                 },
                 onTema = {
                     ajustes = ajustes.copy(tema = it)
@@ -140,6 +147,8 @@ internal fun BancoCompose.ponerAjustes(
                     aplicadas,
                     copiaEnCurso = copiaEnCurso,
                     vozSharvard = vozSharvard,
+                    mapas = mapas,
+                    previaInicial = previa,
                 )
             }
         }
