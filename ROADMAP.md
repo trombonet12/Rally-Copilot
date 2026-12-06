@@ -1,6 +1,6 @@
 # Roadmap
 
-> Propósito: plan de Rally Copilot por hitos, con alcance, criterios de aceptación, tests y estado · Audiencia: Joan y agentes · Actualizado: 2026-11-07 · Relacionado: [docs/DECISIONES.md](docs/DECISIONES.md), [QUESTIONS.md](QUESTIONS.md), [docs/ESTADO.md](docs/ESTADO.md)
+> Propósito: plan de Rally Copilot por hitos, con alcance, criterios de aceptación, tests y estado · Audiencia: Joan y agentes · Actualizado: 2026-12-06 · Relacionado: [docs/DECISIONES.md](docs/DECISIONES.md), [QUESTIONS.md](QUESTIONS.md), [docs/ESTADO.md](docs/ESTADO.md)
 
 Hitos en orden de dependencia, basados en la propuesta del prompt (§9) y refinados. Cada hito termina con el gate en
 verde, ROADMAP y ESTADO actualizados, y las dudas acumuladas presentadas a Joan. Skill `hito` para arrancar, planificar
@@ -1257,6 +1257,34 @@ Hablar con el grupo sin soltar el volante.
 - Prioridades de audio (JVM); prueba con el intercom.
 ### Estado
 completado (2026-12-03, v2.0.0, H37–H47 juntos) · ver docs/ESTADO.md
+
+## v2.1 — Grupos y regiones a la vista
+### Hecho
+- Tarjeta Grupos en Inicio y sección Regiones siempre visible, con reintento del índice.
+### Estado
+completado (2026-12-04, v2.1.0, GitHub y Play interna/alpha)
+
+## v2.2 — Tras usar la 2.1 (feedback del 2026-12-06)
+### Objetivo
+Pulir la conducción y los grupos con lo visto en el coche: menos botones, un panel inferior que lo recoja todo,
+fantasma siempre en guiado y una interfaz que siga el tema.
+### Alcance (hecho)
+- Fantasma de toda la ruta guiada (mejor viaje + ideal de lo conocido); pasadas duplicadas (epoch, índice único, Room v27).
+- Crono mínimo en guiado: línea fina vertical con sectores y microsectores; datos solo al cerrar sector.
+- Curvas solo a ≤ 1 km y zoom dinámico.
+- Cuaderno de notas a pantalla casi completa con páginas a mano.
+- Mapa: 3 botones a la derecha (recentrar/brújula, casco, capas); el casco solo cambia de modo; panel inferior como hoja
+  arrastrable (plegada · media · completa) con micrófono, notas, «Salir juntos», radio, notas simplificadas y avisos.
+- Sesión: sin tarjeta flotante, ceder liderazgo, el seguidor sigue al líder, «Esperando al grupo» estando solo.
+- Grupos con pestañas y mapa, bloquear y regenerar invitación, `.rcgrupo` que abre la app; Mis carreteras unificada,
+  Perfil con Temporada primero, Ajustes en 5 secciones; botones, paneles y banner siguen el tema claro/oscuro.
+- Estela gris por encima de los tramos; datos de las 19 comunidades con relieve (pipeline en tandas y espejo).
+### Criterios de aceptación
+- [x] Gate y scripts en verde.
+- [ ] Revisión de Joan en el emulador y visto bueno antes del deploy.
+- [ ] Release de datos con las 19 comunidades con relieve.
+### Estado
+en cierre (2026-12-06) · pendiente del visto bueno de Joan · ver docs/ESTADO.md
 
 ## Más adelante
 - Retoques de H29b aplazados para no retrasar la v1.8.0: iconos por categoría en la búsqueda, Dibujar ruta con la plantilla «mapa con panel» y un solo snackbar en toda la app.

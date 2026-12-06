@@ -1,60 +1,28 @@
 # Estado
 
-> Propósito: estado de la sesión y próxima acción exacta · Audiencia: agentes y Joan · Actualizado: 2026-12-02 · Relacionado: [../ROADMAP.md](../ROADMAP.md), [../QUESTIONS.md](../QUESTIONS.md)
+> Propósito: estado de la sesión y próxima acción exacta · Audiencia: agentes y Joan · Actualizado: 2026-12-06 · Relacionado: [../ROADMAP.md](../ROADMAP.md), [../QUESTIONS.md](../QUESTIONS.md)
 
 | Campo | Valor |
 |---|---|
-| Hito | **v2.2** (2026-12-06): fantasma de toda la ruta guiada, pasadas duplicadas, sesión con líder y panel inferior, grupos con pestañas y mapa, Mis carreteras, Ajustes en 5 secciones, cuaderno de notas, zoom dinámico, tema claro/oscuro y las 19 regiones |
-| Estado | **En pausa por orden de Joan (2026-12-06).** Todo implementado y commiteado en local (sin push), gate de app y motor en verde. A medias: prueba completa en el emulador con capturas claro/oscuro a 440 dpi (docs/capturas/v2.2/) y run de datos de las 19 regiones con relieve (run 47646912002 de rally-copilot-data). **No publicar hasta que Joan vea las capturas** |
-| Último commit | ver `git log -1`. Push a `main` con todo en verde |
+| Hito | **v2.2** (2026-12-06): fantasma de toda la ruta guiada, pasadas duplicadas, crono mínimo con sectores, cuaderno de notas, 3 botones a la derecha con el casco que solo cambia de modo, panel inferior arrastrable con acciones, avisos y sesión, grupos con pestañas y mapa, tema claro/oscuro y las 19 regiones |
+| Estado | **En cierre.** Todo implementado; gate y scripts en verde; en `main` sin subir la versión. Joan revisa la app en el emulador y, con su visto bueno, se publica (`versionMinor=2`, GitHub + Play interna/alpha). Novedades de Play ya escritas en `distribution/whatsnew/whatsnew-es-ES` |
+| Último commit | ver `git log -1` |
 
 ## Próxima acción
-0. **Cerrar la v2.2**: terminar la prueba en el emulador y arreglar sus fallos; gate completo; publicar las capturas de `docs/capturas/v2.2/` en una página y esperar el visto bueno de Joan; después `versionMinor=2`, push y release. Revisar el run de las 19 regiones (si falla, logs y relanzar sin tocar `main` del repo de datos mientras corre).
-   - Pendiente de Joan: quitar Dependabot y reescribir el historial para que `main` no mencione a Dependabot ni a Claude (el force-push y el cierre de PR los frenó la protección de acciones destructivas: necesita su permiso explícito en la herramienta). Cambiar el texto «Claude» de los docs (17 menciones en prosa; las rutas `.claude/` y `CLAUDE.md` se quedan).
-1. **Joan, por la mañana** ([QUESTIONS.md](../QUESTIONS.md)):
-   - ~~Play Console~~ hecho: la 2.0.1 (528) ya está en la alpha y la promoción automática vuelve a estar activa;
-   - decidir si los grupos necesitan «Bloquear» y «Regenerar invitación»;
-   - si pasa de Obtainium a Play: exportar antes la copia de seguridad fuera de la carpeta de la app.
-2. **Probar la v2.0 en el coche**: bandera y cuenta atrás, menú sin cortes, grupo de prueba con un amigo (invitación por enlace, ranking, «Salir juntos», radio), Mapas offline > Regiones.
-3. **Pendientes técnicos de la 2.0**:
-   - la sesión en vivo con dos móviles solo se probó en tests (en el emulador no cupo un segundo AVD por RAM);
-   - rutas entre comunidades (Valhalla un solo `tile_extract`, investigacion/enrutado-offline.md § Varias regiones);
-   - pasadas duplicadas heredadas de la 1.8 (dos en la Ma-15 y dos en la Ma-3220 del 23-11): deduplicar en una migración;
-   - Dependabot avisa de 3 vulnerabilidades (crítica `cross-spawn`, alta `ws`, media `terser`), todas en `video/package-lock.json` (herramienta del vídeo promocional, no va en la app): actualizar con `npm audit fix` en `video/`;
-   - incidencias SCT/Trafikoa sin coordenadas, relieve por trozos de regiones grandes, retención de relays a días (`node scripts/prueba-relays.mjs --verificar build/relays/estado-2d8b1657bf303285.json`), generar el resto de comunidades en `rally-copilot-data` (variable `REGIONES`).
-4. **Joan prueba la v1.9.0 en el coche.** Qué mirar:
-   - salida con el semáforo y cuenta atrás (en ruta sale sola);
-   - dos fantasmas (dorado récord, gris media), sus bocadillos faltones y el delta «Ø»;
-   - con ruta, tramos seguidos en una sola sección; la Ma-15 decreciente como un tramo con 3 sectores;
-   - subrayado ámbar que no se recorta; sin rasante bajo la rotonda elevada de la Ma-15;
-   - que ya no se oiga una «y» colgando (cada frase queda en `registros/rally.log` como «voz dice=»);
-   - botón de notas grandes siempre a mano; Mis tramos con «Viajes» y tiempos ideales «≈».
-2. **H37 · Rejilla de tramos** (primer hito colaborativo, ver [investigacion/colaborativo.md](investigacion/colaborativo.md)).
-3. Pendientes de la 1.9: guardar la pasada real de una sección completa (hoy solo fantasma ideal); el esquema `23.json` de Room es provisional (hecho a mano, solo sirve de origen en los tests de migración).
-0. **Play (H12a)**, pasos de Joan en [play.md § Checklist](play.md#checklist-de-play-console):
-   - crear la app en Play Console y subir a mano `rally-copilot-1.8.0.aab` a la prueba interna;
-   - subir a YouTube como «Oculto» `build/promo/rally-copilot-promo-1920x1080.mp4` y los tres `build/promo/fgs/fgs-*.mp4`, y pegar las URL;
-   - cuenta de servicio en `~/.rallycopilot/` → Claude ejecuta `node scripts/subir-secreto-play.mjs` y pone `PLAY_HABILITADO=true`, `PLAY_ESTADO=draft`;
-   - 12 testers para la prueba cerrada.
-   Visto al grabar (sin investigar): un `OutOfMemoryError` de Compose en `InicioScreen` en un arranque en frío del emulador, una sola vez.
-1. Joan prueba la v1.8.0 en el coche. Qué mirar:
-   - números de curva y avisos en el mapa (colores izquierda/derecha por decidir);
-   - toque de radares, incidencias y banderas en marcha;
-   - lupa;
-   - fantasma;
-   - «Fin de tramo»;
-   - resumen del viaje;
-   - hoja del copiloto en pestañas;
-   - tablero y temporada.
-2. Si algún toque sigue fallando en el móvil, conectarlo y sacar `registros/rally.log`: cada toque deja «Mapa toque capa=…».
-3. Revisión final de la interfaz con Fable, aplazada por Joan para ir rápido.
-4. Retoques aplazados de H29b:
-   - iconos por categoría en la búsqueda;
-   - Dibujar ruta con `MapaConPanelWrc`;
-   - un solo snackbar.
-5. Pendientes técnicos: las pistas de los km de tramo con «~» en la ficha de carretera (hace falta guardar `pkEstimado`).
+0. **Publicar la v2.2 cuando Joan dé el visto bueno**: `versionMinor=2` en `version.properties`, commit `chore(release): v2.2.0`, push (publica la release y Play interna/alpha); comprobar el run de Android y la pista alpha.
+1. **Datos**: el run de prueba 47679706153 (es-cl, es-ga, es-ar con relieve) acaba; después push del arreglo de «Borradores huerfanos» (commit local 18413cd en rally-copilot-data, sin `--cleanup-tag`) y lanzar las 19: `gh workflow run datos.yml -f regiones=todas -f relieve_regiones=true -f base=false`. No hacer push a `main` del repo de datos mientras corre un run.
+2. **Pendiente de Joan (con su permiso explícito en la herramienta)**: quitar Dependabot y cerrar sus PR; cambiar el texto «Claude» de los docs (las rutas `.claude/` y `CLAUDE.md` se quedan) y el nombre del workflow «Claude assets»; reescribir el historial.
+3. **Pendientes técnicos**:
+   - rutas entre comunidades (Valhalla con un solo `tile_extract`, [investigacion/enrutado-offline.md](investigacion/enrutado-offline.md));
+   - incidencias SCT/Trafikoa sin coordenadas; retención de relays a días;
+   - la sesión en vivo con dos móviles solo se ha probado en tests;
+   - Dependabot avisa de 3 vulnerabilidades en `video/package-lock.json` (herramienta del vídeo, no va en la app): `npm audit fix` en `video/`;
+   - guardar la pasada real de una sección completa (hoy fantasma ideal).
+4. **Joan prueba la 2.2 en el coche**: hoja inferior (arrastre y anclajes, umbral de lanzamiento 2.500 dp/s), casco con los 4 modos, avisos desde la hoja, crono mínimo con sectores, fantasma en toda la ruta guiada, cuaderno, «Salir juntos» y «Esperando al grupo».
 
 ## Completado
+- 2026-12-06 · **v2.2** (en cierre): feedback de Joan tras usar la 2.1 (ver ROADMAP § v2.2 y DECISIONES § v2.2). Arreglos de fondo: pasadas duplicadas (intervalo en epoch, índice único y migración Room v27) y fuga de memoria del `ManejadorCrashes` en los tests. Pipeline de datos: una descarga de España recortada por región en tandas de 4, relieve por trozos, espejo de Maven y `regiones.json` con las 19.
+- 2026-12-04 · **v2.1.0**: tarjeta Grupos en Inicio y Regiones siempre visible. Play: 2.0.1 y 2.1.0 en interna y alpha.
 - 2026-12-03 · **H37–H47** (v2.0.0), noche desatendida:
   - Rejilla de tramos compartidos por región y celdas cronometradas por debajo, con barrido de los viajes antiguos.
   - Grupos de amigos sin servidor: identidad con clave, invitación por QR y enlace (GitHub Pages), ranking por celda, sincronización por archivo, Wi-Fi local y Nostr (primal, nostr.net, nos.lol).
@@ -198,18 +166,17 @@
 - `adb shell input text` no teclea acentos (buscar «Soller»).
 - `Log.w` se conserva en release: no registrar nunca coordenadas ni URLs (solo el tipo de excepción).
 ## Decisiones recientes
-- Ver [DECISIONES.md](DECISIONES.md) § H15b, § Auditoría y H15, § Decisiones del usuario.
-- Por comprobar en coche: en el emulador, una conducción que empieza con un salto de posición (teletransporte de `gps-replay`) no crea su propio tramo; con GPS real no debería pasar.
+- Ver [DECISIONES.md](DECISIONES.md) § v2.2: tras usar la 2.1 (2026-12-06) y § v2.0.
 
 ## Dudas abiertas
-- [QUESTIONS.md](../QUESTIONS.md): 0 abiertas; las de la prueba en coche y de H16–H21 respondidas el 2026-11-08.
+- [QUESTIONS.md](../QUESTIONS.md): ninguna bloqueante; la v2.2 espera el visto bueno de Joan en el emulador.
 
 ## Pendiente del usuario
-- Prueba en coche al final de H21: ajuste al camino bajo puentes, media del radar de tramo, subtramos, antelación, fantasma, ruta divertida, intercom Cardo; batería con y sin «Copiloto» (`scripts/medir-bateria.sh`).
-- Pasarme un enlace corto real de Google Maps (`maps.app.goo.gl/…`) y material de voz en `voice-lab/data/raw/` (H11).
+- Revisar la v2.2 en el emulador y dar el visto bueno para publicar.
+- Permiso explícito para quitar Dependabot y reescribir el historial.
 
 ## Archivos importantes
 `CLAUDE.md` · `ROADMAP.md` · `QUESTIONS.md` · `docs/DECISIONES.md` · `docs/HERENCIA.md` · `docs/MEMORIA.md` · `docs/investigacion/` · `app/build.gradle.kts` · `.github/workflows/android.yml`
 
 ## Próxima acción exacta
-- **Agente:** H15b–H21 cerrados como v1.5.0 (2026-11-08). Siguiente: lo que salga de la prueba en coche de Joan. Pendientes técnicos: deshacer en el editor, el recálculo de Equilibrada/Curvas es más lento, comprobar con GPS real que una conducción que empieza lejos crea su tramo.
+- **Agente:** con el visto bueno de Joan, publicar la v2.2.0 (punto 0 de «Próxima acción»); después, datos de las 19 regiones (punto 1).
