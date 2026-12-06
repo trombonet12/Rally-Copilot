@@ -1281,10 +1281,10 @@ fantasma siempre en guiado y una interfaz que siga el tema.
 - Estela gris por encima de los tramos; datos de las 19 comunidades con relieve (pipeline en tandas y espejo).
 ### Criterios de aceptación
 - [x] Gate y scripts en verde.
-- [ ] Revisión de Joan en el emulador y visto bueno antes del deploy.
+- [x] Revisión de Joan en el emulador y visto bueno antes del deploy.
 - [ ] Release de datos con las 19 comunidades con relieve.
 ### Estado
-en cierre (2026-12-06) · pendiente del visto bueno de Joan · ver docs/ESTADO.md
+completado (2026-12-06, v2.2.0, GitHub y Play interna/alpha) · ver docs/ESTADO.md
 
 ## Más adelante
 - Retoques de H29b aplazados para no retrasar la v1.8.0: iconos por categoría en la búsqueda, Dibujar ruta con la plantilla «mapa con panel» y un solo snackbar en toda la app.

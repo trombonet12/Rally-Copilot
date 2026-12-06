@@ -5,12 +5,12 @@
 | Campo | Valor |
 |---|---|
 | Hito | **v2.2** (2026-12-06): fantasma de toda la ruta guiada, pasadas duplicadas, crono mínimo con sectores, cuaderno de notas, 3 botones a la derecha con el casco que solo cambia de modo, panel inferior arrastrable con acciones, avisos y sesión, grupos con pestañas y mapa, tema claro/oscuro y las 19 regiones |
-| Estado | **En cierre.** Todo implementado; gate y scripts en verde; en `main` sin subir la versión. Joan revisa la app en el emulador y, con su visto bueno, se publica (`versionMinor=2`, GitHub + Play interna/alpha). Novedades de Play ya escritas en `distribution/whatsnew/whatsnew-es-ES` |
+| Estado | **Publicada la 2.2.0 (2026-12-06)**: GitHub Release (Obtainium) y Play interna + alpha, con el visto bueno de Joan tras revisarla en el emulador. En marcha: run 47693829091 de rally-copilot-data con las 19 regiones y relieve |
 | Último commit | ver `git log -1` |
 
 ## Próxima acción
-0. **Publicar la v2.2 cuando Joan dé el visto bueno**: `versionMinor=2` en `version.properties`, commit `chore(release): v2.2.0`, push (publica la release y Play interna/alpha); comprobar el run de Android y la pista alpha.
-1. **Datos**: el run de prueba 47679706153 (es-cl, es-ga, es-ar con relieve) acaba; después push del arreglo de «Borradores huerfanos» (commit local 18413cd en rally-copilot-data, sin `--cleanup-tag`) y lanzar las 19: `gh workflow run datos.yml -f regiones=todas -f relieve_regiones=true -f base=false`. No hacer push a `main` del repo de datos mientras corre un run.
+0. ~~Publicar la v2.2~~ hecho (2.2.0 en GitHub y Play interna/alpha).
+1. **Datos**: vigilar el run 47693829091 (19 regiones con relieve; el arreglo de «Borradores huerfanos» ya está en `main`); si falla, logs y relanzar. No hacer push a `main` del repo de datos mientras corre un run.
 2. **Pendiente de Joan (con su permiso explícito en la herramienta)**: quitar Dependabot y cerrar sus PR; cambiar el texto «Claude» de los docs (las rutas `.claude/` y `CLAUDE.md` se quedan) y el nombre del workflow «Claude assets»; reescribir el historial.
 3. **Pendientes técnicos**:
    - rutas entre comunidades (Valhalla con un solo `tile_extract`, [investigacion/enrutado-offline.md](investigacion/enrutado-offline.md));
@@ -21,7 +21,7 @@
 4. **Joan prueba la 2.2 en el coche**: hoja inferior (arrastre y anclajes, umbral de lanzamiento 2.500 dp/s), casco con los 4 modos, avisos desde la hoja, crono mínimo con sectores, fantasma en toda la ruta guiada, cuaderno, «Salir juntos» y «Esperando al grupo».
 
 ## Completado
-- 2026-12-06 · **v2.2** (en cierre): feedback de Joan tras usar la 2.1 (ver ROADMAP § v2.2 y DECISIONES § v2.2). Arreglos de fondo: pasadas duplicadas (intervalo en epoch, índice único y migración Room v27) y fuga de memoria del `ManejadorCrashes` en los tests. Pipeline de datos: una descarga de España recortada por región en tandas de 4, relieve por trozos, espejo de Maven y `regiones.json` con las 19.
+- 2026-12-06 · **v2.2.0** publicada: feedback de Joan tras usar la 2.1 (ver ROADMAP § v2.2 y DECISIONES § v2.2). Arreglos de fondo: pasadas duplicadas (intervalo en epoch, índice único y migración Room v27) y fuga de memoria del `ManejadorCrashes` en los tests. Pipeline de datos: una descarga de España recortada por región en tandas de 4, relieve por trozos, espejo de Maven y `regiones.json` con las 19.
 - 2026-12-04 · **v2.1.0**: tarjeta Grupos en Inicio y Regiones siempre visible. Play: 2.0.1 y 2.1.0 en interna y alpha.
 - 2026-12-03 · **H37–H47** (v2.0.0), noche desatendida:
   - Rejilla de tramos compartidos por región y celdas cronometradas por debajo, con barrido de los viajes antiguos.
@@ -172,11 +172,11 @@
 - [QUESTIONS.md](../QUESTIONS.md): ninguna bloqueante; la v2.2 espera el visto bueno de Joan en el emulador.
 
 ## Pendiente del usuario
-- Revisar la v2.2 en el emulador y dar el visto bueno para publicar.
+- Probar la 2.2 en el coche.
 - Permiso explícito para quitar Dependabot y reescribir el historial.
 
 ## Archivos importantes
 `CLAUDE.md` · `ROADMAP.md` · `QUESTIONS.md` · `docs/DECISIONES.md` · `docs/HERENCIA.md` · `docs/MEMORIA.md` · `docs/investigacion/` · `app/build.gradle.kts` · `.github/workflows/android.yml`
 
 ## Próxima acción exacta
-- **Agente:** con el visto bueno de Joan, publicar la v2.2.0 (punto 0 de «Próxima acción»); después, datos de las 19 regiones (punto 1).
+- **Agente:** v2.2.0 publicada; vigilar el run de las 19 regiones (punto 1) y esperar lo que salga de la prueba de Joan en el coche.
