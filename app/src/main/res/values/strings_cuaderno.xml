@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Modo de solo notas: el cuaderno del copiloto, con páginas que se pasan deslizando -->
+    <string name="cuaderno_pagina">Página %1$d de %2$d</string>
+    <string name="cuaderno_pasa_pagina">Pasa página →</string>
+    <string name="cuaderno_pasa_pagina_descripcion">Pasa página: la nota actual está en una página más adelante</string>
+    <string name="cuaderno_vuelve">← Vuelve a la nota</string>
+    <string name="cuaderno_vuelve_descripcion">Vuelve a la página de la nota actual</string>
+</resources>

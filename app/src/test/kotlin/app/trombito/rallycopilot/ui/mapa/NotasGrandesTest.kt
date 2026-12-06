@@ -24,13 +24,13 @@ import app.trombito.rallycopilot.ui.copiloto.CopilotoEnMapa
 import app.trombito.rallycopilot.ui.copiloto.CopilotoUiState
 import app.trombito.rallycopilot.ui.copiloto.ETIQUETA_MODO_BOTON
 import app.trombito.rallycopilot.ui.copiloto.ETIQUETA_MODO_PREFIJO
+import app.trombito.rallycopilot.ui.mapa.cuaderno.ETIQUETA_CUADERNO
+import app.trombito.rallycopilot.ui.mapa.cuaderno.ETIQUETA_CUADERNO_ACTUAL
+import app.trombito.rallycopilot.ui.mapa.cuaderno.ETIQUETA_CUADERNO_RENGLON_PREFIJO
 import app.trombito.rallycopilot.ui.navegacion.NavegacionEnMapa
 import app.trombito.rallycopilot.ui.navegacion.NavegacionUiState
 import app.trombito.rallycopilot.ui.navegacion.SOLLER
 import app.trombito.rallycopilot.ui.navegacion.notas.ETIQUETA_FRANJA_NOTAS
-import app.trombito.rallycopilot.ui.navegacion.notas.ETIQUETA_NOTA_ENORME
-import app.trombito.rallycopilot.ui.navegacion.notas.ETIQUETA_NOTA_ENORME_DISTANCIA
-import app.trombito.rallycopilot.ui.navegacion.notas.ETIQUETA_NOTA_PREFIJO
 import app.trombito.rallycopilot.ui.navegacion.notas.NotasUiState
 import app.trombito.rallycopilot.ui.navegacion.notas.deNota
 import app.trombito.rallycopilot.ui.navegacion.notas.nota
@@ -116,17 +116,15 @@ abstract class NotasGrandesBase {
 
     protected fun comprobarRoadbookEntero() {
         val raiz = banco.raiz().boundsInRoot
-        listOf(ETIQUETA_NOTA_ENORME, ETIQUETA_NOTA_PREFIJO + 1, ETIQUETA_NOTA_PREFIJO + 2).forEach {
+        listOf(ETIQUETA_CUADERNO, ETIQUETA_CUADERNO_ACTUAL, ETIQUETA_CUADERNO_RENGLON_PREFIJO + 2).forEach {
             val b = bounds(it)
             assertTrue("$it sale de la pantalla: $b vs $raiz", b.left >= raiz.left && b.right <= raiz.right)
             assertTrue("$it sale de la pantalla: $b vs $raiz", b.top >= raiz.top && b.bottom <= raiz.bottom)
             assertFalse("$it tapa la velocidad", b.overlaps(bounds(ETIQUETA_VELOCIDAD)))
         }
         assertFalse(
-            "la nota enorme y la siguiente se pisan",
-            bounds(ETIQUETA_NOTA_ENORME).overlaps(
-                bounds(ETIQUETA_NOTA_PREFIJO + 1),
-            ),
+            "los renglones se pisan",
+            bounds(ETIQUETA_CUADERNO_RENGLON_PREFIJO + 0).overlaps(bounds(ETIQUETA_CUADERNO_RENGLON_PREFIJO + 1)),
         )
     }
 }
@@ -135,25 +133,23 @@ abstract class NotasGrandesBase {
 @Config(qualifiers = "w411dp-h891dp-xxhdpi")
 class NotasGrandesVerticalTest : NotasGrandesBase() {
     @Test
-    fun `con notas grandes no hay mapa ni franja pequena y salen la nota enorme y las dos siguientes`() {
+    fun `con notas grandes no hay mapa ni franja pequena y sale el cuaderno con las tres notas`() {
         poner()
         assertTrue(banco.hay(ETIQUETA_ROADBOOK))
+        assertTrue(banco.hay(ETIQUETA_CUADERNO))
         assertFalse(banco.hay(ETIQUETA_MAPA_FALSO))
         assertFalse(banco.hay(ETIQUETA_FRANJA_NOTAS))
-        val enorme = banco.textos(banco.conEtiqueta(ETIQUETA_NOTA_ENORME))
-        assertTrue("DERECHA 4" in enorme.joinToString(" ").replace(' ', ' '))
-        assertEquals(
-            "120 m",
-            banco.textos(banco.conEtiqueta(ETIQUETA_NOTA_ENORME_DISTANCIA)).single().replace(' ', ' '),
-        )
-        assertTrue(banco.hay(ETIQUETA_NOTA_PREFIJO + 1))
-        assertTrue(banco.hay(ETIQUETA_NOTA_PREFIJO + 2))
+        val actual = banco.textos(banco.conEtiqueta(ETIQUETA_CUADERNO_RENGLON_PREFIJO + 0))
+        assertTrue("DER 4" in actual.joinToString(" ").replace(' ', ' '))
+        assertEquals(3, banco.etiquetas(ETIQUETA_CUADERNO_RENGLON_PREFIJO).size)
     }
 
     @Test
-    fun `la nota enorme es mucho mas alta que las siguientes`() {
+    fun `la nota actual lleva el subrayado en su renglon y las siguientes no`() {
         poner()
-        assertTrue(bounds(ETIQUETA_NOTA_ENORME).height > 3 * bounds(ETIQUETA_NOTA_PREFIJO + 1).height)
+        assertEquals(1, banco.etiquetas(ETIQUETA_CUADERNO_ACTUAL).size)
+        assertTrue(bounds(ETIQUETA_CUADERNO_ACTUAL).overlaps(bounds(ETIQUETA_CUADERNO_RENGLON_PREFIJO + 0)))
+        assertFalse(bounds(ETIQUETA_CUADERNO_ACTUAL).overlaps(bounds(ETIQUETA_CUADERNO_RENGLON_PREFIJO + 1)))
     }
 
     @Test
@@ -172,7 +168,7 @@ class NotasGrandesVerticalTest : NotasGrandesBase() {
         )
         assertTrue(banco.hay(ETIQUETA_CRONO_HUD))
         assertTrue(banco.hay(ETIQUETA_ALERTA_BANNER))
-        assertTrue(bounds(ETIQUETA_CRONO_HUD).bottom <= bounds(ETIQUETA_NOTA_ENORME).top + 1f)
+        assertTrue(bounds(ETIQUETA_CRONO_HUD).bottom <= bounds(ETIQUETA_CUADERNO).top + 1f)
         comprobarRoadbookEntero()
     }
 
@@ -180,7 +176,7 @@ class NotasGrandesVerticalTest : NotasGrandesBase() {
     fun `sin notas por delante sale el estado vacio y no una tarjeta`() {
         poner(notas = NotasUiState())
         assertTrue(banco.hay(ETIQUETA_ROADBOOK_VACIO))
-        assertFalse(banco.hay(ETIQUETA_NOTA_ENORME))
+        assertFalse(banco.hay(ETIQUETA_CUADERNO))
         assertTrue("Sin notas por delante" in banco.todosLosTextos())
     }
 
@@ -277,9 +273,9 @@ class NotasGrandesVerticalTest : NotasGrandesBase() {
 @Config(qualifiers = "w891dp-h411dp-land-xxhdpi")
 class NotasGrandesHorizontalTest : NotasGrandesBase() {
     @Test
-    fun `en horizontal la nota enorme va a la izquierda, las siguientes a la derecha y todo entra`() {
+    fun `en horizontal el cuaderno ocupa la derecha y todo entra`() {
         poner()
-        assertTrue(bounds(ETIQUETA_NOTA_ENORME).right <= bounds(ETIQUETA_NOTA_PREFIJO + 1).left)
+        assertTrue(bounds(ETIQUETA_CUADERNO).left > bounds(ETIQUETA_CUADERNO).width / 4)
         comprobarRoadbookEntero()
     }
 
@@ -291,6 +287,7 @@ class NotasGrandesHorizontalTest : NotasGrandesBase() {
             alertas = AlertasUiState(aviso = AvisoAlerta.Radar(ClaseRadar.FIJO, 500, 50)),
         )
         assertTrue(banco.hay(ETIQUETA_CRONO_HUD))
+        assertTrue(bounds(ETIQUETA_CRONO_HUD).right <= bounds(ETIQUETA_CUADERNO).left + 1f)
         comprobarRoadbookEntero()
     }
 }

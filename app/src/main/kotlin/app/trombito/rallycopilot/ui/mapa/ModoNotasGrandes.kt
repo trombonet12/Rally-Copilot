@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -22,16 +23,14 @@ import androidx.compose.ui.unit.dp
 import app.trombito.rallycopilot.R
 import app.trombito.rallycopilot.domain.navegacion.EstadoNavegacion
 import app.trombito.rallycopilot.domain.tramos.CronoEnCurso
+import app.trombito.rallycopilot.motor.notas.NotaVisible
 import app.trombito.rallycopilot.ui.alertas.AlertasUiState
 import app.trombito.rallycopilot.ui.alertas.BannerAlerta
 import app.trombito.rallycopilot.ui.comun.BandaSinGps
 import app.trombito.rallycopilot.ui.comun.BotonRedondoMapa
 import app.trombito.rallycopilot.ui.comun.Iconos
+import app.trombito.rallycopilot.ui.mapa.cuaderno.CuadernoNotas
 import app.trombito.rallycopilot.ui.navegacion.guiado.BannerGuiado
-import app.trombito.rallycopilot.ui.navegacion.notas.FilaNota
-import app.trombito.rallycopilot.ui.navegacion.notas.MEDIDAS_GRANDE
-import app.trombito.rallycopilot.ui.navegacion.notas.MEDIDAS_ROADBOOK_LADO
-import app.trombito.rallycopilot.ui.navegacion.notas.NotaEnorme
 import app.trombito.rallycopilot.ui.navegacion.notas.NotasUiState
 import app.trombito.rallycopilot.ui.theme.Espacio
 import app.trombito.rallycopilot.ui.tramos.CronoSuperior
@@ -45,7 +44,7 @@ private val MARGEN = 8.dp
 // Lo que ocupan la hoja de conducción (abajo) y la columna de botones (a la derecha): el roadbook no las pisa.
 private val RESERVA_HOJA = 208.dp
 private val RESERVA_COLUMNA = 72.dp
-private const val PESO_NOTA_ENORME = 1.25f
+private val ANCHO_CABECERA_LATERAL = 320.dp
 
 /** El botón del panel que alterna entre el mapa y el modo de notas grandes (se recuerda en los ajustes). */
 @Composable
@@ -65,20 +64,24 @@ internal fun BotonNotasGrandes(
     ) { Icon(Iconos.NotasGrandes, contentDescription = null) }
 }
 
-/** Lo que pinta el modo de notas grandes, agrupado. */
+/**
+ * Lo que pinta el modo de notas grandes, agrupado. [ventana] son las notas por delante que alimentan el cuaderno (más
+ * que las tres de la franja pequeña); si viene vacía se usan las [notas] visibles.
+ */
 internal class ContenidoRoadbook(
     val notas: NotasUiState,
     val guiando: EstadoNavegacion.Guiando?,
     val alertas: AlertasUiState,
     val crono: CronoEnCurso?,
     val sesion: SesionEnMapa = SesionEnMapa(),
+    val ventana: List<NotaVisible> = emptyList(),
 )
 
 /**
- * Modo de notas grandes (roadbook de WRC) en lugar del mapa: la nota actual enorme (icono, grado y modificadores,
- * distancia), las dos siguientes debajo, el banner de maniobra y el de alerta compactos arriba y el HUD del cronómetro
- * si hay tramo. En apaisado la nota enorme va a la izquierda y el resto a la derecha. La velocidad y el límite
- * siguen en el panel. Sin notas por delante dice que no hay nada que cantar.
+ * Modo de solo notas en lugar del mapa: un cuaderno de copiloto con páginas de roadbook (6 notas por página), la nota
+ * actual subrayada y las páginas que se pasan deslizando ([CuadernoNotas]). El banner de maniobra, el de alerta y el HUD
+ * del cronómetro van compactos arriba (en apaisado, en una columna a la izquierda y el cuaderno a la derecha). La
+ * velocidad y el límite siguen en el panel. Sin notas por delante dice que no hay nada que cantar.
  */
 @Composable
 internal fun ZonaRoadbook(
@@ -104,18 +107,11 @@ private fun RoadbookVertical(c: ContenidoRoadbook) {
         verticalArrangement = Arrangement.spacedBy(MARGEN),
     ) {
         Cabecera(c, compacto = false)
-        val primera = c.notas.visibles.firstOrNull()
-        if (primera == null) {
-            SinNotas(Modifier.weight(1f).fillMaxWidth())
-        } else {
-            NotaEnorme(primera, c.notas.simplificadas, Modifier.weight(1f).fillMaxWidth())
-            c.notas.visibles.drop(1).forEachIndexed { i, visible ->
-                FilaNota(visible, i + 1, c.notas.simplificadas, MEDIDAS_GRANDE, Modifier.fillMaxWidth())
-            }
-        }
+        Cuaderno(c, Modifier.weight(1f).fillMaxWidth())
     }
 }
 
+/** En apaisado la hoja de conducción solo ocupa abajo a la izquierda: el cuaderno aprovecha todo el alto a su derecha. */
 @Composable
 private fun RoadbookHorizontal(c: ContenidoRoadbook) {
     Row(
@@ -124,27 +120,27 @@ private fun RoadbookHorizontal(c: ContenidoRoadbook) {
                 start = MARGEN,
                 top = MARGEN,
                 end = RESERVA_COLUMNA,
-                bottom = RESERVA_HOJA,
+                bottom = MARGEN,
             ),
         horizontalArrangement = Arrangement.spacedBy(MARGEN),
     ) {
-        val primera = c.notas.visibles.firstOrNull()
-        if (primera == null) {
-            SinNotas(Modifier.weight(PESO_NOTA_ENORME).fillMaxHeight())
-        } else {
-            NotaEnorme(
-                primera,
-                c.notas.simplificadas,
-                Modifier.weight(PESO_NOTA_ENORME).fillMaxHeight(),
-                horizontal = true,
-            )
-        }
-        Column(Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(MARGEN)) {
+        Column(Modifier.width(ANCHO_CABECERA_LATERAL).fillMaxHeight().padding(bottom = RESERVA_HOJA - MARGEN)) {
             Cabecera(c, compacto = true)
-            c.notas.visibles.drop(1).forEachIndexed { i, visible ->
-                FilaNota(visible, i + 1, c.notas.simplificadas, MEDIDAS_ROADBOOK_LADO, Modifier.fillMaxWidth())
-            }
         }
+        Cuaderno(c, Modifier.weight(1f).fillMaxHeight())
+    }
+}
+
+@Composable
+private fun Cuaderno(
+    c: ContenidoRoadbook,
+    modifier: Modifier,
+) {
+    val ventana = c.ventana.ifEmpty { c.notas.visibles }
+    if (ventana.isEmpty()) {
+        SinNotas(modifier)
+    } else {
+        CuadernoNotas(ventana, c.notas.simplificadas, modifier)
     }
 }
 
