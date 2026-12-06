@@ -71,6 +71,7 @@ const val ETIQUETA_PANEL_SESION_CHIP = "mapa-sesion-chip"
 const val ETIQUETA_PANEL_SESION_COCHES = "mapa-sesion-coches"
 const val ETIQUETA_PANEL_SESION_AVISO = "mapa-sesion-aviso"
 const val ETIQUETA_PANEL_SESION_SIN_CONEXION = "mapa-sesion-sin-conexion"
+const val ETIQUETA_PANEL_SESION_ESPERANDO = "mapa-sesion-esperando"
 const val ETIQUETA_PANEL_SESION_FALLO = "mapa-sesion-fallo"
 const val ETIQUETA_PANEL_SESION_FILA = "mapa-sesion-fila-"
 const val ETIQUETA_PANEL_SESION_SUBIR = "mapa-sesion-subir-"
@@ -280,9 +281,10 @@ private fun BotonTerminar(
 }
 
 /**
- * Las líneas de estado de la salida, dentro de la tarjeta y encima de la línea: sin conexión, el aviso de la fila
- * («Líder parado», «Reagrupad», «Alguien sin señal»), el fallo de la última orden y lo de la radio (quién habla y su
- * último fallo). TalkBack las anuncia al aparecer o cambiar.
+ * Las líneas de estado de la salida, dentro de la tarjeta y encima de la línea: sin conexión (o «Esperando al grupo»
+ * si estoy solo pero con relays conectados), el aviso de la fila («Líder parado», «Reagrupad», «Alguien sin señal»),
+ * el fallo de la última orden y lo de la radio (quién habla y su último fallo). TalkBack las anuncia al aparecer o
+ * cambiar.
  */
 @Composable
 internal fun EstadosDeSesion(
@@ -295,6 +297,13 @@ internal fun EstadosDeSesion(
             texto = stringResource(R.string.sesion_sin_conexion),
             color = MaterialTheme.colorScheme.tertiary,
             etiqueta = ETIQUETA_PANEL_SESION_SIN_CONEXION,
+        )
+    } else if (activa.coches.isEmpty()) {
+        // Con relays conectados y nadie más en la salida: estar solo no es estar sin conexión.
+        LineaDeEstado(
+            texto = stringResource(R.string.sesion_esperando_grupo),
+            color = SobreMapa.textoSecundario,
+            etiqueta = ETIQUETA_PANEL_SESION_ESPERANDO,
         )
     }
     activa.aviso?.let {

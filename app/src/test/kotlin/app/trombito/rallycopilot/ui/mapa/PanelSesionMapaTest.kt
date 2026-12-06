@@ -235,6 +235,20 @@ class PanelSesionMapaTest {
     }
 
     @Test
+    fun `solo yo con conexion dice esperando al grupo y no sin conexion, con 1 coche`() {
+        poner(EjemploSesion.activa(coches = emptyList(), sinConexion = false))
+        assertTrue(banco.textos(banco.conEtiqueta(ETIQUETA_PANEL_SESION_ESPERANDO)).contains("Esperando al grupo"))
+        assertFalse(banco.hay(ETIQUETA_PANEL_SESION_SIN_CONEXION))
+        assertEquals(listOf("1"), banco.textos(banco.conEtiqueta(ETIQUETA_PANEL_SESION_COCHES)))
+    }
+
+    @Test
+    fun `con otros coches o sin conexion no se dice esperando al grupo`() {
+        poner()
+        assertFalse(banco.hay(ETIQUETA_PANEL_SESION_ESPERANDO))
+    }
+
+    @Test
     fun `terminar pide confirmacion y solo entonces termina`() {
         var terminadas = 0
         poner(acciones = AccionesPanelSesion(onTerminar = { terminadas++ }))
