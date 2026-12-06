@@ -1,6 +1,6 @@
 # Política de privacidad de Rally Copilot
 
-> Propósito: política de privacidad pública de la app (enlazada desde Google Play) · Audiencia: usuarios de la app · Actualizado: 2026-12-02 · Relacionado: [play.md](play.md), [DECISIONES.md](DECISIONES.md)
+> Propósito: política de privacidad pública de la app (enlazada desde Google Play) · Audiencia: usuarios de la app · Actualizado: 2026-12-06 · Relacionado: [play.md](play.md), [DECISIONES.md](DECISIONES.md)
 
 ## Resumen
 Rally Copilot no tiene cuentas, ni anuncios, ni analítica, ni servidores propios. Por defecto, tu posición, tus
@@ -23,6 +23,7 @@ Sin grupos, solo salen las peticiones de «Red». Con grupos:
 | Seudónimo y color (los eliges tú) y tu identificador de autor (huella de tu clave pública) | Al unirte a un grupo | Los miembros del grupo | Cifrado con la clave del grupo |
 | Tiempo total y curva distancia-tiempo de tu mejor pasada por cada celda de carretera, con la fecha del día y el identificador de la celda (incluye la carretera y el trozo) | Automáticamente, en los grupos a los que perteneces: al acabar un tramo con récord y al abrir la app | Los miembros del grupo | Cifrado; **sin coordenadas** |
 | Tu posición (precisa), rumbo y velocidad | Solo mientras una sesión en vivo está activa | Los coches de esa sesión (2–4) | Cifrado de extremo a extremo; mensajes efímeros |
+| La ruta guiada, si eres el líder de la sesión (simplificada) | Solo mientras la sesión está activa y tú llevas una ruta | Los coches de esa sesión, que la siguen o se dirigen hacia tu coche | Cifrado de extremo a extremo; mensajes efímeros |
 | Notas de voz cortas (walkie, hasta 10 s) | Solo dentro de una sesión en vivo, cuando tú pulsas | Los coches de esa sesión | Cifrado de extremo a extremo; mensajes efímeros |
 | La invitación (identificador del grupo y su clave) | Cuando tú la compartes por QR, enlace o archivo | Quien reciba el QR, el enlace o el archivo | Ver «Invitaciones» |
 
@@ -49,18 +50,23 @@ Los demás datos (recorridos completos, trazas, notas editadas, ajustes) no sale
 - **Qué ven los miembros:** tu seudónimo y color, tus mejores tiempos por celda con la fecha del día, y por tanto **qué
   carreteras has hecho y qué día**. No ven coordenadas ni tus recorridos. Ni el seudónimo ni la identidad se comprueban:
   cualquiera puede elegir el nombre que quiera.
-- **Sesión en vivo:** la inicia un miembro desde el grupo («Salir juntos») y acaba con «Terminar», con el fin de quien la
-  creó o 20 segundos después de acabar la conducción. Mientras está activa, tu móvil envía tu posición cada pocos
-  segundos a los coches de la sesión, también con la pantalla apagada. Si no hay cobertura, los demás ven una posición
-  estimada y atenuada que a los ~60 segundos queda fija con «hace N s». Nada de esto se envía fuera de una sesión.
+- **Sesión en vivo:** la inicia un miembro desde el grupo o desde el botón del mapa («Salir juntos», también en
+  marcha) y acaba con «Terminar» o 20 segundos después de acabar la conducción. Si quien la creó pulsa «Terminar» y
+  quedan al menos dos coches más, la salida sigue y el liderazgo pasa al siguiente de la fila; con menos, acaba para todos.
+  Mientras está activa, tu móvil envía tu posición cada pocos segundos a los coches de la sesión, también con la
+  pantalla apagada, y el líder envía además su ruta si la lleva. Si no hay cobertura, los demás ven una posición
+  estimada y atenuada que a los ~60 segundos queda fija con «hace N s». **Esta es la única función que comparte tu
+  posición, y solo con los coches de la sesión.** Nada de esto se envía fuera de una sesión, y las pasadas que se
+  comparten con el grupo nunca llevan coordenadas.
 - **Notas de voz (walkie):** se graban en el móvil, se cifran y se envían solo dentro de la sesión. Suenan en el móvil de
   los demás en cuanto calla el copiloto. La app no guarda tu voz después de enviarla; las notas recibidas no se
   conservan tras reproducirse (VERIFICAR contra el código antes de publicar).
 - **Cifrado:** todo lo que sale del móvil hacia un grupo va cifrado con AES-256-GCM, con claves derivadas de la clave del
   grupo; las pasadas llevan además tu firma. Es cifrado de extremo a extremo entre los miembros: ni los relays ni nosotros
-  podemos leerlo. Límites: la clave del grupo es fija (VERIFICAR), así que quien haya estado en un grupo conserva la
-  clave y podría leer lo que capture después; y no hay moderación central: si un miembro sobra, la salida es crear un
-  grupo nuevo (VERIFICAR si la app ofrece expulsar o cambiar la clave).
+  podemos leerlo. Límites: la clave de un grupo es fija, así que quien haya estado en él conserva la clave y podría
+  leer lo que capture después; y no hay moderación central. La app ofrece dos herramientas: **Bloquear** a un miembro
+  (solo en tu móvil: ocultas su clasificación, su actividad, su coche en la sesión y su radio; no se publica ni lo ve nadie) y **Regenerar
+  invitación** (crea un grupo nuevo, con clave nueva, para los miembros que elijas, que es la forma de echar a alguien).
 - **Invitaciones:** la invitación (id y clave) va en un QR, un enlace `https://trombonet12.github.io/Rally-Copilot/unirse/#…`
   o un archivo `.rcgrupo`. En el enlace, la invitación está en el fragmento (lo que sigue a `#`), que el navegador no envía
   a ningún servidor; la página de GitHub Pages solo ve que alguien la ha visitado (dirección IP). **Pero si pegas el
@@ -136,7 +142,7 @@ Play gestiona la descarga y las actualizaciones.
 ## Tus derechos y cómo dejar de compartir
 - **Sin grupos, no hay nada que pedirnos:** no tenemos servidor ni cuentas, así que no tenemos tus datos. Los datos
   locales se borran al desinstalar la app.
-- **Dejar de compartir:** sal del grupo desde su pantalla (tu móvil deja de enviar y recibir en él; VERIFICAR que la app lo ofrece así); termina la sesión en
+- **Dejar de compartir:** sal del grupo desde su pantalla (tu móvil deja de enviar y recibir en él); termina la sesión en
   vivo con «Terminar»; o revoca los permisos de ubicación, micrófono, cámara y red local en los ajustes de Android.
   La posición solo se comparte durante una sesión activa.
 - **Lo ya enviado:** no podemos borrarlo de los móviles de los demás miembros ni de los relays. Puedes pedirles que

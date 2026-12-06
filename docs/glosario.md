@@ -1,9 +1,11 @@
 # Glosario de copiloto (notas de rally)
 
-> Propósito: fijar qué frases genera el motor de notas, cuándo salen y con qué umbral · Audiencia: agente principal, Joan y quien calibre o revise las notas (H3, H11) · Actualizado: 2026-12-02 · Relacionado: docs/DECISIONES.md § Notas de rally, § H33–H47, docs/investigacion/notas-de-rally.md (histórica), docs/arquitectura.md
+> Propósito: fijar qué frases genera el motor de notas, cuándo salen y con qué umbral · Audiencia: agente principal, Joan y quien calibre o revise las notas (H3, H11) · Actualizado: 2026-12-06 · Relacionado: docs/DECISIONES.md § Notas de rally, § H33–H47, § v2.0, § v2.2, docs/investigacion/notas-de-rally.md (histórica), docs/arquitectura.md
 
 ## Resumen
 Este glosario describe lo que **de verdad** produce `motor/` (paquete `notas`) en v1.2.0, no un borrador: cada frase, su condición y un ejemplo real de los goldens `motor/src/test/resources/notas/ma-2141-hoja.txt` y `ma-10-hoja.txt`. Una nota tiene la forma `[cuidado,] [avisos unidos,] dirección grado [modificadores] [sobre puente] [, distancia]`, con dirección siempre primero. Desde H13 el grado sale **solo del giro total de la curva** (ángulo), y desde H14a las curvas se detectan **por rumbo**; el radio solo sirve para «cierra», «abre», la escuadra y el encadenado. Las decisiones y su motivo están en `docs/DECISIONES.md § Notas de rally` (2026-11-03 y 2026-11-06): aquí no se copian. Los umbrales son calibrables y los números de este documento son los valores por defecto del código; si cambian, manda el código.
+
+Al final hay un apartado con los términos de la 2.x (tramos, grupos, sesión en vivo, regiones y cuaderno), que no son frases del motor de notas pero se usan en la app y en los documentos.
 
 Los goldens llevan al final de cada línea una anotación `[ángulo° R radio m]` que **no** se canta: sirve para revisar la nota a ojo.
 
@@ -180,7 +182,7 @@ Ej.: «derecha cuatro abre, cincuenta» → «derecha media abre, cincuenta»; �
 
 - **Notas que se cantan:** grado 1–3, horquilla y escuadra; **grado 4 con radio mínimo de 45 m o menos** (`Nota.radioMinM`, curva lenta aunque el ángulo sea moderado; sin radio, como en las notas dictadas o editadas, no cuenta); cualquier grado con «cuidado», con «cierra» o con un aviso unido de peligro.
 - **Avisos sueltos de peligro que se cantan:** resalto, badén, cuidado, stop, ceda, paso a nivel, estrecha, salto, **rasante, cambio de rasante, compresión, rotonda y semáforo**. No se cantan puente, túnel ni cruce.
-- **Interruptores de avisos (v1.9):** «Resaltos» y «Rasantes» (esta última: rasante, cambio de rasante y salto). Con uno apagado, sus avisos desaparecen a la vez de la voz, del carrete y del mapa, y también sus coletillas dentro de una curva. Dónde encajan «compresión» y «topes» no está decidido en DECISIONES: VERIFICAR (DECISIONES § H33–H47).
+- **Interruptores de avisos (v1.9):** «Resaltos» y «Rasantes» (esta última: rasante, cambio de rasante y salto). Con uno apagado, sus avisos desaparecen a la vez de la voz, del carrete y del mapa, y también sus coletillas dentro de una curva. Dónde encajan «compresión» y «topes» no está decidido en DECISIONES: VERIFICAR (DECISIONES § H33–H47). Desde la 2.2 estos interruptores, las notas simplificadas y los avisos por voz (radares, incidencias, velocidad) se cambian desde la hoja inferior arrastrable del mapa (DECISIONES § v2.2).
 - **Cadenas:** una nota que el modo quita corta la cadena «y». La nota cantada anterior no lleva «y» ni su distancia original: dice la distancia hasta la **siguiente nota que sí se canta** (redondeada como en § Distancias; nada si no hay o queda a menos de 10 m). Ej.: «izquierda cerrada, sesenta» y, aparte, «derecha media».
 
 ## Llamadas del copiloto
@@ -206,6 +208,34 @@ Distancia para empezar a cantar: `d = v · (T_nivel + t_voz)`, con `t_voz` = 1 s
 - El margen de espera a la entrada de la curva anterior (§ Llamadas del copiloto) es `max(80 m, v · T_nivel)`: a 25 m/s con `NORMAL` son 125 m.
 - `SelectorNotas` devuelve los 3 siguientes elementos desde 5 m por detrás de la posición; `activa` es `true` cuando la distancia ya está dentro de `d`.
 - Las distancias de la tabla son cálculos con los valores del código, no pruebas en carretera.
+
+## Términos de la 2.x
+Vocabulario de la app desde la v1.9. Las reglas y su motivo están en `docs/DECISIONES.md` (§ H33–H47, § v2.0 y § v2.2); la forma del código, en [arquitectura.md](arquitectura.md).
+
+| Término | Qué significa |
+|---|---|
+| Tramo | Trozo de carretera cronometrable con salida y meta: una traza guardada, de vía (que crece al cruzarse con otros) o un viaje entero (solo historial, filtro «Viajes» de Mis carreteras). |
+| Sección | Varios tramos conocidos consecutivos en una ruta guiada (hueco ≤ 500 m), con un solo crono y fantasma ideal. |
+| Sector | Cada una de las partes en que se divide un tramo; por defecto 4, con cortes a 1/4, 2/4 y 3/4 y editables. Al cerrar uno aparece su parcial y su delta. |
+| Microsector | Corte más fino dentro de un sector, por defecto uno por kilómetro; en el crono mínimo se dibuja como marca corta junto a las de sector (largas). |
+| Delta | Diferencia de tiempo en vivo contra el fantasma: el principal (récord) y uno pequeño contra la media «Ø». |
+| Fantasma | Referencia que corre contigo, como mini Trombito: dorado = tu récord, gris = la media (pasada sintética con el tiempo medio en cada distancia), y en grupo, el de un amigo. En ruta guiada siempre hay fantasma: tu mejor viaje anterior y, donde no hay, el ideal de los tramos conocidos. |
+| Fantasma ideal | Pasada compuesta con el mejor tiempo de cada sector; es la referencia mientras un tramo no tiene una pasada completa (el tiempo se muestra con «≈»). |
+| Crono mínimo | El crono de la ruta guiada: una línea vertical fina a la izquierda con sectores, microsectores, tu posición y el fantasma. |
+| Celda | Trozo de carretera de un sentido de la rejilla compartida, con id estable entre móviles que lleva la región (p. ej. `es.07.ma-10.c.012`; `c` creciente, `d` decreciente). Se cronometra por debajo y alimenta los rankings de los grupos. |
+| Huella | Resumen de la geometría de una celda; una pasada de otra huella no es comparable y espera a que se actualicen los datos. |
+| Región | Comunidad autónoma con su pack de datos (`es-ib`, `es-ct`…) más el pack base nacional `es-base`; se eligen tocándolas en el mapa de España de Mapas offline. «Pronto» = listada sin datos todavía. |
+| Grupo | Conjunto privado de amigos con una clave compartida por invitación (QR, enlace o archivo `.rcgrupo`); sin cuentas ni servidor propio. |
+| Miembro | Persona de un grupo, con seudónimo, color y una clave propia (su identidad). Se puede bloquear solo en tu móvil. |
+| Ranking | Clasificación interna de un grupo por celda: la mejor pasada de cada miembro, por tiempo; sin ranking global. |
+| Regenerar invitación | Crea un grupo nuevo con otra clave para los miembros que elijas (así se echa a alguien). |
+| Salir juntos / salida en vivo | Empezar una sesión en vivo con el grupo (desde el grupo o el botón del mapa), con 2–4 coches que se ven entre sí como una flecha de su color con su nombre. |
+| Líder | Quien lleva la ruta en una sesión en vivo; los demás la siguen y, con ruta, se dirigen hacia su coche. Puede ceder el liderazgo parado, y si se va o pierde la señal más de 2 min lo toma el siguiente de la fila. |
+| Fila | Orden de los coches de la sesión, con el intervalo entre ellos; solo se cambia parado. |
+| Walkie / radio | Notas de voz cortas (hasta 10 s) dentro de una sesión en vivo, con un botón o con «Copiloto, radio»; la voz del copiloto siempre pasa primero. |
+| Relay | Servidor público de terceros (protocolo Nostr) por el que viajan los mensajes cifrados de los grupos y la sesión en vivo. |
+| Cuaderno | Modo solo notas a pantalla casi completa, como un roadbook: páginas con la nota actual subrayada, que se pasan a mano deslizando. |
+| Hoja inferior | Panel inferior de conducción arrastrable (plegada · media · completa) con la sesión, la radio y los ajustes rápidos de conducción. |
 
 ## Decisiones y fuentes
 

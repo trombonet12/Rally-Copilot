@@ -1,20 +1,27 @@
 # Release Android y Obtainium
 
-> Propósito: publicar el APK firmado en GitHub e instalarlo y actualizarlo en el móvil con Obtainium · Audiencia: Joan · Actualizado: 2026-11-07 · Relacionado: [pasos-manuales.md](pasos-manuales.md), [play.md](play.md), `.github/workflows/android.yml`
+> Propósito: publicar el APK firmado en GitHub e instalarlo y actualizarlo en el móvil con Obtainium · Audiencia: Joan · Actualizado: 2026-12-06 · Relacionado: [pasos-manuales.md](pasos-manuales.md), [play.md](play.md), `.github/workflows/android.yml`
 
 ## Resumen
-Hoy Rally Copilot se distribuye **solo por GitHub Releases**, y el móvil la instala y actualiza con **Obtainium** (Joan ya lo usa con las versiones 1.x).
-Google Play está pospuesto: su job solo corre con la variable de repo `PLAY_HABILITADO=true` (ver [play.md](play.md)).
+Rally Copilot se distribuye por **GitHub Releases** y, desde el 2026-12-02, también por **Google Play** (pistas interna y
+`alpha`): cada versión menor sale a las dos a la vez desde el mismo push. El móvil de Joan sigue instalándola y
+actualizándola con **Obtainium** desde GitHub Releases. El job `play` corre con la variable de repo `PLAY_HABILITADO=true`
+(ver [play.md](play.md)); sin ella, solo se publica en GitHub.
 
 Publicar una versión:
 1. Subir `versionMinor` (o `versionMajor`) en `version.properties` y hacer commit.
-2. Push a `main`. Claude lo hace sin pedir permiso cuando el gate y los scripts están en verde (CLAUDE.md, `docs/MEMORIA.md` 2026-11-01); nunca force-push. Tú también puedes hacerlo.
+2. Push a `main`, sin pedir permiso cuando el gate y los scripts están en verde (CLAUDE.md, `docs/MEMORIA.md` 2026-11-01).
+   Joan también puede hacerlo. Nunca force-push (única excepción: la reescritura del historial que Joan autorizó el
+   2026-12-06, DECISIONES § v2.2).
 3. El workflow «Android» pasa el gate y, si `version.properties` cambió en ese push, ejecuta la release.
 4. La release compila el APK y el AAB **sin firmar** (Gradle no ve el keystore), los firma en un paso aparte con
    `apksigner`/`jarsigner`, verifica la firma, el `applicationId` y el `versionCode`, y publica `v<major>.<minor>.<parche>` con estos archivos:
    - `rally-copilot-<versión>.apk`
    - `rally-copilot-<versión>.aab`
    - `checksums.txt`
+5. El job `play` (solo con `PLAY_HABILITADO=true`) sube el AAB a la pista interna y lo promociona a la prueba cerrada
+   (`alpha`) con las notas de `distribution/whatsnew/whatsnew-es-ES` (≤ 500 caracteres). Los secretos de firma y el de
+   Play viven en el Environment `release`, limitado a `main`. Detalles y variables en [play.md](play.md).
 
 Parches sin subir la versión menor: workflow «Android» → *Run workflow* en `main` con `publicar` activado. El
 parche es el número de commits desde el último cambio de `version.properties`. El `versionCode` es el número total
@@ -32,11 +39,11 @@ El repositorio es **público**, así que Obtainium no necesita token.
 - La clave es **propia de Rally Copilot**: no se reutiliza la de Sous Chef ni la de Trombito. Se crea una vez con
   `python -I scripts/crear-keystore.py` en `~/.rallycopilot/` y se sube a GitHub con
   `node scripts/subir-secretos-release.mjs`.
-- Los secretos de firma (y `PLAY_SERVICE_ACCOUNT_JSON`) viven en el Environment `release` de GitHub, restringido a la
-  rama `main`; los jobs `release` y `play` usan `environment: release`. Paso manual: crear el Environment
+- Los secretos de firma y `PLAY_SERVICE_ACCOUNT_JSON` viven en el Environment `release` de GitHub, restringido a la
+  rama `main`; los jobs `release` y `play` usan `environment: release`. Si hubiera que rehacerlo: crear el Environment
   (Settings > Environments > New environment > `release`, con *Deployment branches* = `main`), subir los secretos con
-  `node scripts/subir-secretos-release.mjs --entorno release` y `gh secret set PLAY_SERVICE_ACCOUNT_JSON --env release`
-  (solo si se activa Play), y borrar después los secretos del mismo nombre del repositorio.
+  `node scripts/subir-secretos-release.mjs --entorno release` y `node scripts/subir-secreto-play.mjs --entorno release`, y borrar después
+  los secretos del mismo nombre del repositorio.
 - Todas las versiones tienen que firmarse con la misma clave. Si se pierde, el móvil no deja actualizar encima: hay
   que desinstalar y se pierden los tramos guardados (salvo que antes hayas exportado la copia de seguridad desde Ajustes > Datos). **Haz copia de seguridad de `~/.rallycopilot/`** (VERIFICAR si ya está hecha).
 
@@ -54,8 +61,10 @@ Cómo obtenerla y compararla:
 - Para que la release falle si el certificado cambia: variable de repo (o del entorno) `RELEASE_CERT_SHA256` con la huella.
 
 ## Obtainium y Play
-No se pueden mezclar en el mismo móvil: Play firmará con su propia clave (Play App Signing) y Android no deja
-actualizar una instalación con otra firma. Cuando se active Play, habrá que elegir un canal por móvil.
+No se pueden mezclar en el mismo móvil: Play firma con su propia clave (Play App Signing) y Android no deja
+actualizar una instalación con otra firma. Hay que elegir un canal por móvil. Quien pase de Obtainium a Play tiene que
+desinstalar, así que antes debe exportar la copia de seguridad (Ajustes > Datos) fuera de la carpeta de la app; la copia
+lleva la identidad y las claves de los grupos ([privacidad.md](privacidad.md) § Copia de seguridad e identidad).
 
 ## Fallos habituales
 - **«Falta el secret …» en la release:** no se han subido los secretos de firma (`node scripts/subir-secretos-release.mjs`).

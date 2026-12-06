@@ -1,6 +1,12 @@
 # Abrir el mapa a toda España
 
-> Propósito: preparar la expansión de Mallorca a España por regiones · Audiencia: agente principal y usuario · Actualizado: 2026-12-02 · Relacionado: [DECISIONES.md § H33–H47](../DECISIONES.md#h33h47-tras-usar-la-v180-y-plan-colaborativo-con-fable-2026-12-02), ROADMAP.md § H42–H45
+> Propósito: preparar la expansión de Mallorca a España por regiones · Audiencia: agente principal y usuario · Actualizado: 2026-12-06 · Relacionado: [DECISIONES.md § H33–H47](../DECISIONES.md#h33h47-tras-usar-la-v180-y-plan-colaborativo-con-fable-2026-12-02), ROADMAP.md § H42–H45
+
+> **Nota (2026-12-06): lo que se hizo de verdad en la 2.0–2.2.** Este informe es la propuesta previa; donde difiere, manda DECISIONES § v2.0 y § v2.2 y el código.
+> - **Rutas entre regiones:** valhalla-mobile solo admite un `tile_extract` (VERIFICADO), así que hay un enrutador por región y una ruta que cruza de una comunidad a otra todavía no se puede calcular (investigacion/enrutado-offline.md § Varias regiones).
+> - **Incidencias:** Navarra ya viene en la DGT; SCT (`es-ct`) y Trafikoa (`es-pv`) se leen del NAP en DATEX II y solo con su región instalada; las situaciones sin coordenadas se descartan por ahora.
+> - **Regiones:** el índice `regiones.json` y la región `es-ib` con el recuadro de Mallorca están en la app; los archivos antiguos `*-mallorca.*` siguen valiendo. Las 19 comunidades con relieve (por trozos las grandes) se generan por tandas; las que aún no tienen datos salen como «Pronto».
+> - **Mapa:** una fuente PMTiles por región, con `es-base` como primera fuente limitada en zoom.
 
 Análisis de Fable 5.2 (2026-12-02), resumido. Los tamaños de Mallorca están medidos en la release `datos-2026.12.01-18`. Los de España son extrapolación (`VERIFICAR` con una comunidad de prueba).
 

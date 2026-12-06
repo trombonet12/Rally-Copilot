@@ -1,16 +1,20 @@
 # Google Play
 
-> Propósito: pasos para publicar Rally Copilot en Google Play y dejar la subida automática · Audiencia: Joan · Actualizado: 2026-12-02 · Relacionado: [pasos-manuales.md](pasos-manuales.md), [privacidad.md](privacidad.md), [DECISIONES.md](DECISIONES.md)
+> Propósito: pasos para publicar Rally Copilot en Google Play y dejar la subida automática · Audiencia: Joan · Actualizado: 2026-12-06 · Relacionado: [pasos-manuales.md](pasos-manuales.md), [privacidad.md](privacidad.md), [DECISIONES.md](DECISIONES.md)
 
-> **Estado (2026-11-25):** la distribución actual es GitHub Release + Obtainium ([obtainium.md](obtainium.md)). El job
-> `play` del workflow solo corre si la variable de repo `PLAY_HABILITADO` vale `true`. La ficha, la política de
-> privacidad y el «Checklist de Play Console» de este documento están listos; activar Play lo decide Joan.
+> **Estado (2026-12-06): Play está activo.** Cada versión menor va a GitHub Release (Obtainium, [obtainium.md](obtainium.md))
+> y a Play a la vez: pista interna y promoción a la prueba cerrada (`alpha`). Se activó el 2026-12-02 con la misma
+> cuenta de servicio que Sous Chef (secreto `PLAY_SERVICE_ACCOUNT_JSON` en el Environment `release`),
+> `PLAY_HABILITADO=true` y `PLAY_ESTADO=completed`. La 2.0.1 (versionCode 528) se promocionó de la interna a la alpha el
+> 2026-12-03 y `PLAY_PISTA_CERRADA` volvió a `alpha`; la 2.1.0 también salió a interna y alpha. La 2.2 espera el visto bueno de
+> Joan a las capturas ([DECISIONES.md](DECISIONES.md) § v2.2). Producción sigue pendiente de los 12 testers durante 14 días.
 
 ## Resumen
 El CI (`.github/workflows/android.yml`, adaptado de Sous Chef) genera el APK y el AAB firmados cuando un push a `main`
 cambia `version.properties` (o con `workflow_dispatch` + `publicar`). Publica la release en GitHub y, si tiene
 credenciales, sube el AAB a la **pista interna** de Play y lo promociona a la **prueba cerrada** (`alpha`). Dar de
-alta la app no se puede automatizar: se hace una vez, a mano, en Play Console.
+alta la app no se puede automatizar: se hizo una vez, a mano, en Play Console (los pasos de abajo quedan como referencia
+y para el formulario de «Contenido de la app»).
 
 ## Una sola vez, en Play Console
 1. **Cuenta de desarrollador**: la misma que Sous Chef.
@@ -136,10 +140,12 @@ que cumple la app:
   grupo y los coches de su sesión.
 - Sin contenido que pueda ser ofensivo en el producto: solo seudónimos de hasta 20 caracteres y notas de voz de hasta
   10 s.
-- Normas de uso y consecuencias para quien las incumpla: VERIFICAR si la app las muestra en una pantalla única de
-  normas (ver DECISIONES § v2.0).
-- Informar de un contenido y bloquear a un usuario: VERIFICAR si hay «silenciar» o «salir del grupo»; si no hay
-  moderación en la app, se explica en la política que cada grupo se modera solo y que salir es la solución.
+- Normas de uso y consecuencias para quien las incumpla: la app tiene una pantalla única de normas (`ui/comunidad/NormasScreen.kt`,
+  DECISIONES § v2.0) que se acepta antes de usar los grupos.
+- Bloquear a un usuario: desde la v2.2, «Bloquear» a un miembro (solo en el móvil de quien bloquea: oculta su
+  clasificación, actividad, coche y radio) y «Regenerar invitación» (grupo nuevo, con clave nueva, para quien se elija);
+  además de «Salir del grupo». No hay botón de «informar» a un servidor porque no hay servidor: cada grupo se modera solo
+  y se dice así en la política.
 - Sin moderación de nuestra parte: no hay servidor ni cuentas; se dice así en la ficha y la política.
 
 **Servicios en primer plano.** Un texto y un vídeo por tipo. Los vídeos son `build/promo/fgs/fgs-<tipo>.mp4`
@@ -154,16 +160,18 @@ Camino: Contenido de la app > Servicios en primer plano > marcar los tres tipos 
 `ACCESS_BACKGROUND_LOCATION` no se declara porque no se usa.
 
 ### 4. Cambios de la v2.0 que tiene que hacer Joan
-Hazlos **antes** del push que sube `versionMajor=2`: el CI publica en GitHub y promociona a la prueba cerrada (`alpha`),
-y esa versión pasa la revisión de Google con lo que haya declarado. Marcar cada paso al hacerlo.
+Se hacían **antes** del push que subía `versionMajor=2`: el CI publica en GitHub y promociona a la prueba cerrada
+(`alpha`), y esa versión pasa la revisión de Google con lo que haya declarado. El 2026-12-03 Joan actualizó «Seguridad de
+los datos», IARC y UGC y la 2.0.1 pasó a la alpha (DECISIONES § v2.0); el resto de casillas no está confirmado.
+Marcar cada paso al hacerlo.
 - [ ] **Política de privacidad:** la URL no cambia, pero el texto nuevo (`docs/privacidad.md`) solo es público tras el
   push a `main`. Comprobar la página en GitHub y que Play Console sigue apuntando a ella.
-- [ ] **Seguridad de los datos:** contenido de la app > Seguridad de los datos > Gestionar > rehacer el formulario con los
+- [x] **Seguridad de los datos** (hecho el 2026-12-03): contenido de la app > Seguridad de los datos > Gestionar > rehacer el formulario con los
   valores de § 3 (ubicación aproximada y precisa compartidas, grabaciones de voz, ID de usuario, nombre y actividad,
   todo opcional y cifrado). Enviar y esperar el aviso de que la declaración es válida.
-- [ ] **Clasificación de contenido (IARC):** contenido de la app > Clasificación de contenido > Iniciar un cuestionario
+- [x] **Clasificación de contenido (IARC)** (hecho el 2026-12-03): contenido de la app > Clasificación de contenido > Iniciar un cuestionario
   nuevo; interacción entre usuarios **Sí**, ubicación compartida **Sí**; guardar y aplicar. Anotar el resultado.
-- [ ] **Contenido generado por usuarios:** leer la política vigente de UGC y confirmar si aplica a grupos privados. Si
+- [x] **Contenido generado por usuarios** (hecho el 2026-12-03): leer la política vigente de UGC y confirmar si aplica a grupos privados. Si
   piden sistema de denuncia y bloqueo, apuntarlo en `QUESTIONS.md` y decidirlo antes de publicar en producción.
 - [ ] **Servicios en primer plano:** editar el texto de `location` (sesión en vivo) y el de `dataSync` (regiones de España)
   con los de la tabla de § 3. Los vídeos de `fgs-*.mp4` siguen valiendo; si Google pide ver la sesión en vivo, grabar
@@ -188,19 +196,21 @@ y esa versión pasa la revisión de Google con lo que haya declarado. Marcar cad
 
 ## Subida automática
 1. En Google Cloud: cuenta de servicio, *Google Play Android Developer API* activada y clave JSON guardada en
-   `~/.rallycopilot/` (nunca en el repo). Puede reutilizarse la cuenta de servicio de Sous Chef invitándola a esta app.
+   `~/.rallycopilot/` (nunca en el repo). Se reutiliza la cuenta de servicio de Sous Chef, invitada a esta app.
 2. En Play Console > Usuarios y permisos: invitar el correo de la cuenta de servicio, solo para esta app, con permiso
    para **publicar en pistas de prueba**.
 3. En GitHub > Settings > Secrets and variables > Actions:
    - secreto `PLAY_SERVICE_ACCOUNT_JSON`: `node scripts/subir-secreto-play.mjs` (comprueba la forma, no imprime valores);
-   - variable `PLAY_ESTADO`: `draft` mientras la app esté en borrador; `completed` cuando ya haya salido una versión;
+   - variable `PLAY_ESTADO`: `draft` mientras la app esté en borrador; `completed` cuando ya haya salido una versión (hoy `completed`);
    - variable `PLAY_PISTA_CERRADA`: vacía = `alpha`; `ninguna` desactiva la promoción;
-   - variable `PLAY_HABILITADO`: `true` para que el job `play` se ejecute (sin ella, solo GitHub Release).
+   - variable `PLAY_HABILITADO`: `true` para que el job `play` se ejecute (sin ella, solo GitHub Release); hoy `true`.
 4. A partir de ahí, cada push a `main` que suba `versionMinor` o `versionMajor` publica en GitHub **y** en Play. El
-   push lo hace Claude sin pedir permiso cuando el gate y los scripts están en verde, o Joan.
+   push se hace sin pedir permiso cuando el gate y los scripts están en verde (`docs/MEMORIA.md`, 2026-11-01).
 5. Parche a mano: workflow «Android» con `workflow_dispatch` en `main` y `publicar=true`.
 
 ## Prueba cerrada
+- Hoy la promoción a `alpha` es automática en cada versión (`PLAY_PISTA_CERRADA` vacía o `alpha`). Para publicar solo en la
+  interna, `PLAY_PISTA_CERRADA=ninguna` (se usó una noche, el 2026-12-03, hasta actualizar los formularios).
 - `scripts/play-promocionar.mjs` copia la release de la interna a la cerrada con la API de edits (el mismo AAB no se
   puede subir dos veces). Rechaza `production`. Probar sin tocar Play:
   `PLAY_SERVICE_ACCOUNT_JSON="$(cat <ruta>)" node scripts/play-promocionar.mjs --paquete app.trombito.rallycopilot --version-code <n> --seco`.

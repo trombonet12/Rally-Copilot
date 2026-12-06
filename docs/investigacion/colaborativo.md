@@ -1,6 +1,14 @@
 # Grupos de amigos sin servidor
 
-> Propósito: preparar el bloque colaborativo 2.x (grupos, sesión en vivo y walkie) sin servidor propio · Audiencia: agente principal y usuario · Actualizado: 2026-12-02 · Relacionado: [DECISIONES.md § H33–H47](../DECISIONES.md#h33h47-tras-usar-la-v180-y-plan-colaborativo-con-fable-2026-12-02), ROADMAP.md § H37–H41, H46 y H47
+> Propósito: preparar el bloque colaborativo 2.x (grupos, sesión en vivo y walkie) sin servidor propio · Audiencia: agente principal y usuario · Actualizado: 2026-12-06 · Relacionado: [DECISIONES.md § H33–H47](../DECISIONES.md#h33h47-tras-usar-la-v180-y-plan-colaborativo-con-fable-2026-12-02), ROADMAP.md § H37–H41, H46 y H47
+
+> **Nota (2026-12-06): lo que se hizo de verdad en la 2.0–2.2.** Este informe es la propuesta previa; donde difiere, manda DECISIONES § v2.0 y § v2.2 y el código.
+> - **Walkie:** notas AAC-LC mono de 16 kHz, no Opus (`MediaRecorder` no genera Opus con `minSdk` 26); no hay `libopus`. Máximo 10 s y 60 KiB cifrados.
+> - **Relays:** Nostr en `relay.primal.net`, `relay.nostr.net` y `nos.lol` (medido en [relays.md](relays.md)); la sesión en vivo usa eventos efímeros en los dos primeros. MQTT quedó descartado: los brokers públicos no conectan o son solo para pruebas.
+> - **Copia e identidad:** la clave privada vive cifrada con AES-GCM del Keystore y la copia de seguridad lleva la identidad y las claves de grupo **en claro** (riesgo aceptado por Joan), no «cifradas con la clave de la copia». Room v26 trae las tablas de grupos.
+> - **Moderación:** desde la v2.2 hay «Bloquear» (solo en tu móvil) y «Regenerar invitación» (grupo nuevo con clave nueva); antes solo se podía salir.
+> - **Sesión en vivo:** liderazgo cedible; con ruta, el seguidor recalcula hacia el coche del líder. Dependencias añadidas: OkHttp, ZXing y CameraX.
+> - **Cobertura de pruebas:** la sesión con dos móviles reales solo se ha probado en tests.
 
 Análisis de Fable 5.2 (2026-12-02), resumido. Los límites de relays y brokers públicos van de memoria: `VERIFICAR` con la prueba real de H39.
 
