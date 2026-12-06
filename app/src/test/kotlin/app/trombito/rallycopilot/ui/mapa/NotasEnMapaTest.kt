@@ -50,17 +50,18 @@ class NotasEnMapaTest {
     }
 
     @Test
-    fun `solo entran los elementos de la ventana de 1500 metros por delante`() {
+    fun `solo entran los elementos de la ventana de 1000 metros por delante`() {
         val hoja =
             listOf(
                 curva(10.0),
                 aviso(900.0),
-                curva(1_480.0),
-                curva(1_600.0),
+                curva(960.0),
+                curva(1_100.0),
                 aviso(1_700.0),
             )
         val mapa = notasEnMapa(enCurso(hoja, posicionM = 0.0))
-        assertEquals(listOf(10.0, 1_480.0), mapa.curvas.map { it.posicionM })
+        assertEquals(1_000.0, VENTANA_NOTAS_MAPA_M, 0.0)
+        assertEquals(listOf(10.0, 960.0), mapa.curvas.map { it.posicionM })
         assertEquals(listOf(900.0), mapa.avisos.map { it.posicionM })
     }
 

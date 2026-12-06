@@ -10,10 +10,17 @@ import app.trombito.rallycopilot.domain.datos.CapaMapa
 import app.trombito.rallycopilot.domain.datos.PrecargaDetalle
 import app.trombito.rallycopilot.domain.datos.RepositorioDatosMapa
 import app.trombito.rallycopilot.domain.navegacion.ControlNavegacion
+import app.trombito.rallycopilot.domain.navegacion.EstadoNavegacion
+import app.trombito.rallycopilot.domain.notas.NotasEnCurso
+import app.trombito.rallycopilot.domain.notas.ProveedorNotas
 import app.trombito.rallycopilot.motor.datos.Complemento
 import app.trombito.rallycopilot.motor.geo.PuntoGeo
+import app.trombito.rallycopilot.motor.mapa.ContextoZoom
+import app.trombito.rallycopilot.motor.mapa.contextoZoom
+import app.trombito.rallycopilot.motor.mapa.distanciaManiobraParaZoom
 import app.trombito.rallycopilot.ui.comun.PARADA_MS
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -41,6 +48,7 @@ class MapaViewModel
         private val navegacion: ControlNavegacion,
         private val guardado: SavedStateHandle,
         precarga: PrecargaDetalle = PrecargaDetalle.Ninguna,
+        notas: ProveedorNotas = SinNotas,
     ) : ViewModel() {
         private val zoomAutomatico = ZoomAutomatico()
 
@@ -78,6 +86,10 @@ class MapaViewModel
             }.distinctUntilChanged()
                 .map { repositorio.estilos() }
 
+        /** Lo que viene por delante (maniobra guiada, curvas) para el zoom contextual; null sin hoja ni ruta. */
+        private val contextoZoom: Flow<ContextoZoom?> =
+            combine(notas.notas, navegacion.estado, ::contextoDelCamino).distinctUntilChanged()
+
         val uiState: StateFlow<MapaUiState> =
             combine(
                 repositorio.estado,
@@ -102,13 +114,19 @@ class MapaViewModel
                     orientacion = pref.orientacion,
                     icono = pref.icono,
                     estiloManiobras = pref.estiloManiobras,
-                    zoomObjetivo =
-                        zoomAutomatico.actualizar(
-                            lect.velocidadKmh,
-                            lect.posicion?.tiempoMs,
-                            pref.nivelZoom,
-                        ),
                 )
+            }.let { base ->
+                combine(base, contextoZoom, preferencias) { estado, contexto, pref ->
+                    estado.copy(
+                        zoomObjetivo =
+                            zoomAutomatico.actualizar(
+                                estado.velocidadKmh,
+                                estado.posicion?.tiempoMs,
+                                pref.nivelZoom,
+                                contexto,
+                            ),
+                    )
+                }
             }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(PARADA_MS), MapaUiState())
 
         /**
@@ -183,9 +201,23 @@ class MapaViewModel
             viewModelScope.launch { repositorio.descartarAviso() }
         }
 
+        private fun contextoDelCamino(
+            curso: NotasEnCurso?,
+            estado: EstadoNavegacion,
+        ): ContextoZoom? {
+            val progreso = (estado as? EstadoNavegacion.Guiando)?.progreso?.takeUnless { it.llegado }
+            val maniobra = progreso?.let { distanciaManiobraParaZoom(it.maniobraActual, it.distanciaAManiobraM) }
+            return contextoZoom(curso?.hoja, curso?.posicionM, maniobra)
+        }
+
         private companion object {
             const val CLAVE_SIGUIENDO = "mapa-siguiendo"
             const val CLAVE_CAMARA = "mapa-camara"
             const val TAMANO_CAMARA = 3
         }
     }
+
+/** Sin notas en vivo (tests y fuera de conducción): el zoom contextual no actúa. */
+private object SinNotas : ProveedorNotas {
+    override val notas: StateFlow<NotasEnCurso?> = MutableStateFlow(null)
+}

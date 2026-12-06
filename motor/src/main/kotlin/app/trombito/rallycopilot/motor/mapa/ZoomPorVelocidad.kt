@@ -73,14 +73,18 @@ class SuavizadorZoom(
 
     /**
      * Devuelve el zoom a aplicar en [ahoraMs] (reloj monótono en ms). La primera llamada devuelve el zoom
-     * objetivo sin suavizar. Durante una [pausar] se mantiene el zoom vigente.
+     * objetivo sin suavizar. Durante una [pausar] se mantiene el zoom vigente. [ajuste] (niveles, positivo = más
+     * cerca) es el del zoom contextual (maniobra o curva cerrada próxima, carretera despejada); el resultado se acota
+     * a 12..18.
      */
     fun actualizar(
         kmh: Double,
         nivel: Int,
         ahoraMs: Long,
+        ajuste: Double = 0.0,
     ): Double {
-        val bruto = ZoomPorVelocidad.zoom(kmh, nivel)
+        val bruto =
+            (ZoomPorVelocidad.zoom(kmh, nivel) + ajuste).coerceIn(ZoomPorVelocidad.ZOOM_MIN, ZoomPorVelocidad.ZOOM_MAX)
         val dtMs = if (zoom == null) 0L else (ahoraMs - ultimoMs).coerceAtLeast(0L)
         ultimoMs = if (zoom == null) ahoraMs else maxOf(ultimoMs, ahoraMs)
         if (pausadoHastaMs?.let { ahoraMs >= it } == true) pausadoHastaMs = null

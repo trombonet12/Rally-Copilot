@@ -55,6 +55,7 @@ import app.trombito.rallycopilot.motor.notas.NotaVisible
 import app.trombito.rallycopilot.ui.comun.Iconos
 import app.trombito.rallycopilot.ui.comun.TarjetaWrc
 import app.trombito.rallycopilot.ui.comun.VarianteTarjeta
+import app.trombito.rallycopilot.ui.mapa.VENTANA_NOTAS_MAPA_M
 import app.trombito.rallycopilot.ui.theme.AmbarSobreCarbon
 import app.trombito.rallycopilot.ui.theme.CarbonOpaco
 import app.trombito.rallycopilot.ui.theme.CarbonTranslucido
@@ -62,6 +63,10 @@ import app.trombito.rallycopilot.ui.theme.Movimiento
 import app.trombito.rallycopilot.ui.theme.Radios
 import app.trombito.rallycopilot.ui.theme.Rotulo
 import app.trombito.rallycopilot.ui.theme.TextoSecundarioSobreCarbon
+
+/** Solo se enseñan en el carrete las notas a [VENTANA_NOTAS_MAPA_M] (1000 m) o menos; las que se están pasando, sí. */
+internal fun NotasUiState.enVentana(ventanaM: Double = VENTANA_NOTAS_MAPA_M): NotasUiState =
+    visibles.filter { it.distanciaM <= ventanaM }.let { if (it.size == visibles.size) this else copy(visibles = it) }
 
 /** Contenedor del carrete (ocupa todo el ancho; no existe sin notas). */
 const val ETIQUETA_FRANJA_NOTAS = "notas-franja"
@@ -106,7 +111,8 @@ private val MEDIDAS_SIGUIENTE_COMPACTA = Medidas(22.dp, 14.sp, 16.dp, Radios.for
  * el carrete se desliza hacia la izquierda (la siguiente pasa a ser la actual) como un carrete de
  * fotos. El texto es solo la curva: los avisos unidos y el
  * puente van como iconos; un aviso suelto (cruce, rasante…) es una nota más. Con [compacta] (pantalla apaisada) las
- * tarjetas son más bajas. No pinta nada si no hay notas.
+ * tarjetas son más bajas. Solo enseña las notas a 1000 m o menos ([enVentana]); sin ninguna no pinta nada (ni
+ * ocupa pantalla).
  */
 @Composable
 fun CarreteNotas(
@@ -114,10 +120,11 @@ fun CarreteNotas(
     modifier: Modifier = Modifier,
     compacta: Boolean = false,
 ) {
-    if (estado.visibles.isEmpty()) return
+    val cercanas = remember(estado) { estado.enVentana() }
+    if (cercanas.visibles.isEmpty()) return
     Column(modifier.fillMaxWidth()) {
         AnimatedContent(
-            targetState = estado,
+            targetState = cercanas,
             modifier = Modifier.fillMaxWidth().clipToBounds().testTag(ETIQUETA_FRANJA_NOTAS),
             // Solo desliza cuando cambia la nota actual; el resto de cambios (distancia, activa) actualizan sin animar.
             contentKey = { it.visibles.firstOrNull()?.elemento },
@@ -129,7 +136,7 @@ fun CarreteNotas(
         ) { visto ->
             Carrete(visto, compacta)
         }
-        if (estado.enPausa) EtiquetaEnPausa()
+        if (cercanas.enPausa) EtiquetaEnPausa()
     }
 }
 

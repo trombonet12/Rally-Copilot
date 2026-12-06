@@ -12,8 +12,11 @@ import app.trombito.rallycopilot.motor.notas.Nota
 import app.trombito.rallycopilot.motor.notas.TipoAviso
 import app.trombito.rallycopilot.ui.navegacion.notas.iconoCurva
 
-/** Metros de la hoja por delante de la posición cuyas curvas y avisos se pintan en el mapa para echar un vistazo. */
-internal const val VENTANA_NOTAS_MAPA_M = 1_500.0
+/**
+ * Metros de la hoja por delante de la posición cuyas curvas y avisos se pintan en el mapa; el carrete de notas usa la
+ * misma ventana: las indicaciones de curva solo se enseñan a 1000 m o menos.
+ */
+internal const val VENTANA_NOTAS_MAPA_M = 1_000.0
 
 /** Metros por detrás de la posición que aún se pintan (lo que se acaba de pasar). */
 private const val ATRAS_NOTAS_MAPA_M = 30.0
