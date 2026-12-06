@@ -390,7 +390,7 @@ private fun RoadbookEnZona(
                 guiando = navegacion.estado.control as? EstadoNavegacion.Guiando,
                 alertas = contenido.alertas,
                 crono = contenido.crono,
-                sesion = contenido.sesion,
+                ventana = navegacion.notas.cuaderno,
             ),
             horizontal = vista.horizontal,
             modifier = Modifier.windowInsetsPadding(insetsSinTeclado().only(lados)).padding(bottom = reservaPanel),

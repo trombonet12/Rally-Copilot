@@ -44,6 +44,8 @@ class SesionViewModelTest {
     private val sesion = FalsoSesionVivo()
     private val repositorio = FalsoRepositorioComunidad(EstadoComunidad(true, EjemploComunidad.yo), listOf(grupo))
     private val navegacion = FalsoControlNavegacion()
+    private var ultimoGuardado: String? = null
+    private val almacen = AlmacenUltimoGrupo({ ultimoGuardado }, { ultimoGuardado = it })
 
     @Before
     fun preparar() {
@@ -56,7 +58,7 @@ class SesionViewModelTest {
     }
 
     private fun TestScope.vm(): SesionViewModel {
-        val vm = SesionViewModel(sesion, repositorio, navegacion)
+        val vm = SesionViewModel(sesion, repositorio, navegacion, almacen)
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { vm.global.collect {} }
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { vm.activa.collect {} }
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { vm.salirJuntos.collect {} }
@@ -223,6 +225,14 @@ class SesionViewModelTest {
         }
 
     @Test
+    fun `el ultimo grupo se guarda al salir y se recuerda en el siguiente arranque`() =
+        runTest {
+            vm().onSalirJuntos(grupo.id)
+            assertEquals(grupo.id, ultimoGuardado)
+            assertEquals(grupo.id, vm().salirJuntos.value.ultimoId)
+        }
+
+    @Test
     fun `si salir juntos falla lo dice y no recuerda el grupo`() =
         runTest {
             val vm = vm()
@@ -230,6 +240,7 @@ class SesionViewModelTest {
             vm.onSalirJuntos(grupo.id)
             assertTrue(vm.salirJuntos.value.fallo)
             assertNull(vm.salirJuntos.value.ultimoId)
+            assertNull(ultimoGuardado)
             assertFalse(vm.salirJuntos.value.ocupado)
             vm.onFalloVisto()
             assertFalse(vm.salirJuntos.value.fallo)
@@ -248,7 +259,7 @@ class SesionViewModelTest {
     fun `ceder el liderazgo se delega en la sesion con el coche elegido y falla con aviso`() =
         runTest {
             val cede = SesionQueCede(sesion)
-            val vm = SesionViewModel(cede, repositorio, navegacion)
+            val vm = SesionViewModel(cede, repositorio, navegacion, almacen)
             backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { vm.global.collect {} }
             vm.onCeder("autor-ana")
             assertEquals(listOf("autor-ana"), cede.cedidas)

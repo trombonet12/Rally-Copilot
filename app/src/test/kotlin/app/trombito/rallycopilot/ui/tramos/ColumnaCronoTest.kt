@@ -1,6 +1,9 @@
 package app.trombito.rallycopilot.ui.tramos
 
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.mutableStateOf
+import app.trombito.rallycopilot.domain.comunidad.Miembro
+import app.trombito.rallycopilot.domain.comunidad.PuestoProvisional
 import app.trombito.rallycopilot.domain.tramos.CronoEnCurso
 import app.trombito.rallycopilot.ui.comun.BancoCompose
 import app.trombito.rallycopilot.ui.comun.LimpiezaCompose
@@ -32,9 +35,13 @@ class ColumnaCronoTest {
         crono: CronoEnCurso?,
         estilo: EstiloCrono,
         compacto: Boolean = false,
+        puesto: PuestoProvisional? = null,
     ) = banco.poner {
         RallyCopilotTheme(darkTheme = true) {
-            CompositionLocalProvider(LocalEstiloCrono provides estilo) {
+            CompositionLocalProvider(
+                LocalEstiloCrono provides estilo,
+                LocalPuestoProvisional provides mutableStateOf(puesto),
+            ) {
                 CronoSuperior(crono, compacto = compacto, reloj = { AHORA_PRUEBA_MS })
             }
         }
@@ -123,5 +130,31 @@ class ColumnaCronoTest {
     fun `sin tramo conocido no hay columna, solo el cronometro pequeno del panel`() {
         poner(cronoSinReferencia(), EstiloCrono.GUIADO)
         assertFalse(banco.hay(ETIQUETA_CRONO_COLUMNA))
+    }
+
+    private val puestoProvisional =
+        PuestoProvisional("c1", "Amigos", 2, 3, 1_400L, Miembro("autor-ana", "Ana", 0xFF2E7D32.toInt()))
+
+    @Test
+    fun `con grupo la columna enseña el puesto provisional bajo el delta`() {
+        poner(conParciales, EstiloCrono.GUIADO, puesto = puestoProvisional)
+        assertEquals(listOf("P2 ·", "+1,4"), textos(ETIQUETA_CRONO_PUESTO))
+        val delta = banco.conEtiqueta(ETIQUETA_CRONO_DELTA).boundsInRoot
+        val puesto = banco.conEtiqueta(ETIQUETA_CRONO_PUESTO).boundsInRoot
+        assertTrue("el puesto va bajo el delta: $puesto vs $delta", puesto.top >= delta.bottom)
+        val lectura = banco.nodos().mapNotNull { banco.descripcion(it) }
+        assertTrue(lectura.any { it.contains("Puesto provisional 2 de 3 en Amigos") })
+    }
+
+    @Test
+    fun `sin grupo no hay puesto en la columna`() {
+        poner(conParciales, EstiloCrono.GUIADO)
+        assertFalse(banco.hay(ETIQUETA_CRONO_PUESTO))
+    }
+
+    @Test
+    fun `con la salida pendiente no hay puesto en la columna`() {
+        poner(conParciales.copy(enMarcha = false), EstiloCrono.GUIADO, puesto = puestoProvisional)
+        assertFalse(banco.hay(ETIQUETA_CRONO_PUESTO))
     }
 }

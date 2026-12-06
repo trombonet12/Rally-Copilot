@@ -81,13 +81,13 @@ private const val MAX_MUESTRAS = 400
 /**
  * Las comunidades sin instalar que cruza [ruta], en el orden en que se entra en ellas. Se muestrean hasta
  * [MAX_MUESTRAS] puntos de la ruta (una ruta larga tiene miles) y se prueba cada uno contra el contorno de las
- * comunidades que aún no están instaladas; ya instaladas no se miran.
+ * comunidades que aún no están instaladas; ya instaladas no se miran, ni las que aún no se pueden descargar («Pronto»).
  */
 internal fun regionesSinDescargarEnRuta(
     ruta: List<PuntoGeo>,
     regiones: List<EstadoRegion>,
 ): List<EstadoRegion> {
-    val pendientes = regiones.filterNot { it.instalada }
+    val pendientes = regiones.filter { !it.instalada && it.disponible }
     if (ruta.isEmpty() || pendientes.isEmpty()) return emptyList()
     val paso = (ruta.size / MAX_MUESTRAS).coerceAtLeast(1)
     val formas = pendientes.map { it to it.region() }

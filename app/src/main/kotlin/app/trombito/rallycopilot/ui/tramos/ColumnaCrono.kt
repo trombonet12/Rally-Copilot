@@ -51,11 +51,12 @@ private const val PORCENTAJE = 100
 private class MedidasColumna(
     val tiempo: TextUnit,
     val delta: TextUnit,
+    val puesto: TextUnit,
     val barraAlto: Dp,
 )
 
-private val NORMAL = MedidasColumna(tiempo = 22.sp, delta = 16.sp, barraAlto = 112.dp)
-private val COMPACTA = MedidasColumna(tiempo = 18.sp, delta = 14.sp, barraAlto = 52.dp)
+private val NORMAL = MedidasColumna(tiempo = 22.sp, delta = 16.sp, puesto = 11.sp, barraAlto = 112.dp)
+private val COMPACTA = MedidasColumna(tiempo = 18.sp, delta = 14.sp, puesto = 10.sp, barraAlto = 52.dp)
 
 private val ANCHO_BARRA = 10.dp
 private val FORMA = RoundedCornerShape(10.dp)
@@ -64,7 +65,8 @@ private val FORMA = RoundedCornerShape(10.dp)
  * El panel del tramo (o subtramo) en ruta guiada: una columna mínima y vertical pensada para ir pegada al borde
  * izquierdo del mapa sin tapar la maniobra ni la carretera: el cronómetro, el delta en verde o rojo contra la mejor
  * pasada y una barra vertical de progreso (de abajo arriba, la meta arriba) con los cortes de sector y microsector. Los
- * parciales y la media van solo en el resumen final ([TarjetaMeta]). Con [compacta] (apaisado, donde falta alto) la
+ * parciales y la media van solo en el resumen final ([TarjetaMeta]). Bajo el delta, el puesto provisional del grupo
+ * («P2 · +1,4», [PildoraPuesto]) si lo hay. Con [compacta] (apaisado, donde falta alto) la
  * barra va a la derecha del tiempo y el delta.
  */
 @Composable
@@ -81,6 +83,8 @@ fun ColumnaCrono(
     val listo = !base.enMarcha
     val recursos = LocalContext.current.resources
     val deltas = DeltasCrono(segmento.deltaMs, segmento.deltaMediaMs)
+    // Con la salida pendiente («LISTO») no hay celda en curso ni puesto que enseñar.
+    val puesto = if (listo) null else LocalPuestoProvisional.current?.value
     val distanciaSubtramo =
         if (segmento.tipo == TipoSegmento.SUBTRAMO) FormatoEs.distancia(segmento.progresoM) else null
     val textos: @Composable () -> Unit = {
@@ -89,8 +93,8 @@ fun ColumnaCrono(
             verticalArrangement = Arrangement.spacedBy(2.dp),
             modifier =
                 Modifier.clearAndSetSemantics {
-                    contentDescription =
-                        descripcionCronometro(recursos, transcurrido(), deltas, listo, distanciaSubtramo)
+                    val cronometro = descripcionCronometro(recursos, transcurrido(), deltas, listo, distanciaSubtramo)
+                    contentDescription = puesto?.let { "$cronometro. ${descripcionPuesto(recursos, it)}" } ?: cronometro
                 },
         ) {
             TiempoVivo(
@@ -100,6 +104,8 @@ fun ColumnaCrono(
                 modifier = Modifier.alpha(if (listo) ALFA_LISTO_COLUMNA else 1f).testTag(ETIQUETA_CRONO_TIEMPO),
             )
             if (!listo) PildoraDelta(deltas.recordMs, medidas.delta, 0.dp, 4.dp)
+            // El puesto provisional del grupo («P2 · +1,4»), pequeño bajo el delta, solo si hay grupo y rivales.
+            puesto?.let { PildoraPuesto(it, medidas.puesto, 4.dp) }
         }
     }
     val fondo =

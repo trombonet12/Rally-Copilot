@@ -20,6 +20,9 @@ import javax.inject.Inject
 /** Cuántos elementos enseña la franja: el grande y dos pequeños. */
 internal const val NOTAS_VISIBLES = 3
 
+/** Cuántas notas por delante alimentan las páginas del cuaderno (modo de notas grandes). */
+internal const val NOTAS_CUADERNO = 12
+
 /**
  * Presentación de la franja de notas: combina las [ProveedorNotas.notas] en vivo (hoja, posición y velocidad) con la
  * anticipación y las notas simplificadas de los ajustes, y deja a [SelectorNotas] elegir los próximos elementos de la
@@ -41,15 +44,18 @@ class NotasViewModel
                 if (notas == null) {
                     NotasUiState(simplificadas = preferencias.notasSimplificadas)
                 } else {
+                    val hoja = hojaFiltrada.de(notas.hoja, preferencias.filtroIndicaciones)
+                    val delante =
+                        selector.siguientes(
+                            hoja = hoja,
+                            posicionM = notas.posicionM,
+                            vMs = notas.vMs ?: 0.0,
+                            nivel = preferencias.anticipacion,
+                            n = NOTAS_CUADERNO,
+                        )
                     NotasUiState(
-                        visibles =
-                            selector.siguientes(
-                                hoja = hojaFiltrada.de(notas.hoja, preferencias.filtroIndicaciones),
-                                posicionM = notas.posicionM,
-                                vMs = notas.vMs ?: 0.0,
-                                nivel = preferencias.anticipacion,
-                                n = NOTAS_VISIBLES,
-                            ),
+                        visibles = delante.take(NOTAS_VISIBLES),
+                        cuaderno = delante,
                         simplificadas = preferencias.notasSimplificadas,
                         enPausa = enPausa,
                     )

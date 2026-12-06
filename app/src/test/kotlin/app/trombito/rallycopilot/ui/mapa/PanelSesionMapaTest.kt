@@ -72,7 +72,7 @@ class PanelSesionMapaTest {
     }
 
     @Test
-    fun `desplegado dice la ruta: la del lider se sigue y sin ruta es libre`() {
+    fun `desplegado dice la ruta, la del lider se sigue y sin ruta es libre`() {
         poner(EjemploSesion.activa(coches = listOf(EjemploSesion.coche(ana)), lider = ana))
         abrir()
         assertTrue(banco.textos(banco.conEtiqueta(ETIQUETA_PANEL_SESION_RUTA)).contains("Sigues la ruta del líder"))

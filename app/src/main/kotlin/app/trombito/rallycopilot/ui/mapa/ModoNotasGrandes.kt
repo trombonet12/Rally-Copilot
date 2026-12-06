@@ -73,7 +73,6 @@ internal class ContenidoRoadbook(
     val guiando: EstadoNavegacion.Guiando?,
     val alertas: AlertasUiState,
     val crono: CronoEnCurso?,
-    val sesion: SesionEnMapa = SesionEnMapa(),
     val ventana: List<NotaVisible> = emptyList(),
 )
 
@@ -151,7 +150,6 @@ private fun Cabecera(
     compacto: Boolean,
 ) {
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(MARGEN)) {
-        SesionCompacta(c.sesion)
         c.guiando?.let { BannerGuiado(it, compacto = true) }
         BannerAlerta(c.alertas.aviso, c.alertas.frescura, compacto = true)
         BandaSinGps()

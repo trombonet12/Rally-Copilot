@@ -36,6 +36,12 @@ private fun rutaAragonCataluna(n: Int = 61): List<PuntoGeo> =
 
 class RegionesEnRutaTest {
     @Test
+    fun `las regiones Pronto no se ofrecen para descargar`() {
+        val r = regionesSinDescargarEnRuta(rutaAragonCataluna(), listOf(CATALUNA, ARAGON.copy(disponible = false)))
+        assertEquals(listOf("es-ct"), r.map { it.id })
+    }
+
+    @Test
     fun `las regiones de la ruta salen en orden de paso`() {
         val r = regionesSinDescargarEnRuta(rutaAragonCataluna(), listOf(CATALUNA, ARAGON, BALEARES))
         assertEquals(listOf("es-ar", "es-ct"), r.map { it.id })

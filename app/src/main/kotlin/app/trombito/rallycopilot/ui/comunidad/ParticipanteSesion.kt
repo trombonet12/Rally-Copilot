@@ -31,7 +31,7 @@ fun filaDeSesion(activa: EstadoSesion.Activa): List<ParticipanteSesion> {
             ParticipanteSesion(
                 miembro = it.miembro,
                 esYo = false,
-                esLider = it.miembro.autor == activa.lider.autor,
+                esLider = it.miembro.autor == activa.liderActual.autor,
                 orden = it.orden,
                 intervaloMs = it.intervaloMs,
                 estimada = it.estimada,
@@ -43,7 +43,7 @@ fun filaDeSesion(activa: EstadoSesion.Activa): List<ParticipanteSesion> {
         ParticipanteSesion(
             miembro = activa.yo,
             esYo = true,
-            esLider = activa.yo.autor == activa.lider.autor,
+            esLider = activa.yo.autor == activa.liderActual.autor,
             orden = miOrden,
             intervaloMs = null,
             estimada = false,

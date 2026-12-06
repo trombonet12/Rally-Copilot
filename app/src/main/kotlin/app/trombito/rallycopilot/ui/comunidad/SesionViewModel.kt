@@ -94,8 +94,9 @@ class SesionViewModel
         private val sesion: SesionVivo,
         repositorio: RepositorioComunidad,
         private val navegacion: ControlNavegacion,
+        private val ultimoGrupo: AlmacenUltimoGrupo,
     ) : ViewModel() {
-        private val local = MutableStateFlow(LocalSesion())
+        private val local = MutableStateFlow(LocalSesion(ultimoGrupoId = ultimoGrupo.leer()))
 
         private val gruposVisibles: Flow<List<Grupo>> =
             repositorio.grupos.catch { fallo ->
@@ -144,8 +145,8 @@ class SesionViewModel
 
         /**
          * El botón «Salir juntos» del mapa. Sin grupos o con una salida ya en marcha no hay nada que ofrecer (lista
-         * vacía). TODO(android-engineer): el «último grupo» solo se recuerda mientras vive el proceso; persistirlo en
-         * los ajustes (hoy, sin salir aún, se ofrece el primero de la lista).
+         * vacía). El «último grupo» se recuerda entre arranques ([AlmacenUltimoGrupo]); sin salidas previas (o si ese
+         * grupo ya no existe) se ofrece el primero de la lista.
          */
         val salirJuntos: StateFlow<SalirJuntosUi> =
             combine(sesion.estado, gruposVisibles, navegacion.estado, local) { estado, grupos, nav, actual ->
@@ -170,7 +171,10 @@ class SesionViewModel
                 val guiado = navegacion.estado.value as? EstadoNavegacion.Guiando
                 val polilinea = guiado?.let { Polyline6.codificar(it.ruta.puntos) }
                 intentarComunidad { sesion.convocar(grupoId, polilinea) }
-                    .onSuccess { local.update { it.copy(convocando = false, ultimoGrupoId = grupoId) } }
+                    .onSuccess {
+                        ultimoGrupo.guardar(grupoId)
+                        local.update { it.copy(convocando = false, ultimoGrupoId = grupoId) }
+                    }
                     .onFailure { local.update { it.copy(convocando = false, fallo = true) } }
             }
         }

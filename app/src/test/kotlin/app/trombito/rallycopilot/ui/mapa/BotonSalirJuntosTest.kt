@@ -2,6 +2,7 @@ package app.trombito.rallycopilot.ui.mapa
 
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsNode
+import androidx.compose.ui.semantics.getOrNull
 import app.trombito.rallycopilot.ui.comun.BancoCompose
 import app.trombito.rallycopilot.ui.comun.ConLadoBotonMapa
 import app.trombito.rallycopilot.ui.comun.LimpiezaCompose

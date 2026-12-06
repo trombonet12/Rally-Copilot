@@ -129,18 +129,6 @@ class SesionEnMapa(
 )
 
 /**
- * Antes era la pastilla «Compartiendo posición con…» sobre el roadbook; ahora la salida vive en el panel inferior
- * desplegable ([PanelSesion], en la zona de abajo de todo el mapa). Se queda vacía hasta que el modo de notas grandes
- * deje de llamarla.
- */
-@Composable
-@Suppress("UNUSED_PARAMETER")
-internal fun SesionCompacta(
-    sesion: SesionEnMapa,
-    modifier: Modifier = Modifier,
-) = Unit
-
-/**
  * El panel de la salida, abajo del mapa (en vertical sobre la píldora de velocidad y a la izquierda de los botones; en
  * apaisado junto a la hoja): plegado es una línea mínima con el chip de color del
  * grupo (el del líder) y «3 coches»; con avisos (líder parado, reagrupad, sin conexión, quién habla) sube encima de la
@@ -162,11 +150,7 @@ internal fun PanelSesion(
 ) {
     var abierto by rememberSaveable { mutableStateOf(false) }
     var confirmando by rememberSaveable { mutableStateOf(false) }
-    // El líder de ahora (no quien convocó) es quien lleva el distintivo en la fila.
-    val fila =
-        remember(activa) {
-            filaDeSesion(activa).map { it.copy(esLider = it.miembro.autor == activa.liderActual.autor) }
-        }
+    val fila = remember(activa) { filaDeSesion(activa) }
     TarjetaWrc(
         modifier = modifier.fillMaxWidth().testTag(ETIQUETA_PANEL_SESION),
         variante = VarianteTarjeta.MAPA,

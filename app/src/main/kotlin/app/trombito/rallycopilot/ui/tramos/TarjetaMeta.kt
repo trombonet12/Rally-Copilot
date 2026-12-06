@@ -51,7 +51,8 @@ private const val OPACIDAD_SECUNDARIO = 0.75f
 
 /**
  * Tarjeta de resultado al cruzar la meta, tipo WRC: bandera y «META», tiempo total grande, delta contra el mejor tiempo
- * anterior (verde o rojo; sin delta si no había mejor) y «NUEVO MEJOR» sobre latón si lo mejora. Con [compacta]
+ * anterior (verde o rojo; sin delta si no había mejor), «NUEVO MEJOR» sobre latón si lo mejora y, si el resultado los
+ * trae, el resumen por sectores y el delta contra la media ([ResumenMeta]). Con [compacta]
  * (apaisado) va en dos filas bajas. Región viva: TalkBack la anuncia entera al aparecer. Con [onVerAnalisis] ofrece
  * debajo el botón «Ver análisis» (nunca se abre solo: solo al pulsarlo); va fuera de la región viva para que TalkBack
  * lo trate como botón.
@@ -74,6 +75,10 @@ fun TarjetaMeta(
             if (resultado.nuevoMejor) {
                 append(' ')
                 append(recursos.getString(R.string.crono_meta_descripcion_nuevo_mejor))
+            }
+            descripcionResumenMeta(recursos, resultado).takeIf { it.isNotEmpty() }?.let {
+                append(' ')
+                append(it)
             }
         }
     val sesgo = if (compacta) 6.dp else 10.dp
@@ -111,6 +116,7 @@ private fun CuerpoTarjeta(
         verticalArrangement = Arrangement.spacedBy(if (compacta) 2.dp else 6.dp),
     ) {
         if (compacta) FilaPrincipal(resultado, compacta = true) else CuerpoVertical(resultado)
+        ResumenMeta(resultado, compacta)
     }
 }
 
