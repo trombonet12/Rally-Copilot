@@ -4,11 +4,13 @@
 
 | Campo | Valor |
 |---|---|
-| Hito | **H37–H47 · v2.0.0** (2026-12-02/03, noche desatendida): grupos serverless, sesión en vivo, walkie, España por regiones · antes: v1.9.0 (H33–H36) y Play activado (1.9.2 en interna y alpha) |
-| Estado | v2.1.0 publicada (GitHub Release + Play interna y alpha, versionCode 536): tarjeta Grupos en Inicio y Regiones siempre visible (Joan no veía grupos ni regiones en la 2.0.1). Gate y scripts en verde; sin prueba en emulador de este arreglo (no estaba arrancado): comprobar en el móvil |
+| Hito | **v2.2** (2026-12-06): fantasma de toda la ruta guiada, pasadas duplicadas, sesión con líder y panel inferior, grupos con pestañas y mapa, Mis carreteras, Ajustes en 5 secciones, cuaderno de notas, zoom dinámico, tema claro/oscuro y las 19 regiones |
+| Estado | Todo implementado y commiteado en local (sin push), gate de app y motor en verde. En curso: prueba completa en el emulador con capturas claro/oscuro a 440 dpi (docs/capturas/v2.2/) y run de datos de las 19 regiones con relieve (run 47646912002 de rally-copilot-data). **No publicar hasta que Joan vea las capturas** |
 | Último commit | ver `git log -1`. Push a `main` con todo en verde |
 
 ## Próxima acción
+0. **Cerrar la v2.2**: terminar la prueba en el emulador y arreglar sus fallos; gate completo; publicar las capturas de `docs/capturas/v2.2/` en una página y esperar el visto bueno de Joan; después `versionMinor=2`, push y release. Revisar el run de las 19 regiones (si falla, logs y relanzar sin tocar `main` del repo de datos mientras corre).
+   - Pendiente de Joan: quitar Dependabot y reescribir el historial para que `main` no mencione a Dependabot ni a Claude (el force-push y el cierre de PR los frenó la protección de acciones destructivas: necesita su permiso explícito en la herramienta). Cambiar el texto «Claude» de los docs (17 menciones en prosa; las rutas `.claude/` y `CLAUDE.md` se quedan).
 1. **Joan, por la mañana** ([QUESTIONS.md](../QUESTIONS.md)):
    - ~~Play Console~~ hecho: la 2.0.1 (528) ya está en la alpha y la promoción automática vuelve a estar activa;
    - decidir si los grupos necesitan «Bloquear» y «Regenerar invitación»;
