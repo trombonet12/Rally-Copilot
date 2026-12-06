@@ -8,19 +8,35 @@ import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.semantics.SemanticsPropertyKey
 import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.text.TextLayoutResult
+import app.trombito.rallycopilot.domain.navegacion.Destino
+import app.trombito.rallycopilot.domain.navegacion.EstadoNavegacion
+import app.trombito.rallycopilot.domain.ruta.PerfilRuta
+import app.trombito.rallycopilot.domain.tramos.CronoEnCurso
+import app.trombito.rallycopilot.motor.geo.PuntoGeo
 import app.trombito.rallycopilot.motor.notas.Direccion
 import app.trombito.rallycopilot.motor.notas.ElementoHoja
+import app.trombito.rallycopilot.motor.notas.Modificador
 import app.trombito.rallycopilot.motor.notas.NotaVisible
+import app.trombito.rallycopilot.motor.notas.TipoAviso
+import app.trombito.rallycopilot.motor.ruta.EstadoRuta
+import app.trombito.rallycopilot.motor.ruta.Maniobra
+import app.trombito.rallycopilot.motor.ruta.Ruta
+import app.trombito.rallycopilot.motor.ruta.TipoManiobra
 import app.trombito.rallycopilot.ui.alertas.AlertasUiState
 import app.trombito.rallycopilot.ui.comun.BancoCompose
 import app.trombito.rallycopilot.ui.comun.LimpiezaCompose
 import app.trombito.rallycopilot.ui.mapa.ContenidoRoadbook
+import app.trombito.rallycopilot.ui.mapa.ETIQUETA_COLUMNA_BOTONES
+import app.trombito.rallycopilot.ui.mapa.ETIQUETA_NOTAS_GRANDES_BOTON
+import app.trombito.rallycopilot.ui.mapa.ETIQUETA_VELOCIDAD
 import app.trombito.rallycopilot.ui.mapa.ZonaRoadbook
 import app.trombito.rallycopilot.ui.navegacion.notas.NotasUiState
 import app.trombito.rallycopilot.ui.navegacion.notas.deNota
 import app.trombito.rallycopilot.ui.navegacion.notas.nota
 import app.trombito.rallycopilot.ui.navegacion.notas.visible
 import app.trombito.rallycopilot.ui.theme.RallyCopilotTheme
+import app.trombito.rallycopilot.ui.tramos.cronoConocido
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -29,14 +45,45 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+
+/** Una ruta guiada con la maniobra actual a 352 m, para que la cabecera del cuaderno la enseñe. */
+internal fun guiandoConManiobra(): EstadoNavegacion.Guiando {
+    val izquierda = Maniobra(TipoManiobra.IZQUIERDA, "instrucción", listOf("Ma-10"), 0, 1, 800.0, 30.0, null)
+    val recto = Maniobra(TipoManiobra.RECTO, "instrucción", emptyList(), 0, 1, 500.0, 30.0, null)
+    val ruta =
+        Ruta(
+            puntos = listOf(PuntoGeo(39.0, 3.0), PuntoGeo(39.1, 3.1)),
+            maniobras = listOf(izquierda, recto),
+            longitudM = 1_300.0,
+            tiempoS = 120.0,
+        )
+    val progreso =
+        EstadoRuta(
+            progresoM = 100.0,
+            distanciaRestanteM = 12_400.0,
+            tiempoRestanteS = 3_900.0,
+            llegadaMs = 1_700_000_000_000L,
+            maniobraActual = izquierda,
+            distanciaAManiobraM = 352.0,
+            maniobraSiguiente = recto,
+            distanciaALaRutaM = 3.0,
+            llegado = false,
+        )
+    val destino = Destino("Cala Figuera", PuntoGeo(39.3, 3.1))
+    return EstadoNavegacion.Guiando(destino, PerfilRuta.MAS_RAPIDA, ruta, progreso, false)
+}
 
 private const val DENSIDAD_440 = 440 / 160f
 private const val ESPERA_PAGINA_MS = 1_000L
 private const val MINIMO_RENGLON_DP = 48
+private const val MINIMO_ALTO = 0.8f
 
 /**
- * El cuaderno del modo de solo notas: la nota actual subrayada, las páginas que se pasan deslizando y el aviso cuando
- * la nota actual no está en la página que se ve. Probado a 392 dp y 440 dpi (el móvil de Joan), vertical y apaisado.
+ * El cuaderno del modo de solo notas: ocupa casi toda la pantalla (sin columna de botones ni nada flotante), la nota
+ * actual va subrayada, las notas no se cortan, las páginas se pasan deslizando y sale un aviso cuando la nota actual
+ * no está en la página que se ve. Probado a 392 dp y 440 dpi (el móvil de Joan), vertical y apaisado, en oscuro y
+ * en claro.
  */
 abstract class CuadernoNotasBase {
     @get:Rule val limpieza = LimpiezaCompose()
@@ -56,22 +103,50 @@ abstract class CuadernoNotasBase {
         }
 
     private var ventana by mutableStateOf(ventanaDesde(0))
+    private var salidas = 0
+
+    private val guiando = guiandoConManiobra()
 
     private fun ventanaDesde(actual: Int): List<NotaVisible> =
         hoja.drop(actual).take(VENTANA).mapIndexed { i, e -> visible(e, 100.0 * (i + 1), activa = i == 0) }
 
+    /** Las notas más largas que da el motor: horquilla muy larga con cuidado y un aviso unido, y un texto libre. */
+    protected fun usarNotasLargas() {
+        val largas =
+            List(RENGLONES_POR_PAGINA) {
+                val base =
+                    nota(
+                        grado = if (it % 2 == 0) null else 1,
+                        direccion = if (it % 2 == 0) Direccion.DERECHA else Direccion.IZQUIERDA,
+                        modificadores = setOf(Modificador.MUY_LARGA),
+                        cuidado = true,
+                        posicionM = 100.0 * (it + 1),
+                    )
+                if (it == RENGLONES_POR_PAGINA - 1) {
+                    deNota(base.copy(textoLibre = "Cuidado gravilla, derecha tres"))
+                } else {
+                    deNota(base, TipoAviso.PUENTE)
+                }
+            }
+        ventana = largas.mapIndexed { i, e -> visible(e, 1_250.0 + 100.0 * i, activa = i == 0) }
+    }
+
     protected fun poner(
         horizontal: Boolean,
         oscuro: Boolean = true,
+        conMarcha: Boolean = false,
+        crono: CronoEnCurso? = null,
     ) = banco.poner {
         RallyCopilotTheme(darkTheme = oscuro) {
             ZonaRoadbook(
                 ContenidoRoadbook(
                     notas = NotasUiState(ventana),
-                    guiando = null,
+                    guiando = guiando.takeIf { conMarcha },
                     alertas = AlertasUiState(),
-                    crono = null,
+                    crono = crono,
                     ventana = ventana,
+                    conduccion = ConduccionRoadbook(velocidadKmh = 62, limiteKmh = 50),
+                    onSalirModo = { salidas++ },
                 ),
                 horizontal = horizontal,
             )
@@ -124,6 +199,115 @@ abstract class CuadernoNotasBase {
         banco.esperar(ESPERA_PAGINA_MS)
     }
 
+    /** El cuaderno ocupa al menos el [MINIMO_ALTO] del alto y [minimoAncho] del ancho, sin salirse de la pantalla. */
+    private fun comprobarOcupacion() {
+        val pantalla = banco.raiz().boundsInRoot
+        val cuaderno = bounds(ETIQUETA_CUADERNO)
+        assertTrue(
+            "el cuaderno ocupa poco alto: ${cuaderno.height} de ${pantalla.height}",
+            cuaderno.height >= MINIMO_ALTO * pantalla.height,
+        )
+        assertTrue(
+            "el cuaderno ocupa poco ancho: ${cuaderno.width} de ${pantalla.width}",
+            cuaderno.width >= minimoAncho() * pantalla.width,
+        )
+        assertTrue(cuaderno.left >= pantalla.left && cuaderno.right <= pantalla.right)
+        assertTrue(cuaderno.top >= pantalla.top && cuaderno.bottom <= pantalla.bottom)
+    }
+
+    @Test
+    fun `el cuaderno ocupa casi toda la pantalla en tema oscuro`() {
+        poner(horizontal())
+        comprobarOcupacion()
+    }
+
+    @Test
+    fun `el cuaderno ocupa casi toda la pantalla en tema claro`() {
+        poner(horizontal(), oscuro = false)
+        comprobarOcupacion()
+    }
+
+    @Test
+    fun `con la maniobra y el crono sigue ocupando casi toda la pantalla y todo cabe sin pisarse`() {
+        poner(horizontal(), conMarcha = true, crono = cronoConocido())
+        comprobarOcupacion()
+        val maniobra = bounds(ETIQUETA_ROADBOOK_MANIOBRA)
+        val crono = bounds(ETIQUETA_ROADBOOK_CRONO)
+        val salir = bounds(ETIQUETA_ROADBOOK_SALIR)
+        val cuaderno = bounds(ETIQUETA_CUADERNO)
+        val pantalla = banco.raiz().boundsInRoot
+        listOf(maniobra, crono, salir).forEach {
+            assertTrue("sale de la pantalla: $it vs $pantalla", it.left >= 0f && it.right <= pantalla.right)
+            assertFalse("pisa el cuaderno: $it vs $cuaderno", it.overlaps(cuaderno))
+        }
+        assertFalse(maniobra.overlaps(crono))
+        assertFalse(crono.overlaps(salir))
+        assertFalse(maniobra.overlaps(salir))
+        assertEquals("+1,2", banco.textos(banco.conEtiqueta(ETIQUETA_ROADBOOK_CRONO_DELTA)).single())
+        assertTrue(banco.hay(ETIQUETA_ROADBOOK_CRONO_TIEMPO))
+    }
+
+    @Test
+    fun `no hay columna de botones y la velocidad y el limite siguen a la vista sin tapar el cuaderno`() {
+        poner(horizontal(), conMarcha = true, crono = cronoConocido())
+        assertFalse(banco.hay(ETIQUETA_COLUMNA_BOTONES))
+        assertFalse(banco.hay(ETIQUETA_NOTAS_GRANDES_BOTON))
+        val velocidad = bounds(ETIQUETA_VELOCIDAD)
+        val pantalla = banco.raiz().boundsInRoot
+        assertTrue(velocidad.left >= 0f && velocidad.right <= pantalla.right && velocidad.bottom <= pantalla.bottom)
+        assertFalse(velocidad.overlaps(bounds(ETIQUETA_CUADERNO)))
+    }
+
+    @Test
+    fun `el boton discreto vuelve al mapa, mide 48 dp y tiene nombre`() {
+        poner(horizontal())
+        val boton = banco.conEtiqueta(ETIQUETA_ROADBOOK_SALIR)
+        assertTrue(banco.esPulsable(boton))
+        val minimo = MINIMO_RENGLON_DP * DENSIDAD_440
+        assertTrue(boton.boundsInRoot.width >= minimo && boton.boundsInRoot.height >= minimo)
+        assertEquals("Volver al mapa", banco.descripcion(boton))
+        banco.pulsar(boton)
+        assertEquals(1, salidas)
+    }
+
+    @Test
+    fun `ninguna nota se corta ni lleva puntos suspensivos, ni siquiera las mas largas`() {
+        usarNotasLargas()
+        poner(horizontal())
+        (0 until RENGLONES_POR_PAGINA).forEach { i ->
+            val nodo = banco.conEtiqueta(renglon(i))
+            val medidos = descendientes(nodo).flatMap { disposiciones(it) }
+            assertTrue("el renglón $i no tiene texto medido", medidos.size >= 2)
+            val fallos = medidos.map { it to problemas(it) }.filter { it.second.isNotEmpty() }
+            val detalle = fallos.map { "«${it.first.layoutInput.text}» ${it.second}" }
+            assertTrue("el renglón $i se corta: $detalle", fallos.isEmpty())
+            assertTrue("el renglón $i no enseña la distancia", banco.textos(nodo).any { it.endsWith("m") })
+        }
+    }
+
+    private fun disposiciones(nodo: SemanticsNode): List<TextLayoutResult> {
+        val lista = mutableListOf<TextLayoutResult>()
+        nodo.config
+            .getOrNull(SemanticsActions.GetTextLayoutResult)
+            ?.action
+            ?.invoke(lista)
+        return lista
+    }
+
+    private fun problemas(d: TextLayoutResult): List<String> {
+        val fallos = mutableListOf<String>()
+        if (d.multiParagraph.didExceedMaxLines) fallos += "pierde líneas"
+        if (d.lineCount > 2) fallos += "pasa de dos líneas"
+        for (i in 0 until d.lineCount) {
+            if (d.getLineRight(i) > d.size.width + 1f) fallos += "la línea $i sale por la derecha"
+            if (d.isLineEllipsized(i)) fallos += "elipsis en la línea $i"
+        }
+        return fallos
+    }
+
+    private fun descendientes(nodo: SemanticsNode): List<SemanticsNode> =
+        nodo.children.flatMap { listOf(it) + descendientes(it) }
+
     @Test
     fun `la nota actual se marca con el subrayado y las demas no`() {
         poner(horizontal())
@@ -143,7 +327,7 @@ abstract class CuadernoNotasBase {
     }
 
     @Test
-    fun `cada pagina enseña seis notas legibles con su numero de pagina`() {
+    fun `cada pagina ensena seis notas legibles con su numero de pagina`() {
         poner(horizontal())
         assertEquals(RENGLONES_POR_PAGINA, banco.etiquetas(ETIQUETA_CUADERNO_RENGLON_PREFIJO).size)
         assertEquals("Página 1 de 3", banco.textos(banco.conEtiqueta(ETIQUETA_CUADERNO_NUMERO_PREFIJO + 0)).single())
@@ -205,6 +389,15 @@ abstract class CuadernoNotasBase {
     }
 
     @Test
+    fun `el aviso de pagina va en el pie de la hoja y no tapa ninguna nota`() {
+        poner(horizontal())
+        avanzarHasta(7)
+        val aviso = bounds(ETIQUETA_CUADERNO_PASA_PAGINA)
+        (0 until RENGLONES_POR_PAGINA).forEach { assertFalse(aviso.overlaps(bounds(renglon(it)))) }
+        assertTrue(aviso.bottom <= bounds(ETIQUETA_CUADERNO).bottom)
+    }
+
+    @Test
     fun `si ojeas por delante sale el aviso para volver a la nota y al tocarlo vuelve`() {
         poner(horizontal())
         pasarHoja(adelante = true)
@@ -231,19 +424,28 @@ abstract class CuadernoNotasBase {
 
     protected abstract fun horizontal(): Boolean
 
+    /** Fracción mínima del ancho de la pantalla que ocupa el cuaderno. */
+    protected abstract fun minimoAncho(): Float
+
     private companion object {
         const val VENTANA = 14
     }
 }
 
 @RunWith(RobolectricTestRunner::class)
-@Config(qualifiers = "w392dp-h808dp-440dpi")
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(qualifiers = "w392dp-h851dp-440dpi")
 class CuadernoNotasVerticalTest : CuadernoNotasBase() {
     override fun horizontal() = false
+
+    override fun minimoAncho() = 0.9f
 }
 
 @RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(qualifiers = "w872dp-h392dp-land-440dpi")
 class CuadernoNotasHorizontalTest : CuadernoNotasBase() {
     override fun horizontal() = true
+
+    override fun minimoAncho() = 0.6f
 }

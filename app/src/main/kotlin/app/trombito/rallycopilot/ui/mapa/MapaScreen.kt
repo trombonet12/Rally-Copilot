@@ -77,6 +77,7 @@ import app.trombito.rallycopilot.ui.comun.VarianteTarjeta
 import app.trombito.rallycopilot.ui.comun.VarianteVacio
 import app.trombito.rallycopilot.ui.copiloto.BurbujaEscucha
 import app.trombito.rallycopilot.ui.copiloto.CopilotoEnMapa
+import app.trombito.rallycopilot.ui.mapa.cuaderno.ConduccionRoadbook
 import app.trombito.rallycopilot.ui.navegacion.AccesosDestino
 import app.trombito.rallycopilot.ui.navegacion.AccionesNavegacion
 import app.trombito.rallycopilot.ui.navegacion.BannerParada
@@ -378,9 +379,10 @@ private fun ZonaMapaContenido.desplegableAbierto(): Boolean =
     desplegable.abierto && hayDesplegable() && !hayFaseInferior(navegacion.estado)
 
 /**
- * El modo de notas grandes en lugar del mapa: la tarjeta de permiso si falta, el menú del copiloto sobre ella y,
- * debajo de todo, el roadbook. Las notas, alertas y el cronómetro son los mismos que en el mapa. La hoja de abajo y la
- * columna de botones son las del mapa: el roadbook les deja sitio.
+ * El modo de notas grandes en lugar del mapa: el cuaderno a pantalla casi completa, sin hoja de conducción ni columna
+ * de botones ni nada flotante ([ZonaRoadbook]). Se vuelve al mapa con el botón discreto de su cabecera. El «atrás» del
+ * sistema pide el mismo segundo toque que la ✕ de la hoja con el cronómetro o la grabación en marcha; su aviso sale en
+ * el flujo, bajo la cabecera.
  */
 @Composable
 private fun RoadbookEnZona(
@@ -388,8 +390,12 @@ private fun RoadbookEnZona(
     modifier: Modifier,
 ) {
     val vista = contenido.vista
+    val estado = contenido.estado
     val navegacion = contenido.navegacion
-    val lados = if (vista.horizontal) LADOS_MAPA_HORIZONTAL else LADOS_MAPA_VERTICAL
+    val lados = WindowInsetsSides.Bottom + (if (vista.horizontal) LADOS_MAPA_HORIZONTAL else LADOS_MAPA_VERTICAL)
+    val confirmacion = rememberConfirmacionTerminar()
+    val requiere = terminarPideConfirmacion(navegacion.estado.control, contenido.crono)
+    BackHandler(enabled = requiere) { confirmacion.pulsar(requiere, contenido.acciones.onSalir) }
     Box(modifier) {
         ZonaRoadbook(
             ContenidoRoadbook(
@@ -398,12 +404,19 @@ private fun RoadbookEnZona(
                 alertas = contenido.alertas,
                 crono = contenido.crono,
                 ventana = navegacion.notas.cuaderno,
+                conduccion =
+                    ConduccionRoadbook(
+                        velocidadKmh = estado.velocidadKmh,
+                        limiteKmh = estado.limiteKmh,
+                        limiteDesconocido = estado.limiteDesconocido,
+                        sinSenal = estado.sinSenalGps,
+                    ),
+                onSalirModo = { contenido.copiloto.acciones.onNotasGrandes(false) },
+                aviso = { AvisoToqueOtraVez(confirmacion) },
             ),
             horizontal = vista.horizontal,
             modifier = Modifier.windowInsetsPadding(insetsSinTeclado().only(lados)),
         )
-        ZonaInferior(contenido, barra = null)
-        MenuSobreMapa(contenido.copiloto, contenido.menu, vista.horizontal, contenido.acciones.onAyudaNotas)
     }
 }
 
@@ -480,14 +493,15 @@ private fun ZonaInferiorApaisada(
     laterales: WindowInsets,
 ) {
     val hoja = partes.hoja
+    val medida = medidorZonaInferior(apaisado = true)
     Row(Modifier.fillMaxSize().windowInsetsPadding(laterales), verticalAlignment = Alignment.Bottom) {
-        Column(Modifier.width(if (hoja) ANCHO_HOJA_LATERAL else ANCHO_FASE_LATERAL)) {
+        Column(Modifier.width(if (hoja) ANCHO_HOJA_LATERAL else ANCHO_FASE_LATERAL).then(medida.fondo)) {
             Column(
                 Modifier.padding(horizontal = Espacio.s),
                 verticalArrangement = Arrangement.spacedBy(Espacio.s),
             ) {
                 partes.avisos()
-                partes.pildora()
+                Box(Modifier.then(medida.pildora)) { partes.pildora() }
                 if (!hoja) {
                     Box(
                         Modifier.navigationBarsPadding().padding(bottom = Espacio.s),
@@ -948,6 +962,7 @@ private fun TarjetaPermiso(
  */
 private class MedidorZonaInferior(
     private val zona: ZonaInferiorMedida?,
+    private val apaisado: Boolean = false,
 ) {
     private var fondoPx = 0f
     private var arribaPx = 0f
@@ -966,12 +981,15 @@ private class MedidorZonaInferior(
 
     private fun publicar() {
         val alto = (fondoPx - arribaPx).roundToInt()
-        if (fondoPx > 0f && arribaPx > 0f) zona?.medidaPx?.intValue = alto.coerceAtLeast(0)
+        if (fondoPx <= 0f || arribaPx <= 0f) return
+        // En apaisado se mide solo la esquina de abajo a la izquierda y es para el panel del tramo, no para la cámara.
+        val destino = if (apaisado) zona?.izquierdaPx else zona?.medidaPx
+        destino?.intValue = alto.coerceAtLeast(0)
     }
 }
 
 @Composable
-private fun medidorZonaInferior(): MedidorZonaInferior {
+private fun medidorZonaInferior(apaisado: Boolean = false): MedidorZonaInferior {
     val zona = LocalZonaInferior.current
-    return remember(zona) { MedidorZonaInferior(zona) }
+    return remember(zona, apaisado) { MedidorZonaInferior(zona, apaisado) }
 }

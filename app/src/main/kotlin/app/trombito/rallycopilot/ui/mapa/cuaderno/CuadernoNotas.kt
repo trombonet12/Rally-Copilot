@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -18,6 +19,7 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -28,6 +30,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.RectangleShape
@@ -38,9 +41,13 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import app.trombito.rallycopilot.R
 import app.trombito.rallycopilot.motor.notas.ElementoHoja
@@ -49,7 +56,6 @@ import app.trombito.rallycopilot.ui.navegacion.guiado.ColoresGuiado
 import app.trombito.rallycopilot.ui.navegacion.notas.Icono
 import app.trombito.rallycopilot.ui.navegacion.notas.IconosDeLaNota
 import app.trombito.rallycopilot.ui.navegacion.notas.Medidas
-import app.trombito.rallycopilot.ui.navegacion.notas.TextoAjustado
 import app.trombito.rallycopilot.ui.navegacion.notas.colorNota
 import app.trombito.rallycopilot.ui.navegacion.notas.descripcionNota
 import app.trombito.rallycopilot.ui.navegacion.notas.distanciaRedondeadaM
@@ -67,18 +73,26 @@ const val ETIQUETA_CUADERNO_PASA_PAGINA = "cuaderno-pasa-pagina"
 const val ETIQUETA_CUADERNO_VUELVE = "cuaderno-vuelve"
 
 private val FORMA_HOJA = RoundedCornerShape(14.dp)
-private val ALTO_PIE = 40.dp
-private val RELLENO_SUPERIOR = 6.dp
+private val ALTO_PIE = 48.dp
+private val RELLENO_SUPERIOR = 4.dp
 private val ANCHO_ESTRECHO = 400.dp
 private val ALTO_DOS_LINEAS = 64.dp
+private val ICONO_MINIMO = 28.dp
+private val ICONO_MAXIMO = 56.dp
+private const val TEXTO_MINIMO_SP = 18f
+private const val TEXTO_MAXIMO_SP = 32f
+private const val FRACCION_TEXTO_DE_ALTO = 0.42f
+private const val FRACCION_TEXTO_MINIMO = 0.5f
+private const val FRACCION_DISTANCIA = 0.68f
 private const val OPACIDAD_HECHA = 0.5f
 
 /**
- * El cuaderno de copiloto del modo de solo notas: páginas de [RENGLONES_POR_PAGINA] notas con la actual subrayada
- * (rotulador del color de acento) que se pasan a mano deslizando, con el giro de una hoja. Las páginas no se
- * mueven solas: si la nota actual cae en otra página sale «Pasa página →» (o «← Vuelve a la nota» si has ojeado
- * más adelante), y tocarlo pasa la hoja. [ventana] son las notas por delante (la primera es la actual); lo que ya
- * se cantó se queda en su sitio, apagado, hasta que se cierra el modo.
+ * El cuaderno de copiloto del modo de solo notas: ocupa todo el hueco que se le da, con páginas de
+ * [RENGLONES_POR_PAGINA] notas en grande, la actual subrayada (rotulador del color de acento), que se pasan a mano
+ * deslizando de lado. Las páginas no se mueven solas: si la nota actual cae en otra página sale «Pasa página →» (o
+ * «← Vuelve a la nota» si has ojeado más adelante) en el pie de la hoja, y tocarlo pasa la hoja. [ventana] son las
+ * notas por delante (la primera es la actual); lo que ya se cantó se queda en su sitio, apagado, hasta que se cierra
+ * el modo.
  */
 @Composable
 internal fun CuadernoNotas(
@@ -102,25 +116,58 @@ internal fun CuadernoNotas(
                 medidas = medidasRenglon((maxHeight - ALTO_PIE - RELLENO_SUPERIOR) / RENGLONES_POR_PAGINA, maxWidth),
                 simplificadas = simplificadas,
             )
-        HorizontalPager(pager, Modifier.fillMaxSize()) { pagina ->
-            Hoja(
-                entradas = entradas.drop(pagina * RENGLONES_POR_PAGINA).take(RENGLONES_POR_PAGINA),
-                pagina = pagina,
+        Column(
+            Modifier
+                .fillMaxSize()
+                .clip(FORMA_HOJA)
+                .background(papelHoja(), FORMA_HOJA)
+                .border(1.dp, bordeHoja(), FORMA_HOJA),
+        ) {
+            HorizontalPager(pager, Modifier.weight(1f).fillMaxWidth()) { pagina ->
+                Hoja(
+                    entradas = entradas.drop(pagina * RENGLONES_POR_PAGINA).take(RENGLONES_POR_PAGINA),
+                    pagina = pagina,
+                    ajuste = ajuste,
+                    modifier = Modifier.hojaQueSeDesliza(pager, pagina),
+                )
+            }
+            PieDeHoja(
+                paginaVista = pager.currentPage,
+                paginaActual = paginaActual,
                 total = pager.pageCount,
-                ajuste = ajuste,
-                modifier = Modifier.hojaQueSePasa(pager, pagina),
+                onIrALaActual = { alcance.launch { pager.animateScrollToPage(paginaActual) } },
             )
         }
-        val verPagina = pager.currentPage
-        if (verPagina != paginaActual) {
-            val adelante = verPagina < paginaActual
+    }
+}
+
+/** El pie de la hoja: «Página 1 de 3» y, si la nota actual no está en la que se ve, el aviso para ir a ella. */
+@Composable
+private fun PieDeHoja(
+    paginaVista: Int,
+    paginaActual: Int,
+    total: Int,
+    onIrALaActual: () -> Unit,
+) {
+    Row(
+        Modifier.fillMaxWidth().height(ALTO_PIE).padding(horizontal = 16.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            text = stringResource(R.string.cuaderno_pagina, paginaVista + 1, total),
+            style = MaterialTheme.typography.titleMedium,
+            color = ColoresGuiado.Texto.copy(alpha = 0.7f),
+            modifier = Modifier.testTag(ETIQUETA_CUADERNO_NUMERO_PREFIJO + paginaVista),
+        )
+        Spacer(Modifier.weight(1f))
+        if (paginaVista != paginaActual) {
+            val adelante = paginaVista < paginaActual
             AvisoDePagina(
                 texto = if (adelante) R.string.cuaderno_pasa_pagina else R.string.cuaderno_vuelve,
                 descripcion =
                     if (adelante) R.string.cuaderno_pasa_pagina_descripcion else R.string.cuaderno_vuelve_descripcion,
                 etiqueta = if (adelante) ETIQUETA_CUADERNO_PASA_PAGINA else ETIQUETA_CUADERNO_VUELVE,
-                onClick = { alcance.launch { pager.animateScrollToPage(paginaActual) } },
-                modifier = Modifier.align(Alignment.BottomEnd).padding(end = 12.dp),
+                onClick = onIrALaActual,
             )
         }
     }
@@ -136,16 +183,17 @@ private class AjusteHoja(
 
 /**
  * Medidas de un renglón según el alto que le toca: el icono y el texto crecen hasta un tope y se encogen si no
- * caben.
+ * caben. Con alto para ello (≥ [ALTO_DOS_LINEAS]) el texto de la nota puede ir en dos líneas.
  */
 private fun medidasRenglon(
     alto: Dp,
     ancho: Dp,
 ): Medidas {
-    val icono = (alto - 14.dp).coerceIn(28.dp, 52.dp)
+    val icono = (alto - 14.dp).coerceIn(ICONO_MINIMO, ICONO_MAXIMO)
+    val texto = (alto.value * FRACCION_TEXTO_DE_ALTO).coerceIn(TEXTO_MINIMO_SP, TEXTO_MAXIMO_SP).sp
     return Medidas(
         icono = icono,
-        texto = (alto.value * 0.42f).coerceIn(18f, 30f).sp,
+        texto = texto,
         avisoUnido = icono * 0.6f,
         forma = RectangleShape,
         relleno = 8.dp,
@@ -155,43 +203,26 @@ private fun medidasRenglon(
     )
 }
 
-/** Una hoja del cuaderno: el papel con el espiral, sus renglones y el número de página. */
+/** Una hoja del cuaderno: sus renglones, que reparten el alto a partes iguales. */
 @Composable
 private fun Hoja(
     entradas: List<EntradaCuaderno>,
     pagina: Int,
-    total: Int,
     ajuste: AjusteHoja,
     modifier: Modifier,
 ) {
-    val papel = papelHoja()
-    val bordeHoja = bordeHoja()
-    val agujero = colorAgujero()
     val renglon = colorRenglon()
     Column(
         modifier
             .testTag(ETIQUETA_CUADERNO_PAGINA_PREFIJO + pagina)
             .fillMaxSize()
-            .background(papel, FORMA_HOJA)
-            .border(1.dp, bordeHoja, FORMA_HOJA)
-            .drawBehind { espiral(agujero, bordeHoja) }
-            .padding(start = 28.dp, end = 12.dp, top = RELLENO_SUPERIOR),
+            .padding(start = 8.dp, end = 8.dp, top = RELLENO_SUPERIOR),
     ) {
-        Column(Modifier.weight(1f).fillMaxWidth()) {
-            repeat(RENGLONES_POR_PAGINA) { i ->
-                val entrada = entradas.getOrNull(i)
-                Box(Modifier.weight(1f).fillMaxWidth().drawBehind { lineaDeRenglon(renglon) }) {
-                    if (entrada != null) Renglon(entrada, entrada.indice < ajuste.indiceActual, ajuste)
-                }
+        repeat(RENGLONES_POR_PAGINA) { i ->
+            val entrada = entradas.getOrNull(i)
+            Box(Modifier.weight(1f).fillMaxWidth().drawBehind { lineaDeRenglon(renglon) }) {
+                if (entrada != null) Renglon(entrada, entrada.indice < ajuste.indiceActual, ajuste)
             }
-        }
-        Box(Modifier.fillMaxWidth().height(ALTO_PIE), contentAlignment = Alignment.CenterStart) {
-            Text(
-                text = stringResource(R.string.cuaderno_pagina, pagina + 1, total),
-                style = MaterialTheme.typography.labelLarge,
-                color = ColoresGuiado.Texto.copy(alpha = 0.7f),
-                modifier = Modifier.testTag(ETIQUETA_CUADERNO_NUMERO_PREFIJO + pagina),
-            )
         }
     }
 }
@@ -233,7 +264,7 @@ private fun Renglon(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         IconosDeLaNota(elemento, entrada.indice, ajuste.simplificadas, color, medidas)
-        TextoAjustado(
+        TextoRenglon(
             texto = textoNota(elemento, ajuste.simplificadas, medidas.abreviar),
             color = color,
             medidas = medidas,
@@ -244,6 +275,38 @@ private fun Renglon(
             Icono(R.drawable.ic_nota_cuidado, LocalColoresRally.current.aviso, medidas.avisoUnido)
         }
     }
+}
+
+/**
+ * El texto de la nota, hasta [Medidas.lineas] líneas: el tamaño se ajusta solo (entre el 50 % y el máximo de las
+ * medidas) para que quepa entero, sin cortes ni puntos suspensivos.
+ */
+@Composable
+private fun TextoRenglon(
+    texto: AnnotatedString,
+    color: Color,
+    medidas: Medidas,
+    modifier: Modifier = Modifier,
+) {
+    Text(
+        text = texto,
+        color = color,
+        style =
+            MaterialTheme.typography.titleLarge.copy(
+                fontWeight = FontWeight.Black,
+                fontStyle = FontStyle.Italic,
+                lineHeight = 1.1.em,
+            ),
+        maxLines = medidas.lineas,
+        overflow = TextOverflow.Ellipsis,
+        autoSize =
+            TextAutoSize.StepBased(
+                minFontSize = medidas.texto * FRACCION_TEXTO_MINIMO,
+                maxFontSize = medidas.texto,
+                stepSize = 0.5.sp,
+            ),
+        modifier = modifier,
+    )
 }
 
 @Composable
@@ -257,7 +320,7 @@ private fun DistanciaRenglon(
         color = color,
         style =
             MaterialTheme.typography.titleMedium.copy(
-                fontSize = medidas.texto * 0.6f,
+                fontSize = medidas.texto * FRACCION_DISTANCIA,
                 fontWeight = FontWeight.Bold,
             ),
         maxLines = 1,
@@ -265,7 +328,7 @@ private fun DistanciaRenglon(
     )
 }
 
-/** «Pasa página →» / «← Vuelve a la nota»: discreto, pero con un objetivo táctil de 48 dp. */
+/** «Pasa página →» / «← Vuelve a la nota»: discreto, en el pie de la hoja, con un objetivo táctil de 48 dp. */
 @Composable
 private fun AvisoDePagina(
     @StringRes texto: Int,

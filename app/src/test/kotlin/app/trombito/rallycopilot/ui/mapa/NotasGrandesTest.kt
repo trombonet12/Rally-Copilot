@@ -9,9 +9,7 @@ import androidx.compose.ui.platform.testTag
 import app.trombito.rallycopilot.domain.datos.DatosInstalados
 import app.trombito.rallycopilot.domain.datos.EstadoDatosMapa
 import app.trombito.rallycopilot.domain.datos.EstilosMapa
-import app.trombito.rallycopilot.domain.navegacion.Destino
 import app.trombito.rallycopilot.domain.navegacion.EstadoNavegacion
-import app.trombito.rallycopilot.domain.ruta.PerfilRuta
 import app.trombito.rallycopilot.domain.tramos.CronoEnCurso
 import app.trombito.rallycopilot.ui.alertas.AlertasUiState
 import app.trombito.rallycopilot.ui.alertas.AvisoAlerta
@@ -23,22 +21,22 @@ import app.trombito.rallycopilot.ui.copiloto.AccionesCopiloto
 import app.trombito.rallycopilot.ui.copiloto.CopilotoEnMapa
 import app.trombito.rallycopilot.ui.copiloto.CopilotoUiState
 import app.trombito.rallycopilot.ui.copiloto.ETIQUETA_MODO_BOTON
-import app.trombito.rallycopilot.ui.copiloto.ETIQUETA_MODO_PREFIJO
 import app.trombito.rallycopilot.ui.mapa.cuaderno.ETIQUETA_CUADERNO
 import app.trombito.rallycopilot.ui.mapa.cuaderno.ETIQUETA_CUADERNO_ACTUAL
 import app.trombito.rallycopilot.ui.mapa.cuaderno.ETIQUETA_CUADERNO_RENGLON_PREFIJO
+import app.trombito.rallycopilot.ui.mapa.cuaderno.ETIQUETA_ROADBOOK_CRONO
+import app.trombito.rallycopilot.ui.mapa.cuaderno.ETIQUETA_ROADBOOK_MANIOBRA
+import app.trombito.rallycopilot.ui.mapa.cuaderno.ETIQUETA_ROADBOOK_SALIR
+import app.trombito.rallycopilot.ui.mapa.cuaderno.guiandoConManiobra
 import app.trombito.rallycopilot.ui.navegacion.NavegacionEnMapa
 import app.trombito.rallycopilot.ui.navegacion.NavegacionUiState
-import app.trombito.rallycopilot.ui.navegacion.SOLLER
 import app.trombito.rallycopilot.ui.navegacion.notas.ETIQUETA_FRANJA_NOTAS
 import app.trombito.rallycopilot.ui.navegacion.notas.NotasUiState
 import app.trombito.rallycopilot.ui.navegacion.notas.deNota
 import app.trombito.rallycopilot.ui.navegacion.notas.nota
 import app.trombito.rallycopilot.ui.navegacion.notas.visible
 import app.trombito.rallycopilot.ui.navegacion.panelGuiadoMapa
-import app.trombito.rallycopilot.ui.navegacion.rutaDePrueba
 import app.trombito.rallycopilot.ui.theme.RallyCopilotTheme
-import app.trombito.rallycopilot.ui.tramos.ETIQUETA_CRONO_HUD
 import app.trombito.rallycopilot.ui.tramos.cronoConocido
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -72,11 +70,7 @@ abstract class NotasGrandesBase {
             ),
         )
 
-    protected val guiando =
-        NavegacionUiState(
-            control =
-                EstadoNavegacion.Guiando(Destino("Sóller", SOLLER), PerfilRuta.MAS_RAPIDA, rutaDePrueba(), null, false),
-        )
+    protected val guiando = NavegacionUiState(control = guiandoConManiobra())
 
     protected fun poner(
         navegacion: NavegacionUiState = NavegacionUiState(control = EstadoNavegacion.Libre(0L, 0.0)),
@@ -163,15 +157,16 @@ class NotasGrandesVerticalTest : NotasGrandesBase() {
     }
 
     @Test
-    fun `guiando salen el banner de maniobra, la alerta y el HUD del cronometro y todo entra`() {
+    fun `guiando salen la maniobra y el crono en una linea fina, la alerta y todo entra`() {
         poner(
             navegacion = guiando,
             crono = cronoConocido(),
             alertas = AlertasUiState(aviso = AvisoAlerta.Radar(ClaseRadar.FIJO, 500, 50)),
         )
-        assertTrue(banco.hay(ETIQUETA_CRONO_HUD))
+        assertTrue(banco.hay(ETIQUETA_ROADBOOK_MANIOBRA))
+        assertTrue(banco.hay(ETIQUETA_ROADBOOK_CRONO))
         assertTrue(banco.hay(ETIQUETA_ALERTA_BANNER))
-        assertTrue(bounds(ETIQUETA_CRONO_HUD).bottom <= bounds(ETIQUETA_CUADERNO).top + 1f)
+        assertTrue(bounds(ETIQUETA_ROADBOOK_CRONO).bottom <= bounds(ETIQUETA_CUADERNO).top + 1f)
         comprobarRoadbookEntero()
     }
 
@@ -184,26 +179,27 @@ class NotasGrandesVerticalTest : NotasGrandesBase() {
     }
 
     @Test
-    fun `en este modo no hay botones de capas ni de rumbo y si el del copiloto y el de notas grandes`() {
+    fun `en este modo no hay columna de botones, ni hoja de conduccion ni desplegable`() {
         poner()
+        assertFalse(banco.hay(ETIQUETA_COLUMNA_BOTONES))
         assertFalse(banco.hay(ETIQUETA_CAPAS_BOTON))
         assertFalse(banco.hay(ETIQUETA_ORIENTACION))
-        assertTrue(banco.hay(ETIQUETA_MODO_BOTON))
-        assertFalse("las notas grandes están en el desplegable", banco.hay(ETIQUETA_NOTAS_GRANDES_BOTON))
-        abrirDesplegable()
-        assertTrue(banco.hay(ETIQUETA_NOTAS_GRANDES_BOTON))
+        assertFalse(banco.hay(ETIQUETA_MODO_BOTON))
+        assertFalse(banco.hay(ETIQUETA_NOTAS_GRANDES_BOTON))
+        assertFalse(banco.hay(ETIQUETA_HOJA))
+        assertFalse(banco.hay(ETIQUETA_DESPLEGABLE_ASA))
     }
 
     @Test
-    fun `el boton esta marcado y al tocarlo pide volver al mapa, que reaparece`() {
+    fun `el boton discreto de la cabecera pide volver al mapa, que reaparece con sus botones`() {
         poner()
-        abrirDesplegable()
-        assertEquals("Activadas", banco.descripcionEstado(ETIQUETA_NOTAS_GRANDES_BOTON))
-        banco.pulsar(banco.conEtiqueta(ETIQUETA_NOTAS_GRANDES_BOTON))
+        assertTrue(banco.esPulsable(banco.conEtiqueta(ETIQUETA_ROADBOOK_SALIR)))
+        banco.pulsar(banco.conEtiqueta(ETIQUETA_ROADBOOK_SALIR))
         assertEquals(listOf(false), pedidas)
         assertTrue(banco.hay(ETIQUETA_MAPA_FALSO))
         assertFalse(banco.hay(ETIQUETA_ROADBOOK))
         assertTrue(banco.hay(ETIQUETA_CAPAS_BOTON))
+        abrirDesplegable()
         assertEquals("Desactivadas", banco.descripcionEstado(ETIQUETA_NOTAS_GRANDES_BOTON))
     }
 
@@ -230,7 +226,7 @@ class NotasGrandesVerticalTest : NotasGrandesBase() {
         banco.pulsar(banco.conEtiqueta(ETIQUETA_NOTAS_GRANDES_BOTON))
         assertEquals(listOf(true), pedidas)
         assertTrue(banco.hay(ETIQUETA_ROADBOOK))
-        banco.pulsar(banco.conEtiqueta(ETIQUETA_NOTAS_GRANDES_BOTON))
+        banco.pulsar(banco.conEtiqueta(ETIQUETA_ROADBOOK_SALIR))
         assertEquals(listOf(true, false), pedidas)
         assertTrue(banco.hay(ETIQUETA_MAPA_FALSO))
     }
@@ -260,23 +256,6 @@ class NotasGrandesVerticalTest : NotasGrandesBase() {
         banco.reposo()
         assertTrue(banco.hay(ETIQUETA_NOTAS_GRANDES_BOTON))
     }
-
-    @Test
-    fun `la hoja del copiloto se abre tambien sobre las notas grandes`() {
-        poner()
-        banco.pulsar(banco.conEtiqueta(ETIQUETA_MODO_BOTON))
-        assertTrue(banco.hay(ETIQUETA_RAPIDOS_PANEL))
-        assertEquals(4, banco.etiquetas(ETIQUETA_MODO_PREFIJO).size)
-    }
-
-    @Test
-    fun `el panel del modo de notas grandes no es mas alto que el del mapa`() {
-        poner(navegacion = guiando)
-        val conNotas = bounds("panel").height
-        copiloto = copiloto.copy(notasGrandes = false)
-        banco.reposo()
-        assertTrue("$conNotas > ${bounds("panel").height}", conNotas <= bounds("panel").height)
-    }
 }
 
 @RunWith(RobolectricTestRunner::class)
@@ -296,8 +275,35 @@ class NotasGrandesHorizontalTest : NotasGrandesBase() {
             crono = cronoConocido(),
             alertas = AlertasUiState(aviso = AvisoAlerta.Radar(ClaseRadar.FIJO, 500, 50)),
         )
-        assertTrue(banco.hay(ETIQUETA_CRONO_HUD))
-        assertTrue(bounds(ETIQUETA_CRONO_HUD).right <= bounds(ETIQUETA_CUADERNO).left + 1f)
+        assertTrue(banco.hay(ETIQUETA_ROADBOOK_CRONO))
+        assertTrue(bounds(ETIQUETA_ROADBOOK_CRONO).right <= bounds(ETIQUETA_CUADERNO).left + 1f)
         comprobarRoadbookEntero()
+    }
+}
+
+/** En el móvil de Joan (392 dp, 440 dpi) el cuaderno ocupa casi toda la pantalla, con y sin ruta guiada. */
+@RunWith(RobolectricTestRunner::class)
+@Config(qualifiers = "w392dp-h851dp-440dpi")
+class NotasGrandesMovilDeJoanTest : NotasGrandesBase() {
+    private fun comprobarOcupacion() {
+        val pantalla = banco.raiz().boundsInRoot
+        val cuaderno = bounds(ETIQUETA_CUADERNO)
+        assertTrue("alto: ${cuaderno.height} de ${pantalla.height}", cuaderno.height >= 0.8f * pantalla.height)
+        assertTrue("ancho: ${cuaderno.width} de ${pantalla.width}", cuaderno.width >= 0.9f * pantalla.width)
+        assertFalse(banco.hay(ETIQUETA_COLUMNA_BOTONES))
+        assertFalse(bounds(ETIQUETA_VELOCIDAD).overlaps(cuaderno))
+    }
+
+    @Test
+    fun `en libre el cuaderno ocupa casi toda la pantalla`() {
+        poner()
+        comprobarOcupacion()
+    }
+
+    @Test
+    fun `guiando con crono el cuaderno sigue ocupando casi toda la pantalla`() {
+        poner(navegacion = guiando, crono = cronoConocido())
+        comprobarOcupacion()
+        assertTrue(bounds(ETIQUETA_ROADBOOK_MANIOBRA).bottom <= bounds(ETIQUETA_CUADERNO).top + 1f)
     }
 }

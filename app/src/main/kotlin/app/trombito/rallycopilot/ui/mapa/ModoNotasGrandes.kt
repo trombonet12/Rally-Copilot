@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -29,22 +30,21 @@ import app.trombito.rallycopilot.ui.alertas.BannerAlerta
 import app.trombito.rallycopilot.ui.comun.BandaSinGps
 import app.trombito.rallycopilot.ui.comun.BotonRedondoMapa
 import app.trombito.rallycopilot.ui.comun.Iconos
+import app.trombito.rallycopilot.ui.mapa.cuaderno.BotonVolverAlMapa
+import app.trombito.rallycopilot.ui.mapa.cuaderno.ConduccionRoadbook
+import app.trombito.rallycopilot.ui.mapa.cuaderno.CronoRoadbook
 import app.trombito.rallycopilot.ui.mapa.cuaderno.CuadernoNotas
-import app.trombito.rallycopilot.ui.navegacion.guiado.BannerGuiado
+import app.trombito.rallycopilot.ui.mapa.cuaderno.ManiobraRoadbook
 import app.trombito.rallycopilot.ui.navegacion.notas.NotasUiState
 import app.trombito.rallycopilot.ui.theme.Espacio
-import app.trombito.rallycopilot.ui.tramos.CronoSuperior
 
 const val ETIQUETA_NOTAS_GRANDES_BOTON = "mapa-notas-grandes-boton"
 const val ETIQUETA_ROADBOOK = "mapa-roadbook"
 const val ETIQUETA_ROADBOOK_VACIO = "mapa-roadbook-vacio"
 
 private val MARGEN = 8.dp
-
-// Lo que ocupan la hoja de conducción (abajo) y la columna de botones (a la derecha): el roadbook no las pisa.
-private val RESERVA_HOJA = 208.dp
-private val RESERVA_COLUMNA = 72.dp
-private val ANCHO_CABECERA_LATERAL = 320.dp
+private val HUECO = 6.dp
+private val ANCHO_COLUMNA_LATERAL = 208.dp
 
 /** El botón del panel que alterna entre el mapa y el modo de notas grandes (se recuerda en los ajustes). */
 @Composable
@@ -68,21 +68,29 @@ internal fun BotonNotasGrandes(
 
 /**
  * Lo que pinta el modo de notas grandes, agrupado. [ventana] son las notas por delante que alimentan el cuaderno (más
- * que las tres de la franja pequeña); si viene vacía se usan las [notas] visibles.
+ * que las tres de la franja pequeña); si viene vacía se usan las [notas] visibles. [conduccion] es la velocidad y el
+ * límite, que siguen a la vista; [onSalirModo] vuelve al mapa; [aviso] es lo que sale en el flujo bajo la cabecera
+ * (el segundo toque para terminar).
  */
+@Suppress("LongParameterList") // los bloques de la pantalla, agrupados para no pasarlos uno a uno
 internal class ContenidoRoadbook(
     val notas: NotasUiState,
     val guiando: EstadoNavegacion.Guiando?,
     val alertas: AlertasUiState,
     val crono: CronoEnCurso?,
     val ventana: List<NotaVisible> = emptyList(),
+    val conduccion: ConduccionRoadbook = ConduccionRoadbook(),
+    val onSalirModo: () -> Unit = {},
+    val aviso: @Composable () -> Unit = {},
 )
 
 /**
- * Modo de solo notas en lugar del mapa: un cuaderno de copiloto con páginas de roadbook (6 notas por página), la nota
- * actual subrayada y las páginas que se pasan deslizando ([CuadernoNotas]). El banner de maniobra, el de alerta y
- * el HUD del cronómetro van compactos arriba (en apaisado, en una columna a la izquierda y el cuaderno a la
- * derecha). La velocidad y el límite siguen en el panel. Sin notas por delante dice que no hay nada que cantar.
+ * Modo de solo notas en lugar del mapa: el cuaderno de copiloto ocupa casi toda la pantalla, con páginas de roadbook
+ * (6 notas por página), la nota actual subrayada y las páginas que se pasan deslizando ([CuadernoNotas]). Nada
+ * flota ni hay columna de botones: arriba una línea fina con la próxima maniobra, el tiempo con su delta y un botón
+ * discreto para volver al mapa; abajo la velocidad y el límite. En apaisado esa línea es una columna estrecha a la
+ * izquierda y el cuaderno ocupa todo el alto a su derecha. Las alertas y la falta de GPS salen sobre el cuaderno solo
+ * mientras duran. Sin notas por delante dice que no hay nada que cantar.
  */
 @Composable
 internal fun ZonaRoadbook(
@@ -98,41 +106,70 @@ internal fun ZonaRoadbook(
 @Composable
 private fun RoadbookVertical(c: ContenidoRoadbook) {
     Column(
-        modifier =
-            Modifier.fillMaxSize().padding(
-                start = MARGEN,
-                top = MARGEN,
-                end = RESERVA_COLUMNA,
-                bottom = RESERVA_HOJA,
-            ),
-        verticalArrangement = Arrangement.spacedBy(MARGEN),
+        modifier = Modifier.fillMaxSize().padding(horizontal = MARGEN, vertical = HUECO),
+        verticalArrangement = Arrangement.spacedBy(HUECO),
     ) {
-        Cabecera(c, compacto = false)
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(MARGEN),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            c.guiando?.let { ManiobraRoadbook(it) }
+            CronoRoadbook(c.crono)
+            Spacer(Modifier.weight(1f))
+            BotonVolverAlMapa(c.onSalirModo)
+        }
+        Avisos(c)
         Cuaderno(c, Modifier.weight(1f).fillMaxWidth())
+        Velocidad(c)
     }
 }
 
-/**
- * En apaisado la hoja de conducción solo ocupa abajo a la izquierda: el cuaderno aprovecha todo el alto a su
- * derecha.
- */
+/** En apaisado, la cabecera es una columna estrecha a la izquierda y el cuaderno aprovecha todo el alto. */
 @Composable
 private fun RoadbookHorizontal(c: ContenidoRoadbook) {
     Row(
-        modifier =
-            Modifier.fillMaxSize().padding(
-                start = MARGEN,
-                top = MARGEN,
-                end = RESERVA_COLUMNA,
-                bottom = MARGEN,
-            ),
+        modifier = Modifier.fillMaxSize().padding(horizontal = MARGEN, vertical = HUECO),
         horizontalArrangement = Arrangement.spacedBy(MARGEN),
     ) {
-        Column(Modifier.width(ANCHO_CABECERA_LATERAL).fillMaxHeight().padding(bottom = RESERVA_HOJA - MARGEN)) {
-            Cabecera(c, compacto = true)
+        Column(
+            Modifier.width(ANCHO_COLUMNA_LATERAL).fillMaxHeight(),
+            verticalArrangement = Arrangement.spacedBy(HUECO),
+        ) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) { BotonVolverAlMapa(c.onSalirModo) }
+            c.guiando?.let { ManiobraRoadbook(it) }
+            CronoRoadbook(c.crono)
+            Spacer(Modifier.weight(1f))
+            Velocidad(c)
         }
-        Cuaderno(c, Modifier.weight(1f).fillMaxHeight())
+        Column(Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(HUECO)) {
+            Avisos(c)
+            Cuaderno(c, Modifier.weight(1f).fillMaxWidth())
+        }
     }
+}
+
+/** Alerta de radar o incidencia, falta de GPS y el aviso del segundo toque: en el flujo, solo mientras duran. */
+@Composable
+private fun Avisos(c: ContenidoRoadbook) {
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(HUECO)) {
+        BannerAlerta(c.alertas.aviso, c.alertas.frescura, compacto = true)
+        BandaSinGps()
+        c.aviso()
+    }
+}
+
+/** La velocidad y el límite, mínimos, siempre a la vista. */
+@Composable
+private fun Velocidad(c: ContenidoRoadbook) {
+    val conduccion = c.conduccion
+    PildoraConduccion(
+        velocidadKmh = conduccion.velocidadKmh,
+        limiteKmh = conduccion.limiteKmh,
+        alertas = c.alertas.panel,
+        sinSenal = conduccion.sinSenal,
+        limiteDesconocido = conduccion.limiteDesconocido,
+    )
 }
 
 @Composable
@@ -145,20 +182,6 @@ private fun Cuaderno(
         SinNotas(modifier)
     } else {
         CuadernoNotas(ventana, c.notas.simplificadas, modifier)
-    }
-}
-
-/** Maniobra, alerta y cronómetro, compactos. */
-@Composable
-private fun Cabecera(
-    c: ContenidoRoadbook,
-    compacto: Boolean,
-) {
-    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(MARGEN)) {
-        c.guiando?.let { BannerGuiado(it, compacto = true) }
-        BannerAlerta(c.alertas.aviso, c.alertas.frescura, compacto = true)
-        BandaSinGps()
-        CronoSuperior(c.crono, compacto = compacto || c.guiando != null)
     }
 }
 
