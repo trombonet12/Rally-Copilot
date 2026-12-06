@@ -12,6 +12,7 @@ import app.trombito.rallycopilot.motor.tramos.FuenteEnRuta
 import app.trombito.rallycopilot.motor.tramos.Pasada
 import app.trombito.rallycopilot.motor.tramos.PosicionFantasma
 import app.trombito.rallycopilot.motor.tramos.ReferenciaDeRuta
+import app.trombito.rallycopilot.motor.tramos.ReferenciaRuta
 import app.trombito.rallycopilot.motor.tramos.SeccionEnCamino
 import app.trombito.rallycopilot.motor.tramos.Tramo
 import app.trombito.rallycopilot.motor.tramos.TramoEnCamino
@@ -134,15 +135,31 @@ internal fun planDeRuta(
     pasadas: PasadasDeRuta,
 ): PlanSeccion? {
     if (ruta.size < 2 || (vias.isEmpty() && viajes.isEmpty())) return null
+    val referencia = ReferenciaDeRuta.construir(fuentesDeRuta(vias, viajes, ruta, pasadas))
+    return referencia?.let { planSobreRuta(ruta, it) }
+}
+
+/** Lo conocido de la ruta: los trozos del mejor viaje anterior y los de los tramos de vía, cada uno con su pasada. */
+private fun fuentesDeRuta(
+    vias: List<Tramo>,
+    viajes: List<Tramo>,
+    ruta: List<PuntoGeo>,
+    pasadas: PasadasDeRuta,
+): List<FuenteEnRuta> {
     val enVias = if (vias.isEmpty()) emptyList() else TramosEnCamino(vias).sobre(ruta)
     val enViajes = if (viajes.isEmpty()) emptyList() else TramosEnCamino(viajes).sobre(ruta)
     val viajesPorId = viajes.associateBy { it.id }
     val viasPorId = vias.associateBy { it.id }
     val viajeId = ReferenciaDeRuta.elegirViaje(enViajes) { id -> viajesPorId[id]?.let(pasadas.mejorViaje) }
-    val fuentes =
-        enViajes.filter { it.tramoId == viajeId }.mapNotNull { fuenteViaje(it, viajesPorId, pasadas) } +
-            enVias.mapNotNull { fuenteVia(it, viasPorId, pasadas) }
-    val referencia = ReferenciaDeRuta.construir(fuentes) ?: return null
+    return enViajes.filter { it.tramoId == viajeId }.mapNotNull { fuenteViaje(it, viajesPorId, pasadas) } +
+        enVias.mapNotNull { fuenteVia(it, viasPorId, pasadas) }
+}
+
+/** El tramo virtual de la [referencia] sobre [ruta] y su plan; null si la traza recortada no llega a dos puntos. */
+private fun planSobreRuta(
+    ruta: List<PuntoGeo>,
+    referencia: ReferenciaRuta,
+): PlanSeccion? {
     val traza = recortarTraza(ruta, referencia.desdeM, referencia.hastaM)
     if (traza.size < 2) return null
     val virtual = Tramo(referencia.id, traza, referencia.longitudM, emptyList(), emptyList())
@@ -174,9 +191,13 @@ private fun fuenteViaje(
     viajes: Map<String, Tramo>,
     pasadas: PasadasDeRuta,
 ): FuenteEnRuta? {
-    val viaje = viajes[trozo.tramoId] ?: return null
-    val mejor = pasadas.mejorViaje(viaje) ?: return null
-    return FuenteEnRuta(trozo, mejor, pasadas.media(viaje), esViaje = true, tramoMetaM = viaje.metaM)
+    val viaje = viajes[trozo.tramoId]
+    val mejor = viaje?.let(pasadas.mejorViaje)
+    return if (viaje == null || mejor == null) {
+        null
+    } else {
+        FuenteEnRuta(trozo, mejor, pasadas.media(viaje), esViaje = true, tramoMetaM = viaje.metaM)
+    }
 }
 
 private fun fuenteVia(
@@ -184,9 +205,13 @@ private fun fuenteVia(
     vias: Map<String, Tramo>,
     pasadas: PasadasDeRuta,
 ): FuenteEnRuta? {
-    val via = vias[trozo.tramoId] ?: return null
-    val referencia = pasadas.referenciaVia(via.id) ?: return null
-    return FuenteEnRuta(trozo, referencia, pasadas.media(via), tramoMetaM = via.metaM)
+    val via = vias[trozo.tramoId]
+    val referencia = via?.let { pasadas.referenciaVia(it.id) }
+    return if (via == null || referencia == null) {
+        null
+    } else {
+        FuenteEnRuta(trozo, referencia, pasadas.media(via), tramoMetaM = via.metaM)
+    }
 }
 
 /**
@@ -265,7 +290,11 @@ internal class SeccionViva(
             nombre = null,
             longitudM = longitudM,
             metaM = longitudM,
-            sectoresM = plan.cortesVia.values.filterNotNull().filter { it > 0.0 && it < longitudM }.sorted(),
+            sectoresM =
+                plan.cortesVia.values
+                    .filterNotNull()
+                    .filter { it > 0.0 && it < longitudM }
+                    .sorted(),
             microsectoresM = emptyList(),
         )
 

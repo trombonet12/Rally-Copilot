@@ -30,15 +30,33 @@ import java.time.Duration
  */
 @OptIn(InternalComposeUiApi::class)
 class BancoCompose {
-    private val controlador = Robolectric.buildActivity(ComponentActivity::class.java).setup().also { vivos += it }
+    private var controlador = nuevaActividad()
+    private var puesto = false
 
+    /**
+     * Monta [contenido]. Cada llamada empieza de cero: a partir de la segunda se cierra la actividad anterior y se abre
+     * otra, porque una composición nueva sobre la misma actividad recupera el estado `rememberSaveable` de la anterior
+     * (un panel que ya estaba abierto, la pestaña elegida, la pila de navegación...) y no es lo que quiere el test.
+     */
     fun poner(contenido: @Composable () -> Unit) {
+        if (puesto) {
+            controlador.pause().stop().destroy()
+            vivos.remove(controlador)
+            controlador = nuevaActividad()
+        }
+        puesto = true
         controlador.get().setContent(content = contenido)
         reposo()
     }
 
     /** Deja correr composición, medida y dibujo pendientes. */
-    fun reposo() = dejarCorrer()
+    fun reposo() {
+        dejarCorrer()
+        // Con un dibujo propio en el árbol (el fondo WRC) Robolectric no vuelve a medir tras un cambio de estado: se
+        // fuerza la medida y la colocación, como haría el siguiente fotograma de un móvil.
+        (buscarRaiz(controlador.get().window.decorView))?.measureAndLayoutForTest()
+        dejarCorrer()
+    }
 
     /** Toca (baja y sube el dedo) en un punto de la ventana, como un toque real sobre el mapa. */
     fun tocarEn(
@@ -183,6 +201,20 @@ class BancoCompose {
                 it.config.contains(SemanticsActions.ScrollBy)
         }
 
+    /**
+     * Lleva al final todo lo desplazable de la pantalla: lo que queda fuera de la vista no está colocado ni se
+     * puede tocar.
+     */
+    fun desplazarAlFinal() {
+        nodos().forEach { nodo ->
+            nodo.config
+                .getOrNull(SemanticsActions.ScrollBy)
+                ?.action
+                ?.invoke(0f, DESPLAZAMIENTO_AL_FINAL_PX)
+        }
+        esperar(DURACION_DESPLAZAMIENTO_MS) // el desplazamiento es animado: hasta que acaba no se sabe dónde queda todo
+    }
+
     fun pulsar(nodo: SemanticsNode) {
         val accion = checkNotNull(nodo.config.getOrNull(SemanticsActions.OnClick)) { "El nodo no es pulsable" }
         accion.action?.invoke()
@@ -211,11 +243,19 @@ class BancoCompose {
 
     companion object {
         private const val PULSACION_LARGA_MS = 800L
+        private const val DESPLAZAMIENTO_AL_FINAL_PX = 100_000f
+        private const val DURACION_DESPLAZAMIENTO_MS = 1_000L
         private const val PASO_REAL_MS = 50L
         private const val FOTOGRAMAS = 4
         private const val MS_FOTOGRAMA = 20L
         private const val MAX_TAREAS = 10_000
         private val vivos = mutableListOf<ActivityController<ComponentActivity>>()
+
+        private fun nuevaActividad() =
+            Robolectric.buildActivity(ComponentActivity::class.java).setup().also {
+                vivos +=
+                    it
+            }
 
         private fun dejarCorrer() {
             repeat(FOTOGRAMAS) { avanzar(MS_FOTOGRAMA) }

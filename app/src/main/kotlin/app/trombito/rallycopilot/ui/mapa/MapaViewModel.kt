@@ -39,6 +39,7 @@ import javax.inject.Inject
  * `uiState` con el ciclo de vida) con la velocidad estimada, la vía actual con su límite y el zoom automático.
  */
 @HiltViewModel
+@Suppress("LongParameterList", "TooManyFunctions") // colaboradores inyectados y una orden por gesto del mapa
 class MapaViewModel
     @Inject
     constructor(

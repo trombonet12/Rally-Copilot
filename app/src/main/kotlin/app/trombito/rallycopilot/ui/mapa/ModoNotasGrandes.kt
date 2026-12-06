@@ -78,9 +78,9 @@ internal class ContenidoRoadbook(
 
 /**
  * Modo de solo notas en lugar del mapa: un cuaderno de copiloto con páginas de roadbook (6 notas por página), la nota
- * actual subrayada y las páginas que se pasan deslizando ([CuadernoNotas]). El banner de maniobra, el de alerta y el HUD
- * del cronómetro van compactos arriba (en apaisado, en una columna a la izquierda y el cuaderno a la derecha). La
- * velocidad y el límite siguen en el panel. Sin notas por delante dice que no hay nada que cantar.
+ * actual subrayada y las páginas que se pasan deslizando ([CuadernoNotas]). El banner de maniobra, el de alerta y
+ * el HUD del cronómetro van compactos arriba (en apaisado, en una columna a la izquierda y el cuaderno a la
+ * derecha). La velocidad y el límite siguen en el panel. Sin notas por delante dice que no hay nada que cantar.
  */
 @Composable
 internal fun ZonaRoadbook(
@@ -110,7 +110,10 @@ private fun RoadbookVertical(c: ContenidoRoadbook) {
     }
 }
 
-/** En apaisado la hoja de conducción solo ocupa abajo a la izquierda: el cuaderno aprovecha todo el alto a su derecha. */
+/**
+ * En apaisado la hoja de conducción solo ocupa abajo a la izquierda: el cuaderno aprovecha todo el alto a su
+ * derecha.
+ */
 @Composable
 private fun RoadbookHorizontal(c: ContenidoRoadbook) {
     Row(

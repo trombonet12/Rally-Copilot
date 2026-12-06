@@ -202,7 +202,12 @@ class CarreteNotasTest : CarreteNotasBase() {
 
     @Test
     fun `con las notas simplificadas se ve cerrada, media o suave en vez del grado`() {
-        poner(NotasUiState(listOf(visible(deNota(nota(2))), visible(deNota(nota(4, Direccion.IZQUIERDA)))), true))
+        poner(
+            NotasUiState(
+                listOf(visible(deNota(nota(2))), visible(deNota(nota(4, Direccion.IZQUIERDA)))),
+                simplificadas = true,
+            ),
+        )
         assertEquals("DERECHA CERRADA", textoFila(0))
         assertEquals("IZQ MEDIA", textoFila(1))
         assertTrue(banco.descripcion(fila(1))!!.startsWith("izquierda media"))
@@ -210,7 +215,12 @@ class CarreteNotasTest : CarreteNotasBase() {
 
     @Test
     fun `con las notas simplificadas el grado 1 se ve muy cerrada y abreviada en la siguiente`() {
-        poner(NotasUiState(listOf(visible(deNota(nota(1))), visible(deNota(nota(1, Direccion.IZQUIERDA)))), true))
+        poner(
+            NotasUiState(
+                listOf(visible(deNota(nota(1))), visible(deNota(nota(1, Direccion.IZQUIERDA)))),
+                simplificadas = true,
+            ),
+        )
         assertEquals("DERECHA MUY CERRADA", textoFila(0))
         assertEquals("IZQ MUY CERR.", textoFila(1))
         assertTrue(banco.descripcion(fila(0))!!.startsWith("derecha muy cerrada"))

@@ -51,7 +51,8 @@ class AjustesNavegacionTest {
         }
     }
 
-    private fun previas() = PrevistaAjustes.entries.filter { banco.hay(ETIQUETA_SECCION_PREVISTA_PREFIJO + it.clave) }
+    private fun previas(en: BancoCompose = banco) =
+        PrevistaAjustes.entries.filter { en.hay(ETIQUETA_SECCION_PREVISTA_PREFIJO + it.clave) }
 
     @Test
     fun `cada fila de la portada abre su seccion y volver regresa a la portada`() {
@@ -72,10 +73,12 @@ class AjustesNavegacionTest {
         listOf("voz" to PrevistaAjustes.VOZ, "escucha" to PrevistaAjustes.ESCUCHA, "tema" to PrevistaAjustes.TEMA)
             .forEach { (clave, previa) ->
                 val destino = checkNotNull(SeccionAjustes.deClave(clave))
-                banco.poner {
+                // Un banco por ruta: la navegación nueva sobre la misma actividad recuperaría la pila de la anterior.
+                val pantalla = BancoCompose()
+                pantalla.poner {
                     RallyCopilotTheme { Navegacion(RutaAjustesSeccion(destino.seccion, destino.previa)) }
                 }
-                assertEquals("«$clave» abre su vista previa", listOf(previa), previas())
+                assertEquals("«$clave» abre su vista previa", listOf(previa), previas(pantalla))
             }
     }
 

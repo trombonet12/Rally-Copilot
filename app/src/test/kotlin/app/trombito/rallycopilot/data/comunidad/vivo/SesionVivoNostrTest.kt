@@ -448,8 +448,18 @@ class SesionVivoNostrTest {
         val c = movil(luis, listOf(grupoDeTres))
         val oyentes = listOf(b.oirConvocatorias(), c.oirConvocatorias())
         a.sesion.convocar(grupoDeTres.id, null)
-        esperar { listOf(b, c).all { it.sesion.convocatorias.value.isNotEmpty() } }
-        listOf(b, c).forEach { it.sesion.unirse(it.sesion.convocatorias.value.single()) }
+        esperar {
+            listOf(b, c).all {
+                it.sesion.convocatorias.value
+                    .isNotEmpty()
+            }
+        }
+        listOf(b, c).forEach {
+            it.sesion.unirse(
+                it.sesion.convocatorias.value
+                    .single(),
+            )
+        }
         oyentes.forEach { it.cancel() }
         esperar(paso = {
             a.posicionar(LAT, LON)
@@ -602,7 +612,7 @@ class SesionVivoNostrTest {
             a.sesion.terminar()
 
             // Sin Ana, a Luis solo le queda su propio coche: la salida acaba en vez de pasar el liderazgo a Ana.
-            esperar { c.sesion.estado.value == EstadoSesion.Inactiva }
+            esperar { c.sesion.estado.value == EstadoSesion.Inactiva && b.activa?.soyLider == true }
             assertTrue(checkNotNull(b.activa).soyLider)
         }
 
@@ -663,7 +673,11 @@ class SesionVivoNostrTest {
                 a.posicionar(lejos, LON)
                 b.posicionar(LAT + DELTA, LON + DELTA)
                 reloj.ms += PASO_RELOJ_CORTO_MS
-            }) { b.sesion.objetivoSeguimiento.value?.lat?.let { it > LAT + LEJOS_GRADOS / 2 } == true }
+            }) {
+                b.sesion.objetivoSeguimiento.value
+                    ?.lat
+                    ?.let { it > LAT + LEJOS_GRADOS / 2 } == true
+            }
             assertTrue("no recalcula antes del minimo", b.control.ordenes.isEmpty())
 
             // Pasado el minimo, si.

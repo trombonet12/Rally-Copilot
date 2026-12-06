@@ -118,6 +118,7 @@ class AccionesSalirJuntos(
  * salida y con grupos creados. [fallo] es que la última orden de la salida falló. Que el coche esté parado (para
  * reordenar la fila o ceder el liderazgo) lo sabe [MapaScreen] por el único «en marcha» de la pantalla.
  */
+@Suppress("LongParameterList") // todo lo de la salida en un solo bloque, cada parte con su valor por defecto
 class SesionEnMapa(
     val activa: EstadoSesion.Activa? = null,
     val radio: EstadoRadio = EstadoRadio(),

@@ -1,5 +1,6 @@
 package app.trombito.rallycopilot.ui.miscarreteras
 
+import androidx.annotation.Keep
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -29,6 +30,7 @@ const val ETIQUETA_CARRETERAS_PESTANAS = "carreteras-pestanas"
  * (Todos y Favoritos) y los viajes (el historial de trayectos). Los viajes van en pestaña propia y no como filtro de
  * los tramos porque son otra cosa: historial, no carreteras que repetir.
  */
+@Keep
 @Serializable
 enum class PestanaCarreteras { MAPA, TRAMOS, VIAJES }
 

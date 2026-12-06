@@ -87,7 +87,12 @@ abstract class CuadernoNotasBase {
     private fun renglon(indice: Int) = ETIQUETA_CUADERNO_RENGLON_PREFIJO + indice
 
     protected fun paginaVista(): Int =
-        banco.etiquetas(ETIQUETA_CUADERNO_NUMERO_PREFIJO).single().removePrefix(ETIQUETA_CUADERNO_NUMERO_PREFIJO).toInt()
+        banco
+            .etiquetas(
+                ETIQUETA_CUADERNO_NUMERO_PREFIJO,
+            ).single()
+            .removePrefix(ETIQUETA_CUADERNO_NUMERO_PREFIJO)
+            .toInt()
 
     private var haciaAdelante = SemanticsActions.PageRight
     private var haciaAtras = SemanticsActions.PageLeft
@@ -110,7 +115,10 @@ abstract class CuadernoNotasBase {
         pager: SemanticsNode,
         accion: SemanticsPropertyKey<AccessibilityAction<() -> Boolean>>,
     ) {
-        pager.config.getOrNull(accion)?.action?.invoke()
+        pager.config
+            .getOrNull(accion)
+            ?.action
+            ?.invoke()
         banco.esperar(ESPERA_PAGINA_MS)
     }
 

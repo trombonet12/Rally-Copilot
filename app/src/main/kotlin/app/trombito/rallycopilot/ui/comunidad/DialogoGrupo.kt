@@ -44,6 +44,7 @@ internal enum class DialogoGrupo { INVITAR, SALIR_JUNTOS, TERMINAR_SESION, SALIR
  * [autorElegido] es el miembro del diálogo de bloqueo. El aviso de «invitación regenerada» sale del estado.
  */
 @Composable
+@Suppress("LongParameterList") // el grupo, su estado, las acciones y el diálogo abierto con el miembro elegido
 internal fun DialogosDelGrupo(
     resumen: ResumenGrupo,
     estado: GrupoUiState,
@@ -53,19 +54,21 @@ internal fun DialogosDelGrupo(
     alCerrar: () -> Unit,
 ) {
     estado.regenerado?.let { DialogoRegenerado(it, acciones) }
+    val nombre = resumen.grupo.nombre
     when (dialogo) {
         DialogoGrupo.INVITAR -> {
+            val enlace = resumen.grupo.invitacion.enlace()
             DialogoInvitar(
-                nombre = resumen.grupo.nombre,
-                enlace = resumen.grupo.invitacion.enlace(),
-                onCompartir = { acciones.onCompartirEnlace(resumen.grupo.nombre, resumen.grupo.invitacion.enlace()) },
+                nombre = nombre,
+                enlace = enlace,
+                onCompartir = { acciones.onCompartirEnlace(nombre, enlace) },
                 onCerrar = alCerrar,
             )
         }
 
         DialogoGrupo.SALIR_JUNTOS -> {
             DialogoSalirJuntos(
-                nombre = resumen.grupo.nombre,
+                nombre = nombre,
                 onElegir = { conRuta ->
                     alCerrar()
                     acciones.onSalirJuntos(conRuta)
@@ -85,42 +88,63 @@ internal fun DialogosDelGrupo(
         }
 
         DialogoGrupo.SALIR -> {
-            DialogoSalirDelGrupo(resumen.grupo.nombre, acciones.onSalir, alCerrar)
+            DialogoSalirDelGrupo(nombre, acciones.onSalir, alCerrar)
         }
 
         DialogoGrupo.REGENERAR -> {
-            val candidatos =
-                resumen.grupo.miembros.filter { it.autor != estado.yoAutor && it.autor !in estado.bloqueados }
-            DialogoRegenerar(
-                nombre = resumen.grupo.nombre,
-                candidatos = candidatos,
-                onConfirmar = { elegidos ->
-                    alCerrar()
-                    acciones.onRegenerar(elegidos)
-                },
-                onCancelar = alCerrar,
-            )
+            DialogoRegenerarDelGrupo(resumen, estado, acciones, alCerrar)
         }
 
         DialogoGrupo.BLOQUEAR -> {
-            val miembro = resumen.grupo.miembros.firstOrNull { it.autor == autorElegido }
-            if (miembro == null) {
-                LaunchedEffect(Unit) { alCerrar() }
-            } else {
-                DialogoBloquear(
-                    nombre = miembro.seudonimo,
-                    onConfirmar = {
-                        alCerrar()
-                        acciones.onBloquear(miembro.autor)
-                    },
-                    onCancelar = alCerrar,
-                )
-            }
+            DialogoBloquearDelGrupo(resumen, autorElegido, acciones, alCerrar)
         }
 
         null -> {
             Unit
         }
+    }
+}
+
+/** «Regenerar invitación»: los candidatos son todos menos tú y los bloqueados. */
+@Composable
+private fun DialogoRegenerarDelGrupo(
+    resumen: ResumenGrupo,
+    estado: GrupoUiState,
+    acciones: AccionesGrupo,
+    alCerrar: () -> Unit,
+) {
+    val candidatos = resumen.grupo.miembros.filter { it.autor != estado.yoAutor && it.autor !in estado.bloqueados }
+    DialogoRegenerar(
+        nombre = resumen.grupo.nombre,
+        candidatos = candidatos,
+        onConfirmar = { elegidos ->
+            alCerrar()
+            acciones.onRegenerar(elegidos)
+        },
+        onCancelar = alCerrar,
+    )
+}
+
+/** «¿Bloquear a X?»; si el miembro elegido ya no está en el grupo, el diálogo se cierra solo. */
+@Composable
+private fun DialogoBloquearDelGrupo(
+    resumen: ResumenGrupo,
+    autorElegido: String?,
+    acciones: AccionesGrupo,
+    alCerrar: () -> Unit,
+) {
+    val miembro = resumen.grupo.miembros.firstOrNull { it.autor == autorElegido }
+    if (miembro == null) {
+        LaunchedEffect(Unit) { alCerrar() }
+    } else {
+        DialogoBloquear(
+            nombre = miembro.seudonimo,
+            onConfirmar = {
+                alCerrar()
+                acciones.onBloquear(miembro.autor)
+            },
+            onCancelar = alCerrar,
+        )
     }
 }
 

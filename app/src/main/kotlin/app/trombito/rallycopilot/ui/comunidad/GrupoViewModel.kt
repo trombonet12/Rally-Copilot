@@ -305,7 +305,10 @@ class GrupoViewModel
                 intentarComunidad { repositorio.regenerarInvitacion(grupoId) }
                     .onSuccess { nuevo ->
                         local.update { LocalGrupo() }
-                        val nombres = resumen.grupo.miembros.filter { it.autor in invitar }.map { it.seudonimo }
+                        val nombres =
+                            resumen.grupo.miembros
+                                .filter { it.autor in invitar }
+                                .map { it.seudonimo }
                         regenerado.value = GrupoRegenerado(nuevo, nombres)
                     }.onFailure {
                         local.update { LocalGrupo(aviso = AvisoGrupo.FalloRegenerar) }

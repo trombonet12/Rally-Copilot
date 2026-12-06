@@ -195,8 +195,8 @@ class SesionVivoNostr(
     private val _convocatorias = MutableStateFlow<List<Convocatoria>>(emptyList())
     override val convocatorias: StateFlow<List<Convocatoria>> = _convocatorias.asStateFlow()
 
-    private val _objetivo = MutableStateFlow<PuntoGeo?>(null)
-    override val objetivoSeguimiento: StateFlow<PuntoGeo?> = _objetivo.asStateFlow()
+    private val _objetivoSeguimiento = MutableStateFlow<PuntoGeo?>(null)
+    override val objetivoSeguimiento: StateFlow<PuntoGeo?> = _objetivoSeguimiento.asStateFlow()
 
     private val _rutaLider = MutableStateFlow<String?>(null)
     override val rutaLider: StateFlow<String?> = _rutaLider.asStateFlow()
@@ -316,7 +316,7 @@ class SesionVivoNostr(
                 } else {
                     salida = null
                     _estado.value = EstadoSesion.Inactiva
-                    _objetivo.value = null
+                    _objetivoSeguimiento.value = null
                     _rutaLider.value = null
                     true
                 }
@@ -366,7 +366,7 @@ class SesionVivoNostr(
     private suspend fun seguirAlLider(actual: Salida) {
         val navegacion = seguidor ?: return
         while (true) {
-            val punto = _objetivo.value
+            val punto = _objetivoSeguimiento.value
             try {
                 if (punto == null) {
                     navegacion.parar()
@@ -506,11 +506,11 @@ class SesionVivoNostr(
                 }
         val autorLider = actual.liderazgo.lider
         if (autorLider == actual.yo.autor) {
-            _objetivo.value = null
+            _objetivoSeguimiento.value = null
             _rutaLider.value = null
         } else {
             // Si aún no hay datos suyos se conserva el último objetivo (no se deja de seguir por un hueco).
-            otros.firstOrNull { it.miembro.autor == autorLider }?.let { _objetivo.value = it.posicion }
+            otros.firstOrNull { it.miembro.autor == autorLider }?.let { _objetivoSeguimiento.value = it.posicion }
             _rutaLider.value = actual.ruta
         }
         return EstadoSesion.Activa(
@@ -669,48 +669,50 @@ class SesionVivoNostr(
         mensaje: MensajeVivo,
     ): Salida? {
         val actual = salida?.takeIf { it.grupo.grupo.id == grupo.grupo.id }
-        val yo = yoActual?.autor
         when (mensaje) {
-            is ConvocatoriaVivo -> {
-                if (actual?.id == mensaje.sesionId) {
-                    // Quien repite la convocatoria dice quién lidera: pone al día a quien perdió una cesión.
-                    val admitido = mensaje.lider != yo && mensaje.lider !in bloqueados
-                    if (admitido && actual.liderazgo.afirmar(mensaje.lider)) alCambiarLider(actual)
-                } else if (mensaje.grupoId == grupo.grupo.id && mensaje.lider != yo && mensaje.lider !in bloqueados &&
-                    !yaConocida(mensaje.sesionId)
-                ) {
-                    registrarConvocatoria(grupo, mensaje)
-                }
-            }
-
-            is CederLiderazgo -> {
-                val admitida = mensaje.a !in bloqueados
-                if (admitida && actual?.id == mensaje.sesionId && actual.liderazgo.ceder(mensaje.de, mensaje.a)) {
-                    alCambiarLider(actual)
-                }
-            }
-
-            is PosicionCompartida -> {
-                if (actual != null && mensaje.autor != yo && mensaje.autor !in bloqueados &&
-                    actual.coches.recibir(mensaje, ahoraMs())
-                ) {
-                    recibidos.incrementAndGet()
-                }
-            }
-
-            is Orden -> {
-                if (actual?.id == mensaje.sesionId) actual.coches.fijarOrden(mensaje.autores)
-            }
-
-            is Fin -> {
-                return terminarSiLider(actual, mensaje)
-            }
-
-            is Union -> {
-                Unit
-            }
+            is ConvocatoriaVivo -> aplicarConvocatoria(grupo, mensaje, actual)
+            is CederLiderazgo -> aplicarCesion(mensaje, actual)
+            is PosicionCompartida -> aplicarPosicion(mensaje, actual)
+            is Orden -> if (actual?.id == mensaje.sesionId) actual.coches.fijarOrden(mensaje.autores)
+            is Fin -> return terminarSiLider(actual, mensaje)
+            is Union -> Unit
         }
         return null
+    }
+
+    /** Un autor admitido: ni soy yo ni lo tengo bloqueado en este móvil. */
+    private fun admitido(autor: String): Boolean = autor != yoActual?.autor && autor !in bloqueados
+
+    private fun aplicarConvocatoria(
+        grupo: GrupoVivo,
+        mensaje: ConvocatoriaVivo,
+        actual: Salida?,
+    ) {
+        if (actual?.id == mensaje.sesionId) {
+            // Quien repite la convocatoria dice quién lidera: pone al día a quien perdió una cesión.
+            if (admitido(mensaje.lider) && actual.liderazgo.afirmar(mensaje.lider)) alCambiarLider(actual)
+        } else if (mensaje.grupoId == grupo.grupo.id && admitido(mensaje.lider) && !yaConocida(mensaje.sesionId)) {
+            registrarConvocatoria(grupo, mensaje)
+        }
+    }
+
+    private fun aplicarCesion(
+        mensaje: CederLiderazgo,
+        actual: Salida?,
+    ) {
+        val admitida = mensaje.a !in bloqueados
+        if (admitida && actual?.id == mensaje.sesionId && actual.liderazgo.ceder(mensaje.de, mensaje.a)) {
+            alCambiarLider(actual)
+        }
+    }
+
+    private fun aplicarPosicion(
+        mensaje: PosicionCompartida,
+        actual: Salida?,
+    ) {
+        if (actual != null && admitido(mensaje.autor) && actual.coches.recibir(mensaje, ahoraMs())) {
+            recibidos.incrementAndGet()
+        }
     }
 
     /**
@@ -730,15 +732,23 @@ class SesionVivoNostr(
         }
         val eraElLider = fin.autor == propia.liderazgo.lider
         propia.coches.quitar(fin.autor)
-        if (!eraElLider) return null
+        return if (eraElLider) cederOTerminar(propia, fin) else null
+    }
+
+    /** Se fue el líder: lo toma el siguiente de la fila si quedan coches; si no, devuelve la salida para terminarla. */
+    private fun cederOTerminar(
+        propia: Salida,
+        fin: Fin,
+    ): Salida? {
         val fila = cochesVisibles(propia)
         val siguiente = if (fila.size >= MIN_COCHES_TRAS_LIDER) propia.liderazgo.siguiente(fila, fin.autor) else null
-        if (siguiente != null && propia.liderazgo.ceder(fin.autor, siguiente)) {
+        val cedida = siguiente != null && propia.liderazgo.ceder(fin.autor, siguiente)
+        if (cedida) {
             alCambiarLider(propia)
-            return null
+        } else {
+            darPorTerminada(fin.sesionId)
         }
-        darPorTerminada(fin.sesionId)
-        return propia
+        return propia.takeUnless { cedida }
     }
 
     private fun darPorTerminada(sesionId: String) {
@@ -776,7 +786,10 @@ class SesionVivoNostr(
         const val VUELTA = 360.0
         const val MAX_VISTOS = 512
 
-        /** Si se va el líder y quedan menos coches que esto (contándome), la salida acaba en vez de cambiar de líder. */
+        /**
+         * Si se va el líder y quedan menos coches que esto (contándome), la salida acaba en vez de cambiar de
+         * líder.
+         */
         const val MIN_COCHES_TRAS_LIDER = 2
         const val MAX_DESPLAZAMIENTO = 5
         const val VENTANA_INICIAL_S = 120L

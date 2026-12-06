@@ -65,8 +65,8 @@ data class LiderGrupo(
 /** Quien lidera más tramos del grupo; null si aún no hay tiempos. */
 fun liderDelGrupo(resumen: ResumenGrupo?): LiderGrupo? {
     if (resumen == null || resumen.lideres.isEmpty()) return null
-    val mejor = estadisticasMiembros(resumen, emptySet()).firstOrNull { it.lidera > 0 } ?: return null
-    return LiderGrupo(mejor.miembro, mejor.lidera, resumen.tramosConTiempos)
+    val mejor = estadisticasMiembros(resumen, emptySet()).firstOrNull { it.lidera > 0 }
+    return mejor?.let { LiderGrupo(it.miembro, it.lidera, resumen.tramosConTiempos) }
 }
 
 /** Una celda de la rejilla para el mapa: su traza y el [color] (ARGB) de su líder, o null si nadie tiene tiempo. */
@@ -217,6 +217,10 @@ fun esTiempoLider(
     pasada: PasadaCompartida,
     resumen: ResumenGrupo,
 ): Boolean {
-    val lider = resumen.lideres.firstOrNull { it.celdaId == pasada.celda }?.puestos?.firstOrNull() ?: return false
+    val lider =
+        resumen.lideres
+            .firstOrNull { it.celdaId == pasada.celda }
+            ?.puestos
+            ?.firstOrNull() ?: return false
     return lider.miembro.autor == pasada.autor && lider.totalMs == pasada.totalMs
 }

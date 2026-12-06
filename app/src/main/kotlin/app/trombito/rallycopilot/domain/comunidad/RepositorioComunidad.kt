@@ -75,6 +75,7 @@ data class ResultadoSync(
     val rechazados: Int,
 )
 
+@Suppress("TooManyFunctions") // el contrato de la comunidad: identidad, grupos, bloqueos, ranking y paquetes
 interface RepositorioComunidad {
     val estado: Flow<EstadoComunidad>
 

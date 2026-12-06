@@ -95,6 +95,23 @@ private fun DrawScope.linea(
     drawPath(trazo, color, style = Stroke(width = grosor, cap = StrokeCap.Round, join = StrokeJoin.Round))
 }
 
+/** Las líneas del mapa: la red sin tiempos, cada tramo con tiempos del color de su líder y el elegido resaltado. */
+private fun DrawScope.dibujarRanking(
+    trazados: Trazados,
+    elegida: String?,
+    proyectadas: List<CeldaProyectada>,
+) {
+    linea(trazados.sinTiempos, GRIS_SIN_TIEMPOS, GROSOR_FONDO.toPx())
+    trazados.porColor.keys.forEach { linea(trazados.porColor.getValue(it), BORDE_CELDA, GROSOR_BORDE.toPx()) }
+    trazados.porColor.forEach { (color, trazo) -> linea(trazo, Color(color), GROSOR_CELDA.toPx()) }
+    val marcada = elegida?.let { trazados.porCelda[it] }
+    if (marcada != null) {
+        linea(marcada, Color.White, GROSOR_ELEGIDA.toPx())
+        val color = proyectadas.firstOrNull { it.id == elegida }?.color
+        if (color != null) linea(marcada, Color(color), GROSOR_CELDA.toPx())
+    }
+}
+
 /**
  * El mapa del ranking de un grupo, sin mapa base (robusto y sin red): la red de carreteras de la rejilla en gris y,
  * encima, cada tramo con tiempos del color de su líder. Un toque sobre un tramo con tiempos llama a [onCelda] con su
@@ -102,6 +119,7 @@ private fun DrawScope.linea(
  * tocar el dibujo.
  */
 @Composable
+@Suppress("LongParameterList") // los tramos, el elegido, el toque, la descripción y las acciones de TalkBack
 fun MapaRankingGrupo(
     celdas: List<CeldaMapa>,
     elegida: String?,
@@ -152,15 +170,7 @@ fun MapaRankingGrupo(
                     detectTapGestures { toque: Offset -> celdaMasCercana(proyectadas, toque, umbral)?.let(onCelda) }
                 },
         ) {
-            linea(trazados.sinTiempos, GRIS_SIN_TIEMPOS, GROSOR_FONDO.toPx())
-            trazados.porColor.keys.forEach { linea(trazados.porColor.getValue(it), BORDE_CELDA, GROSOR_BORDE.toPx()) }
-            trazados.porColor.forEach { (color, trazo) -> linea(trazo, Color(color), GROSOR_CELDA.toPx()) }
-            val marcada = elegida?.let { trazados.porCelda[it] }
-            if (marcada != null) {
-                linea(marcada, Color.White, GROSOR_ELEGIDA.toPx())
-                val color = proyectadas.firstOrNull { it.id == elegida }?.color
-                if (color != null) linea(marcada, Color(color), GROSOR_CELDA.toPx())
-            }
+            dibujarRanking(trazados, elegida, proyectadas)
         }
         Text(
             text = stringResource(R.string.comunidad_mapa_toca),

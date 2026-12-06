@@ -61,6 +61,7 @@ private const val OPACIDAD_BLOQUEADO = 0.55f
 private const val OPACIDAD_FONDO_INSIGNIA = 0.2f
 
 /** Lo que hacen los botones de la pestaña «Miembros»; el diálogo de bloqueo lo abre quien la usa. */
+@Suppress("LongParameterList") // un callback por botón de la pestaña
 internal class AccionesMiembros(
     val onPedirBloqueo: (autor: String) -> Unit,
     val onDesbloquear: (autor: String) -> Unit,
@@ -152,24 +153,28 @@ private fun TarjetaMiembro(
                     )
                     Text(text = detalle, style = Ayuda, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
-                if (e.lidera > 0 && !e.bloqueado) {
-                    Icon(
-                        imageVector = Iconos.Estrella,
-                        contentDescription = null,
-                        tint = AmbarSobreCarbon,
-                        modifier = Modifier.size(ICONO_BOTON).clearAndSetSemantics {},
-                    )
-                    Text(
-                        text = e.lidera.toString(),
-                        style = Cuerpo.copy(fontWeight = FontWeight.Bold, fontFeatureSettings = "tnum"),
-                        color = MaterialTheme.colorScheme.onSurface,
-                        modifier = Modifier.clearAndSetSemantics {},
-                    )
-                }
+                if (e.lidera > 0 && !e.bloqueado) InsigniaLidera(e.lidera)
             }
         }
         if (!esYo) BotonBloqueo(e, acciones, Modifier.align(Alignment.End))
     }
+}
+
+/** La estrella y cuántos tramos lidera; TalkBack ya lo lee en la descripción de la tarjeta. */
+@Composable
+private fun InsigniaLidera(lidera: Int) {
+    Icon(
+        imageVector = Iconos.Estrella,
+        contentDescription = null,
+        tint = AmbarSobreCarbon,
+        modifier = Modifier.size(ICONO_BOTON).clearAndSetSemantics {},
+    )
+    Text(
+        text = lidera.toString(),
+        style = Cuerpo.copy(fontWeight = FontWeight.Bold, fontFeatureSettings = "tnum"),
+        color = MaterialTheme.colorScheme.onSurface,
+        modifier = Modifier.clearAndSetSemantics {},
+    )
 }
 
 /** Bloquear (abre su diálogo) o, si ya está bloqueado, desbloquear al momento. */

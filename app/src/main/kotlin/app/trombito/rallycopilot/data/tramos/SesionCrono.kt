@@ -93,7 +93,7 @@ private fun fantasmaDe(
  * que ha crecido y aún no tiene pasada completa usa como referencia el fantasma ideal de sus trozos
  * ([RepositorioTramos.pasadasDeSector]). En libre solo se cronometran los tramos conocidos de vía.
  */
-@Suppress("TooManyFunctions", "LongParameterList") // un estado por conducción; colaboradores de guardado y cierre
+@Suppress("TooManyFunctions", "LongParameterList", "LargeClass") // el estado de una conducción y sus colaboradores
 class SesionCrono(
     private val repositorio: RepositorioTramos,
     private val publicar: (CronoEnCurso?) -> Unit,
@@ -178,7 +178,10 @@ class SesionCrono(
     private var planes: List<PlanSeccion> = emptyList()
     private var seccionViva: SeccionViva? = null
 
-    /** La sección que acaba de cruzar su meta y cuándo (reloj de las fijaciones): sus tramos de vía aún abiertos callan. */
+    /**
+     * La sección que acaba de cruzar su meta y cuándo (reloj de las fijaciones): sus tramos de vía aún abiertos
+     * callan.
+     */
     private var seccionCerradaId: String? = null
     private var seccionCerradaMs = 0L
 
@@ -409,8 +412,7 @@ class SesionCrono(
         if (seccion.caducada(f.tiempoMs, vivos.keys.any(seccion::contiene))) seccionViva = null
     }
 
-    private fun restanteM(vivo: Vivo): Double =
-        vivo.tramo.metaM - (cronometroDe(vivo.tramo.id)?.progresoM ?: 0.0)
+    private fun restanteM(vivo: Vivo): Double = vivo.tramo.metaM - (cronometroDe(vivo.tramo.id)?.progresoM ?: 0.0)
 
     /** El cronómetro del tramo en curso [tramoId], sea de la base o virtual (la sección de la ruta). */
     private fun cronometroDe(tramoId: String) = detector?.cronometro(tramoId) ?: detectorRuta?.cronometro(tramoId)
@@ -524,7 +526,8 @@ class SesionCrono(
         vivo.parciales += parcial
         val delta = parcial.deltaAcumuladoMs
         // Dentro de una sección los avisos de delta los da la sección (al cerrar cada tramo), no cada sector.
-        val enSeccion = seccionViva?.contiene(vivo.tramo.id) == true
+        // Los tramos de vía de la ruta no son «de la sección» (solo lo es su tramo virtual) pero la sección los cierra.
+        val enSeccion = seccionViva?.let { it.contiene(vivo.tramo.id) || it.incluyeVia(vivo.tramo.id) } == true
         if (parcial.tipo == TipoCorte.SECTOR && !enSeccion && esReciente(vivo)) {
             delta?.let { frases += Delta.fraseSector(vivo.tramo.id, vivo.idPasada, parcial.numero, it) }
         }
@@ -931,11 +934,12 @@ class SesionCrono(
         if (!repetido && sumarAViajeAnterior(recorridoId, puntos, traza)) return null
         val tramo = if (repetido || puntos.isEmpty()) null else TramoDesdeRecorrido.crear(nuevoId(), traza)
         val primera = tramo?.let { pasadaDelRecorrido(it, puntos) }
-        if (tramo != null && primera != null) {
+        return if (tramo != null && primera != null) {
             repositorio.crear(tramo, null, nombrar(tramo.traza), ahoraMs(), primera.pasada, primera.origen(recorridoId))
-            return tramo
+            tramo
+        } else {
+            null
         }
-        return null
     }
 
     /**
@@ -948,20 +952,23 @@ class SesionCrono(
         puntos: List<PuntoRecorrido>,
         traza: List<PuntoGeo>,
     ): Boolean {
-        if (rutaGuiada == null || traza.size < 2) return false
+        val hecha = if (rutaGuiada == null || traza.size < 2) null else repeticionDeViajeAnterior(puntos, traza)
+        if (hecha != null) repositorio.guardarPasada(hecha.pasada, hecha.origen(recorridoId))
+        return hecha != null
+    }
+
+    /** La pasada de [puntos] por el primer viaje anterior que cubre [traza] (y a la inversa); null si ninguno. */
+    private fun repeticionDeViajeAnterior(
+        puntos: List<PuntoRecorrido>,
+        traza: List<PuntoGeo>,
+    ): Completada? {
         val largoM = traza.distanciaRecorrido()
-        val candidatos =
-            viajes.filter { v ->
+        return viajes
+            .filter { v ->
                 v.longitudM in largoM * RAZON_LONGITUD_MIN..largoM * RAZON_LONGITUD_MAX &&
                     Cobertura.fraccion(traza, v.traza) >= UMBRAL_COINCIDENCIA &&
                     Cobertura.fraccion(v.traza, traza) >= UMBRAL_COINCIDENCIA
-            }
-        for (viaje in candidatos) {
-            val hecha = pasadaDelRecorrido(viaje, puntos) ?: continue
-            repositorio.guardarPasada(hecha.pasada, hecha.origen(recorridoId))
-            return true
-        }
-        return false
+            }.firstNotNullOfOrNull { viaje -> pasadaDelRecorrido(viaje, puntos) }
     }
 
     /** Repite el recorrido por el cronómetro del [tramo] recién creado: los tiempos salen de los puntos grabados. */

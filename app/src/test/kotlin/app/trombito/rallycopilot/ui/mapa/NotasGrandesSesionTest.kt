@@ -18,12 +18,12 @@ import app.trombito.rallycopilot.ui.comunidad.ETIQUETA_RADIO_BOTON
 import app.trombito.rallycopilot.ui.comunidad.EjemploSesion
 import app.trombito.rallycopilot.ui.copiloto.CopilotoEnMapa
 import app.trombito.rallycopilot.ui.copiloto.CopilotoUiState
+import app.trombito.rallycopilot.ui.mapa.cuaderno.ETIQUETA_CUADERNO
+import app.trombito.rallycopilot.ui.mapa.cuaderno.ETIQUETA_CUADERNO_ACTUAL
+import app.trombito.rallycopilot.ui.mapa.cuaderno.ETIQUETA_CUADERNO_RENGLON_PREFIJO
 import app.trombito.rallycopilot.ui.navegacion.NavegacionEnMapa
 import app.trombito.rallycopilot.ui.navegacion.NavegacionUiState
 import app.trombito.rallycopilot.ui.navegacion.SOLLER
-import app.trombito.rallycopilot.ui.navegacion.notas.ETIQUETA_NOTA_ENORME
-import app.trombito.rallycopilot.ui.navegacion.notas.ETIQUETA_NOTA_ENORME_DISTANCIA
-import app.trombito.rallycopilot.ui.navegacion.notas.ETIQUETA_NOTA_PREFIJO
 import app.trombito.rallycopilot.ui.navegacion.notas.NotasUiState
 import app.trombito.rallycopilot.ui.navegacion.notas.deNota
 import app.trombito.rallycopilot.ui.navegacion.notas.nota
@@ -44,9 +44,9 @@ import org.robolectric.annotation.Config
 private const val ETIQUETA_MAPA_FALSO = "mapa-falso"
 
 /**
- * Con notas grandes y una salida en vivo, el panel inferior de la salida (línea mínima con el chip del grupo) no pisa la
- * distancia de la nota ni el resto del roadbook, el HUD ni la velocidad (defecto de la 2.0 a 440 dpi, que tapaba media
- * pantalla). La radio está dentro del panel desplegado.
+ * Con notas grandes y una salida en vivo, el panel inferior de la salida (línea mínima con el chip del grupo) no
+ * pisa la distancia de la nota ni el resto del roadbook, el HUD ni la velocidad (defecto de la 2.0 a 440 dpi, que
+ * tapaba media pantalla). La radio está dentro del panel desplegado.
  */
 abstract class NotasGrandesSesionBase {
     @get:Rule val limpieza = LimpiezaCompose()
@@ -107,10 +107,10 @@ abstract class NotasGrandesSesionBase {
         assertTrue("sale de la pantalla: $panel vs $raiz", panel.top >= raiz.top && panel.bottom <= raiz.bottom)
         val tapados =
             listOf(
-                ETIQUETA_NOTA_ENORME,
-                ETIQUETA_NOTA_ENORME_DISTANCIA,
-                ETIQUETA_NOTA_PREFIJO + 1,
-                ETIQUETA_NOTA_PREFIJO + 2,
+                ETIQUETA_CUADERNO,
+                ETIQUETA_CUADERNO_ACTUAL,
+                ETIQUETA_CUADERNO_RENGLON_PREFIJO + 0,
+                ETIQUETA_CUADERNO_RENGLON_PREFIJO + 2,
                 ETIQUETA_CRONO_HUD,
                 ETIQUETA_VELOCIDAD,
                 ETIQUETA_HOJA,

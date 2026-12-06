@@ -188,7 +188,11 @@ class SesionViewModelTest {
             val vm = vm()
             assertTrue(vm.salirJuntos.value.visible)
             assertEquals(listOf(GrupoElegible(grupo.id, "Amigos")), vm.salirJuntos.value.grupos)
-            assertEquals(grupo.id, vm.salirJuntos.value.ultimo?.id)
+            assertEquals(
+                grupo.id,
+                vm.salirJuntos.value.ultimo
+                    ?.id,
+            )
             assertFalse(vm.salirJuntos.value.conRutaGuiada)
         }
 

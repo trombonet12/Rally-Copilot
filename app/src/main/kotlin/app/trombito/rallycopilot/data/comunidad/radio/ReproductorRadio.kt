@@ -46,9 +46,9 @@ fun interface SalidaRadio {
  *   interrumpe como mucho [MAX_INTERRUPCIONES] veces, y pasada esa se descarta.
  * - Las notas esperan en orden de llegada; solo se guardan las últimas [MAX_COLA] y las que llevan más de [caducaMs]
  *   esperando se tiran sin sonar (la charla de hace minutos ya no importa).
- * - Las notas de un autor bloqueado ([bloqueados], en este móvil) no suenan: no se encolan y las que esperaban se tiran.
- * - [sonando] dice quién habla mientras suena (para el aviso breve con su color y nombre) y [pendientes] cuántas
- *   esperan.
+ * - Las notas de un autor bloqueado ([bloqueados], en este móvil) no suenan: no se encolan y las que esperaban se
+ * tiran. - [sonando] dice quién habla mientras suena (para el aviso breve con su color y nombre) y [pendientes]
+ * cuántas   esperan.
  */
 @Suppress("LongParameterList") // salida, reloj y márgenes llegan inyectados para las pruebas
 class ReproductorRadio(

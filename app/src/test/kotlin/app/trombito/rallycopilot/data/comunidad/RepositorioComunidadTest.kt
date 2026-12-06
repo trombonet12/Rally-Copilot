@@ -411,10 +411,21 @@ class RepositorioComunidadTest {
 
             assertEquals(setOf(pere.autor), a.repo.bloqueados.first())
             assertEquals(setOf(pere.autor), a.bloqueos.autores)
-            val clasificacion = a.repo.clasificacion(celda).first().values.single()
+            val clasificacion =
+                a.repo
+                    .clasificacion(celda)
+                    .first()
+                    .values
+                    .single()
             assertEquals(listOf(joan), clasificacion.puestos.map { it.miembro })
             val resumen = a.repo.resumen(grupoA.id).first()!!
-            assertEquals(listOf(joan), resumen.lideres.single().puestos.map { it.miembro })
+            assertEquals(
+                listOf(joan),
+                resumen.lideres
+                    .single()
+                    .puestos
+                    .map { it.miembro },
+            )
             assertEquals(listOf(joan.autor), resumen.ultimos.map { it.autor })
             // El miembro sigue en el grupo (solo se oculta en este móvil).
             assertEquals(setOf(joan, pere), resumen.grupo.miembros.toSet())
@@ -422,7 +433,12 @@ class RepositorioComunidadTest {
             a.repo.desbloquear(pere.autor)
 
             assertEquals(emptySet<String>(), a.repo.bloqueados.first())
-            val todos = a.repo.clasificacion(celda).first().values.single()
+            val todos =
+                a.repo
+                    .clasificacion(celda)
+                    .first()
+                    .values
+                    .single()
             assertEquals(listOf(pere, joan), todos.puestos.map { it.miembro })
         }
 
@@ -447,9 +463,20 @@ class RepositorioComunidadTest {
             val resumen = a.repo.resumen(grupo.id).first()!!
 
             assertEquals(listOf(celda), resumen.rejilla.map { it.celdaId })
-            assertEquals(2, resumen.rejilla.single().puntos.size)
+            assertEquals(
+                2,
+                resumen.rejilla
+                    .single()
+                    .puntos.size,
+            )
             a.rejilla.datos = null
-            assertEquals(emptyList<Any>(), a.repo.resumen(grupo.id).first()!!.rejilla)
+            assertEquals(
+                emptyList<Any>(),
+                a.repo
+                    .resumen(grupo.id)
+                    .first()!!
+                    .rejilla,
+            )
         }
 
     @Test
@@ -465,14 +492,29 @@ class RepositorioComunidadTest {
             assertEquals("Amigos", nuevo.nombre)
             assertNotEquals(viejo.id, nuevo.id)
             assertNotEquals(viejo.invitacion.enlace(), nuevo.invitacion.enlace())
-            assertEquals(setOf(viejo.id, nuevo.id), a.repo.grupos.first().map { it.id }.toSet())
+            assertEquals(
+                setOf(viejo.id, nuevo.id),
+                a.repo.grupos
+                    .first()
+                    .map { it.id }
+                    .toSet(),
+            )
             // Mis tiempos se publican en el grupo nuevo desde el primer momento.
-            val enNuevo = a.repo.clasificacion(celda).first().getValue(nuevo)
+            val enNuevo =
+                a.repo
+                    .clasificacion(celda)
+                    .first()
+                    .getValue(nuevo)
             assertEquals(listOf(90_000L), enNuevo.puestos.map { it.totalMs })
 
             a.repo.salir(viejo.id)
 
-            assertEquals(listOf(nuevo.id), a.repo.grupos.first().map { it.id })
+            assertEquals(
+                listOf(nuevo.id),
+                a.repo.grupos
+                    .first()
+                    .map { it.id },
+            )
         }
 
     @Test

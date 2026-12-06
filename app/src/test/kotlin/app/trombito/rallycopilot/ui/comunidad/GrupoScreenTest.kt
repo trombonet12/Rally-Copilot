@@ -101,7 +101,10 @@ class GrupoScreenTest {
         poner(estado)
         // La celda con tiempos es la de arriba (norte): el toque cae sobre su punto medio, no sobre la de abajo.
         val mapa = banco.conEtiqueta(ETIQUETA_GRUPO_MAPA).boundsInRoot
-        val densidad = ApplicationProvider.getApplicationContext<Context>().resources.displayMetrics.density
+        val densidad =
+            ApplicationProvider
+                .getApplicationContext<Context>()
+                .resources.displayMetrics.density
         val caja = checkNotNull(CajaMapa.de(celdasDelMapa(resumen)))
         val punto = caja.proyector(mapa.width, mapa.height, 16f * densidad).offset(PuntoGeo(39.70, 2.70))
         banco.tocarEn(mapa.left + punto.x, mapa.top + punto.y)

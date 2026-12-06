@@ -381,8 +381,9 @@ private fun RoadbookEnZona(
     val vista = contenido.vista
     val navegacion = contenido.navegacion
     val lados = if (vista.horizontal) LADOS_MAPA_HORIZONTAL else LADOS_MAPA_VERTICAL
-    // Con la salida en vivo en vertical, la línea del panel va sobre la píldora: el roadbook le deja sitio.
-    val reservaPanel = if (!vista.horizontal && contenido.sesion.activa != null) RESERVA_PANEL_SESION else 0.dp
+    // Con la salida en vivo la línea del panel va abajo (en vertical sobre la píldora, en apaisado junto a la
+    // hoja, bajo el cuaderno que ocupa todo el alto de la derecha): el roadbook le deja sitio.
+    val reservaPanel = if (contenido.sesion.activa != null) RESERVA_PANEL_SESION else 0.dp
     Box(modifier) {
         ZonaRoadbook(
             ContenidoRoadbook(
@@ -446,57 +447,94 @@ private fun BoxScope.ZonaInferior(
     val fase: @Composable () -> Unit = { if (estado.hayDatos) FaseInferior(contenido) }
     val laHoja: @Composable (Modifier) -> Unit = { HojaDeLaZona(contenido, barra, confirmacion, it) }
     val laterales = insetsSinTeclado().only(WindowInsetsSides.Horizontal)
+    val partes = PartesInferiores(hoja, avisos, pildora, panelSesion, fase, laHoja)
     if (vista.horizontal) {
-        Row(Modifier.fillMaxSize().windowInsetsPadding(laterales), verticalAlignment = Alignment.Bottom) {
-            Column(Modifier.width(if (hoja) ANCHO_HOJA_LATERAL else ANCHO_FASE_LATERAL)) {
-                Column(
-                    Modifier.padding(horizontal = Espacio.s),
-                    verticalArrangement = Arrangement.spacedBy(Espacio.s),
-                ) {
-                    avisos()
-                    pildora()
-                    if (!hoja) Box(Modifier.navigationBarsPadding().padding(bottom = Espacio.s)) { Column { fase() } }
-                }
-                if (hoja) {
-                    Spacer(Modifier.height(Espacio.s))
-                    laHoja(Modifier)
-                }
-            }
-            // El panel de la salida va junto a la hoja, abajo, en el hueco entre ella y los botones: en apaisado no
-            // queda alto para apilarlo sobre la píldora sin tapar el panel del tramo.
-            Box(
-                Modifier
-                    .weight(1f)
-                    .navigationBarsPadding()
-                    .padding(start = Espacio.s, end = Espacio.s, bottom = Espacio.s),
-                contentAlignment = Alignment.BottomStart,
-            ) { panelSesion(Modifier.widthIn(max = ANCHO_PANEL_SESION_LATERAL)) }
-            GrupoDerecho(contenido, Modifier.navigationBarsPadding().padding(end = Espacio.s, bottom = Espacio.s))
-        }
+        ZonaInferiorApaisada(contenido, partes, laterales)
     } else {
-        val medida = medidorZonaInferior()
-        val columna = Modifier.align(Alignment.BottomCenter).fillMaxWidth().windowInsetsPadding(laterales)
-        Column(columna.then(medida.fondo)) {
-            Column(Modifier.padding(horizontal = Espacio.s), verticalArrangement = Arrangement.spacedBy(Espacio.s)) {
-                avisos()
-                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Bottom) {
-                    // La píldora (con su burbuja) pegada abajo a la izquierda; el coche se mide sobre ella.
-                    Box(Modifier.weight(1f).then(medida.pildora), contentAlignment = Alignment.BottomStart) {
-                        // La salida en vivo, sobre la píldora y a la izquierda de los botones (el coche se mide sobre
-                        // ella): una línea mínima que se despliega hacia arriba sin pisar botones ni velocidad.
-                        Column(verticalArrangement = Arrangement.spacedBy(Espacio.s)) {
-                            panelSesion(Modifier)
-                            pildora()
-                        }
-                    }
-                    GrupoDerecho(contenido, Modifier)
+        ZonaInferiorVertical(contenido, partes, laterales)
+    }
+}
+
+/** Lo que se pinta abajo del mapa, ya preparado: [hoja] dice si la hoja sustituye a la tarjeta de fase. */
+private class PartesInferiores(
+    val hoja: Boolean,
+    val avisos: @Composable () -> Unit,
+    val pildora: @Composable () -> Unit,
+    val panelSesion: @Composable (Modifier) -> Unit,
+    val fase: @Composable () -> Unit,
+    val laHoja: @Composable (Modifier) -> Unit,
+)
+
+/** En horizontal: la hoja a la izquierda con los avisos y la píldora encima, el panel de la salida y los botones. */
+@Composable
+private fun ZonaInferiorApaisada(
+    contenido: ZonaMapaContenido,
+    partes: PartesInferiores,
+    laterales: WindowInsets,
+) {
+    val hoja = partes.hoja
+    Row(Modifier.fillMaxSize().windowInsetsPadding(laterales), verticalAlignment = Alignment.Bottom) {
+        Column(Modifier.width(if (hoja) ANCHO_HOJA_LATERAL else ANCHO_FASE_LATERAL)) {
+            Column(
+                Modifier.padding(horizontal = Espacio.s),
+                verticalArrangement = Arrangement.spacedBy(Espacio.s),
+            ) {
+                partes.avisos()
+                partes.pildora()
+                if (!hoja) {
+                    Box(
+                        Modifier.navigationBarsPadding().padding(bottom = Espacio.s),
+                    ) { Column { partes.fase() } }
                 }
-                if (!hoja) Box(Modifier.navigationBarsPadding().padding(bottom = Espacio.s)) { Column { fase() } }
             }
             if (hoja) {
                 Spacer(Modifier.height(Espacio.s))
-                laHoja(Modifier)
+                partes.laHoja(Modifier)
             }
+        }
+        // El panel de la salida va junto a la hoja, abajo, en el hueco entre ella y los botones: en apaisado no
+        // queda alto para apilarlo sobre la píldora sin tapar el panel del tramo.
+        Box(
+            Modifier
+                .weight(1f)
+                .navigationBarsPadding()
+                .padding(start = Espacio.s, end = Espacio.s, bottom = Espacio.s),
+            contentAlignment = Alignment.BottomStart,
+        ) { partes.panelSesion(Modifier.widthIn(max = ANCHO_PANEL_SESION_LATERAL)) }
+        GrupoDerecho(contenido, Modifier.navigationBarsPadding().padding(end = Espacio.s, bottom = Espacio.s))
+    }
+}
+
+/** En vertical: avisos, la píldora con el panel de la salida y los botones y, debajo, la hoja a todo el ancho. */
+@Composable
+private fun BoxScope.ZonaInferiorVertical(
+    contenido: ZonaMapaContenido,
+    partes: PartesInferiores,
+    laterales: WindowInsets,
+) {
+    val hoja = partes.hoja
+    val medida = medidorZonaInferior()
+    val columna = Modifier.align(Alignment.BottomCenter).fillMaxWidth().windowInsetsPadding(laterales)
+    Column(columna.then(medida.fondo)) {
+        Column(Modifier.padding(horizontal = Espacio.s), verticalArrangement = Arrangement.spacedBy(Espacio.s)) {
+            partes.avisos()
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Bottom) {
+                // La píldora (con su burbuja) pegada abajo a la izquierda; el coche se mide sobre ella.
+                Box(Modifier.weight(1f).then(medida.pildora), contentAlignment = Alignment.BottomStart) {
+                    // La salida en vivo, sobre la píldora y a la izquierda de los botones (el coche se mide sobre
+                    // ella): una línea mínima que se despliega hacia arriba sin pisar botones ni velocidad.
+                    Column(verticalArrangement = Arrangement.spacedBy(Espacio.s)) {
+                        partes.panelSesion(Modifier)
+                        partes.pildora()
+                    }
+                }
+                GrupoDerecho(contenido, Modifier)
+            }
+            if (!hoja) Box(Modifier.navigationBarsPadding().padding(bottom = Espacio.s)) { Column { partes.fase() } }
+        }
+        if (hoja) {
+            Spacer(Modifier.height(Espacio.s))
+            partes.laHoja(Modifier)
         }
     }
 }

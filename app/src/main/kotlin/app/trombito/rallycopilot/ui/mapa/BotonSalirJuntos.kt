@@ -31,6 +31,7 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.hapticfeedback.HapticFeedback
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -104,17 +105,8 @@ internal fun BotonSalirJuntos(
                 .clip(Radios.formaCirculo)
                 .background(CarbonTranslucido)
                 .testTag(ETIQUETA_SALIR_JUNTOS_BOTON)
-                .pointerInput(habilitado) {
-                    if (habilitado) {
-                        detectTapGestures(
-                            onTap = { tocar() },
-                            onLongPress = {
-                                haptico.performHapticFeedback(HapticFeedbackType.LongPress)
-                                elegir()
-                            },
-                        )
-                    }
-                }.semantics(mergeDescendants = true) {
+                .gestosDelBoton(habilitado, haptico, { tocar() }, { elegir() })
+                .semantics(mergeDescendants = true) {
                     contentDescription = descripcion
                     role = Role.Button
                     if (habilitado) {
@@ -150,6 +142,25 @@ internal fun BotonSalirJuntos(
         )
     }
 }
+
+/** Un toque sale con el último grupo; mantenerlo pulsado (con una vibración) abre la hoja para elegir otro. */
+private fun Modifier.gestosDelBoton(
+    habilitado: Boolean,
+    haptico: HapticFeedback,
+    alTocar: () -> Unit,
+    alElegir: () -> Unit,
+): Modifier =
+    pointerInput(habilitado) {
+        if (habilitado) {
+            detectTapGestures(
+                onTap = { alTocar() },
+                onLongPress = {
+                    haptico.performHapticFeedback(HapticFeedbackType.LongPress)
+                    alElegir()
+                },
+            )
+        }
+    }
 
 /** La hoja para elegir con qué grupo salir: una fila de 48 dp o más por grupo; dice si se compartirá la ruta. */
 @OptIn(ExperimentalMaterial3Api::class)

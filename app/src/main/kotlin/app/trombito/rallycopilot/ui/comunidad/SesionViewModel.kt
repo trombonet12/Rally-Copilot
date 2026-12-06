@@ -174,8 +174,7 @@ class SesionViewModel
                     .onSuccess {
                         ultimoGrupo.guardar(grupoId)
                         local.update { it.copy(convocando = false, ultimoGrupoId = grupoId) }
-                    }
-                    .onFailure { local.update { it.copy(convocando = false, fallo = true) } }
+                    }.onFailure { local.update { it.copy(convocando = false, fallo = true) } }
             }
         }
 

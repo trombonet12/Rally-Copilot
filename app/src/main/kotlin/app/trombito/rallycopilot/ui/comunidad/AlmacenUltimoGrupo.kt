@@ -15,7 +15,9 @@ class AlmacenUltimoGrupo(
     private val guardarId: (String) -> Unit,
 ) {
     @Inject
-    constructor(@ApplicationContext contexto: Context) :
+    constructor(
+        @ApplicationContext contexto: Context,
+    ) :
         this(contexto.getSharedPreferences(ARCHIVO, Context.MODE_PRIVATE))
 
     private constructor(preferencias: SharedPreferences) : this(

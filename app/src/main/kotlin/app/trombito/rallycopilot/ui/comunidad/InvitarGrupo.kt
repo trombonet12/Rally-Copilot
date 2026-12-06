@@ -58,6 +58,7 @@ internal fun matrizQrONula(texto: String): MatrizQr? =
  * se avisa de que solo hay que darlo a la gente del grupo, y no se escribe en ningún registro.
  */
 @Composable
+@Suppress("LongParameterList") // el grupo, el enlace, las dos acciones y los dos textos opcionales
 fun DialogoInvitar(
     nombre: String,
     enlace: String,

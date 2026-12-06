@@ -220,7 +220,7 @@ class MigracionRoomCadenaTest {
             val conRecorrido = n % 3 != 0
             db.execSQL(
                 "INSERT INTO pasada (tramoId, inicio, totalMs, marcas, recorridoId, puntosDesdeMs, puntosHastaMs) " +
-                    "VALUES ('t$t', ${n * 100L}, ${90_000L + n}, '$marcas', " +
+                    "VALUES ('t$t', ${n * 10_000L}, ${90_000L + n}, '$marcas', " +
                     "${if (conRecorrido) 1 + n % 5 else "NULL"}, ${if (conRecorrido) 0 else "NULL"}, " +
                     "${if (conRecorrido) 5000 else "NULL"})",
             )

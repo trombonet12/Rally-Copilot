@@ -49,10 +49,14 @@ private fun pasada(
 /** La ruta guiada: una recta hacia el este de [largoM] que empieza 100 m antes del origen. */
 private fun ruta(largoM: Double) = listOf(alEste(-100.0), alEste(largoM))
 
-/** Coche hacia el este a 20 m/s con una fijación por segundo, de 100 m antes del origen a [hastaM]. */
+/**
+ * Coche hacia el este a 20 m/s con una fijación por segundo, de unos 100 m antes del origen a [hastaM]. Ninguna
+ * fijación cae justo en el origen: allí el tramo de vía y la sección empiezan en el mismo punto y, con el coche
+ * clavado encima, uno entra una fijación antes que el otro (un empate de la geometría que no pasa conduciendo).
+ */
 private fun conduccion(hastaM: Double): List<Fijacion> =
     (0..((hastaM + 100.0) / 20.0).toInt()).map {
-        Fijacion(alEste(-100.0 + it * 20.0), 5_000_000L + it * 1_000L, 20.0, null, 5.0)
+        Fijacion(alEste(-97.0 + it * 20.0), 5_000_000L + it * 1_000L, 20.0, null, 5.0)
     }
 
 /** Repositorio que anota lo guardado y da las pasadas de sector, los viajes y sus pasadas indicados. */
@@ -268,7 +272,12 @@ class SesionCronoSeccionTest {
             assertTrue(enSeccion.first().transcurridoMs < 3_000L)
             assertTrue(enSeccion.first().progresoM < 100.0)
             // Desde el principio hay fantasma de record y de media, con delta contra los dos.
-            val tipos = enSeccion.first().fantasmas.map { it.tipo }.toSet()
+            val tipos =
+                enSeccion
+                    .first()
+                    .fantasmas
+                    .map { it.tipo }
+                    .toSet()
             assertEquals(setOf(TipoFantasma.RECORD, TipoFantasma.MEDIA), tipos)
             val avanzados = enSeccion.filter { it.progresoM > 200.0 }
             assertTrue(avanzados.isNotEmpty())

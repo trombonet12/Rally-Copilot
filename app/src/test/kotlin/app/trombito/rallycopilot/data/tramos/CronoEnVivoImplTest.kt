@@ -20,11 +20,11 @@ class CronoEnVivoImplTest {
     private val enVivo = CronoEnVivoImpl()
     private var ahora = 10_000L
 
-    /** Sin tramos guardados: al arrancar solo se leen los tramos y las pasadas para subtramos; el resto es un error. */
+    /** Sin tramos ni viajes guardados: al arrancar solo se leen tramos, viajes y pasadas; el resto es un error. */
     private val repositorio: RepositorioTramos =
         Proxy.newProxyInstance(javaClass.classLoader, arrayOf(RepositorioTramos::class.java)) { _, metodo, _ ->
             when (metodo.name) {
-                "cronometrables" -> emptyList<Any>()
+                "cronometrables", "viajes" -> emptyList<Any>()
                 "pasadasParaSubtramos" -> emptyMap<String, Any>()
                 else -> error("repositorio inesperado: ${metodo.name}")
             }

@@ -29,13 +29,12 @@ internal fun fusionarElementos(
     previos: List<ElementoHoja>,
     ventana: List<ElementoHoja>,
 ): List<ElementoHoja>? {
-    if (ventana.isEmpty()) return previos
-    if (previos.isEmpty()) return ventana
+    if (ventana.isEmpty() || previos.isEmpty()) return previos.ifEmpty { ventana }
     val conocidos = previos.toHashSet()
     val ultimaM = previos.last().posicionM
     // Lo que queda por detrás de lo último visto tiene que ser algo ya visto; si no, es otro cuaderno.
-    if (ventana.any { it !in conocidos && it.posicionM < ultimaM }) return null
-    return previos + ventana.filter { it !in conocidos }
+    val esOtroCuaderno = ventana.any { it !in conocidos && it.posicionM < ultimaM }
+    return if (esOtroCuaderno) null else previos + ventana.filter { it !in conocidos }
 }
 
 /**

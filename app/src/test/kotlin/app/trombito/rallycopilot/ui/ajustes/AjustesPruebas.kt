@@ -17,7 +17,7 @@ import app.trombito.rallycopilot.ui.theme.RallyCopilotTheme
  * [previa] se abre con la vista previa de ese grupo (la clave de `PrevistaAjustes`).
  * Los callbacks de [acciones] se llaman además de aplicar el cambio.
  */
-@Suppress("LongMethod") // un callback por ajuste: es la lista de lo que el ViewModel aplica
+@Suppress("LongMethod", "LongParameterList") // un callback por ajuste: es la lista de lo que el ViewModel aplica
 internal fun BancoCompose.ponerAjustes(
     inicial: AjustesConduccion = AjustesConduccion(),
     seccion: SeccionAjustes? = null,

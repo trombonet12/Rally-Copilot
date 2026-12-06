@@ -20,8 +20,8 @@ class AjustesGruposTest {
 
     private val banco = BancoCompose()
 
-    private fun previaActual() =
-        PrevistaAjustes.entries.filter { banco.hay(ETIQUETA_SECCION_PREVISTA_PREFIJO + it.clave) }
+    private fun previaActual(en: BancoCompose = banco) =
+        PrevistaAjustes.entries.filter { en.hay(ETIQUETA_SECCION_PREVISTA_PREFIJO + it.clave) }
 
     @Test
     fun `copiloto reune modo notas voz indicaciones y escucha con sus subtitulos`() {
@@ -51,7 +51,9 @@ class AjustesGruposTest {
         banco.ponerAjustes(seccion = SeccionAjustes.CONDUCCION)
         assertEquals(listOf(PrevistaAjustes.TRAMOS), previaActual())
         assertTrue(banco.hay(ETIQUETA_AJUSTES_CRONOMETRAR))
-        assertTrue("Conducción" in banco.todosLosTextos())
+        // El título de la barra va en mayúsculas y, con un solo grupo, no hay subtítulo que lo repita.
+        assertTrue("CONDUCCIÓN" in banco.todosLosTextos())
+        assertFalse("Conducción" in banco.todosLosTextos())
     }
 
     @Test
@@ -67,8 +69,11 @@ class AjustesGruposTest {
         assertTrue("Mapas offline y regiones" in banco.todosLosTextos())
         assertEquals(listOf(PrevistaAjustes.MAPA), previaActual())
 
-        banco.ponerAjustes(seccion = SeccionAjustes.DATOS)
-        assertFalse(banco.hay(ETIQUETA_AJUSTES_MAPAS))
+        // Otra pantalla, otro banco: una composición nueva sobre la misma actividad recuperaría el estado de la
+        // anterior.
+        val datos = BancoCompose()
+        datos.ponerAjustes(seccion = SeccionAjustes.DATOS)
+        assertFalse(datos.hay(ETIQUETA_AJUSTES_MAPAS))
     }
 
     @Test
@@ -124,12 +129,16 @@ class AjustesGruposTest {
 
     @Test
     fun `con una vista previa inicial la subpantalla se abre con la de ese grupo`() {
-        banco.ponerAjustes(seccion = SeccionAjustes.COPILOTO, previa = "escucha")
-        assertEquals(listOf(PrevistaAjustes.ESCUCHA), previaActual())
-        banco.ponerAjustes(seccion = SeccionAjustes.MAPA, previa = "tema")
-        assertEquals(listOf(PrevistaAjustes.TEMA), previaActual())
-        banco.ponerAjustes(seccion = SeccionAjustes.COPILOTO, previa = "no-existe")
-        assertEquals(listOf(PrevistaAjustes.COPILOTO), previaActual())
+        // Un banco por pantalla: una composición nueva sobre la misma actividad recuperaría el estado de la anterior.
+        listOf(
+            Triple(SeccionAjustes.COPILOTO, "escucha", PrevistaAjustes.ESCUCHA),
+            Triple(SeccionAjustes.MAPA, "tema", PrevistaAjustes.TEMA),
+            Triple(SeccionAjustes.COPILOTO, "no-existe", PrevistaAjustes.COPILOTO),
+        ).forEach { (seccion, previa, esperada) ->
+            val pantalla = BancoCompose()
+            pantalla.ponerAjustes(seccion = seccion, previa = previa)
+            assertEquals(previa, listOf(esperada), previaActual(pantalla))
+        }
     }
 
     @Test

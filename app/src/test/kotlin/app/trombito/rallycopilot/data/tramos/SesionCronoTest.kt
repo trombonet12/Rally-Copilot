@@ -514,7 +514,8 @@ class SesionCronoTest {
             val viva = tramos.pasadas.last()
             val tramo = checkNotNull(tramos.tramo("tramo-1"))
 
-            // Lo que reconstruiría `GuardadorTramosVia` de los puntos del recorrido: el mismo intervalo (±) que la viva.
+            // Lo que reconstruiría `GuardadorTramosVia` de los puntos del recorrido: el mismo intervalo (±) que la
+            // viva.
             val repetida = checkNotNull(RepeticionPasada.repetir(tramo, recorridos.puntos(2L)))
 
             val comun =

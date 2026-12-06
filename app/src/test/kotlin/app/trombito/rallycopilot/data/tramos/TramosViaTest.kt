@@ -502,7 +502,10 @@ class TramosViaTest {
         fun pasada(i: Int): PasadaEntity {
             val total = 300_000L + i * 1_000L
             val marcas = Pasada(id, listOf(MarcaTiempo(0.0, 0L), MarcaTiempo(tramo.metaM, total)), total)
-            return marcas.aEntidad(OrigenPasada(1_000L * (i + 1)), tramo.cortesExactosM())
+            // La salida difiere entre tramos: el índice único no admite dos pasadas iguales (tramo, salida,
+            // tiempo) y al fundir todas caen en el mismo tramo.
+            val salida = 1_000L * (i + 1) + 1_000_000L * semilla.creadoEn
+            return marcas.aEntidad(OrigenPasada(salida), tramo.cortesExactosM())
         }
         base.tramosDao().crear(tramo.aEntidad(null, semilla.creadoEn, semilla.nombre, via), pasada(0))
         for (i in 1 until semilla.pasadas) base.tramosDao().anadirPasada(pasada(i))
@@ -633,7 +636,17 @@ class TramosViaTest {
             val vivo = base.tramosDao().pasadas(ma15.id).single()
             val desde = checkNotNull(vivo.puntosDesdeMs) + 1_000
             val hasta = checkNotNull(vivo.puntosHastaMs) + 1_000
-            base.tramosDao().insertarPasada(vivo.copy(id = 0, puntosDesdeMs = desde, puntosHastaMs = hasta))
+            // Otra salida y otro tiempo por unos ms (el índice único no admite dos pasadas iguales) y el intervalo
+            // corrido.
+            val otra =
+                vivo.copy(
+                    id = 0,
+                    inicio = vivo.inicio + 300,
+                    totalMs = vivo.totalMs + 200,
+                    puntosDesdeMs = desde,
+                    puntosHastaMs = hasta,
+                )
+            base.tramosDao().insertarPasada(otra)
 
             g.trocear(id, puntos)
 

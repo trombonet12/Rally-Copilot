@@ -263,8 +263,8 @@ class RepositorioTramosRoom
 
         /**
          * Los puntos del recorrido que caen en el intervalo de la pasada; vacío si no se guardó de dónde salió. Las
-         * pasadas en vivo de antes de la 2.2 guardaron ese intervalo en el reloj de las fijaciones (no en el epoch de los
-         * puntos) y no encuentran nada: se vuelve a buscar por su salida epoch (`inicio`) y su duración.
+         * pasadas en vivo de antes de la 2.2 guardaron ese intervalo en el reloj de las fijaciones (no en el epoch
+         * de los puntos) y no encuentran nada: se vuelve a buscar por su salida epoch (`inicio`) y su duración.
          */
         private suspend fun puntosDe(fila: PasadaEntity): List<PuntoPasada> {
             val recorrido = fila.recorridoId

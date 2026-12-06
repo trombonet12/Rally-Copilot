@@ -2,6 +2,7 @@ package app.trombito.rallycopilot.ui.tramos
 
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import app.trombito.rallycopilot.domain.comunidad.Miembro
 import app.trombito.rallycopilot.domain.comunidad.PuestoProvisional
 import app.trombito.rallycopilot.domain.tramos.CronoEnCurso
@@ -18,9 +19,9 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
 /**
- * El panel del tramo en sus tres estilos, a 392 dp y 440 dpi: la columna mínima de la ruta guiada (tiempo, delta y barra
- * vertical, sin parciales ni media), el HUD resumido del modo libre (compacto, sin parciales ni media) y el HUD completo
- * de siempre.
+ * El panel del tramo en sus tres estilos, a 392 dp y 440 dpi: la columna mínima de la ruta guiada (tiempo, delta y
+ * barra vertical, sin parciales ni media), el HUD resumido del modo libre (compacto, sin parciales ni media) y el
+ * HUD completo de siempre.
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(qualifiers = "w392dp-h851dp-440dpi")
@@ -40,7 +41,7 @@ class ColumnaCronoTest {
         RallyCopilotTheme(darkTheme = true) {
             CompositionLocalProvider(
                 LocalEstiloCrono provides estilo,
-                LocalPuestoProvisional provides mutableStateOf(puesto),
+                LocalPuestoProvisional provides remember { mutableStateOf(puesto) },
             ) {
                 CronoSuperior(crono, compacto = compacto, reloj = { AHORA_PRUEBA_MS })
             }

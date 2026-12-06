@@ -69,6 +69,7 @@ fun formatoDia(dia: String): String =
  * rejilla descargada (no hay mapa), la lista de tramos con su líder.
  */
 @Composable
+@Suppress("LongParameterList") // el grupo, quién soy, los bloqueados, el tramo abierto y su callback
 internal fun PestanaRanking(
     resumen: ResumenGrupo,
     yoAutor: String?,
@@ -228,9 +229,12 @@ private fun TarjetaActividad(
     val linea = stringResource(R.string.comunidad_ultimo_fila, pasada.seudonimo, tiempo, dia)
     val avisoLider = stringResource(R.string.comunidad_actividad_lider)
     val descripcion = if (lider) "$linea, $tramo, $avisoLider" else "$linea, $tramo"
-    TarjetaWrc(Modifier.fillMaxWidth().testTag(ETIQUETA_GRUPO_ULTIMO_PREFIJO + indice), relleno = Espacio.m) {
+    TarjetaWrc(Modifier.fillMaxWidth(), relleno = Espacio.m) {
         Row(
-            modifier = Modifier.semantics(mergeDescendants = true) { contentDescription = descripcion },
+            modifier =
+                Modifier
+                    .testTag(ETIQUETA_GRUPO_ULTIMO_PREFIJO + indice)
+                    .semantics(mergeDescendants = true) { contentDescription = descripcion },
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(Espacio.m),
         ) {

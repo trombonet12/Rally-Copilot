@@ -41,6 +41,7 @@ private fun abrir(
  * en vivo abre el mapa ([onAbrirMapa]); al regenerar la invitación abre el grupo nuevo ([onAbrirGrupo]).
  */
 @Composable
+@Suppress("LongParameterList") // la pantalla y sus salidas hacia la navegación, todas con valor por defecto
 fun GrupoRoute(
     onVolver: () -> Unit,
     onSalido: () -> Unit,
@@ -53,31 +54,9 @@ fun GrupoRoute(
     val contexto = LocalContext.current
     val recursos = LocalResources.current
     val alcance = rememberCoroutineScope()
-    val tituloArchivo = stringResource(R.string.comunidad_sync_selector)
     val tituloEnlace = stringResource(R.string.comunidad_invitar_selector)
     LifecycleEventEffect(Lifecycle.Event.ON_STOP) { viewModel.onPararWifi() }
-    LaunchedEffect(viewModel, contexto) {
-        viewModel.eventos.collect { evento ->
-            when (evento) {
-                is EventoGrupo.ArchivoListo -> {
-                    val archivo =
-                        viewModel.enSegundoPlano {
-                            escribirPaqueteParaCompartir(contexto, evento.nombreArchivo, evento.contenido)
-                        }
-                    val envio = archivo?.let { intentCompartirPaquete(contexto, it, tituloArchivo) }
-                    if (envio == null || !abrir(contexto, envio)) viewModel.onFalloExportar()
-                }
-
-                EventoGrupo.Salido -> {
-                    onSalido()
-                }
-
-                EventoGrupo.SesionIniciada -> {
-                    onAbrirMapa()
-                }
-            }
-        }
-    }
+    AtenderEventosDelGrupo(viewModel, onSalido, onAbrirMapa)
     val elegirArchivo =
         rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
             if (uri != null) {
@@ -111,4 +90,37 @@ fun GrupoRoute(
             ),
         modifier = modifier,
     )
+}
+
+/** Atiende lo que pide el ViewModel: compartir el archivo del grupo (escrito fuera del principal) y las salidas. */
+@Composable
+private fun AtenderEventosDelGrupo(
+    viewModel: GrupoViewModel,
+    onSalido: () -> Unit,
+    onAbrirMapa: () -> Unit,
+) {
+    val contexto = LocalContext.current
+    val tituloArchivo = stringResource(R.string.comunidad_sync_selector)
+    LaunchedEffect(viewModel, contexto) {
+        viewModel.eventos.collect { evento ->
+            when (evento) {
+                is EventoGrupo.ArchivoListo -> {
+                    val archivo =
+                        viewModel.enSegundoPlano {
+                            escribirPaqueteParaCompartir(contexto, evento.nombreArchivo, evento.contenido)
+                        }
+                    val envio = archivo?.let { intentCompartirPaquete(contexto, it, tituloArchivo) }
+                    if (envio == null || !abrir(contexto, envio)) viewModel.onFalloExportar()
+                }
+
+                EventoGrupo.Salido -> {
+                    onSalido()
+                }
+
+                EventoGrupo.SesionIniciada -> {
+                    onAbrirMapa()
+                }
+            }
+        }
+    }
 }

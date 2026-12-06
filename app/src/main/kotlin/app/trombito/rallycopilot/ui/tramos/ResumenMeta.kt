@@ -33,8 +33,9 @@ private val FONDO_CHIP = Color(0xFF22252A)
 private fun ResultadoCrono.sectores(): List<ParcialCrono> = parcialesSector.filter { it.tipo == TipoCorte.SECTOR }
 
 /**
- * Lo que TalkBack añade a la tarjeta de meta del resumen final: cada sector con su diferencia contra el sector del récord
- * (o su duración si no hay récord) y el delta contra la media. Vacío si el resultado no trae ni sectores ni media.
+ * Lo que TalkBack añade a la tarjeta de meta del resumen final: cada sector con su diferencia contra el sector del
+ * récord (o su duración si no hay récord) y el delta contra la media. Vacío si el resultado no trae ni sectores ni
+ * media.
  */
 internal fun descripcionResumenMeta(
     recursos: Resources,

@@ -117,12 +117,20 @@ class ProveedorInvitacionEntrante internal constructor(
                 Intent.ACTION_SEND -> uriDeEnvio(intent)
                 else -> null
             }?.takeIf { it.scheme == "content" } ?: return null
+        return uri.takeIf { esPaqueteDeGrupo(intent, it) }
+    }
+
+    /** El [uri] es un paquete de grupo por su tipo, su ruta, el nombre que da el proveedor o su contenido. */
+    private fun esPaqueteDeGrupo(
+        intent: Intent,
+        uri: Uri,
+    ): Boolean {
         val porTipo = intent.type in MIMES_GRUPO
         val porRuta = uri.lastPathSegment?.endsWith(EXTENSION, ignoreCase = true) == true
-        if (porTipo || porRuta) return uri
+        if (porTipo || porRuta) return true
         // El proveedor puede dar el nombre con extensión aunque la ruta no la lleve (WhatsApp, Descargas).
         val nombre = lector.nombre(uri).orEmpty().lowercase()
-        return uri.takeIf { nombre.endsWith(EXTENSION) || porContenido(intent.type, uri, nombre) }
+        return nombre.endsWith(EXTENSION) || porContenido(intent.type, uri, nombre)
     }
 
     /**
@@ -144,7 +152,10 @@ class ProveedorInvitacionEntrante internal constructor(
     /** El archivo de un «Compartir»: `EXTRA_STREAM` o, si la app lo pone solo ahí, el primero del `ClipData`. */
     private fun uriDeEnvio(intent: Intent): Uri? =
         IntentCompat.getParcelableExtra(intent, Intent.EXTRA_STREAM, Uri::class.java)
-            ?: intent.clipData?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.uri
+            ?: intent.clipData
+                ?.takeIf { it.itemCount > 0 }
+                ?.getItemAt(0)
+                ?.uri
 
     @Suppress("TooGenericExceptionCaught") // lo recibido de fuera nunca debe tumbar la app: se avisa y ya
     private fun importarArchivo(uri: Uri) {

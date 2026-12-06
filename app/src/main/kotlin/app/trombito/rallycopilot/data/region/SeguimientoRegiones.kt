@@ -113,7 +113,14 @@ class SeguimientoRegiones
             val instalada = activa.regionEn(punto)
             _regionActiva.value = instalada
             val indice = activa.indice()
-            val desconocida = if (instalada == null) indice?.regiones?.firstOrNull { it.disponible && it.contiene(punto) } else null
+            val desconocida =
+                if (instalada ==
+                    null
+                ) {
+                    indice?.regiones?.firstOrNull { it.disponible && it.contiene(punto) }
+                } else {
+                    null
+                }
             if (desconocida == null) {
                 posicionAvisada = null
                 avisoPosicion = null
@@ -128,7 +135,12 @@ class SeguimientoRegiones
             val instaladas = activa.instaladas()
             val ids = instaladas.map { it.id }.toSet()
             _regionesDeRuta.value = regionesQueCruza(instaladas, puntos)
-            val todas = activa.indice()?.regiones.orEmpty().filter { it.disponible }
+            val todas =
+                activa
+                    .indice()
+                    ?.regiones
+                    .orEmpty()
+                    .filter { it.disponible }
             val faltan = regionesQueCruza(todas, puntos).filter { it.id !in ids }
             avisoRuta =
                 if (faltan.isEmpty() || rutaDescartada) null else AvisoRegion(faltan.map { it.aviso() }, deRuta = true)

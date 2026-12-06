@@ -223,15 +223,11 @@ private fun ContenidoGrupo(
     val cabecera: @Composable (Modifier) -> Unit = { modificador ->
         CabeceraGrupo(
             resumen = resumen,
-            ocupado = estado.ocupado,
-            sesionActiva = estado.sesionActiva,
+            estado = estado,
             onInvitar = { dialogo = DialogoGrupo.INVITAR },
             onJuntos = {
-                when {
-                    estado.sesionActiva -> dialogo = DialogoGrupo.TERMINAR_SESION
-                    estado.rutaGuiada -> dialogo = DialogoGrupo.SALIR_JUNTOS
-                    else -> acciones.onSalirJuntos(false)
-                }
+                val pregunta = dialogoAlSalirJuntos(estado)
+                if (pregunta == null) acciones.onSalirJuntos(false) else dialogo = pregunta
             },
             modifier = modificador,
         )
@@ -245,23 +241,30 @@ private fun ContenidoGrupo(
             celdaElegida = celdaElegida,
             onCelda = { celdaElegida = it },
             acciones =
-                AccionesMiembros(
-                    onPedirBloqueo = {
-                        autorElegido = it
-                        dialogo = DialogoGrupo.BLOQUEAR
-                    },
-                    onDesbloquear = acciones.onDesbloquear,
-                    onEnviar = acciones.onCompartirArchivo,
-                    onRecibir = acciones.onImportar,
-                    onWifi = acciones.onAlternarWifi,
-                    onRegenerar = { dialogo = DialogoGrupo.REGENERAR },
-                    onSalir = { dialogo = DialogoGrupo.SALIR },
+                accionesDeMiembros(
+                    acciones,
+                    alAbrir = { abierto -> dialogo = abierto },
+                    alPedirBloqueo = { autor -> autorElegido = autor },
                 ),
             modifier = modificador,
         )
     }
+    DisposicionDelGrupo(estado.ocupado, cabecera, contenido)
+    DialogosDelGrupo(resumen, estado, acciones, dialogo, autorElegido) { dialogo = null }
+}
+
+/**
+ * La cabecera y las pestañas: una encima de otra en vertical y, en apaisado, la cabecera a la izquierda (con su propio
+ * desplazamiento) y las pestañas a la derecha. [ocupado] pone la barra de progreso arriba.
+ */
+@Composable
+private fun DisposicionDelGrupo(
+    ocupado: Boolean,
+    cabecera: @Composable (Modifier) -> Unit,
+    contenido: @Composable (Modifier) -> Unit,
+) {
     Column(Modifier.fillMaxSize()) {
-        if (estado.ocupado) LinearProgressIndicator(Modifier.fillMaxWidth().testTag(ETIQUETA_GRUPO_OCUPADO))
+        if (ocupado) LinearProgressIndicator(Modifier.fillMaxWidth().testTag(ETIQUETA_GRUPO_OCUPADO))
         BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
             val anchoCabecera = maxWidth * FRACCION_CABECERA_HORIZONTAL
             if (maxWidth > maxHeight) {
@@ -285,11 +288,37 @@ private fun ContenidoGrupo(
             }
         }
     }
-    DialogosDelGrupo(resumen, estado, acciones, dialogo, autorElegido) { dialogo = null }
 }
+
+/** El diálogo que pregunta antes de «Salir juntos» (terminar la salida o con/sin ruta), o null si se sale directo. */
+private fun dialogoAlSalirJuntos(estado: GrupoUiState): DialogoGrupo? =
+    when {
+        estado.sesionActiva -> DialogoGrupo.TERMINAR_SESION
+        estado.rutaGuiada -> DialogoGrupo.SALIR_JUNTOS
+        else -> null
+    }
+
+/** Los botones de la pestaña «Miembros»; los que piden confirmación abren su diálogo con [alAbrir]. */
+private fun accionesDeMiembros(
+    acciones: AccionesGrupo,
+    alAbrir: (DialogoGrupo) -> Unit,
+    alPedirBloqueo: (autor: String) -> Unit,
+) = AccionesMiembros(
+    onPedirBloqueo = {
+        alPedirBloqueo(it)
+        alAbrir(DialogoGrupo.BLOQUEAR)
+    },
+    onDesbloquear = acciones.onDesbloquear,
+    onEnviar = acciones.onCompartirArchivo,
+    onRecibir = acciones.onImportar,
+    onWifi = acciones.onAlternarWifi,
+    onRegenerar = { alAbrir(DialogoGrupo.REGENERAR) },
+    onSalir = { alAbrir(DialogoGrupo.SALIR) },
+)
 
 /** El selector de pestañas y, debajo, la que toca. */
 @Composable
+@Suppress("LongParameterList") // pestaña elegida, tramo abierto y las acciones: el estado de la pantalla que sube
 private fun PestanasDelGrupo(
     resumen: ResumenGrupo,
     estado: GrupoUiState,
@@ -331,8 +360,7 @@ private fun PestanasDelGrupo(
 @Composable
 private fun CabeceraGrupo(
     resumen: ResumenGrupo,
-    ocupado: Boolean,
-    sesionActiva: Boolean,
+    estado: GrupoUiState,
     onInvitar: () -> Unit,
     onJuntos: () -> Unit,
     modifier: Modifier = Modifier,
@@ -361,42 +389,54 @@ private fun CabeceraGrupo(
             }
             FlechasApiladas(resumen.grupo.miembros)
         }
-        Row(
-            modifier = Modifier.fillMaxWidth().padding(top = Espacio.m),
-            horizontalArrangement = Arrangement.spacedBy(Espacio.m),
-        ) {
-            BotonCabecera(
-                texto = R.string.comunidad_corto_invitar,
-                descripcion = R.string.comunidad_invitar,
-                icono = IconosComunidad.Qr,
-                etiqueta = ETIQUETA_GRUPO_INVITAR,
-                habilitado = !ocupado,
-                principal = false,
-                onClick = onInvitar,
-                modifier = Modifier.weight(1f),
-            )
-            BotonCabecera(
-                texto =
-                    if (sesionActiva) {
-                        R.string.comunidad_corto_terminar_sesion
-                    } else {
-                        R.string.comunidad_corto_salir_juntos
-                    },
-                descripcion =
-                    if (sesionActiva) {
-                        R.string.comunidad_terminar_sesion_descripcion
-                    } else {
-                        R.string.comunidad_salir_juntos_descripcion
-                    },
-                icono = IconosComunidad.Bandera,
-                etiqueta = ETIQUETA_GRUPO_SALIR_JUNTOS,
-                habilitado = !ocupado,
-                principal = true,
-                onClick = onJuntos,
-                modifier = Modifier.weight(1f),
-                estadoHablado = if (sesionActiva) stringResource(R.string.comunidad_sesion_en_marcha) else null,
-            )
-        }
+        BotonesDeCabecera(estado, onInvitar, onJuntos)
+    }
+}
+
+/** «Invitar» y «Salir juntos» (que con una salida en marcha pasa a «Terminar»); ocupado, ninguno se puede tocar. */
+@Composable
+private fun BotonesDeCabecera(
+    estado: GrupoUiState,
+    onInvitar: () -> Unit,
+    onJuntos: () -> Unit,
+) {
+    val ocupado = estado.ocupado
+    val sesionActiva = estado.sesionActiva
+    Row(
+        modifier = Modifier.fillMaxWidth().padding(top = Espacio.m),
+        horizontalArrangement = Arrangement.spacedBy(Espacio.m),
+    ) {
+        BotonCabecera(
+            texto = R.string.comunidad_corto_invitar,
+            descripcion = R.string.comunidad_invitar,
+            icono = IconosComunidad.Qr,
+            etiqueta = ETIQUETA_GRUPO_INVITAR,
+            habilitado = !ocupado,
+            principal = false,
+            onClick = onInvitar,
+            modifier = Modifier.weight(1f),
+        )
+        BotonCabecera(
+            texto =
+                if (sesionActiva) {
+                    R.string.comunidad_corto_terminar_sesion
+                } else {
+                    R.string.comunidad_corto_salir_juntos
+                },
+            descripcion =
+                if (sesionActiva) {
+                    R.string.comunidad_terminar_sesion_descripcion
+                } else {
+                    R.string.comunidad_salir_juntos_descripcion
+                },
+            icono = IconosComunidad.Bandera,
+            etiqueta = ETIQUETA_GRUPO_SALIR_JUNTOS,
+            habilitado = !ocupado,
+            principal = true,
+            onClick = onJuntos,
+            modifier = Modifier.weight(1f),
+            estadoHablado = if (sesionActiva) stringResource(R.string.comunidad_sesion_en_marcha) else null,
+        )
     }
 }
 

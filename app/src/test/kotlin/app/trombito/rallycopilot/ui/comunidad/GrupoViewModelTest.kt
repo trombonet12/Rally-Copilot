@@ -264,14 +264,20 @@ class GrupoViewModelTest {
         runTest {
             val repo = repositorio()
             val vm = vm(repo)
-            assertTrue(vm.uiState.value.bloqueados.isEmpty())
+            assertTrue(
+                vm.uiState.value.bloqueados
+                    .isEmpty(),
+            )
 
             vm.onBloquear(EjemploComunidad.ana.autor)
             assertEquals(setOf(EjemploComunidad.ana.autor), vm.uiState.value.bloqueados)
             assertNull(vm.uiState.value.aviso)
 
             vm.onDesbloquear(EjemploComunidad.ana.autor)
-            assertTrue(vm.uiState.value.bloqueados.isEmpty())
+            assertTrue(
+                vm.uiState.value.bloqueados
+                    .isEmpty(),
+            )
         }
 
     @Test

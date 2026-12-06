@@ -183,6 +183,7 @@ class GruposViewModelTest {
             val conTiempos = EjemploComunidad.grupo(id = "0123456789abcdef", nombre = "Amigos")
             val sinTiempos = EjemploComunidad.grupo(id = "fedcba9876543210", nombre = "Vacío")
             val repo = FalsoRepositorioComunidad(aceptadas, listOf(conTiempos, sinTiempos))
+
             fun lider(
                 celda: String,
                 miembro: Miembro,
@@ -207,13 +208,20 @@ class GruposViewModelTest {
             val vm = vm(repo)
 
             assertEquals(setOf(conTiempos.id), vm.uiState.value.lideres.keys)
-            assertEquals(LiderGrupo(ana, lidera = 2, tramos = 3), vm.uiState.value.lideres.getValue(conTiempos.id))
+            assertEquals(
+                LiderGrupo(ana, lidera = 2, tramos = 3),
+                vm.uiState.value.lideres
+                    .getValue(conTiempos.id),
+            )
         }
 
     @Test
     fun `sin grupos no hay lideres`() =
         runTest {
             val vm = vm(FalsoRepositorioComunidad(aceptadas, emptyList()))
-            assertTrue(vm.uiState.value.lideres.isEmpty())
+            assertTrue(
+                vm.uiState.value.lideres
+                    .isEmpty(),
+            )
         }
 }

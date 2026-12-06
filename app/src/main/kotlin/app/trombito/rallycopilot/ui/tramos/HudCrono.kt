@@ -158,6 +158,7 @@ internal fun rememberBaseDelSegmento(
     }
 
 @Composable
+@Suppress("LongParameterList") // estado ya resuelto por el llamador
 private fun ContenidoHud(
     segmento: SegmentoVivo,
     listo: Boolean,
@@ -301,21 +302,6 @@ internal fun TiempoVivo(
         softWrap = false,
         modifier = modifier,
     )
-}
-
-/** El parcial recién cortado, durante [DURACION_PARCIAL_DESTACADO_MS]; el que ya había al montar no se destaca. */
-@Composable
-private fun rememberParcialDestacado(ultima: ParcialCrono?): ParcialCrono? {
-    val inicial = remember { ultima }
-    var destacado by remember { mutableStateOf<ParcialCrono?>(null) }
-    LaunchedEffect(ultima) {
-        if (ultima != null && ultima != inicial) {
-            destacado = ultima
-            esperarEnPrincipal(DURACION_PARCIAL_DESTACADO_MS)
-            destacado = null
-        }
-    }
-    return destacado
 }
 
 /** Parciales de sector ya pasados (S1 −0,3 · S2 +1,2…); un microsector recién cortado va al final unos segundos. */

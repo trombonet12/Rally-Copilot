@@ -223,8 +223,8 @@ class RepositorioComunidadImpl internal constructor(
     /** Las trazas de todas las celdas; se reutiliza la lista mientras sean los mismos datos de rejilla. */
     private fun trazasDe(datos: DatosRejilla?): List<TrazaCelda> {
         if (datos == null) return emptyList()
-        trazasEnCache?.takeIf { it.first === datos }?.let { return it.second }
-        return datos.celdas.map { TrazaCelda(it.id, it.traza) }.also { trazasEnCache = datos to it }
+        val enCache = trazasEnCache?.takeIf { it.first === datos }?.second
+        return enCache ?: datos.celdas.map { TrazaCelda(it.id, it.traza) }.also { trazasEnCache = datos to it }
     }
 
     override fun clasificacion(celdaId: String): Flow<Map<Grupo, ClasificacionCelda>> =

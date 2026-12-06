@@ -46,8 +46,8 @@ import app.trombito.rallycopilot.R
 import app.trombito.rallycopilot.motor.notas.ElementoHoja
 import app.trombito.rallycopilot.motor.notas.NotaVisible
 import app.trombito.rallycopilot.ui.navegacion.guiado.ColoresGuiado
-import app.trombito.rallycopilot.ui.navegacion.notas.IconosDeLaNota
 import app.trombito.rallycopilot.ui.navegacion.notas.Icono
+import app.trombito.rallycopilot.ui.navegacion.notas.IconosDeLaNota
 import app.trombito.rallycopilot.ui.navegacion.notas.Medidas
 import app.trombito.rallycopilot.ui.navegacion.notas.TextoAjustado
 import app.trombito.rallycopilot.ui.navegacion.notas.colorNota
@@ -75,10 +75,10 @@ private const val OPACIDAD_HECHA = 0.5f
 
 /**
  * El cuaderno de copiloto del modo de solo notas: páginas de [RENGLONES_POR_PAGINA] notas con la actual subrayada
- * (rotulador del color de acento) que se pasan a mano deslizando, con el giro de una hoja. Las páginas no se mueven solas:
- * si la nota actual cae en otra página sale «Pasa página →» (o «← Vuelve a la nota» si has ojeado más adelante), y tocarlo
- * pasa la hoja. [ventana] son las notas por delante (la primera es la actual); lo que ya se cantó se queda en su sitio,
- * apagado, hasta que se cierra el modo.
+ * (rotulador del color de acento) que se pasan a mano deslizando, con el giro de una hoja. Las páginas no se
+ * mueven solas: si la nota actual cae en otra página sale «Pasa página →» (o «← Vuelve a la nota» si has ojeado
+ * más adelante), y tocarlo pasa la hoja. [ventana] son las notas por delante (la primera es la actual); lo que ya
+ * se cantó se queda en su sitio, apagado, hasta que se cierra el modo.
  */
 @Composable
 internal fun CuadernoNotas(
@@ -134,7 +134,10 @@ private class AjusteHoja(
     val simplificadas: Boolean,
 )
 
-/** Medidas de un renglón según el alto que le toca: el icono y el texto crecen hasta un tope y se encogen si no caben. */
+/**
+ * Medidas de un renglón según el alto que le toca: el icono y el texto crecen hasta un tope y se encogen si no
+ * caben.
+ */
 private fun medidasRenglon(
     alto: Dp,
     ancho: Dp,

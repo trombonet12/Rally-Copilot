@@ -14,7 +14,10 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
-/** El resumen final de la tarjeta de meta: sectores con su diferencia y delta contra la media, solo si el resultado los trae. */
+/**
+ * El resumen final de la tarjeta de meta: sectores con su diferencia y delta contra la media, solo si el resultado
+ * los trae.
+ */
 @RunWith(RobolectricTestRunner::class)
 @Config(qualifiers = "w392dp-h851dp-440dpi")
 class TarjetaMetaResumenTest {

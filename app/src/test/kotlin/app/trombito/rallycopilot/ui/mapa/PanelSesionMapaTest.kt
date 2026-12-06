@@ -107,7 +107,8 @@ class PanelSesionMapaTest {
     fun `tras ceder el distintivo de lider y el color del chip siguen al lider de ahora`() {
         poner(conRuta.copy(liderActual = ana))
         abrir()
-        assertTrue(banco.descripcion(banco.conEtiqueta(ETIQUETA_PANEL_SESION_FILA + "Ana"))!!.endsWith("Líder"))
+        // «Líder» va primero en el detalle; detrás sigue el intervalo con el coche anterior de la fila.
+        assertTrue(banco.descripcion(banco.conEtiqueta(ETIQUETA_PANEL_SESION_FILA + "Ana"))!!.contains("Líder"))
         assertFalse(banco.descripcion(banco.conEtiqueta(ETIQUETA_PANEL_SESION_FILA + "Joan"))!!.contains("Líder"))
         assertFalse("ya no soy el líder: no puedo ceder", banco.hay(ETIQUETA_PANEL_SESION_CEDER))
         assertTrue(banco.textos(banco.conEtiqueta(ETIQUETA_PANEL_SESION_RUTA)).contains("Sigues la ruta del líder"))

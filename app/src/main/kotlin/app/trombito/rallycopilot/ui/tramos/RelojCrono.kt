@@ -9,10 +9,12 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import app.trombito.rallycopilot.domain.tramos.CronoEnCurso
+import app.trombito.rallycopilot.domain.tramos.ParcialCrono
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
@@ -76,3 +78,18 @@ internal fun rememberAlfaListo(): Float {
  * reloj de los tests gobierna las esperas del HUD.
  */
 internal suspend fun esperarEnPrincipal(ms: Long) = withContext(Dispatchers.Main) { delay(ms) }
+
+/** El parcial recién cortado, durante [DURACION_PARCIAL_DESTACADO_MS]; el que ya había al montar no se destaca. */
+@Composable
+internal fun rememberParcialDestacado(ultima: ParcialCrono?): ParcialCrono? {
+    val inicial = remember { ultima }
+    var destacado by remember { mutableStateOf<ParcialCrono?>(null) }
+    LaunchedEffect(ultima) {
+        if (ultima != null && ultima != inicial) {
+            destacado = ultima
+            esperarEnPrincipal(DURACION_PARCIAL_DESTACADO_MS)
+            destacado = null
+        }
+    }
+    return destacado
+}

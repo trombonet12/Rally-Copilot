@@ -77,9 +77,10 @@ class MigracionRoomV27Test {
         pasada(db, 26, "t3", 1_002_000, 90_300, null)
         sector(db, 30, "t3", 1_000_000, 40_000, 98)
         sector(db, 31, "t3", 1_002_000, 40_500, 98) // casi duplicado del 30: se borra
-        sector(db, 32, "t3", 1_002_000, 40_500, 99) // otro recorrido: se queda
+        sector(db, 32, "t3", 1_003_000, 40_500, 99) // otro recorrido y otra salida (índice único): se queda
     }
 
+    @Suppress("LongParameterList") // las columnas de la fila que se siembra
     private fun pasada(
         db: SQLiteDatabase,
         id: Int,
@@ -92,6 +93,7 @@ class MigracionRoomV27Test {
             "VALUES ($id, '$tramo', $inicio, $total, '0:0;1000000:$total', ${recorrido ?: "NULL"})",
     )
 
+    @Suppress("LongParameterList") // las columnas de la fila que se siembra
     private fun sector(
         db: SQLiteDatabase,
         id: Int,
