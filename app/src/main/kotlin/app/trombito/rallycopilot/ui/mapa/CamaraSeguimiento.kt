@@ -112,6 +112,12 @@ internal fun Flow<Int>.sinRebotes(retardoMs: Long = RETARDO_BAJADA_ZONA_MS): Flo
 internal class ZonaInferiorMedida {
     val medidaPx = mutableIntStateOf(0)
     val establePx = mutableIntStateOf(0)
+
+    /**
+     * Alto de la esquina de abajo a la izquierda en apaisado (píldora y hoja), que el panel del tramo deja libre; no
+     * lo usa la cámara. 0 = sin medir (o en vertical, donde vale [medidaPx]).
+     */
+    val izquierdaPx = mutableIntStateOf(0)
 }
 
 /** La zona inferior de la pantalla del mapa; null fuera de ella (el mapa usa entonces la altura de siempre). */

@@ -6,7 +6,9 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -62,27 +64,50 @@ fun CronoSuperior(
     reloj: () -> Long = System::currentTimeMillis,
     estilo: EstiloCrono = LocalEstiloCrono.current,
 ) {
-    if (crono == null) return
-    val resultado = crono.resultado
-    if (resultado != null) {
-        MetaTemporal(resultado, compacto, modifier)
-        return
+    val resultado = crono?.resultado
+    when {
+        crono == null -> Unit
+        resultado != null -> MetaTemporal(resultado, compacto, modifier)
+        else -> CronoEnMarcha(crono, modifier, compacto, reloj, estilo)
     }
+}
+
+/** El HUD del tramo o subtramo en marcha y la tarjeta del último subtramo cerrado, según el [estilo]. */
+@Composable
+private fun CronoEnMarcha(
+    crono: CronoEnCurso,
+    modifier: Modifier,
+    compacto: Boolean,
+    reloj: () -> Long,
+    estilo: EstiloCrono,
+) {
     val hud = vistaCrono(crono) == VistaCrono.HUD
     val tarjeta = rememberSubtramoReciente(crono.ultimoSubtramo, reloj)
-    if (hud || tarjeta != null) {
+    if (!hud && tarjeta == null) return
+    if (estilo == EstiloCrono.GUIADO) {
+        // La columna ocupa el alto del hueco que le dan; la tarjeta del subtramo va junto a ella, arriba.
+        Box(modifier) {
+            if (hud) ColumnaCrono(crono, Modifier, compacto, reloj)
+            if (tarjeta != null) {
+                TarjetaSubtramo(tarjeta, compacta = true, modifier = Modifier.padding(start = ANCHO_BARRA_GUIADO))
+            }
+        }
+    } else {
         Column(modifier, verticalArrangement = Arrangement.spacedBy(4.dp)) {
             if (hud) {
-                when (estilo) {
-                    EstiloCrono.COMPLETO -> HudCrono(crono, Modifier, compacto, reloj)
-                    EstiloCrono.LIBRE -> HudCrono(crono, Modifier, compacto = true, reloj = reloj, resumido = true)
-                    EstiloCrono.GUIADO -> ColumnaCrono(crono, Modifier, compacto, reloj)
+                if (estilo == EstiloCrono.COMPLETO) {
+                    HudCrono(crono, Modifier, compacto, reloj)
+                } else {
+                    HudCrono(crono, Modifier, compacto = true, reloj = reloj, resumido = true)
                 }
             }
             if (tarjeta != null) TarjetaSubtramo(tarjeta, compacta = compacto || estilo != EstiloCrono.COMPLETO)
         }
     }
 }
+
+/** Lo que se aparta la tarjeta del subtramo del borde para no taparse con la línea de la columna guiada. */
+private val ANCHO_BARRA_GUIADO = 28.dp
 
 /**
  * El cronómetro pequeño del panel inferior: solo sin tramo conocido y mientras no haya resultado de meta. Con la

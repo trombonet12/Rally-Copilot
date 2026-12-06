@@ -53,13 +53,16 @@ class BannerManiobraTemasTest {
 
     private fun colores(nodo: VectorNode): List<Color> =
         when (nodo) {
-            is VectorPath ->
+            is VectorPath -> {
                 listOfNotNull(
                     (nodo.fill as? SolidColor)?.value,
                     (nodo.stroke as? SolidColor)?.value,
                 )
+            }
 
-            is VectorGroup -> nodo.flatMap { colores(it) }
+            is VectorGroup -> {
+                nodo.flatMap { colores(it) }
+            }
         }
 
     private fun rutas(nodo: VectorNode): Int =
@@ -165,8 +168,9 @@ class BannerManiobraTemasTest {
 
     @Test
     fun `en oscuro los iconos son los originales y en claro no queda ningun color de carbon y ambar`() {
-        val ids = TipoManiobra.entries.map { iconoManiobra(it, VarianteManiobra.CHEVRON_HUD, null) }.toSet() +
-            (1..4).map { iconoManiobra(TipoManiobra.ROTONDA_ENTRADA, VarianteManiobra.CHEVRON_HUD, it) }
+        val ids =
+            TipoManiobra.entries.map { iconoManiobra(it, VarianteManiobra.CHEVRON_HUD, null) }.toSet() +
+                (1..4).map { iconoManiobra(TipoManiobra.ROTONDA_ENTRADA, VarianteManiobra.CHEVRON_HUD, it) }
         val originales = PaletaIconoManiobra.ORIGINAL.let { setOf(it.halo, it.principal, it.secundario, it.anillo) }
         for (oscuro in temas) {
             val resultados = mutableListOf<Triple<ImageVector, ImageVector, PaletaIconoManiobra>>()

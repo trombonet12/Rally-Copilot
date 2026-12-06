@@ -10,12 +10,11 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.layout.layout
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import app.trombito.rallycopilot.R
 import app.trombito.rallycopilot.domain.navegacion.EstadoNavegacion
@@ -29,8 +28,8 @@ import app.trombito.rallycopilot.ui.alertas.AlertasUiState
 import app.trombito.rallycopilot.ui.alertas.BannerAlerta
 import app.trombito.rallycopilot.ui.comun.BandaSinGps
 import app.trombito.rallycopilot.ui.maniobras.BannerManiobra
-import app.trombito.rallycopilot.ui.mapa.LocalZonaInferior
 import app.trombito.rallycopilot.ui.maniobras.formatearDistanciaManiobra
+import app.trombito.rallycopilot.ui.mapa.LocalZonaInferior
 import app.trombito.rallycopilot.ui.navegacion.notas.CarreteNotas
 import app.trombito.rallycopilot.ui.navegacion.notas.NotasUiState
 import app.trombito.rallycopilot.ui.tramos.CronoSuperior
@@ -38,9 +37,6 @@ import app.trombito.rallycopilot.ui.tramos.CronoSuperior
 const val ETIQUETA_PANEL_GUIADO = "panel_guiado"
 
 private val MARGEN = 8.dp
-
-/** Lo que se reserva abajo en apaisado, donde la zona de abajo no se mide: la hoja y la píldora de la izquierda. */
-private val RESERVA_APAISADO = 0.dp
 
 // Con los 8 dp de la zona del mapa, el banner queda a 12 dp de los bordes.
 private val MARGEN_LATERAL = 4.dp
@@ -128,7 +124,6 @@ fun PanelGuiado(
     alertas: AlertasUiState = AlertasUiState(),
     crono: CronoEnCurso? = null,
 ) {
-    val zona = LocalZonaInferior.current
     BoxWithConstraints(modifier = modifier.testTag(ETIQUETA_PANEL_GUIADO)) {
         val horizontal = maxWidth > maxHeight
         Column(
@@ -142,34 +137,31 @@ fun PanelGuiado(
             AvisoRecalculo(estado.recalculando)
             BandaSinGps()
             // El hueco que queda hasta la zona de abajo (velocidad y hoja): ahí va el tramo, que ocupa su alto.
-            Box(
-                Modifier
-                    .weight(1f)
-                    .fillMaxWidth()
-                    .sinZonaInferior(if (horizontal) RESERVA_APAISADO else 0.dp) { zona?.medidaPx?.intValue ?: 0 },
-            ) {
-                CronoSuperior(crono, compacto = horizontal)
-            }
+            HuecoDelTramo(crono, horizontal, Modifier.weight(1f).fillMaxWidth())
         }
     }
 }
 
 /**
- * Acorta el hueco por abajo para que no llegue a la zona de abajo del mapa (píldora de velocidad, desplegable y hoja):
- * [medidaPx] es su alto (0 si no se ha medido todavía) y [minima] lo mínimo que se reserva si no hay medida (apaisado).
- * Se lee al medir, no al componer: si la zona cambia de alto (el desplegable al abrirse) solo se vuelve a medir.
+ * El hueco que queda entre lo de arriba (maniobra, notas, alertas) y la zona de abajo del mapa (píldora de velocidad,
+ * desplegable y hoja): ahí va el tramo, que ocupa su alto. El alto de la zona de abajo es el que mide la pantalla del
+ * mapa ([LocalZonaInferior]); en apaisado, el de la esquina de abajo a la izquierda. Se lee en su propio ámbito
+ * para que, si la zona cambia de alto (el desplegable al abrirse), solo se recomponga este trozo.
  */
-private fun Modifier.sinZonaInferior(
-    minima: Dp,
-    medidaPx: () -> Int,
-): Modifier =
-    layout { medible, restricciones ->
-        val reserva = maxOf(medidaPx(), minima.roundToPx())
-        println("DEBUGRESERVA medida=${medidaPx()} max=${restricciones.maxHeight}")
-        val alto = (restricciones.maxHeight - reserva).coerceAtLeast(0)
-        val colocable = medible.measure(restricciones.copy(minHeight = 0, maxHeight = alto))
-        layout(colocable.width, alto) { colocable.place(0, 0) }
+@Composable
+private fun HuecoDelTramo(
+    crono: CronoEnCurso?,
+    horizontal: Boolean,
+    modifier: Modifier,
+) {
+    val zona = LocalZonaInferior.current
+    val medidaPx = (if (horizontal) zona?.izquierdaPx else zona?.medidaPx)?.intValue ?: 0
+    val densidad = LocalDensity.current
+    val reserva = with(densidad) { medidaPx.toDp() }
+    Box(modifier) {
+        Box(Modifier.padding(bottom = reserva)) { CronoSuperior(crono, compacto = horizontal) }
     }
+}
 
 /**
  * Los datos de la próxima parada para el pie: su hora de llegada sale de «ahora» (llegada al final menos lo que falta)

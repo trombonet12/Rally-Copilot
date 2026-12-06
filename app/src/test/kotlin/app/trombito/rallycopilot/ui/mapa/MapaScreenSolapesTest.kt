@@ -137,10 +137,22 @@ abstract class MapaScreenSolapesBase {
 
     protected fun bounds(etiqueta: String): Rect = banco.conEtiqueta(etiqueta).boundsInRoot
 
-    protected fun abrirPanel() = banco.pulsar(banco.conEtiqueta(ETIQUETA_DESPLEGABLE_ASA))
+    protected fun abrirPanel() {
+        banco.pulsar(banco.conEtiqueta(ETIQUETA_DESPLEGABLE_ASA))
+        asentar()
+    }
+
+    /**
+     * Un fotograma más: la altura de la zona de abajo se mide al colocarla y el hueco del tramo se ajusta en el
+     * siguiente, como en el móvil; sin él, el último cambio se queda sin aplicar en la JVM.
+     */
+    protected fun asentar() = repeat(2) { banco.reposo() }
 
     /** Abre el desplegable arrastrando la hoja de conducción hacia arriba (sin salida no hay otra línea que tocar). */
-    protected fun abrirDesplegable() = banco.deslizarVertical(banco.conEtiqueta(ETIQUETA_HOJA), -300f)
+    protected fun abrirDesplegable() {
+        banco.deslizarVertical(banco.conEtiqueta(ETIQUETA_HOJA), -300f)
+        asentar()
+    }
 
     /**
      * La columna del tramo, la velocidad y, si hay, el desplegable abierto ([panel]) no se pisan entre sí ni pisan lo
