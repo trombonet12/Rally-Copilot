@@ -58,7 +58,12 @@ data class ParcialCrono(
  * Cómo acabó una pasada: [deltaMs] frente a la mejor anterior (null si no la había); [nuevoMejor] si la mejora.
  * [tramoId] y [pasadaId] identifican la pasada ya guardada para abrir su análisis desde la tarjeta de meta; null
  * mientras no se haya guardado (sin ellos la tarjeta no ofrece «Ver análisis»).
+ *
+ * Para el resumen final (en guiado, parciales y media se ven al final): [parcialesSector] son los sectores cerrados
+ * (cada uno con su duración, su diferencia con el sector del récord y el delta acumulado), [mediaMs] el tiempo de la
+ * pasada media del tramo y [deltaMediaMs] el delta final contra ella (negativo = más rápido); null sin media.
  */
+@Suppress("LongParameterList") // el resultado de la meta: tiempos, referencias, ids y resumen final
 data class ResultadoCrono(
     val totalMs: Long,
     val deltaMs: Long?,
@@ -66,6 +71,9 @@ data class ResultadoCrono(
     val mejorAnteriorMs: Long?,
     val tramoId: String? = null,
     val pasadaId: Long? = null,
+    val parcialesSector: List<ParcialCrono> = emptyList(),
+    val mediaMs: Long? = null,
+    val deltaMediaMs: Long? = null,
 )
 
 /**

@@ -123,7 +123,10 @@ class SesionCrono(
         val idPasada: String get() = inicioFijacionMs.toString()
     }
 
-    /** Una pasada hecha: [inicioMs] epoch de su salida y [origen] su intervalo en el reloj de las fijaciones. */
+    /**
+     * Una pasada hecha: [inicioMs] epoch de su salida y [desdeMs] el inicio de su intervalo de puntos, también en epoch
+     * (el reloj de `PuntoRecorrido.tiempoMs`, contra el que se compara al trocear), no en el de las fijaciones.
+     */
     private class Completada(
         val pasada: Pasada,
         val inicioMs: Long,
@@ -539,7 +542,9 @@ class SesionCrono(
             vivo.parciales += parcial(vivo, TipoCorte.SECTOR, tramo.sectores.size + 1, tramo.metaM, pasada.totalMs)
             vivo.parciales +=
                 parcial(vivo, TipoCorte.MICROSECTOR, tramo.microsectores.size + 1, tramo.metaM, pasada.totalMs)
-            val hecha = Completada(pasada, vivo.inicioMs, vivo.inicioFijacionMs)
+            // El intervalo de puntos de la pasada va en epoch, el reloj de `PuntoRecorrido.tiempoMs`: así el troceado
+            // reconoce que es la misma pasada y no la guarda otra vez.
+            val hecha = Completada(pasada, vivo.inicioMs, vivo.inicioMs)
             val seccion = seccionViva?.takeIf { it.contiene(id) }
             val deLaRuta = seccionViva?.takeIf { it.incluyeVia(id) }
             // El tramo de una sección no muestra su «Fin de tramo»: lo cierra la sección al llegar a su meta.
@@ -574,7 +579,17 @@ class SesionCrono(
         val delta = mejor?.let { hecha.pasada.totalMs - it.totalMs }
         val nuevoMejor = mejor == null || hecha.pasada.totalMs < mejor.totalMs
         if (delta != null && esReciente(vivo)) frases += Delta.fraseMeta(id, vivo.idPasada, delta)
-        val resultado = ResultadoCrono(hecha.pasada.totalMs, delta, nuevoMejor, mejor?.totalMs)
+        val media = vivo.media
+        val resultado =
+            ResultadoCrono(
+                totalMs = hecha.pasada.totalMs,
+                deltaMs = delta,
+                nuevoMejor = nuevoMejor,
+                mejorAnteriorMs = mejor?.totalMs,
+                parcialesSector = vivo.parciales.filter { it.tipo == TipoCorte.SECTOR },
+                mediaMs = media?.totalMs,
+                deltaMediaMs = media?.let { hecha.pasada.totalMs - it.totalMs },
+            )
         terminado = Terminado(hecha, descripcion(vivo.tramo), resultado, vivo.parciales.toList())
     }
 

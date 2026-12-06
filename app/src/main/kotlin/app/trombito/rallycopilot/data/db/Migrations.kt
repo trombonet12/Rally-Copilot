@@ -465,9 +465,11 @@ val MIGRATION_25_26: Migration =
 /**
  * v26 -> v27 (pasadas guardadas dos veces): borra las pasadas idénticas (mismo `tramoId`, `inicio` y `totalMs`) que dejó
  * el guardado doble de la conducción y del troceado, en `pasada` y en `pasada_sector`, y se queda con la de menor `id`;
- * después crea el índice único que impide que vuelva a pasar. Nada más cambia: las columnas no se tocan y lo que
- * cuelga de la pasada (ninguna tabla la referencia) no se ve afectado. El SQL de los índices es el `createSql` de
- * `schemas/.../27.json`.
+ * borra también las casi idénticas (mismo `tramoId` y mismo `recorridoId` no nulo, salidas a ≤ 5 s y tiempos totales a
+ * ≤ 1,5 s: la conducción en vivo y el troceado fechan la misma pasada con milisegundos de diferencia), de nuevo
+ * dejando la de menor `id`; después crea el índice único que impide que vuelva a pasar. Nada más cambia: las columnas
+ * no se tocan y lo que cuelga de la pasada (ninguna tabla la referencia) no se ve afectado. El SQL de los índices es el
+ * `createSql` de `schemas/.../27.json`.
  */
 val MIGRATION_26_27: Migration =
     object : Migration(26, 27) {
@@ -476,6 +478,13 @@ val MIGRATION_26_27: Migration =
                 db.execSQL(
                     "DELETE FROM `$tabla` WHERE `id` NOT IN " +
                         "(SELECT MIN(`id`) FROM `$tabla` GROUP BY `tramoId`, `inicio`, `totalMs`)",
+                )
+                db.execSQL(
+                    "DELETE FROM `$tabla` WHERE EXISTS (SELECT 1 FROM `$tabla` AS `otra` " +
+                        "WHERE `otra`.`id` < `$tabla`.`id` AND `otra`.`tramoId` = `$tabla`.`tramoId` " +
+                        "AND `otra`.`recorridoId` = `$tabla`.`recorridoId` " +
+                        "AND ABS(`otra`.`inicio` - `$tabla`.`inicio`) <= 5000 " +
+                        "AND ABS(`otra`.`totalMs` - `$tabla`.`totalMs`) <= 1500)",
                 )
                 db.execSQL(
                     "CREATE UNIQUE INDEX IF NOT EXISTS `index_${tabla}_tramoId_inicio_totalMs` ON `$tabla` " +

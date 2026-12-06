@@ -536,6 +536,23 @@ class SesionNavegacionTest {
         }
 
     @Test
+    fun `siguiendo al lider llegar a su coche no publica Llegada ni cierra la guia`() =
+        runTest {
+            val seguido = Destino("Siguiendo a Ana", p(1000.0, 500.0))
+            val e = escenario(FuenteFalsa(listOf(p(900.0, 0.0), p(1000.0, 400.0), p(1000.0, 495.0))))
+            val trabajo = lanzar(e, SolicitudNavegacion.Guiada(seguido, PerfilRuta.SINUOSA, rutaL()))
+            advanceTimeBy(2_500)
+            advanceTimeBy(10_000)
+            runCurrent()
+
+            assertTrue(e.estados.none { it is EstadoNavegacion.Llegada })
+            assertTrue(trabajo.isActive)
+            assertTrue(e.recorridos.terminados.isEmpty())
+            assertTrue(e.estados.last() is EstadoNavegacion.Guiando)
+            trabajo.cancel()
+        }
+
+    @Test
     fun `terminar cancela y cierra el recorrido volcando lo pendiente`() =
         runTest {
             val e = escenario(FuenteFalsa(List(4) { p(0.0, it * 20.0) }))

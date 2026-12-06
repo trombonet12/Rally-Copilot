@@ -1,6 +1,7 @@
 package app.trombito.rallycopilot.data.navegacion
 
 import app.trombito.rallycopilot.data.alertas.SesionAlertas
+import app.trombito.rallycopilot.data.comunidad.vivo.SeguidorDelLider
 import app.trombito.rallycopilot.data.notas.EdicionEnMapa
 import app.trombito.rallycopilot.data.notas.FabricaNotasSesion
 import app.trombito.rallycopilot.data.notas.NotasSesion
@@ -362,7 +363,9 @@ class SesionNavegacion(
             if (guia != null) {
                 val progreso = guia.situar(fijacion.punto, ahora, fijacion.tiempoMs)
                 paradasAlcanzadas(guia, progreso, alcance)
-                llegado = progreso.llegado
+                // Siguiendo al coche del líder, llegar a su última posición no acaba la guía: queda esperando a que el
+                // seguidor recalcule hacia donde está ahora.
+                llegado = progreso.llegado && !guia.destino.nombre.startsWith(SeguidorDelLider.PREFIJO_DESTINO)
                 if (!llegado) {
                     notas?.posicionGuiada(progreso.progresoM, fijacion.velocidadMs)
                     vigilarSalida(guia, fijacion, alcance)

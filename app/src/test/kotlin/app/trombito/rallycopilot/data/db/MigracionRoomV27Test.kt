@@ -54,7 +54,30 @@ class MigracionRoomV27Test {
             sector(db, 11, "t1", 7, 40_000)
             sector(db, 12, "t1", 7, 40_000)
             sector(db, 13, "t1", 7, 41_000)
+            sembrarCasiDuplicados(db)
         }
+    }
+
+    /** t3: la conducción en vivo y el troceado fechan la misma pasada con unos segundos y ms de diferencia. */
+    private fun sembrarCasiDuplicados(db: SQLiteDatabase) {
+        db.execSQL(
+            "INSERT INTO recorrido (id, inicioMs, finMs, distanciaM, destinoNombre, viasTroceadas, llegado) " +
+                "VALUES (99, 100, 200, 5000.0, NULL, 1, 0)",
+        )
+        db.execSQL(
+            "INSERT INTO tramo (id, nombre, traza, longitudM, sectores, microsectores, creadoEn) " +
+                "VALUES ('t3', NULL, 'x', 1000.0, '', '', 1)",
+        )
+        pasada(db, 20, "t3", 1_000_000, 90_000, 98) // se queda (menor id)
+        pasada(db, 21, "t3", 1_003_000, 91_000, 98) // casi duplicada de la 20: se borra
+        pasada(db, 22, "t3", 1_010_000, 90_000, 98) // salida a 10 s: se queda
+        pasada(db, 23, "t3", 1_001_000, 90_000, 99) // otro recorrido: se queda
+        pasada(db, 24, "t3", 1_002_000, 93_000, 98) // total a 3 s: se queda
+        pasada(db, 25, "t3", 1_001_000, 90_500, null) // sin recorrido no se da por duplicada: se queda
+        pasada(db, 26, "t3", 1_002_000, 90_300, null)
+        sector(db, 30, "t3", 1_000_000, 40_000, 98)
+        sector(db, 31, "t3", 1_002_000, 40_500, 98) // casi duplicado del 30: se borra
+        sector(db, 32, "t3", 1_002_000, 40_500, 99) // otro recorrido: se queda
     }
 
     private fun pasada(
@@ -75,9 +98,10 @@ class MigracionRoomV27Test {
         tramo: String,
         inicio: Long,
         total: Long,
+        recorrido: Int? = null,
     ) = db.execSQL(
-        "INSERT INTO pasada_sector (id, tramoId, desdeM, hastaM, inicio, totalMs, marcas) " +
-            "VALUES ($id, '$tramo', 0.0, 500.0, $inicio, $total, '0:0;500000:$total')",
+        "INSERT INTO pasada_sector (id, tramoId, desdeM, hastaM, inicio, totalMs, marcas, recorridoId) " +
+            "VALUES ($id, '$tramo', 0.0, 500.0, $inicio, $total, '0:0;500000:$total', ${recorrido ?: "NULL"})",
     )
 
     private fun migrar(): RallyDatabase =
@@ -99,6 +123,16 @@ class MigracionRoomV27Test {
             assertEquals(listOf(4L), dao.pasadas("t2").map { it.id })
             assertEquals(listOf(10L, 13L), dao.pasadasSector("t1").map { it.id }.sorted())
             assertEquals(RallyDatabase.VERSION, checkNotNull(base).openHelper.writableDatabase.version)
+        }
+
+    @Test
+    fun `borra tambien las casi duplicadas del mismo recorrido y respeta las de otro recorrido o sin recorrido`() =
+        runBlocking {
+            sembrarV26ConDuplicados()
+            val dao = migrar().tramosDao()
+
+            assertEquals(listOf(20L, 22L, 23L, 24L, 25L, 26L), dao.pasadas("t3").map { it.id }.sorted())
+            assertEquals(listOf(30L, 32L), dao.pasadasSector("t3").map { it.id }.sorted())
         }
 
     @Test

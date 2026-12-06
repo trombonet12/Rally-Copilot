@@ -261,18 +261,21 @@ class RepositorioTramosRoom
         private suspend fun leer(fila: PasadaEntity): Pasada? =
             dao.tramo(fila.tramoId)?.aTramo()?.let { fila.aPasada(it.cortesExactosM()) }
 
-        /** Los puntos del recorrido que caen en el intervalo de la pasada; vacío si no se guardó de dónde salió. */
+        /**
+         * Los puntos del recorrido que caen en el intervalo de la pasada; vacío si no se guardó de dónde salió. Las
+         * pasadas en vivo de antes de la 2.2 guardaron ese intervalo en el reloj de las fijaciones (no en el epoch de los
+         * puntos) y no encuentran nada: se vuelve a buscar por su salida epoch (`inicio`) y su duración.
+         */
         private suspend fun puntosDe(fila: PasadaEntity): List<PuntoPasada> {
             val recorrido = fila.recorridoId
             val desde = fila.puntosDesdeMs
             val hasta = fila.puntosHastaMs
             if (recorrido == null || desde == null || hasta == null) return emptyList()
-            return dao
-                .puntosEntre(
-                    recorrido,
-                    desde,
-                    hasta,
-                ).map { PuntoPasada(it.lat, it.lon, it.tiempoMs, it.velocidadMs) }
+            val filas =
+                dao.puntosEntre(recorrido, desde, hasta).ifEmpty {
+                    dao.puntosEntre(recorrido, fila.inicio, fila.inicio + fila.totalMs)
+                }
+            return filas.map { PuntoPasada(it.lat, it.lon, it.tiempoMs, it.velocidadMs) }
         }
 
         /**

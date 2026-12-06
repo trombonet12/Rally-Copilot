@@ -385,7 +385,16 @@ internal class SeccionViva(
     fun resultado(final: ParcialCrono): ResultadoCrono {
         val delta = final.deltaAcumuladoMs
         val referenciaMs = relativo(longitudM)?.let { Math.round(it) }
-        return ResultadoCrono(final.tiempoMs, delta, delta != null && delta < 0L, referenciaMs)
+        val mediaMs = idealMedia?.let { tiempoAcotado(it, longitudM) }?.let { Math.round(it - tMediaInicioMs) }
+        return ResultadoCrono(
+            totalMs = final.tiempoMs,
+            deltaMs = delta,
+            nuevoMejor = delta != null && delta < 0L,
+            mejorAnteriorMs = referenciaMs,
+            parcialesSector = parciales.toList(),
+            mediaMs = mediaMs,
+            deltaMediaMs = deltaMediaEn(final.tiempoMs, longitudM),
+        )
     }
 
     /** Tiempo de la referencia ideal en [distanciaM] contado desde el punto en que se entró; null sin referencia. */

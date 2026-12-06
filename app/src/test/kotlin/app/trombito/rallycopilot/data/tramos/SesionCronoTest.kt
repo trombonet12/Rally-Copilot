@@ -498,9 +498,30 @@ class SesionCronoTest {
             val segunda = tramos.pasadas.last()
             assertEquals(2L, segunda.recorridoId)
             assertEquals(segunda.totalMs, checkNotNull(segunda.puntosHastaMs) - checkNotNull(segunda.puntosDesdeMs))
-            assertTrue(checkNotNull(segunda.puntosDesdeMs) >= 9_000_000L)
+            // El intervalo va en epoch, como los puntos del recorrido (no en el reloj de las fijaciones).
+            val puntos2 = recorridos.puntos(2L)
+            assertTrue(checkNotNull(segunda.puntosDesdeMs) >= puntos2.first().tiempoMs)
+            assertTrue(checkNotNull(segunda.puntosHastaMs) <= puntos2.last().tiempoMs)
             // Sin crear otro tramo, el nombre del primero no se toca.
             assertEquals(listOf("tramo-1"), tramos.tramos.keys.toList())
+        }
+
+    @Test
+    fun `la pasada en vivo solapa con la que saldria de trocear los puntos grabados y no se guarda otra`() =
+        runTest {
+            conducir(conduccion(40.0))
+            conducir(conduccion(60.0, margenM = 100.0, base = 9_000_000L))
+            val viva = tramos.pasadas.last()
+            val tramo = checkNotNull(tramos.tramo("tramo-1"))
+
+            // Lo que reconstruiría `GuardadorTramosVia` de los puntos del recorrido: el mismo intervalo (±) que la viva.
+            val repetida = checkNotNull(RepeticionPasada.repetir(tramo, recorridos.puntos(2L)))
+
+            val comun =
+                minOf(checkNotNull(viva.puntosHastaMs), repetida.hastaMs) -
+                    maxOf(checkNotNull(viva.puntosDesdeMs), repetida.desdeMs)
+            val corto = minOf(viva.totalMs, repetida.pasada.totalMs)
+            assertTrue("solape $comun de $corto", comun > 0 && comun >= corto * GuardadorTramosVia.UMBRAL_SOLAPE)
         }
 
     @Test
@@ -666,6 +687,15 @@ class SesionCronoTest {
             // Tras la meta no quedan fantasmas ni delta de media.
             val tras = c.estados.filter { it.resultado != null }
             assertTrue(tras.all { it.fantasmas.isEmpty() && it.deltaMediaMs == null })
+            // El resumen final lleva los parciales por sector y el delta contra la media.
+            val resultado = checkNotNull(tras.last().resultado)
+            // Los sectores cerrados en vivo más el último, que cierra la meta.
+            val sectoresEnVivo = vivos.last().parciales.count { it.tipo == TipoCorte.SECTOR }
+            assertEquals(sectoresEnVivo + 1, resultado.parcialesSector.size)
+            assertTrue(resultado.parcialesSector.all { it.tipo == TipoCorte.SECTOR })
+            assertEquals(resultado.totalMs, resultado.parcialesSector.last().tiempoMs)
+            assertTrue(checkNotNull(resultado.deltaMediaMs) < 0L)
+            assertEquals(resultado.totalMs - checkNotNull(resultado.mediaMs), resultado.deltaMediaMs)
         }
 
     @Test

@@ -2,6 +2,7 @@ package app.trombito.rallycopilot.data.diagnostico
 
 import app.trombito.rallycopilot.domain.diagnostico.RegistroDiagnostico
 import app.trombito.rallycopilot.domain.tramos.CronoEnCurso
+import app.trombito.rallycopilot.domain.tramos.ResultadoCrono
 import java.util.Locale
 
 /** Anota en el registro los cambios del cronómetro (tramo iniciado, sectores, tramo y subtramos completados). */
@@ -50,7 +51,9 @@ class AnotadorCrono(
         nombre: String,
     ) {
         val resultado = ahora.resultado ?: return
-        if (resultado == antes?.resultado) return
+        // Al guardarse la pasada se republica el mismo resultado con `tramoId` y `pasadaId`: no es otro completado.
+        val previo = antes?.resultado
+        if (previo != null && resultado.sinIds() == previo.sinIds()) return
         registro.info(
             ETIQUETA,
             "tramo completado nombre=$nombre tiempo_ms=${resultado.totalMs} " +
@@ -71,6 +74,8 @@ class AnotadorCrono(
                 "delta_ms=${delta ?: "n/d"}",
         )
     }
+
+    private fun ResultadoCrono.sinIds() = copy(tramoId = null, pasadaId = null)
 
     private companion object {
         const val ETIQUETA = "Diagnostico"

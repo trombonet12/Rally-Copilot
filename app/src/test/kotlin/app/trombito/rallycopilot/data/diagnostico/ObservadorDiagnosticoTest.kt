@@ -85,4 +85,19 @@ class ObservadorDiagnosticoTest {
             )
             alcance.cancel()
         }
+
+    @Test
+    fun `no anota dos veces el tramo completado cuando solo llegan los ids de la pasada guardada`() =
+        runTest {
+            val alcance = TestScope(UnconfinedTestDispatcher(testScheduler))
+            val crono = MutableStateFlow<CronoEnCurso?>(null)
+            observador(MutableStateFlow(EstadoNavegacion.Inactiva), crono, alcance).iniciar()
+            val tramo = TramoCronometrado("t1", "Ma-10 Sóller", 5_000.0, 5_000.0, emptyList(), emptyList())
+            val meta = ResultadoCrono(200_000, -1_500, true, 201_500)
+            crono.value = CronoEnCurso(tramo, 1_000, 0)
+            crono.value = CronoEnCurso(tramo, 200_000, 0, resultado = meta)
+            crono.value = CronoEnCurso(tramo, 200_000, 5, resultado = meta.copy(tramoId = "t1", pasadaId = 7L))
+            assertEquals(1, registro.lineas.count { "tramo completado nombre=Ma-10 Sóller" in it })
+            alcance.cancel()
+        }
 }
