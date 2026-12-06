@@ -43,9 +43,12 @@ data class CocheMostrado(
  */
 class EstadoCoches(
     private val reloj: () -> Long,
-    private val lider: String? = null,
+    lider: String? = null,
     rutaPolyline: String? = null,
 ) {
+    /** El líder actual (cambia con la cesión del liderazgo): referencia de los retrasos al líder. */
+    var lider: String? = lider
+
     private class Muestra(
         val recibidaEnMs: Long,
         val posicion: PosicionCompartida,

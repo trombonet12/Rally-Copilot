@@ -15,9 +15,18 @@ enum class AvisoFila { LIDER_PARADO, REAGRUPAR, ALGUIEN_SIN_SENAL }
  */
 class AvisosFila(
     private val reloj: () -> Long,
-    private val lider: String,
+    lider: String,
 ) {
     private var paradoDesdeMs: Long? = null
+
+    /** El líder actual: al cambiar (cesión), el «líder parado» empieza a contar de nuevo. */
+    var lider: String = lider
+        set(valor) {
+            if (valor != field) {
+                field = valor
+                paradoDesdeMs = null
+            }
+        }
 
     fun evaluar(coches: List<CocheMostrado>): AvisoFila? {
         val ahora = reloj()

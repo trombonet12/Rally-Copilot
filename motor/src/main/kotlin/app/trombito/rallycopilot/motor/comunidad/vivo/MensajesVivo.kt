@@ -20,7 +20,7 @@ class MensajeVivoInvalido(
 
 /**
  * Lo que viaja dentro de un evento Nostr efímero de la sesión en vivo (ya descifrado). JSON compacto con la clave
- * `k` como tipo: `p` posición, `c` convocatoria, `u` unión, `o` orden, `f` fin.
+ * `k` como tipo: `p` posición, `c` convocatoria, `u` unión, `o` orden, `f` fin, `l` cesión del liderazgo.
  */
 sealed interface MensajeVivo {
     /** JSON compacto, sin espacios. */
@@ -90,7 +90,11 @@ data class PosicionCompartida(
     }
 }
 
-/** El grupo sale junto: [lider] (autor) y, si la hay, la ruta guiada como polyline (precisión 1e6). */
+/**
+ * El grupo sale junto: [lider] (autor) y, si la hay, la ruta guiada como polyline (precisión 1e6). La repite el líder
+ * *actual* cada 30 s, así que también dice quién lidera si cambió la cesión (las posiciones no lo llevan: no caben en
+ * sus 200 bytes).
+ */
 data class Convocatoria(
     val sesionId: String,
     val grupoId: String,
@@ -158,6 +162,27 @@ data class Fin(
     override fun json(): String = """{"k":"f","s":${JsonCanonico.cadena(sesionId)},"a":${JsonCanonico.cadena(autor)}}"""
 }
 
+/**
+ * El liderazgo de la sesión [sesionId] pasa de [de] (el líder que lo cede, o el que se da por perdido en una toma
+ * automática) a [a]. Lo publica quien cede, o quien va a tomarlo si el líder lleva más de 2 min sin señal; quien lo
+ * consume decide si vale con [LiderazgoSesion].
+ */
+data class CederLiderazgo(
+    val sesionId: String,
+    val de: String,
+    val a: String,
+) : MensajeVivo {
+    init {
+        exigirSesionId(sesionId)
+        require(de.isNotBlank()) { "Líder saliente vacío" }
+        require(a.isNotBlank()) { "Líder entrante vacío" }
+        require(de != a) { "El líder no puede cederse a sí mismo" }
+    }
+
+    override fun json(): String =
+        """{"k":"l","s":${JsonCanonico.cadena(sesionId)},"d":${JsonCanonico.cadena(de)},"a":${JsonCanonico.cadena(a)}}"""
+}
+
 private val SESION_ID = Regex("[0-9a-f]{16}")
 
 private fun exigirSesionId(sesionId: String) {
@@ -208,6 +233,11 @@ internal object CodecVivo {
                 "f" -> {
                     soloClaves(objeto, "k", "s", "a")
                     Fin(campos.cadena("s"), campos.cadena("a"))
+                }
+
+                "l" -> {
+                    soloClaves(objeto, "k", "s", "d", "a")
+                    CederLiderazgo(campos.cadena("s"), campos.cadena("d"), campos.cadena("a"))
                 }
 
                 else -> {

@@ -104,6 +104,34 @@ class MensajesVivoTest {
     }
 
     @Test
+    fun `ida y vuelta de ceder el liderazgo con JSON exacto`() {
+        val cesion = CederLiderazgo(SESION, "ana", autor64)
+        assertEquals(cesion, MensajeVivo.desdeJson(cesion.json()))
+        assertEquals("""{"k":"l","s":"$SESION","d":"ana","a":"$autor64"}""", cesion.json())
+    }
+
+    @Test
+    fun `una cesion a uno mismo o con campos vacios no se puede construir`() {
+        assertThrows(IllegalArgumentException::class.java) { CederLiderazgo(SESION, "ana", "ana") }
+        assertThrows(IllegalArgumentException::class.java) { CederLiderazgo(SESION, " ", "ana") }
+        assertThrows(IllegalArgumentException::class.java) { CederLiderazgo(SESION, "ana", "") }
+        assertThrows(IllegalArgumentException::class.java) { CederLiderazgo("corto", "ana", "beto") }
+    }
+
+    @Test
+    fun `una cesion mal formada se rechaza`() {
+        listOf(
+            """{"k":"l","s":"$SESION","a":"beto"}""",
+            """{"k":"l","s":"$SESION","d":"ana"}""",
+            """{"k":"l","s":"$SESION","d":"ana","a":"beto","x":1}""",
+            """{"k":"l","s":"$SESION","d":"ana","a":"ana"}""",
+            """{"k":"l","s":"$SESION","d":1,"a":"beto"}""",
+        ).forEach { texto ->
+            assertThrows("debía rechazar: $texto", MensajeVivoInvalido::class.java) { MensajeVivo.desdeJson(texto) }
+        }
+    }
+
+    @Test
     fun `el id de sesion son 16 hex en minusculas`() {
         listOf("", "0123456789abcde", "0123456789abcdef0", "0123456789ABCDEF", "0123456789abcdeg").forEach {
             assertThrows(IllegalArgumentException::class.java) { Union(it, "a") }

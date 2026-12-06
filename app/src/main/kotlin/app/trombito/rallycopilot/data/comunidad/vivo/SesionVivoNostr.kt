@@ -15,7 +15,9 @@ import app.trombito.rallycopilot.domain.comunidad.Miembro
 import app.trombito.rallycopilot.domain.comunidad.RepositorioComunidad
 import app.trombito.rallycopilot.domain.comunidad.SesionVivo
 import app.trombito.rallycopilot.domain.diagnostico.RegistroDiagnostico
+import app.trombito.rallycopilot.domain.navegacion.ControlNavegacion
 import app.trombito.rallycopilot.domain.navegacion.EstadoNavegacion
+import app.trombito.rallycopilot.domain.ruta.Enrutador
 import app.trombito.rallycopilot.domain.ubicacion.FuenteUbicacion
 import app.trombito.rallycopilot.domain.ubicacion.PosicionEstimada
 import app.trombito.rallycopilot.motor.comunidad.PaletaMiembros
@@ -26,10 +28,12 @@ import app.trombito.rallycopilot.motor.comunidad.nostr.MensajeRelay
 import app.trombito.rallycopilot.motor.comunidad.nostr.NostrDeGrupo
 import app.trombito.rallycopilot.motor.comunidad.nostr.NostrInvalido
 import app.trombito.rallycopilot.motor.comunidad.vivo.AvisosFila
+import app.trombito.rallycopilot.motor.comunidad.vivo.CederLiderazgo
 import app.trombito.rallycopilot.motor.comunidad.vivo.CeldaParcial
 import app.trombito.rallycopilot.motor.comunidad.vivo.CifradoVivo
 import app.trombito.rallycopilot.motor.comunidad.vivo.EstadoCoches
 import app.trombito.rallycopilot.motor.comunidad.vivo.Fin
+import app.trombito.rallycopilot.motor.comunidad.vivo.LiderazgoSesion
 import app.trombito.rallycopilot.motor.comunidad.vivo.MensajeVivo
 import app.trombito.rallycopilot.motor.comunidad.vivo.MensajeVivoInvalido
 import app.trombito.rallycopilot.motor.comunidad.vivo.Orden
@@ -43,6 +47,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -97,6 +102,10 @@ data class TiemposVivo(
  * mide sobre la ruta del líder ([ProgresoEnRuta]); con una celda de la rejilla en curso ([celdaEnCurso]), su id y el
  * tiempo parcial (los demás lo usan para su puesto en vivo). La salida termina al terminar quien la convocó, con
  * [terminar] o al acabar la conducción de este móvil.
+ * - **Liderazgo** (DECISIONES § v2.2): empieza en quien convoca y lo lleva [LiderazgoSesion] en cada móvil: se cede con
+ *   [ceder] ([CederLiderazgo]), lo toma el siguiente de la fila si el líder lleva más de 2 min sin datos o se va con
+ *   más de dos coches, y la convocatoria que repite el líder actual pone al día a quien perdió un mensaje. El
+ *   seguidor se guía hacia el coche del líder ([SeguidorDelLider]; expone [objetivoSeguimiento] y [rutaLider]).
  * - Solo con las normas aceptadas. Los mensajes en vivo no se guardan en ningún sitio y el registro de diagnóstico
  *   solo lleva contadores.
  *
@@ -116,6 +125,8 @@ class SesionVivoNostr(
     private val monotonicoMs: () -> Long = SystemClock::elapsedRealtime,
     private val azar: (Int) -> ByteArray = { ByteArray(it).also(SecureRandom()::nextBytes) },
     private val celdaEnCurso: () -> CeldaParcial? = { null },
+    enrutador: Enrutador? = null,
+    control: (() -> ControlNavegacion)? = null,
 ) : SesionVivo {
     private class GrupoVivo(
         val grupo: Grupo,
@@ -135,6 +146,12 @@ class SesionVivoNostr(
     ) {
         val coches = EstadoCoches(ahoraMs, lider.autor, ruta)
         val avisos = AvisosFila(ahoraMs, lider.autor)
+
+        /** Quién lidera ahora (empieza siendo [lider], quien convocó). */
+        val liderazgo = LiderazgoSesion(ahoraMs, lider.autor)
+
+        /** Aviso al bucle de la convocatoria de que cambió el líder (si soy yo, anuncio ya). */
+        val cambioLider = Channel<Unit>(Channel.CONFLATED)
         val ritmo = RitmoEnvio()
         val progreso = ProgresoEnRuta.desde(ruta)
         var ultimoRumbo = 0.0
@@ -162,6 +179,8 @@ class SesionVivoNostr(
     @Volatile private var yoActual: Miembro? = null
 
     @Volatile private var porClave: Map<String, GrupoVivo> = emptyMap()
+
+    @Volatile private var ultimaPropia: PuntoGeo? = null
     private val enviados = AtomicInteger()
     private val recibidos = AtomicInteger()
     private val rechazados = AtomicInteger()
@@ -172,6 +191,20 @@ class SesionVivoNostr(
 
     private val _convocatorias = MutableStateFlow<List<Convocatoria>>(emptyList())
     override val convocatorias: StateFlow<List<Convocatoria>> = _convocatorias.asStateFlow()
+
+    private val _objetivo = MutableStateFlow<PuntoGeo?>(null)
+    override val objetivoSeguimiento: StateFlow<PuntoGeo?> = _objetivo.asStateFlow()
+
+    private val _rutaLider = MutableStateFlow<String?>(null)
+    override val rutaLider: StateFlow<String?> = _rutaLider.asStateFlow()
+
+    /** La navegación del seguidor hacia el coche del líder; null si no se inyectó (sin enrutador o sin control). */
+    private val seguidor: SeguidorDelLider? =
+        if (enrutador != null && control != null) {
+            SeguidorDelLider(enrutador, control, { ultimaPropia }, ahoraMs)
+        } else {
+            null
+        }
 
     init {
         ambito.launch { supervisar() }
@@ -228,6 +261,22 @@ class SesionVivoNostr(
         refrescar()
     }
 
+    override suspend fun ceder(autor: String) {
+        val actual = salida ?: return
+        val yo = actual.yo.autor
+        val cedida =
+            cerrojo.withLock {
+                val valida =
+                    salida === actual && actual.liderazgo.lider == yo && autor != yo &&
+                        actual.coches.coches().any { it.autor == autor } && actual.liderazgo.ceder(yo, autor)
+                if (valida) alCambiarLider(actual)
+                valida
+            }
+        if (!cedida) return
+        publicar(actual.grupo, CederLiderazgo(actual.id, yo, autor), ahoraMs() / MS_POR_S)
+        refrescar()
+    }
+
     override suspend fun terminar() {
         val actual = salida ?: return
         publicar(actual.grupo, Fin(actual.id, actual.yo.autor), ahoraMs() / MS_POR_S)
@@ -263,6 +312,8 @@ class SesionVivoNostr(
                 } else {
                     salida = null
                     _estado.value = EstadoSesion.Inactiva
+                    _objetivo.value = null
+                    _rutaLider.value = null
                     true
                 }
             }
@@ -273,6 +324,7 @@ class SesionVivoNostr(
                 "rechazados=${rechazados.get()} reconexiones=${reconexiones.get()}",
         )
         actual.tarea?.cancel()
+        seguidor?.parar()
     }
 
     // --- La salida en marcha -------------------------------------------------------------------------------------
@@ -281,18 +333,51 @@ class SesionVivoNostr(
         coroutineScope {
             launch { anunciar(actual) }
             launch { vigilarConduccion() }
+            launch { seguirAlLider(actual) }
             launch { ubicacion.posiciones().collect { alLlegarPosicion(actual, it) } }
         }
 
-    /** En cuanto hay conexión, me uno; el líder, además, repite la convocatoria para quien abra la app después. */
+    /**
+     * En cuanto hay conexión, me uno; mientras soy el líder (el que convocó o quien tomó el liderazgo), repito la
+     * convocatoria para quien abra la app después y para que todos sepan quién lidera; al cambiar de líder, ya.
+     */
     private suspend fun anunciar(actual: Salida) {
         conectados.first { it > 0 }
         publicar(actual.grupo, Union(actual.id, actual.yo.autor), ahoraMs() / MS_POR_S)
-        if (actual.lider.autor != actual.yo.autor) return
         while (true) {
-            val convocatoria = ConvocatoriaVivo(actual.id, actual.grupo.grupo.id, actual.lider.autor, actual.ruta)
-            publicar(actual.grupo, convocatoria, ahoraMs() / MS_POR_S)
-            delay(tiempos.reconvocarMs)
+            if (actual.liderazgo.lider == actual.yo.autor) {
+                val convocatoria = ConvocatoriaVivo(actual.id, actual.grupo.grupo.id, actual.yo.autor, actual.ruta)
+                publicar(actual.grupo, convocatoria, ahoraMs() / MS_POR_S)
+            }
+            withTimeoutOrNull(tiempos.reconvocarMs) { actual.cambioLider.receive() }
+        }
+    }
+
+    /**
+     * Mientras no soy el líder, la ruta guiada hacia su coche se recalcula si toca (límite de frecuencia en
+     * [SeguidorDelLider]); se mira cada refresco porque que el líder se aleje no cambia de valor el objetivo. Un fallo
+     * del enrutador no tumba la salida: se reintenta en el siguiente intento permitido.
+     */
+    @Suppress("TooGenericExceptionCaught")
+    private suspend fun seguirAlLider(actual: Salida) {
+        val navegacion = seguidor ?: return
+        while (true) {
+            val punto = _objetivo.value
+            try {
+                if (punto == null) {
+                    navegacion.parar()
+                } else {
+                    val lider = actual.liderazgo.lider
+                    navegacion.alMoverseElLider(miembroDe(actual.grupo.grupo, lider).seudonimo, punto)
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: RuntimeException) {
+                Log.w(ETIQUETA, "Seguimiento del líder fallido: ${e.javaClass.simpleName}")
+            } catch (e: IOException) {
+                Log.w(ETIQUETA, "Seguimiento del líder sin enrutador: ${e.javaClass.simpleName}")
+            }
+            delay(tiempos.refrescoMs)
         }
     }
 
@@ -310,6 +395,7 @@ class SesionVivoNostr(
         if (!posicion.precisa) return
         val ahora = ahoraMs()
         val fijacion = posicion.cruda
+        ultimaPropia = fijacion.punto
         val instanteFijacion = ahora - (monotonicoMs() - fijacion.tiempoMs).coerceAtLeast(0L)
         val rumboBruto = posicion.rumboGrados ?: actual.ultimoRumbo
         actual.ultimoRumbo = rumboBruto
@@ -359,10 +445,38 @@ class SesionVivoNostr(
     // --- Estado --------------------------------------------------------------------------------------------------
 
     private suspend fun refrescar() {
-        cerrojo.withLock {
-            podarConvocatorias()
-            salida?.let { _estado.value = construirEstado(it) }
+        val toma =
+            cerrojo.withLock {
+                podarConvocatorias()
+                salida?.let { actual ->
+                    evaluarToma(actual).also { _estado.value = construirEstado(actual) }
+                }
+            }
+        if (toma != null) publicar(toma.first.grupo, toma.second, ahoraMs() / MS_POR_S)
+    }
+
+    /**
+     * Con el cerrojo tomado. Si el líder lleva más de 2 min sin datos y me toca a mí, tomo el liderazgo y devuelvo la
+     * cesión a publicar; los demás la adoptan al recibirla.
+     */
+    private fun evaluarToma(actual: Salida): Pair<Salida, CederLiderazgo>? {
+        val anterior = actual.liderazgo.lider
+        val yo = actual.yo.autor
+        val tomo = anterior != yo && actual.liderazgo.evaluar(actual.coches.coches()) == yo
+        return if (tomo && actual.liderazgo.ceder(anterior, yo)) {
+            alCambiarLider(actual)
+            actual to CederLiderazgo(actual.id, anterior, yo)
+        } else {
+            null
         }
+    }
+
+    /** Con el cerrojo tomado: el líder cambió; los cálculos de la fila y el bucle de la convocatoria se enteran. */
+    private fun alCambiarLider(actual: Salida) {
+        val lider = actual.liderazgo.lider
+        actual.coches.lider = lider
+        actual.avisos.lider = lider
+        actual.cambioLider.trySend(Unit)
     }
 
     /** Con el cerrojo tomado. */
@@ -386,6 +500,15 @@ class SesionVivoNostr(
                         intervaloMs = c.intervaloMs,
                     )
                 }
+        val autorLider = actual.liderazgo.lider
+        if (autorLider == actual.yo.autor) {
+            _objetivo.value = null
+            _rutaLider.value = null
+        } else {
+            // Si aún no hay datos suyos se conserva el último objetivo (no se deja de seguir por un hueco).
+            otros.firstOrNull { it.miembro.autor == autorLider }?.let { _objetivo.value = it.posicion }
+            _rutaLider.value = actual.ruta
+        }
         return EstadoSesion.Activa(
             sesionId = actual.id,
             grupo = grupo,
@@ -395,6 +518,7 @@ class SesionVivoNostr(
             rutaPolyline = actual.ruta,
             aviso = aviso,
             sinConexion = conectados.value == 0,
+            liderActual = miembroDe(grupo, autorLider),
         )
     }
 
@@ -541,8 +665,17 @@ class SesionVivoNostr(
         val yo = yoActual?.autor
         when (mensaje) {
             is ConvocatoriaVivo -> {
-                if (mensaje.grupoId == grupo.grupo.id && mensaje.lider != yo && !yaConocida(mensaje.sesionId)) {
+                if (actual?.id == mensaje.sesionId) {
+                    // Quien repite la convocatoria dice quién lidera: pone al día a quien perdió una cesión.
+                    if (mensaje.lider != yo && actual.liderazgo.afirmar(mensaje.lider)) alCambiarLider(actual)
+                } else if (mensaje.grupoId == grupo.grupo.id && mensaje.lider != yo && !yaConocida(mensaje.sesionId)) {
                     registrarConvocatoria(grupo, mensaje)
+                }
+            }
+
+            is CederLiderazgo -> {
+                if (actual?.id == mensaje.sesionId && actual.liderazgo.ceder(mensaje.de, mensaje.a)) {
+                    alCambiarLider(actual)
                 }
             }
 
@@ -567,17 +700,39 @@ class SesionVivoNostr(
         return null
     }
 
+    /**
+     * Fin de [fin].autor. Si no es el líder, solo deja de verse. Si es el líder se va: si quedan al menos otros dos
+     * coches (con el mío), lo toma el siguiente de la fila y la salida sigue; si no, la salida acaba (se devuelve).
+     * Quien no está en la salida solo da por acabada la convocatoria si se va el líder que anunció.
+     */
     private fun terminarSiLider(
         actual: Salida?,
         fin: Fin,
     ): Salida? {
-        convocadas.remove(fin.sesionId)
-        terminadas.add(fin.sesionId)
+        val propia = actual?.takeIf { it.id == fin.sesionId }
+        if (propia == null) {
+            val anunciante = convocadas[fin.sesionId]?.convocatoria?.lider?.autor
+            if (anunciante == null || anunciante == fin.autor) darPorTerminada(fin.sesionId)
+            return null
+        }
+        val eraElLider = fin.autor == propia.liderazgo.lider
+        propia.coches.quitar(fin.autor)
+        if (!eraElLider) return null
+        val fila = propia.coches.coches()
+        val siguiente = if (fila.size >= MIN_COCHES_TRAS_LIDER) propia.liderazgo.siguiente(fila, fin.autor) else null
+        if (siguiente != null && propia.liderazgo.ceder(fin.autor, siguiente)) {
+            alCambiarLider(propia)
+            return null
+        }
+        darPorTerminada(fin.sesionId)
+        return propia
+    }
+
+    private fun darPorTerminada(sesionId: String) {
+        convocadas.remove(sesionId)
+        terminadas.add(sesionId)
         if (terminadas.size > MAX_VISTOS) terminadas.remove(terminadas.first())
         _convocatorias.value = convocadas.values.map { it.convocatoria }
-        val propia = actual?.takeIf { it.id == fin.sesionId }
-        if (propia != null && fin.autor != propia.lider.autor) propia.coches.quitar(fin.autor)
-        return propia?.takeIf { fin.autor == it.lider.autor }
     }
 
     /** La salida en curso es esa o ya se terminó: su convocatoria no se ofrece. */
@@ -607,6 +762,9 @@ class SesionVivoNostr(
         const val MS_POR_S = 1_000L
         const val VUELTA = 360.0
         const val MAX_VISTOS = 512
+
+        /** Si se va el líder y quedan menos coches que esto (contándome), la salida acaba en vez de cambiar de líder. */
+        const val MIN_COCHES_TRAS_LIDER = 2
         const val MAX_DESPLAZAMIENTO = 5
         const val VENTANA_INICIAL_S = 120L
         const val FRESCURA_MAX_S = 600L

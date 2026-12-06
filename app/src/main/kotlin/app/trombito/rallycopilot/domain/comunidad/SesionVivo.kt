@@ -1,6 +1,7 @@
 package app.trombito.rallycopilot.domain.comunidad
 
 import app.trombito.rallycopilot.motor.geo.PuntoGeo
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 
 // Sesión en vivo de un grupo (H40–H41, DECISIONES § v2.0): de 2 a 4 coches que se ven en el mapa mientras conducen.
@@ -41,6 +42,7 @@ sealed interface EstadoSesion {
     data class Activa(
         val sesionId: String,
         val grupo: Grupo,
+        /** Quien convocó la salida (no cambia). El líder de ahora es [liderActual]. */
         val lider: Miembro,
         val yo: Miembro,
         val coches: List<CocheVivo>,
@@ -50,7 +52,12 @@ sealed interface EstadoSesion {
         val aviso: AvisoSesion?,
         /** Sin conexión con ningún relay ahora mismo. */
         val sinConexion: Boolean,
-    ) : EstadoSesion
+        /** Quien lidera ahora: el que convocó hasta que cede (o lo toma otro si pierde señal > 2 min). */
+        val liderActual: Miembro = lider,
+    ) : EstadoSesion {
+        /** Yo llevo el liderazgo: no sigo a nadie y puedo cederlo. */
+        val soyLider: Boolean get() = liderActual.autor == yo.autor
+    }
 }
 
 enum class AvisoSesion { LIDER_PARADO, REAGRUPAR, ALGUIEN_SIN_SENAL }
@@ -72,5 +79,24 @@ interface SesionVivo {
     /** Cambia el orden de la fila (solo parado; la UI lo comprueba). */
     suspend fun reordenar(autoresEnOrden: List<String>)
 
+    /**
+     * Cedo el liderazgo a [autor] (otro coche de la sesión). Solo vale si soy el líder; la UI lo ofrece solo parado.
+     * Sin efecto en otro caso.
+     */
+    suspend fun ceder(autor: String) = Unit
+
+    /**
+     * Posición del coche del líder mientras soy seguidor (la de ahora o estimada sobre la carretera); null si lidero
+     * yo, no hay sesión o aún no he recibido nada de él. La navegación de un seguidor es una ruta guiada recalculada
+     * hacia aquí (cada ~30 s o al alejarse el líder > 300 m), así que la UI la usa para pintar el objetivo.
+     */
+    val objetivoSeguimiento: StateFlow<PuntoGeo?> get() = SIN_OBJETIVO
+
+    /** Ruta (polyline 1e6) que lleva el líder, para dibujarla al seguidor; null si lidero yo o no hay ruta. */
+    val rutaLider: StateFlow<String?> get() = SIN_RUTA_LIDER
+
     suspend fun terminar()
 }
+
+private val SIN_OBJETIVO: StateFlow<PuntoGeo?> = MutableStateFlow(null)
+private val SIN_RUTA_LIDER: StateFlow<String?> = MutableStateFlow(null)

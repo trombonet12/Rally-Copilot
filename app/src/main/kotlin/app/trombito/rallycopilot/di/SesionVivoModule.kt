@@ -8,6 +8,7 @@ import app.trombito.rallycopilot.domain.comunidad.RepositorioComunidad
 import app.trombito.rallycopilot.domain.comunidad.SesionVivo
 import app.trombito.rallycopilot.domain.diagnostico.RegistroDiagnostico
 import app.trombito.rallycopilot.domain.navegacion.ControlNavegacion
+import app.trombito.rallycopilot.domain.ruta.Enrutador
 import app.trombito.rallycopilot.domain.ubicacion.FuenteUbicacion
 import app.trombito.rallycopilot.motor.comunidad.vivo.CeldaParcial
 import dagger.Lazy
@@ -38,6 +39,7 @@ object SesionVivoModule {
         registro: RegistroDiagnostico,
         @ApplicationScope ambito: CoroutineScope,
         celdas: ProveedorCeldaEnCurso,
+        enrutador: Enrutador,
     ): SesionVivo =
         SesionVivoNostr(
             repositorio = repositorio,
@@ -48,5 +50,7 @@ object SesionVivoModule {
             registro = registro,
             ambito = ambito,
             celdaEnCurso = { celdas.celda.value?.let { CeldaParcial(it.celdaId, it.parcialMs.coerceAtLeast(0L)) } },
+            enrutador = enrutador,
+            control = { navegacion.get() },
         )
 }
