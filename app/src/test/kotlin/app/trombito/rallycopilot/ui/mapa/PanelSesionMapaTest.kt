@@ -44,31 +44,37 @@ class PanelSesionMapaTest {
         fallo: Boolean = false,
         acciones: AccionesPanelSesion = AccionesPanelSesion(),
     ) = banco.poner {
-        RallyCopilotTheme(darkTheme = true) { PanelSesion(activa, parado, fallo, acciones) }
+        RallyCopilotTheme(darkTheme = true) {
+            DesplegableDePrueba(SesionEnMapa(activa, acciones = acciones, fallo = fallo), parado = parado)
+        }
     }
 
-    private fun abrir() = banco.pulsar(banco.conEtiqueta(ETIQUETA_PANEL_SESION_CABECERA))
+    private fun abrir() = banco.pulsar(banco.conEtiqueta(ETIQUETA_DESPLEGABLE_ASA))
 
     @Test
-    fun `plegado es una linea minima con el chip del grupo y el numero de coches, y TalkBack la lee`() {
+    fun `plegado es solo un chip en la barrita con el grupo y los coches, sin tarjeta, y TalkBack la lee`() {
         poner()
-        val cabecera = banco.conEtiqueta(ETIQUETA_PANEL_SESION_CABECERA)
-        assertEquals("Compartiendo posición con Amigos, 3 coches", banco.descripcion(cabecera))
+        val asa = banco.conEtiqueta(ETIQUETA_DESPLEGABLE_ASA)
+        assertEquals("Compartiendo posición con Amigos, 3 coches", banco.descripcion(asa))
         assertTrue(banco.hay(ETIQUETA_PANEL_SESION_CHIP))
-        assertEquals(listOf("3 coches"), banco.textos(banco.conEtiqueta(ETIQUETA_PANEL_SESION_COCHES)))
-        assertTrue("la linea es un objetivo de 48 dp", cabecera.size.height >= 48 * 3)
+        assertEquals(listOf("3"), banco.textos(banco.conEtiqueta(ETIQUETA_PANEL_SESION_COCHES)))
+        assertTrue("la barrita ocupa todo el ancho: ${asa.size}", asa.size.width >= 48 * 3)
+        assertFalse("plegado no hay tarjeta de la salida", banco.hay(ETIQUETA_PANEL_SESION))
         assertFalse("plegado no lista a nadie", banco.hay(ETIQUETA_PANEL_SESION_FILA + "Joan"))
         assertFalse(banco.hay(ETIQUETA_PANEL_SESION_TERMINAR))
-        assertEquals("Lista cerrada", banco.descripcionEstado(ETIQUETA_PANEL_SESION_CABECERA))
+        assertEquals("Lista cerrada", banco.descripcionEstado(ETIQUETA_DESPLEGABLE_ASA))
         assertFalse(banco.hay(ETIQUETA_PANEL_SESION_FILA + "Ana"))
         abrir()
-        assertEquals("Lista abierta", banco.descripcionEstado(ETIQUETA_PANEL_SESION_CABECERA))
+        assertTrue(banco.hay(ETIQUETA_PANEL_SESION))
+        assertEquals("Lista abierta", banco.descripcionEstado(ETIQUETA_DESPLEGABLE_ASA))
     }
 
     @Test
-    fun `con un solo coche el numero va en singular`() {
+    fun `con un solo coche el numero es uno`() {
         poner(EjemploSesion.activa(coches = emptyList()))
-        assertEquals(listOf("1 coche"), banco.textos(banco.conEtiqueta(ETIQUETA_PANEL_SESION_COCHES)))
+        assertEquals(listOf("1"), banco.textos(banco.conEtiqueta(ETIQUETA_PANEL_SESION_COCHES)))
+        val asa = banco.conEtiqueta(ETIQUETA_DESPLEGABLE_ASA)
+        assertEquals("Compartiendo posición con Amigos, 1 coche", banco.descripcion(asa))
     }
 
     @Test
@@ -150,7 +156,7 @@ class PanelSesionMapaTest {
         assertTrue(banco.todosLosTextos().any { it.contains("hace 75 s") })
         val larga =
             EjemploSesion.activa(coches = listOf(EjemploSesion.coche(ana, congelada = true, edadMs = 300_000L)))
-        banco.poner { RallyCopilotTheme(darkTheme = true) { PanelSesion(larga, true, false, AccionesPanelSesion()) } }
+        banco.poner { RallyCopilotTheme(darkTheme = true) { DesplegableDePrueba(SesionEnMapa(larga)) } }
         abrir() // la composición nueva arranca con la lista cerrada
         assertTrue(banco.todosLosTextos().any { it.contains("hace 5 min") })
     }

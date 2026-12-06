@@ -36,6 +36,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
 private const val ETIQUETA_MAPA_FALSO = "mapa-falso"
+private const val DESLIZAR_PX = 300f
 
 class LogicaBotonesMapaTest {
     @Test
@@ -106,8 +107,16 @@ class BotonesMapaTest {
         banco.reposo()
     }
 
+    private fun abrirDesplegable() {
+        banco.deslizarVertical(banco.conEtiqueta(ETIQUETA_HOJA), -DESLIZAR_PX)
+    }
+
+    private fun plegarDesplegable() {
+        banco.deslizarVertical(banco.conEtiqueta(ETIQUETA_HOJA), DESLIZAR_PX)
+    }
+
     @Test
-    fun `el estado en marcha que llega de fuera manda sobre la velocidad de la pantalla`() {
+    fun `el estado en marcha que llega de fuera no esconde ninguno de los tres botones de la derecha`() {
         banco.poner {
             RallyCopilotTheme {
                 MapaScreen(
@@ -127,66 +136,72 @@ class BotonesMapaTest {
                 )
             }
         }
-        secundarios.forEach { assertFalse("$it debería esconderse en marcha", banco.hay(it)) }
-        deConduccion.forEach { assertTrue("$it sigue a la vista", banco.hay(it)) }
+        derecha.forEach { assertTrue("$it sigue a la vista en marcha", banco.hay(it)) }
     }
 
-    private val secundarios = listOf(ETIQUETA_CAPAS_BOTON)
-    private val deConduccion = listOf(ETIQUETA_MICROFONO_BOTON, ETIQUETA_MODO_BOTON, ETIQUETA_SILENCIO_BOTON)
-    private val fijos = deConduccion + ETIQUETA_ORIENTACION + ETIQUETA_NOTAS_GRANDES_BOTON
+    /** Los tres de la derecha: capas, modo del copiloto y brújula. */
+    private val derecha = listOf(ETIQUETA_CAPAS_BOTON, ETIQUETA_MODO_BOTON, ETIQUETA_ORIENTACION)
+
+    /** Los del desplegable: silencio, micrófono y notas grandes. */
+    private val acciones = listOf(ETIQUETA_SILENCIO_BOTON, ETIQUETA_MICROFONO_BOTON, ETIQUETA_NOTAS_GRANDES_BOTON)
 
     private fun arriba(etiqueta: String) = banco.conEtiqueta(etiqueta).boundsInRoot.top
 
     @Test
-    fun `parado se ven todos los botones`() {
+    fun `a la derecha solo hay tres botones y el resto esta en el desplegable plegado`() {
         poner(velocidadKmh = 0)
-        (secundarios + fijos).forEach { assertTrue("falta $it", banco.hay(it)) }
-        banco.esperar(7_000)
-        (secundarios + fijos).forEach { assertTrue("$it se esconde parado", banco.hay(it)) }
+        derecha.forEach { assertTrue("falta $it", banco.hay(it)) }
+        acciones.forEach { assertFalse("$it no va a la derecha ni plegado", banco.hay(it)) }
+        assertEquals(3, banco.conEtiqueta(ETIQUETA_COLUMNA_BOTONES).children.size)
     }
 
     @Test
-    fun `por encima de 20 km h se esconden las capas y los de conduccion y las notas grandes siguen navegando`() {
-        poner(velocidadKmh = 21)
-        secundarios.forEach { assertFalse("$it se esconde deprisa", banco.hay(it)) }
-        assertTrue("notas grandes siempre a mano navegando", banco.hay(ETIQUETA_NOTAS_GRANDES_BOTON))
-        fijos.forEach { assertTrue("$it es fijo", banco.hay(it)) }
-        // Tocar el mapa no los devuelve: hay que parar.
-        val mapa = banco.conEtiqueta(ETIQUETA_MAPA_FALSO).boundsInRoot
-        banco.tocarEn(mapa.center.x, mapa.top + 200f)
-        secundarios.forEach { assertFalse("$it no vuelve con un toque", banco.hay(it)) }
-    }
-
-    @Test
-    fun `no parpadean entre 10 y 20 y vuelven tras 3 segundos por debajo de 10`() {
+    fun `los tres botones de la derecha siguen a la vista a cualquier velocidad`() {
         poner(velocidadKmh = 60)
-        secundarios.forEach { assertFalse(banco.hay(it)) }
+        derecha.forEach { assertTrue("$it se esconde deprisa", banco.hay(it)) }
         conVelocidad(15)
         banco.esperar(5_000)
-        secundarios.forEach { assertFalse("entre 10 y 20 siguen escondidos", banco.hay(it)) }
-        conVelocidad(8)
-        banco.esperar(2_000)
-        secundarios.forEach { assertFalse("a los 2 s por debajo de 10 aún no", banco.hay(it)) }
-        banco.esperar(1_500)
-        secundarios.forEach { assertTrue("a los 3 s vuelven", banco.hay(it)) }
-        // Y de nuevo deprisa, se esconden al momento.
-        conVelocidad(40)
-        secundarios.forEach { assertFalse(banco.hay(it)) }
+        derecha.forEach { assertTrue(banco.hay(it)) }
+        conVelocidad(0)
+        banco.esperar(3_500)
+        derecha.forEach { assertTrue(banco.hay(it)) }
     }
 
     @Test
-    fun `una frenada corta por debajo de 10 que se vuelve a acelerar no los muestra`() {
-        poner(velocidadKmh = 50)
-        conVelocidad(8)
-        banco.esperar(1_500)
-        conVelocidad(30)
-        banco.esperar(5_000)
-        secundarios.forEach { assertFalse("$it no parpadea", banco.hay(it)) }
+    fun `arrastrar la hoja hacia arriba abre el desplegable con las acciones y hacia abajo lo pliega`() {
+        poner(velocidadKmh = 0)
+        abrirDesplegable()
+        assertTrue(banco.hay(ETIQUETA_DESPLEGABLE_ACCIONES))
+        acciones.forEach { assertTrue("falta $it en el desplegable", banco.hay(it)) }
+        derecha.forEach { assertTrue("$it sigue a la derecha", banco.hay(it)) }
+        plegarDesplegable()
+        assertFalse(banco.hay(ETIQUETA_DESPLEGABLE_ACCIONES))
+        acciones.forEach { assertFalse("$it sigue tras plegar", banco.hay(it)) }
+    }
+
+    @Test
+    fun `tocar el asa tambien abre y tocar el mapa cierra`() {
+        poner(velocidadKmh = 0)
+        assertTrue(banco.hay(ETIQUETA_DESPLEGABLE_ASA))
+        banco.pulsar(banco.conEtiqueta(ETIQUETA_DESPLEGABLE_ASA))
+        assertTrue(banco.hay(ETIQUETA_DESPLEGABLE_ACCIONES))
+        val mapa = banco.conEtiqueta(ETIQUETA_DESPLEGABLE_FONDO).boundsInRoot
+        banco.tocarEn(mapa.center.x, mapa.top + 200f)
+        assertFalse(banco.hay(ETIQUETA_DESPLEGABLE_ACCIONES))
+    }
+
+    @Test
+    fun `en marcha el desplegable tambien se abre y sus botones siguen ahi`() {
+        poner(velocidadKmh = 60)
+        abrirDesplegable()
+        acciones.forEach { assertTrue("$it en marcha", banco.hay(it)) }
+        derecha.forEach { assertTrue("$it en marcha", banco.hay(it)) }
     }
 
     @Test
     fun `el boton de silenciar activa el silencio y devuelve el modo anterior`() {
         poner(velocidadKmh = 0)
+        abrirDesplegable()
         val boton = banco.conEtiqueta(ETIQUETA_SILENCIO_BOTON)
         assertEquals("Silenciar el copiloto", banco.descripcion(boton))
         assertEquals(false, boton.config.getOrNull(SemanticsProperties.Selected))
@@ -201,9 +216,19 @@ class BotonesMapaTest {
     }
 
     @Test
-    fun `los botones no llevan texto y miden todos 56 dp`() {
+    fun `con el desplegable plegado el silencio se recuerda con el altavoz tachado en el asa`() {
         poner(velocidadKmh = 0)
-        (secundarios + fijos).forEach {
+        assertFalse(banco.hay(ETIQUETA_DESPLEGABLE_SILENCIO))
+        abrirDesplegable()
+        banco.pulsar(banco.conEtiqueta(ETIQUETA_SILENCIO_BOTON))
+        plegarDesplegable()
+        assertTrue(banco.hay(ETIQUETA_DESPLEGABLE_SILENCIO))
+    }
+
+    @Test
+    fun `los tres de la derecha no llevan texto y miden 56 dp`() {
+        poner(velocidadKmh = 0)
+        derecha.forEach {
             val nodo = banco.conEtiqueta(it)
             val lado = 56 * 3
             assertTrue("$it con texto", banco.textos(nodo).isEmpty())
@@ -213,47 +238,46 @@ class BotonesMapaTest {
     }
 
     @Test
-    fun `el orden de abajo arriba es recentrar, silencio, modo, micro, notas grandes y capas`() {
+    fun `los botones del desplegable llevan icono y etiqueta y miden 48 dp o mas`() {
         poner(velocidadKmh = 0)
-        val orden =
-            listOf(
-                ETIQUETA_ORIENTACION,
-                ETIQUETA_SILENCIO_BOTON,
-                ETIQUETA_MODO_BOTON,
-                ETIQUETA_MICROFONO_BOTON,
-                ETIQUETA_NOTAS_GRANDES_BOTON,
-                ETIQUETA_CAPAS_BOTON,
-            )
-        orden.zipWithNext().forEach { (abajo, encima) ->
+        abrirDesplegable()
+        acciones.forEach {
+            val nodo = banco.conEtiqueta(it)
+            assertTrue("$it sin descripcion", !banco.descripcion(nodo).isNullOrBlank())
+            assertTrue("$it mide ${nodo.size}", nodo.size.width >= 48 * 3 && nodo.size.height >= 48 * 3)
+            // Icono de 48 dp y, debajo, su etiqueta (que TalkBack no repite: ya lo dice la descripción).
+            assertTrue("$it sin etiqueta debajo: ${nodo.size}", nodo.size.height >= 60 * 3)
+        }
+        assertTrue(banco.pulsablesSinNombre().isEmpty())
+    }
+
+    @Test
+    fun `el orden de abajo arriba a la derecha es recentrar, modo y capas`() {
+        poner(velocidadKmh = 0)
+        derecha.reversed().zipWithNext().forEach { (abajo, encima) ->
             assertTrue("$encima sobre $abajo", arriba(encima) < arriba(abajo))
         }
     }
 
     @Test
-    fun `al esconderse las capas los fijos no se mueven`() {
+    fun `al abrir el desplegable los de la derecha no se mueven`() {
         poner(velocidadKmh = 0)
-        val parado = fijos.associateWith { arriba(it) }
-        conVelocidad(60)
-        banco.esperar(1_000)
-        assertFalse(banco.hay(ETIQUETA_CAPAS_BOTON))
-        fijos.forEach { assertEquals("$it se movió al esconderse capas", parado.getValue(it), arriba(it), 0.5f) }
-        conVelocidad(0)
-        banco.esperar(3_500)
-        assertTrue(banco.hay(ETIQUETA_CAPAS_BOTON))
-        fijos.forEach { assertEquals("$it se movió al volver capas", parado.getValue(it), arriba(it), 0.5f) }
+        val plegado = derecha.associateWith { arriba(it) }
+        abrirDesplegable()
+        derecha.forEach { assertEquals("$it se movió", plegado.getValue(it), arriba(it), 0.5f) }
     }
 
     @Test
     fun `entre botones hay al menos 12 dp`() {
         poner(velocidadKmh = 0)
-        val cajas = (secundarios + fijos).map { banco.conEtiqueta(it).boundsInRoot }.sortedBy { it.top }
+        val cajas = derecha.map { banco.conEtiqueta(it).boundsInRoot }.sortedBy { it.top }
         cajas.zipWithNext().forEach { (a, b) ->
             assertTrue("hueco ${b.top - a.bottom}", b.top - a.bottom >= 12 * 3f - 1f)
         }
     }
 
     @Test
-    fun `con el mapa movido y deprisa recentrar se ve y capas se esconde`() {
+    fun `con el mapa movido y deprisa recentrar y capas se ven`() {
         velocidad = 60
         banco.poner {
             RallyCopilotTheme {
@@ -273,7 +297,7 @@ class BotonesMapaTest {
             }
         }
         assertTrue(banco.hay(ETIQUETA_RECENTRAR))
-        assertFalse(banco.hay(ETIQUETA_CAPAS_BOTON))
+        assertTrue("capas se ve tambien deprisa", banco.hay(ETIQUETA_CAPAS_BOTON))
         conVelocidad(0)
         banco.esperar(3_500)
         assertTrue(banco.hay(ETIQUETA_RECENTRAR))

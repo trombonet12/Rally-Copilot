@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
@@ -122,11 +123,14 @@ internal fun HojaConduccion(
     acciones: AccionesHoja,
     modifier: Modifier = Modifier,
     reloj: () -> Long = System::currentTimeMillis,
+    desplegable: ControlDesplegable? = null,
 ) {
     val guiando = datos.control as? EstadoNavegacion.Guiando
-    // Sin asa de HojaInferiorWrc: esta hoja no se desliza y el asa prometía un gesto que no existe.
+    // Con desplegable la hoja es su asa: la barrita de arriba y arrastrar hacia arriba lo abre.
+    val gesto =
+        if (desplegable != null) Modifier.deslizarDesplegable(desplegable.abierto, desplegable.onAbrir) else Modifier
     Surface(
-        modifier = modifier.testTag(ETIQUETA_HOJA).fillMaxWidth(),
+        modifier = modifier.testTag(ETIQUETA_HOJA).fillMaxWidth().then(gesto),
         shape = Radios.formaHoja,
         color = MaterialTheme.colorScheme.surfaceContainerHigh,
         contentColor = MaterialTheme.colorScheme.onSurface,
@@ -136,8 +140,14 @@ internal fun HojaConduccion(
                 Modifier
                     .navigationBarsPadding()
                     .padding(horizontal = Espacio.l)
-                    .padding(top = MARGEN_SUPERIOR_HOJA, bottom = Espacio.s),
+                    .padding(bottom = Espacio.s),
         ) {
+            if (desplegable != null) {
+                AsaDesplegable(desplegable, Modifier.padding(top = Espacio.xs))
+                AvisosDeSesionEnHoja(desplegable)
+            } else {
+                Spacer(Modifier.height(MARGEN_SUPERIOR_HOJA))
+            }
             Row(
                 modifier = Modifier.fillMaxWidth().heightIn(min = ALTO_FILA_HOJA),
                 horizontalArrangement = Arrangement.spacedBy(Espacio.m),
@@ -173,8 +183,8 @@ internal fun HojaConduccion(
 
 private val ALTO_FILA_HOJA = 72.dp
 
-/** El hueco de arriba que dejaba el asa (8 + 4 + 8 dp): la hoja conserva sus 100 dp y el contenido no se mueve. */
-private val MARGEN_SUPERIOR_HOJA = Espacio.m + Espacio.s
+/** El hueco de arriba para el asa del desplegable (4 + 16 dp), con o sin ella: el contenido de la hoja no se mueve. */
+private val MARGEN_SUPERIOR_HOJA = Espacio.xs + ALTO_ASA
 
 /** Cronómetro (o LISTO / SALIDA) y, debajo, la carretera y los kilómetros recorridos. */
 @Composable

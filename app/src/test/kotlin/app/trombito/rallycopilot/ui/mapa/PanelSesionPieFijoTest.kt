@@ -24,8 +24,9 @@ private const val ALTO_MAX_LISTA_DP = 120f
 private const val ALTO_MAX_LISTA_APAISADO_DP = 96f
 
 /**
- * Con muchos coches el panel de la salida desplegado desplaza solo la lista: «Ceder», «Terminar» y la radio van en un
- * pie fijo, debajo de la lista y dentro del panel, en tema oscuro y en claro, a 440 dpi (el móvil de Joan).
+ * Con muchos coches el desplegable con la salida desplaza solo la lista: «Ceder» y «Terminar» van en un pie fijo,
+ * debajo de la lista y dentro del panel, y la radio con los botones de acción, encima de ella, en tema oscuro y en
+ * claro, a 440 dpi (el móvil de Joan).
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(qualifiers = "w392dp-h851dp-440dpi")
@@ -49,13 +50,13 @@ class PanelSesionPieFijoTest {
         compacto: Boolean = false,
     ) = banco.poner {
         RallyCopilotTheme(darkTheme = oscuro) {
-            PanelSesion(
-                activa = activa,
-                parado = true,
-                fallo = false,
-                acciones = AccionesPanelSesion(),
-                radio = EstadoRadio(disponible = true),
-                accionesRadio = AccionesRadio(),
+            DesplegableDePrueba(
+                sesion =
+                    SesionEnMapa(
+                        activa = activa,
+                        radio = EstadoRadio(disponible = true),
+                        accionesRadio = AccionesRadio(),
+                    ),
                 compacto = compacto,
             )
         }
@@ -71,11 +72,15 @@ class PanelSesionPieFijoTest {
         altoMaxDp: Float,
     ) {
         poner(oscuro, compacto)
-        banco.pulsar(banco.conEtiqueta(ETIQUETA_PANEL_SESION_CABECERA))
+        banco.pulsar(banco.conEtiqueta(ETIQUETA_DESPLEGABLE_ASA))
         val panel = bounds(ETIQUETA_PANEL_SESION)
         val lista = lista().boundsInRoot
         assertTrue("la lista es la que se desplaza y tiene tope: $lista", lista.height <= altoMaxDp * DENSIDAD + 1f)
-        listOf(ETIQUETA_PANEL_SESION_CEDER, ETIQUETA_PANEL_SESION_TERMINAR, ETIQUETA_RADIO_BOTON).forEach { etiqueta ->
+        val radio = bounds(ETIQUETA_RADIO_BOTON)
+        assertTrue("la radio va con los botones, sobre la lista: $radio vs $lista", radio.bottom <= lista.top + 1f)
+        assertTrue("la radio dentro del panel", radio.top >= panel.top && radio.bottom <= panel.bottom)
+        assertTrue("la radio es un objetivo de 48 dp: $radio", radio.height >= 48 * DENSIDAD - 1f)
+        listOf(ETIQUETA_PANEL_SESION_CEDER, ETIQUETA_PANEL_SESION_TERMINAR).forEach { etiqueta ->
             val b = bounds(etiqueta)
             assertTrue("$etiqueta debajo de la lista: $b vs $lista", b.top >= lista.bottom - 1f)
             assertTrue("$etiqueta dentro del panel: $b vs $panel", b.bottom <= panel.bottom && b.top >= panel.top)

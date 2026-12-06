@@ -52,6 +52,7 @@ fun BotonMicrofono(
     onEscuchar: () -> Unit,
     modifier: Modifier = Modifier,
     grande: Boolean = false,
+    etiqueta: String? = null,
 ) {
     val solicitar = rememberSolicitudMicrofono(alConcedido = onEscuchar)
     val alfa =
@@ -88,6 +89,7 @@ fun BotonMicrofono(
             onClick = { if (!escuchando) solicitar() },
             modifier = modifier.testTag(ETIQUETA_MICROFONO_BOTON),
             activo = escuchando,
+            etiqueta = etiqueta,
             contenido = icono,
         )
     }

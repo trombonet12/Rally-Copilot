@@ -21,7 +21,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
 /**
- * La radio del grupo (H47) en el panel desplegable de la salida: botón de mantener para hablar, aviso de quién
+ * La radio del grupo (H47) en el desplegable del panel inferior: botón de mantener para hablar, aviso de quién
  * habla y fallos.
  */
 @RunWith(RobolectricTestRunner::class)
@@ -34,25 +34,18 @@ class RadioEnMapaTest {
     private val acciones = AccionesRadio(onPulsar = { eventos += "pulsar" }, onSoltar = { eventos += "soltar" })
 
     /**
-     * El botón de la radio vive en el panel desplegable: se abre para llegar a él (el aviso y el fallo se ven
-     * plegado).
+     * El botón de la radio vive en el desplegable, con los demás botones de acción: se abre para llegar a él (el aviso
+     * y el fallo se ven plegado).
      */
     private fun poner(radio: EstadoRadio) {
         banco.poner {
             RallyCopilotTheme(darkTheme = true) {
-                PanelSesion(
-                    activa = EjemploSesion.activa(),
-                    parado = true,
-                    fallo = false,
-                    acciones = AccionesPanelSesion(),
-                    radio = radio,
-                    accionesRadio = acciones,
+                DesplegableDePrueba(
+                    SesionEnMapa(activa = EjemploSesion.activa(), radio = radio, accionesRadio = acciones),
                 )
             }
         }
-        banco.pulsar(banco.conEtiqueta(ETIQUETA_PANEL_SESION_CABECERA))
-        // La radio va al final del bloque desplazable del panel: hasta que no se llega a ella no está a la vista.
-        banco.desplazarAlFinal()
+        banco.pulsar(banco.conEtiqueta(ETIQUETA_DESPLEGABLE_ASA))
     }
 
     @Test

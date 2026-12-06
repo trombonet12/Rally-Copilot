@@ -198,10 +198,9 @@ fun MapaScreen(
     val menu = MenuAbierto(abierto) { abierto = it }
     DialogoVozSiToca(copiloto)
     val modoAnterior = rememberModoAnterior(copiloto.estado.modo)
-    // Capas y notas grandes se esconden por encima de 20 km/h y vuelven al parar (con histéresis).
     val rapido = enMarcha
-    // Sin su botón (que se esconde en marcha) el panel de capas no se podría cerrar: se cierra al arrancar.
-    LaunchedEffect(rapido) { if (rapido && abierto == MenuMapa.CAPAS) abierto = MenuMapa.NINGUNO }
+    // El desplegable del panel inferior (acciones y salida): arrastrar la hoja hacia arriba lo abre.
+    var desplegado by rememberSaveable { mutableStateOf(false) }
     val botones =
         if (estado.hayDatos || copiloto.estado.notasGrandes) {
             botonesDeLaColumna(estado, vista, acciones, navegacion, copiloto, menu, modoAnterior, sesion)
@@ -221,8 +220,8 @@ fun MapaScreen(
             botones,
             enMarcha = rapido,
             sesion = sesion,
+            desplegable = ControlDesplegable(desplegado, botones.silenciado, sesion) { desplegado = it },
         )
-    val tactilesVisibles = !rapido || copiloto.estado.notasGrandes
     // El mapa coloca el coche por encima de la zona inferior; la medida baja solo si se mantiene (ver [sinRebotes]).
     val zonaInferior = remember { ZonaInferiorMedida() }
     LaunchedEffect(zonaInferior) {
@@ -231,7 +230,7 @@ fun MapaScreen(
     CompositionLocalProvider(LocalSinSenalGps provides estado.sinSenalGps, LocalZonaInferior provides zonaInferior) {
         BoxWithConstraints(modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
             val horizontal = maxWidth > maxHeight
-            ZonaMapa(zona.orientada(horizontal, tactilesVisibles), mapa, Modifier.fillMaxSize())
+            ZonaMapa(zona.orientada(horizontal), mapa, Modifier.fillMaxSize())
             // Encima de todo: el editor de notas (parado) y el micrófono grande del reconocimiento.
             superposicion()
         }
@@ -258,31 +257,29 @@ internal class ZonaMapaContenido(
     val alertas: AlertasUiState,
     val crono: CronoEnCurso?,
     val botones: BotonesMapa,
-    /** Los botones secundarios (capas, notas grandes) están a la vista: no se va deprisa. */
-    val tactilesVisibles: Boolean = true,
     /** Se va en marcha (el único estado de la pantalla; ver [rememberMarchaRapida]). */
     val enMarcha: Boolean = false,
     /** La salida en vivo: con notas grandes va compacta arriba del roadbook y la radio en la columna de botones. */
     val sesion: SesionEnMapa = SesionEnMapa(),
+    /** El desplegable del panel inferior: abierto, silencio y cómo se abre o se cierra. */
+    val desplegable: ControlDesplegable = ControlDesplegable(),
 ) {
     /** El mismo contenido con la zona en vertical o en apaisado. */
-    fun orientada(
-        horizontal: Boolean,
-        tactilesVisibles: Boolean,
-    ) = ZonaMapaContenido(
-        estado,
-        vista.copy(horizontal = horizontal),
-        acciones,
-        navegacion,
-        menu,
-        copiloto,
-        alertas,
-        crono,
-        botones,
-        tactilesVisibles,
-        enMarcha,
-        sesion,
-    )
+    fun orientada(horizontal: Boolean) =
+        ZonaMapaContenido(
+            estado,
+            vista.copy(horizontal = horizontal),
+            acciones,
+            navegacion,
+            menu,
+            copiloto,
+            alertas,
+            crono,
+            botones,
+            enMarcha,
+            sesion,
+            desplegable,
+        )
 }
 
 @Composable
@@ -363,10 +360,22 @@ private fun ZonaConMapa(
                 }
             }
         }
+        // Con el desplegable abierto, tocar el mapa lo cierra (el fondo va bajo la zona de abajo y los menús).
+        if (contenido.desplegableAbierto()) FondoQueCierraElDesplegable { contenido.desplegable.onAbrir(false) }
         ZonaInferior(contenido, barra)
         MenuSobreMapa(contenido.copiloto, contenido.menu, vista.horizontal, contenido.acciones.onAyudaNotas)
     }
 }
+
+/** Hay algo que desplegar: botones de acción o una salida en vivo. */
+private fun ZonaMapaContenido.hayDesplegable(): Boolean = sesion.activa != null || botones.acciones.isNotEmpty()
+
+/**
+ * El desplegable está a la vista: está abierto y existe su asa (la hoja de conducción). Con una tarjeta de punto,
+ * ruta o llegada en lugar de la hoja no hay asa: se pliega.
+ */
+private fun ZonaMapaContenido.desplegableAbierto(): Boolean =
+    desplegable.abierto && hayDesplegable() && !hayFaseInferior(navegacion.estado)
 
 /**
  * El modo de notas grandes en lugar del mapa: la tarjeta de permiso si falta, el menú del copiloto sobre ella y,
@@ -381,9 +390,6 @@ private fun RoadbookEnZona(
     val vista = contenido.vista
     val navegacion = contenido.navegacion
     val lados = if (vista.horizontal) LADOS_MAPA_HORIZONTAL else LADOS_MAPA_VERTICAL
-    // Con la salida en vivo la línea del panel va abajo (en vertical sobre la píldora, en apaisado junto a la
-    // hoja, bajo el cuaderno que ocupa todo el alto de la derecha): el roadbook le deja sitio.
-    val reservaPanel = if (contenido.sesion.activa != null) RESERVA_PANEL_SESION else 0.dp
     Box(modifier) {
         ZonaRoadbook(
             ContenidoRoadbook(
@@ -394,7 +400,7 @@ private fun RoadbookEnZona(
                 ventana = navegacion.notas.cuaderno,
             ),
             horizontal = vista.horizontal,
-            modifier = Modifier.windowInsetsPadding(insetsSinTeclado().only(lados)).padding(bottom = reservaPanel),
+            modifier = Modifier.windowInsetsPadding(insetsSinTeclado().only(lados)),
         )
         ZonaInferior(contenido, barra = null)
         MenuSobreMapa(contenido.copiloto, contenido.menu, vista.horizontal, contenido.acciones.onAyudaNotas)
@@ -405,10 +411,7 @@ private fun RoadbookEnZona(
 
 private val ANCHO_HOJA_LATERAL = 320.dp
 private val ANCHO_FASE_LATERAL = 440.dp
-private val ANCHO_PANEL_SESION_LATERAL = 320.dp
-
-/** Lo que ocupa la línea plegada del panel de la salida (48 dp, su relleno y el hueco): el roadbook se lo deja. */
-private val RESERVA_PANEL_SESION = 72.dp
+private val ANCHO_PANEL_SESION_LATERAL = 360.dp
 
 /** Hay una tarjeta de planificación o de fin (punto elegido, vista previa, llegada o error) que sustituye a la hoja. */
 internal fun hayFaseInferior(nav: NavegacionUiState): Boolean =
@@ -443,9 +446,13 @@ private fun BoxScope.ZonaInferior(
     }
     val pildora: @Composable () -> Unit = { PildoraDelPie(contenido) }
     // La salida en vivo: línea mínima abajo que se despliega (nunca flota en medio del mapa).
-    val panelSesion: @Composable (Modifier) -> Unit = { PanelSesionInferior(contenido, it) }
     val fase: @Composable () -> Unit = { if (estado.hayDatos) FaseInferior(contenido) }
-    val laHoja: @Composable (Modifier) -> Unit = { HojaDeLaZona(contenido, barra, confirmacion, it) }
+    // La hoja es el asa del desplegable: solo si hay hoja y algo que desplegar.
+    val abierto = contenido.desplegableAbierto()
+    val control = contenido.desplegable.conAbierto(abierto)
+    val asa = control.takeIf { hoja && contenido.hayDesplegable() }
+    val panelSesion: @Composable (Modifier) -> Unit = { DesplegableInferior(contenido, control, it) }
+    val laHoja: @Composable (Modifier) -> Unit = { HojaDeLaZona(contenido, barra, confirmacion, asa, it) }
     val laterales = insetsSinTeclado().only(WindowInsetsSides.Horizontal)
     val partes = PartesInferiores(hoja, avisos, pildora, panelSesion, fase, laHoja)
     if (vista.horizontal) {
@@ -492,8 +499,8 @@ private fun ZonaInferiorApaisada(
                 partes.laHoja(Modifier)
             }
         }
-        // El panel de la salida va junto a la hoja, abajo, en el hueco entre ella y los botones: en apaisado no
-        // queda alto para apilarlo sobre la píldora sin tapar el panel del tramo.
+        // El desplegable va junto a la hoja, abajo, en el hueco entre ella y los botones:
+        // en apaisado no queda alto para apilarlo sobre la píldora sin tapar el panel del tramo.
         Box(
             Modifier
                 .weight(1f)
@@ -539,23 +546,19 @@ private fun BoxScope.ZonaInferiorVertical(
     }
 }
 
-/** El panel de la salida en vivo, si hay una; solo parado se reordena la fila o se cede el liderazgo. */
+/** El desplegable del panel inferior; solo parado se reordena la fila de la salida o se cede el liderazgo. */
 @Composable
-private fun PanelSesionInferior(
+private fun DesplegableInferior(
     contenido: ZonaMapaContenido,
+    control: ControlDesplegable,
     modifier: Modifier,
 ) {
-    val sesion = contenido.sesion
-    val activa = sesion.activa ?: return
-    PanelSesion(
-        modifier = modifier,
-        activa = activa,
+    DesplegableConduccion(
+        botones = contenido.botones,
+        control = control,
         parado = !contenido.enMarcha,
-        fallo = sesion.fallo,
-        acciones = sesion.acciones,
-        radio = sesion.radio,
-        accionesRadio = sesion.accionesRadio,
         compacto = contenido.vista.horizontal,
+        modifier = modifier,
     )
 }
 
@@ -581,6 +584,7 @@ private fun HojaDeLaZona(
     contenido: ZonaMapaContenido,
     barra: EstadoBarraDestino?,
     confirmacion: ConfirmacionTerminar,
+    desplegable: ControlDesplegable?,
     modifier: Modifier,
 ) {
     val nav = contenido.navegacion.estado
@@ -596,6 +600,7 @@ private fun HojaDeLaZona(
             onTripACero = contenido.navegacion.acciones.onTripACero,
         ),
         modifier,
+        desplegable = desplegable,
     )
 }
 
@@ -606,10 +611,10 @@ private fun GrupoDerecho(
     modifier: Modifier,
 ) {
     val botones = contenido.botones
-    if (botones.fijos.isEmpty() && botones.tactiles.isEmpty() && botones.grupo == null) return
+    if (botones.fijos.isEmpty()) return
     Row(modifier, horizontalArrangement = Arrangement.spacedBy(Espacio.s), verticalAlignment = Alignment.Bottom) {
         if (contenido.menu.actual == MenuMapa.CAPAS) PanelCapas(contenido.estado, contenido.acciones)
-        ColumnaBotonesMapa(botones, contenido.tactilesVisibles, contenido.vista.horizontal)
+        ColumnaBotonesMapa(botones)
     }
 }
 

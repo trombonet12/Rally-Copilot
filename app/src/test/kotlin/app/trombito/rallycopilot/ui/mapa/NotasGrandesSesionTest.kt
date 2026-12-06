@@ -44,9 +44,9 @@ import org.robolectric.annotation.Config
 private const val ETIQUETA_MAPA_FALSO = "mapa-falso"
 
 /**
- * Con notas grandes y una salida en vivo, el panel inferior de la salida (línea mínima con el chip del grupo) no
- * pisa la distancia de la nota ni el resto del roadbook, el HUD ni la velocidad (defecto de la 2.0 a 440 dpi, que
- * tapaba media pantalla). La radio está dentro del panel desplegado.
+ * Con notas grandes y una salida en vivo no hay tarjeta de la salida flotando: es un chip en la barrita de la hoja de
+ * conducción y, al desplegar, la información va con las acciones sin pisar el HUD, la velocidad ni la hoja (defecto de
+ * la 2.0 a 440 dpi, que tapaba media pantalla). La radio está dentro del desplegable.
  */
 abstract class NotasGrandesSesionBase {
     @get:Rule val limpieza = LimpiezaCompose()
@@ -99,26 +99,24 @@ abstract class NotasGrandesSesionBase {
 
     protected fun comprobarSinSolapes(conAviso: Boolean = false) {
         val raiz = banco.raiz().boundsInRoot
-        assertTrue("el panel de la salida va abajo, en su sitio", banco.hay(ETIQUETA_PANEL_SESION))
+        // Plegado no hay tarjeta de la salida: solo el chip (y su aviso) dentro de la hoja de conducción.
+        assertFalse("no hay tarjeta de la salida flotando", banco.hay(ETIQUETA_PANEL_SESION))
         assertTrue(banco.hay(ETIQUETA_PANEL_SESION_CHIP))
-        if (conAviso) assertTrue(banco.hay(ETIQUETA_PANEL_SESION_AVISO))
+        val hoja = bounds(ETIQUETA_HOJA)
+        listOfNotNull(ETIQUETA_PANEL_SESION_CHIP, ETIQUETA_PANEL_SESION_AVISO.takeIf { conAviso }).forEach {
+            val b = bounds(it)
+            assertTrue("$it dentro de la hoja: $b vs $hoja", b.left >= hoja.left && b.right <= hoja.right)
+            assertTrue("$it dentro de la hoja: $b vs $hoja", b.top >= hoja.top && b.bottom <= hoja.bottom)
+        }
+        assertTrue("la hoja entra en pantalla: $hoja vs $raiz", hoja.top >= raiz.top && hoja.bottom <= raiz.bottom)
+        // Desplegado (arrastrando o tocando la barrita) la salida se ve junto a las acciones sin tapar lo importante.
+        banco.pulsar(banco.conEtiqueta(ETIQUETA_DESPLEGABLE_ASA))
         val panel = bounds(ETIQUETA_PANEL_SESION)
         assertTrue("sale de la pantalla: $panel vs $raiz", panel.left >= raiz.left && panel.right <= raiz.right)
         assertTrue("sale de la pantalla: $panel vs $raiz", panel.top >= raiz.top && panel.bottom <= raiz.bottom)
-        val tapados =
-            listOf(
-                ETIQUETA_CUADERNO,
-                ETIQUETA_CUADERNO_ACTUAL,
-                ETIQUETA_CUADERNO_RENGLON_PREFIJO + 0,
-                ETIQUETA_CUADERNO_RENGLON_PREFIJO + 2,
-                ETIQUETA_CRONO_HUD,
-                ETIQUETA_VELOCIDAD,
-                ETIQUETA_HOJA,
-                ETIQUETA_COLUMNA_BOTONES,
-            )
-        tapados.forEach { etiqueta ->
+        listOf(ETIQUETA_CRONO_HUD, ETIQUETA_VELOCIDAD, ETIQUETA_HOJA, ETIQUETA_COLUMNA_BOTONES).forEach { etiqueta ->
             val b = bounds(etiqueta)
-            assertFalse("el panel de la salida pisa $etiqueta: $panel vs $b", panel.overlaps(b))
+            assertFalse("el desplegable pisa $etiqueta: $panel vs $b", panel.overlaps(b))
         }
     }
 }
@@ -127,7 +125,7 @@ abstract class NotasGrandesSesionBase {
 @Config(qualifiers = "w392dp-h851dp-440dpi")
 class NotasGrandesSesionVerticalTest : NotasGrandesSesionBase() {
     @Test
-    fun `a 392 dp y 440 dpi el panel de la salida no pisa la nota, la distancia ni el HUD`() {
+    fun `a 392 dp y 440 dpi la salida no pisa la nota, la distancia ni el HUD`() {
         poner()
         comprobarSinSolapes()
     }
@@ -142,13 +140,16 @@ class NotasGrandesSesionVerticalTest : NotasGrandesSesionBase() {
     fun `la radio esta dentro del panel desplegado y no en la columna de botones`() {
         poner()
         assertFalse(banco.hay(ETIQUETA_RADIO_BOTON))
-        banco.pulsar(banco.conEtiqueta(ETIQUETA_PANEL_SESION_CABECERA))
+        banco.pulsar(banco.conEtiqueta(ETIQUETA_DESPLEGABLE_ASA))
         assertTrue(banco.hay(ETIQUETA_RADIO_BOTON))
     }
 
     @Test
-    fun `sin notas grandes el mismo panel esta abajo`() {
+    fun `sin notas grandes tambien es solo un chip en la hoja y la tarjeta sale al desplegar`() {
         poner(notasGrandes = false)
+        assertFalse(banco.hay(ETIQUETA_PANEL_SESION))
+        assertTrue(banco.hay(ETIQUETA_PANEL_SESION_CHIP))
+        banco.pulsar(banco.conEtiqueta(ETIQUETA_DESPLEGABLE_ASA))
         assertTrue(banco.hay(ETIQUETA_PANEL_SESION))
         assertFalse(banco.hay(ETIQUETA_PANEL_SESION_FALLO))
     }

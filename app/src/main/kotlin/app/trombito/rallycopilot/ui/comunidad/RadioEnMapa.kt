@@ -1,14 +1,8 @@
 package app.trombito.rallycopilot.ui.comunidad
 
-import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -17,9 +11,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.shadow
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -35,21 +26,18 @@ import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import app.trombito.rallycopilot.R
 import app.trombito.rallycopilot.domain.comunidad.EstadoRadio
 import app.trombito.rallycopilot.domain.comunidad.FalloRadio
 import app.trombito.rallycopilot.domain.comunidad.HablaPorRadio
+import app.trombito.rallycopilot.ui.comun.CuerpoBotonMapa
 import app.trombito.rallycopilot.ui.comun.Iconos
 import app.trombito.rallycopilot.ui.comun.TarjetaWrc
 import app.trombito.rallycopilot.ui.comun.VarianteTarjeta
 import app.trombito.rallycopilot.ui.theme.Ayuda
 import app.trombito.rallycopilot.ui.theme.Espacio
-import app.trombito.rallycopilot.ui.theme.EtiquetaIcono
-import app.trombito.rallycopilot.ui.theme.Medidas
-import app.trombito.rallycopilot.ui.theme.Radios
 import app.trombito.rallycopilot.ui.theme.RojoAcento
 import app.trombito.rallycopilot.ui.theme.SobreMapa
 
@@ -97,8 +85,8 @@ fun BotonRadio(
         )
     val accion = if (grabando) R.string.radio_descripcion_accion_enviar else R.string.radio_descripcion_accion_hablar
     val textoAccion = stringResource(accion)
-    Column(
-        horizontalAlignment = Alignment.CenterHorizontally,
+    val haptico = LocalHapticFeedback.current
+    CuerpoBotonMapa(
         modifier =
             modifier
                 .testTag(ETIQUETA_RADIO_BOTON)
@@ -111,61 +99,22 @@ fun BotonRadio(
                         true
                     }
                 },
-    ) {
-        CirculoRadio(color, resaltado = grabando || enviando, alPulsar = { pulsar() }, alSoltar = { soltar() })
-        Text(
-            text = stringResource(R.string.radio_etiqueta),
-            style = EtiquetaIcono,
-            color = SobreMapa.texto,
-            textAlign = TextAlign.Center,
-            maxLines = 1,
-            modifier =
-                Modifier
-                    .padding(top = Espacio.xs)
-                    .background(SobreMapa.panel, Radios.formaPildora)
-                    .padding(horizontal = Espacio.s, vertical = Espacio.xs / 2)
-                    .clearAndSetSemantics {},
-        )
-    }
-}
-
-/** El círculo del micrófono: pulsar llama a [alPulsar] y soltar a [alSoltar]; [resaltado] le pone el borde de color. */
-@Composable
-private fun CirculoRadio(
-    color: Color,
-    resaltado: Boolean,
-    alPulsar: () -> Unit,
-    alSoltar: () -> Unit,
-) {
-    val haptico = LocalHapticFeedback.current
-    val borde =
-        if (resaltado) {
-            Modifier.border(BorderStroke(Medidas.bordeActivo, color), Radios.formaCirculo)
-        } else {
-            Modifier
-        }
-    Box(
-        contentAlignment = Alignment.Center,
-        modifier =
-            Modifier
-                .size(Medidas.botonMapa)
-                .shadow(Medidas.sombraMapa, Radios.formaCirculo, clip = false)
-                .clip(Radios.formaCirculo)
-                .background(SobreMapa.panel)
-                .then(borde)
-                .pointerInput(Unit) {
-                    detectTapGestures(
-                        onPress = {
-                            haptico.performHapticFeedback(HapticFeedbackType.LongPress)
-                            alPulsar()
-                            try {
-                                tryAwaitRelease()
-                            } finally {
-                                alSoltar()
-                            }
-                        },
-                    )
-                },
+        gestos =
+            Modifier.pointerInput(Unit) {
+                detectTapGestures(
+                    onPress = {
+                        haptico.performHapticFeedback(HapticFeedbackType.LongPress)
+                        pulsar()
+                        try {
+                            tryAwaitRelease()
+                        } finally {
+                            soltar()
+                        }
+                    },
+                )
+            },
+        colorBorde = color.takeIf { grabando || enviando },
+        etiqueta = stringResource(R.string.radio_etiqueta),
     ) {
         Icon(Iconos.Microfono, contentDescription = null, tint = color, modifier = Modifier.size(ICONO_RADIO))
     }

@@ -24,7 +24,6 @@ import app.trombito.rallycopilot.ui.comun.ETIQUETA_VOLVER
 import app.trombito.rallycopilot.ui.comun.LimpiezaCompose
 import app.trombito.rallycopilot.ui.comun.fijacion
 import app.trombito.rallycopilot.ui.copiloto.ETIQUETA_MODO_BOTON
-import app.trombito.rallycopilot.ui.copiloto.ETIQUETA_SILENCIO_BOTON
 import app.trombito.rallycopilot.ui.navegacion.AccionesNavegacion
 import app.trombito.rallycopilot.ui.navegacion.NavegacionEnMapa
 import app.trombito.rallycopilot.ui.navegacion.NavegacionUiState
@@ -103,7 +102,7 @@ class MapaScreenTest {
     }
 
     @Test
-    fun `el panel de capas abierto se cierra solo al pasar a marcha`() {
+    fun `el panel de capas abierto sigue abierto al pasar a marcha porque su boton tambien`() {
         var velocidad by mutableStateOf<Int?>(0)
         banco.poner {
             RallyCopilotTheme {
@@ -114,7 +113,8 @@ class MapaScreenTest {
         assertTrue(banco.hay(ETIQUETA_CAPAS_PANEL))
         velocidad = 63
         banco.reposo()
-        assertFalse(banco.hay(ETIQUETA_CAPAS_PANEL))
+        assertTrue(banco.hay(ETIQUETA_CAPAS_PANEL))
+        assertTrue(banco.hay(ETIQUETA_CAPAS_BOTON))
     }
 
     @Test
@@ -388,12 +388,12 @@ class MapaScreenTest {
 
     @Test
     fun `los botones redondos van a la derecha sobre la hoja y la pildora a la izquierda`() {
-        // A 72 km/h capas se esconde; los de conducción y la brújula siguen.
+        // A 72 km/h los tres siguen a la vista.
         poner(conDatos { copy(velocidadKmh = 72) })
         val hoja = banco.conEtiqueta(ETIQUETA_PANEL).boundsInRoot
         val raiz = banco.raiz().boundsInRoot
         val pildora = banco.conEtiqueta(ETIQUETA_VELOCIDAD).boundsInRoot
-        listOf(ETIQUETA_ORIENTACION, ETIQUETA_MODO_BOTON, ETIQUETA_SILENCIO_BOTON).forEach {
+        listOf(ETIQUETA_ORIENTACION, ETIQUETA_MODO_BOTON, ETIQUETA_CAPAS_BOTON).forEach {
             val boton = banco.conEtiqueta(it).boundsInRoot
             assertTrue("$it sobre la hoja: $boton vs $hoja", boton.bottom <= hoja.top + 1)
             assertTrue("$it a la derecha: $boton", boton.left > raiz.width / 2)
@@ -404,9 +404,9 @@ class MapaScreenTest {
     }
 
     @Test
-    fun `la columna de botones tiene objetivos de 56 dp todos separados 12 dp`() {
+    fun `la columna de tres botones tiene objetivos de 56 dp todos separados 12 dp`() {
         poner(conDatos())
-        val fijos = listOf(ETIQUETA_MODO_BOTON, ETIQUETA_SILENCIO_BOTON, ETIQUETA_ORIENTACION)
+        val fijos = listOf(ETIQUETA_CAPAS_BOTON, ETIQUETA_MODO_BOTON, ETIQUETA_ORIENTACION)
         val cajas = fijos.map { banco.conEtiqueta(it).boundsInRoot }.sortedBy { it.top }
         cajas.forEach { c ->
             assertTrue("$c < 56 dp", c.width >= 56 * 3f - 1 && c.height >= 56 * 3f - 1)

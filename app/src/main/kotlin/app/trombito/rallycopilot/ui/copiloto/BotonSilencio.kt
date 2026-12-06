@@ -39,6 +39,7 @@ fun BotonSilencio(
     silenciado: Boolean,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
+    etiqueta: String? = null,
 ) {
     BotonRedondoMapa(
         descripcion =
@@ -46,6 +47,7 @@ fun BotonSilencio(
         onClick = onClick,
         modifier = modifier.testTag(ETIQUETA_SILENCIO_BOTON).semantics { liveRegion = LiveRegionMode.Polite },
         activo = silenciado,
+        etiqueta = etiqueta,
         descripcionEstado = if (silenciado) stringResource(R.string.copiloto_silencio_estado) else null,
     ) {
         if (silenciado) {

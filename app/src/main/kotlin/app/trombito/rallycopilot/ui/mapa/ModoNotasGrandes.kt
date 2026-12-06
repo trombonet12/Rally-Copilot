@@ -52,6 +52,7 @@ internal fun BotonNotasGrandes(
     activo: Boolean,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
+    etiqueta: String? = null,
 ) {
     val estadoBoton =
         if (activo) R.string.notas_grandes_boton_estado_activo else R.string.notas_grandes_boton_estado_inactivo
@@ -60,6 +61,7 @@ internal fun BotonNotasGrandes(
         onClick = onClick,
         modifier = modifier.testTag(ETIQUETA_NOTAS_GRANDES_BOTON),
         activo = activo,
+        etiqueta = etiqueta,
         descripcionEstado = stringResource(estadoBoton),
     ) { Icon(Iconos.NotasGrandes, contentDescription = null) }
 }

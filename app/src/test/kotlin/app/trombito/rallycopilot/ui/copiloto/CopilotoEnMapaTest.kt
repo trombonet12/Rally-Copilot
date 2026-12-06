@@ -5,6 +5,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
@@ -26,6 +27,8 @@ import app.trombito.rallycopilot.ui.comun.LimpiezaCompose
 import app.trombito.rallycopilot.ui.mapa.AccionesMapa
 import app.trombito.rallycopilot.ui.mapa.ETIQUETA_CAPAS_BOTON
 import app.trombito.rallycopilot.ui.mapa.ETIQUETA_CAPAS_PANEL
+import app.trombito.rallycopilot.ui.mapa.ETIQUETA_COLUMNA_BOTONES
+import app.trombito.rallycopilot.ui.mapa.ETIQUETA_DESPLEGABLE_ASA
 import app.trombito.rallycopilot.ui.mapa.ETIQUETA_NOTAS_GRANDES_BOTON
 import app.trombito.rallycopilot.ui.mapa.ETIQUETA_ORIENTACION
 import app.trombito.rallycopilot.ui.mapa.ETIQUETA_RAPIDOS_PANEL
@@ -115,15 +118,9 @@ abstract class CopilotoEnMapaBase {
         }
     }
 
-    /** Los botones redondos de la columna derecha (parado se ven todos). */
+    /** Los tres botones redondos de la columna derecha, siempre a la vista. */
     protected fun botonesDeLaColumna(): List<String> =
-        listOf(
-            ETIQUETA_CAPAS_BOTON,
-            ETIQUETA_MODO_BOTON,
-            ETIQUETA_SILENCIO_BOTON,
-            ETIQUETA_NOTAS_GRANDES_BOTON,
-            ETIQUETA_ORIENTACION,
-        )
+        listOf(ETIQUETA_CAPAS_BOTON, ETIQUETA_MODO_BOTON, ETIQUETA_ORIENTACION)
 
     /** Los botones redondos caben en pantalla sin tapar la píldora ni la hoja, y la ✕ y la lupa están en la hoja. */
     protected fun comprobarQueCabenSinTaparLaVelocidad() {
@@ -145,6 +142,27 @@ abstract class CopilotoEnMapaBase {
                 boton.left >= hoja.left && boton.right <= hoja.right && boton.top >= hoja.top &&
                     boton.bottom <= hoja.bottom
             assertTrue("$etiqueta dentro de la hoja: $boton vs $hoja", dentro)
+        }
+        comprobarQueElDesplegableNoTapaNada(raiz, hoja, velocidad)
+    }
+
+    /** Con el desplegable abierto sus botones caben en pantalla sin pisar la velocidad, la hoja ni la columna. */
+    private fun comprobarQueElDesplegableNoTapaNada(
+        raiz: Rect,
+        hoja: Rect,
+        velocidad: Rect,
+    ) {
+        banco.pulsar(banco.conEtiqueta(ETIQUETA_DESPLEGABLE_ASA))
+        val columna = banco.conEtiqueta(ETIQUETA_COLUMNA_BOTONES).boundsInRoot
+        listOf(ETIQUETA_SILENCIO_BOTON, ETIQUETA_MICROFONO_BOTON, ETIQUETA_NOTAS_GRANDES_BOTON).forEach { etiqueta ->
+            val boton = banco.conEtiqueta(etiqueta).boundsInRoot
+            val dentro =
+                boton.left >= raiz.left && boton.right <= raiz.right && boton.top >= raiz.top &&
+                    boton.bottom <= raiz.bottom
+            assertTrue("$etiqueta (desplegable) dentro de la pantalla: $boton vs $raiz", dentro)
+            assertFalse("$etiqueta (desplegable) tapa la velocidad: $boton vs $velocidad", boton.overlaps(velocidad))
+            assertFalse("$etiqueta (desplegable) tapa la hoja: $boton vs $hoja", boton.overlaps(hoja))
+            assertFalse("$etiqueta (desplegable) tapa la columna: $boton vs $columna", boton.overlaps(columna))
         }
     }
 }
@@ -232,7 +250,9 @@ class CopilotoEnMapaVerticalTest : CopilotoEnMapaBase() {
     fun `hay un solo boton para el modo y los ajustes rapidos y uno para las notas grandes`() {
         poner()
         assertTrue(banco.hay(ETIQUETA_MODO_BOTON))
-        assertTrue(banco.hay(ETIQUETA_NOTAS_GRANDES_BOTON))
+        assertFalse("las notas grandes ya no van a la derecha", banco.hay(ETIQUETA_NOTAS_GRANDES_BOTON))
+        banco.pulsar(banco.conEtiqueta(ETIQUETA_DESPLEGABLE_ASA))
+        assertTrue("las notas grandes están en el desplegable", banco.hay(ETIQUETA_NOTAS_GRANDES_BOTON))
         assertFalse("ya no hay un boton aparte de ajustes rapidos", banco.hay("mapa-rapidos-boton"))
     }
 

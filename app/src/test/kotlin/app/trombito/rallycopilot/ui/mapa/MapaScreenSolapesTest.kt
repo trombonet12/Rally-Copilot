@@ -137,13 +137,23 @@ abstract class MapaScreenSolapesBase {
 
     protected fun bounds(etiqueta: String): Rect = banco.conEtiqueta(etiqueta).boundsInRoot
 
-    protected fun abrirPanel() = banco.pulsar(banco.conEtiqueta(ETIQUETA_PANEL_SESION_CABECERA))
+    protected fun abrirPanel() = banco.pulsar(banco.conEtiqueta(ETIQUETA_DESPLEGABLE_ASA))
 
-    /** La columna del tramo, el panel de la salida y la velocidad no se pisan entre sí ni pisan lo demás. */
-    protected fun comprobarSinSolapes() {
-        val propios = listOf(ETIQUETA_CRONO_COLUMNA, ETIQUETA_PANEL_SESION, ETIQUETA_VELOCIDAD)
+    /** Abre el desplegable arrastrando la hoja de conducción hacia arriba (sin salida no hay otra línea que tocar). */
+    protected fun abrirDesplegable() = banco.deslizarVertical(banco.conEtiqueta(ETIQUETA_HOJA), -300f)
+
+    /**
+     * La columna del tramo, la velocidad y, si hay, el desplegable abierto ([panel]) no se pisan entre sí ni pisan lo
+     * demás. Plegado ([panel] nulo) no hay ninguna tarjeta de la salida: solo su chip dentro de la hoja.
+     */
+    protected fun comprobarSinSolapes(panel: String? = null) {
+        val propios = listOfNotNull(ETIQUETA_CRONO_COLUMNA, panel, ETIQUETA_VELOCIDAD)
         val resto = listOf(ETIQUETA_BANNER, ETIQUETA_HOJA, ETIQUETA_COLUMNA_BOTONES)
         val raiz = banco.raiz().boundsInRoot
+        if (panel == null) {
+            assertFalse("no hay tarjeta de la salida flotando", banco.hay(ETIQUETA_PANEL_SESION))
+            assertFalse(banco.hay(ETIQUETA_DESPLEGABLE))
+        }
         (propios + resto).forEach { etiqueta ->
             val b = bounds(etiqueta)
             assertTrue("$etiqueta sale de la pantalla: $b vs $raiz", b.left >= raiz.left && b.right <= raiz.right)
@@ -176,7 +186,7 @@ class MapaScreenSolapesVerticalTest : MapaScreenSolapesBase() {
     fun `con el panel de la salida desplegado nada se pisa`() {
         poner()
         abrirPanel()
-        comprobarSinSolapes()
+        comprobarSinSolapes(ETIQUETA_PANEL_SESION)
     }
 
     @Test
@@ -190,12 +200,14 @@ class MapaScreenSolapesVerticalTest : MapaScreenSolapesBase() {
     }
 
     @Test
-    fun `el panel de la salida plegado es una linea baja y nunca pisa el mapa del centro`() {
+    fun `con salida el chip va en la barrita de la hoja y no hay tarjeta sobre la velocidad`() {
         poner()
-        val panel = bounds(ETIQUETA_PANEL_SESION)
-        assertTrue("es bajo: $panel", panel.height < 120 * 2.75f)
-        assertTrue("sobre la velocidad", panel.bottom <= bounds(ETIQUETA_VELOCIDAD).top)
-        assertTrue("sale de la zona de abajo: $panel", panel.top > 851 * 2.75f / 2)
+        assertFalse("sin tarjeta flotante", banco.hay(ETIQUETA_PANEL_SESION))
+        val chip = bounds(ETIQUETA_PANEL_SESION_CHIP)
+        val hoja = bounds(ETIQUETA_HOJA)
+        assertTrue("el chip dentro de la hoja: $chip vs $hoja", hoja.contains(chip.center))
+        assertTrue("el chip es pequeno: $chip", chip.height < 32 * 2.75f && chip.width < 180 * 2.75f)
+        assertTrue("el chip bajo la velocidad: $chip", chip.top >= bounds(ETIQUETA_VELOCIDAD).bottom)
     }
 
     @Test
@@ -208,20 +220,30 @@ class MapaScreenSolapesVerticalTest : MapaScreenSolapesBase() {
     }
 
     @Test
-    fun `con grupos y sin salida el boton de salir juntos esta en la columna sin pisar nada`() {
+    fun `con grupos y sin salida el boton de salir juntos esta en el desplegable sin pisar nada`() {
         poner(conSesion = false, conGrupos = true)
+        assertFalse("plegado no hay botones de acción", banco.hay(ETIQUETA_SALIR_JUNTOS_BOTON))
+        abrirDesplegable()
         val boton = bounds(ETIQUETA_SALIR_JUNTOS_BOTON)
-        val columna = bounds(ETIQUETA_COLUMNA_BOTONES)
-        assertTrue("dentro de la columna: $boton vs $columna", columna.contains(boton.center))
+        val acciones = bounds(ETIQUETA_DESPLEGABLE_ACCIONES)
+        assertTrue("dentro de las acciones: $boton vs $acciones", acciones.contains(boton.center))
+        assertFalse("ya no va en la columna de la derecha", bounds(ETIQUETA_COLUMNA_BOTONES).overlaps(boton))
         assertTrue("objetivo de 48 dp", boton.width >= 48 * 2.75f && boton.height >= 48 * 2.75f)
         assertFalse(banco.hay(ETIQUETA_PANEL_SESION))
-        assertFalse(boton.overlaps(bounds(ETIQUETA_CRONO_COLUMNA)))
-        assertFalse(boton.overlaps(bounds(ETIQUETA_VELOCIDAD)))
+        comprobarSinSolapes(ETIQUETA_DESPLEGABLE)
     }
 
     @Test
-    fun `en marcha el boton de salir juntos sigue a la vista`() {
+    fun `sin salida y abierto el desplegable no pisa nada en marcha ni parado`() {
+        poner(conSesion = false, conGrupos = true, enMarcha = true)
+        abrirDesplegable()
+        comprobarSinSolapes(ETIQUETA_DESPLEGABLE)
+    }
+
+    @Test
+    fun `en marcha el boton de salir juntos se abre con el desplegable`() {
         poner(enMarcha = true, conSesion = false, conGrupos = true)
+        abrirDesplegable()
         assertTrue(banco.hay(ETIQUETA_SALIR_JUNTOS_BOTON))
     }
 
@@ -251,16 +273,18 @@ class MapaScreenSolapesHorizontalTest : MapaScreenSolapesBase() {
     fun `con el panel de la salida desplegado nada se pisa`() {
         poner()
         abrirPanel()
-        comprobarSinSolapes()
+        comprobarSinSolapes(ETIQUETA_PANEL_SESION)
     }
 
     @Test
-    fun `con grupos y sin salida el boton de salir juntos cabe en la pantalla`() {
+    fun `con grupos y sin salida el desplegable abierto cabe en la pantalla y no pisa nada`() {
         poner(conSesion = false, conGrupos = true)
+        abrirDesplegable()
         val boton = bounds(ETIQUETA_SALIR_JUNTOS_BOTON)
         val raiz = banco.raiz().boundsInRoot
         assertTrue("cabe: $boton vs $raiz", boton.top >= raiz.top && boton.bottom <= raiz.bottom)
         assertFalse(boton.overlaps(bounds(ETIQUETA_VELOCIDAD)))
         assertFalse(boton.overlaps(bounds(ETIQUETA_HOJA)))
+        comprobarSinSolapes(ETIQUETA_DESPLEGABLE)
     }
 }

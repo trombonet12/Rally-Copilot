@@ -1,9 +1,7 @@
 package app.trombito.rallycopilot.ui.mapa
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -28,8 +26,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.hapticfeedback.HapticFeedback
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
@@ -49,8 +45,8 @@ import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import app.trombito.rallycopilot.R
+import app.trombito.rallycopilot.ui.comun.CuerpoBotonMapa
 import app.trombito.rallycopilot.ui.comun.HojaInferiorWrc
-import app.trombito.rallycopilot.ui.comun.LocalLadoBotonMapa
 import app.trombito.rallycopilot.ui.comun.TarjetaWrc
 import app.trombito.rallycopilot.ui.comun.VarianteTarjeta
 import app.trombito.rallycopilot.ui.comunidad.GrupoElegible
@@ -73,16 +69,17 @@ private const val OPACIDAD_DESHABILITADO = 0.38f
 private const val DURACION_FALLO_MS = 4_000L
 
 /**
- * El botón de grupo de la columna del mapa («Salir juntos»): redondo, de carbón como los demás, con el icono del
- * grupo. Un toque empieza la salida con el último grupo (con la ruta guiada, si la hay); mantenerlo pulsado (o la
- * acción de accesibilidad «Elegir otro grupo») abre la hoja para elegir otro. Es fijo: también se usa en marcha. No
- * pinta nada sin grupos (o con una salida ya en marcha, que lleva su panel).
+ * El botón de grupo del desplegable del mapa («Salir juntos»): redondo, con el icono del grupo y su etiqueta. Un
+ * toque empieza la salida con el último grupo (con la ruta guiada, si la hay); mantenerlo pulsado (o la acción de
+ * accesibilidad «Elegir otro grupo») abre la hoja para elegir otro. También se usa en marcha. No pinta nada sin
+ * grupos (o con una salida ya en marcha, que lleva su panel).
  */
 @Composable
 internal fun BotonSalirJuntos(
     salir: SalirJuntosUi,
     acciones: AccionesSalirJuntos,
     modifier: Modifier = Modifier,
+    etiqueta: String? = null,
 ) {
     val ultimo = salir.ultimo ?: return
     var eligiendo by rememberSaveable { mutableStateOf(false) }
@@ -93,17 +90,11 @@ internal fun BotonSalirJuntos(
     val descripcion = stringResource(R.string.salir_juntos_boton, ultimo.nombre)
     val accionToque = stringResource(R.string.salir_juntos_boton_accion)
     val accionLarga = stringResource(R.string.salir_juntos_boton_larga)
-    Box(
-        contentAlignment = Alignment.Center,
+    CuerpoBotonMapa(
         modifier =
             modifier
                 .alpha(if (habilitado) 1f else OPACIDAD_DESHABILITADO)
-                .size(LocalLadoBotonMapa.current)
-                .shadow(Medidas.sombraMapa, Radios.formaCirculo, clip = false)
-                .clip(Radios.formaCirculo)
-                .background(SobreMapa.panel)
                 .testTag(ETIQUETA_SALIR_JUNTOS_BOTON)
-                .gestosDelBoton(habilitado, haptico, { tocar() }, { elegir() })
                 .semantics(mergeDescendants = true) {
                     contentDescription = descripcion
                     role = Role.Button
@@ -120,6 +111,8 @@ internal fun BotonSalirJuntos(
                         disabled()
                     }
                 },
+        gestos = Modifier.gestosDelBoton(habilitado, haptico, { tocar() }, { elegir() }),
+        etiqueta = etiqueta,
     ) {
         Icon(
             imageVector = IconosComunidad.Grupo,

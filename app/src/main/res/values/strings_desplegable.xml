@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- v2.2: desplegable del panel inferior de conducción (silencio, micrófono, notas, salir juntos y radio). -->
+    <string name="desplegable_silencio">Silencio</string>
+    <string name="desplegable_microfono">Micrófono</string>
+    <string name="desplegable_notas">Notas</string>
+    <string name="desplegable_salir_juntos">Salir juntos</string>
+    <string name="desplegable_descripcion">Acciones de conducción</string>
+    <string name="desplegable_descripcion_silencio">Acciones de conducción, copiloto en silencio</string>
+    <string name="desplegable_abierto">Acciones abiertas</string>
+    <string name="desplegable_cerrado">Acciones cerradas</string>
+    <string name="desplegable_accion">Ver u ocultar las acciones de conducción y la salida</string>
+</resources>

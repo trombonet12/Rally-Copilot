@@ -1,0 +1,169 @@
+package app.trombito.rallycopilot.ui.mapa
+
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.platform.testTag
+import app.trombito.rallycopilot.domain.comunidad.EstadoRadio
+import app.trombito.rallycopilot.domain.datos.DatosInstalados
+import app.trombito.rallycopilot.domain.datos.EstadoDatosMapa
+import app.trombito.rallycopilot.domain.datos.EstilosMapa
+import app.trombito.rallycopilot.domain.navegacion.EstadoNavegacion
+import app.trombito.rallycopilot.ui.comun.BancoCompose
+import app.trombito.rallycopilot.ui.comun.LimpiezaCompose
+import app.trombito.rallycopilot.ui.comunidad.AccionesRadio
+import app.trombito.rallycopilot.ui.comunidad.ETIQUETA_RADIO_BOTON
+import app.trombito.rallycopilot.ui.comunidad.EjemploComunidad
+import app.trombito.rallycopilot.ui.comunidad.EjemploSesion
+import app.trombito.rallycopilot.ui.comunidad.GrupoElegible
+import app.trombito.rallycopilot.ui.comunidad.SalirJuntosUi
+import app.trombito.rallycopilot.ui.copiloto.ETIQUETA_MICROFONO_BOTON
+import app.trombito.rallycopilot.ui.copiloto.ETIQUETA_MODO_BOTON
+import app.trombito.rallycopilot.ui.copiloto.ETIQUETA_SILENCIO_BOTON
+import app.trombito.rallycopilot.ui.navegacion.NavegacionEnMapa
+import app.trombito.rallycopilot.ui.navegacion.NavegacionUiState
+import app.trombito.rallycopilot.ui.theme.RallyCopilotTheme
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+
+private const val DENSIDAD = 2.75f
+private const val DESLIZAR_PX = 300f
+
+class BotonesPorFilaTest {
+    @Test
+    fun `hasta cuatro botones caben en una fila y con mas se reparten en dos`() {
+        assertEquals(1, botonesPorFila(1, compacto = false))
+        assertEquals(3, botonesPorFila(3, compacto = false))
+        assertEquals(4, botonesPorFila(4, compacto = false))
+        assertEquals(3, botonesPorFila(5, compacto = false))
+        assertEquals(3, botonesPorFila(6, compacto = false))
+    }
+
+    @Test
+    fun `en apaisado van todos en una sola fila`() {
+        assertEquals(5, botonesPorFila(5, compacto = true))
+        assertEquals(1, botonesPorFila(0, compacto = true))
+    }
+}
+
+/**
+ * El desplegable del panel inferior con las acciones (silencio, micrófono, notas, «Salir juntos» y la radio) a 392 dp
+ * y 440 dpi (el móvil de Joan), en tema oscuro y claro: se abre arrastrando la hoja hacia arriba, cada acción mide 48
+ * dp o más, cabe en pantalla y no pisa la velocidad, la hoja ni los tres botones de la derecha.
+ */
+@RunWith(RobolectricTestRunner::class)
+@Config(qualifiers = "w392dp-h851dp-440dpi")
+class DesplegableConduccionTest {
+    @get:Rule val limpieza = LimpiezaCompose()
+
+    private val banco = BancoCompose()
+    private val datos = EstadoDatosMapa(instalados = DatosInstalados("2026.10.1", 1_000_000, conSatelite = false))
+    private val acciones = listOf(ETIQUETA_SILENCIO_BOTON, ETIQUETA_MICROFONO_BOTON, ETIQUETA_NOTAS_GRANDES_BOTON)
+
+    private fun poner(
+        oscuro: Boolean,
+        conSesion: Boolean = false,
+    ) {
+        val sesion =
+            SesionEnMapa(
+                activa = EjemploSesion.activa(lider = EjemploComunidad.yo).takeIf { conSesion },
+                radio = EstadoRadio(disponible = true),
+                accionesRadio = AccionesRadio(),
+                salirJuntos = SalirJuntosUi(grupos = listOf(GrupoElegible("g1", "Amigos"))),
+            )
+        banco.poner {
+            RallyCopilotTheme(darkTheme = oscuro) {
+                MapaScreen(
+                    estado =
+                        MapaUiState(
+                            cargando = false,
+                            datos = datos,
+                            estilos = EstilosMapa("{}", null),
+                            velocidadKmh = 0,
+                        ),
+                    vista = EstadoVistaMapa(),
+                    acciones = AccionesMapa(),
+                    mapa = { _, m -> Box(m.fillMaxSize().testTag("mapa-falso")) },
+                    navegacion = NavegacionEnMapa(NavegacionUiState(control = EstadoNavegacion.Libre(0L, 0.0))),
+                    sesion = sesion,
+                )
+            }
+        }
+    }
+
+    private fun bounds(etiqueta: String): Rect = banco.conEtiqueta(etiqueta).boundsInRoot
+
+    private fun comprobar(
+        oscuro: Boolean,
+        conSesion: Boolean,
+    ) {
+        poner(oscuro, conSesion)
+        assertFalse("plegado no se ven las acciones", banco.hay(ETIQUETA_DESPLEGABLE_ACCIONES))
+        assertTrue("la hoja lleva el asa", banco.hay(ETIQUETA_DESPLEGABLE_ASA))
+        banco.deslizarVertical(banco.conEtiqueta(ETIQUETA_HOJA), -DESLIZAR_PX)
+        // Con salida va la radio y no «Salir juntos»; sin salida, al revés.
+        val esperadas = acciones + if (conSesion) ETIQUETA_RADIO_BOTON else ETIQUETA_SALIR_JUNTOS_BOTON
+        val raiz = banco.raiz().boundsInRoot
+        val hoja = bounds(ETIQUETA_HOJA)
+        val velocidad = bounds(ETIQUETA_VELOCIDAD)
+        val columna = bounds(ETIQUETA_COLUMNA_BOTONES)
+        val rejilla = bounds(ETIQUETA_DESPLEGABLE_ACCIONES)
+        esperadas.forEach { etiqueta ->
+            val b = bounds(etiqueta)
+            val nodo = banco.conEtiqueta(etiqueta)
+            assertTrue("$etiqueta sin nombre", !banco.descripcion(nodo).isNullOrBlank())
+            assertTrue("$etiqueta mide ${nodo.size}", b.width >= 48 * DENSIDAD - 1f && b.height >= 48 * DENSIDAD - 1f)
+            assertTrue("$etiqueta sale de la pantalla: $b vs $raiz", b.left >= raiz.left && b.right <= raiz.right)
+            assertTrue("$etiqueta fuera de la rejilla: $b vs $rejilla", rejilla.contains(b.center))
+            assertFalse("$etiqueta pisa la velocidad", b.overlaps(velocidad))
+            assertFalse("$etiqueta pisa la hoja", b.overlaps(hoja))
+            assertFalse("$etiqueta pisa la columna de la derecha", b.overlaps(columna))
+        }
+        assertTrue("los tres de la derecha siguen", banco.hay(ETIQUETA_MODO_BOTON))
+        assertTrue(banco.pulsablesSinNombre().isEmpty())
+        banco.deslizarVertical(banco.conEtiqueta(ETIQUETA_HOJA), DESLIZAR_PX)
+        assertFalse("hacia abajo se pliega", banco.hay(ETIQUETA_DESPLEGABLE_ACCIONES))
+    }
+
+    @Test
+    fun `sin salida las acciones se ven en oscuro`() = comprobar(oscuro = true, conSesion = false)
+
+    @Test
+    fun `sin salida las acciones se ven en claro`() = comprobar(oscuro = false, conSesion = false)
+
+    @Test
+    fun `con salida las acciones y la radio se ven en oscuro`() = comprobar(oscuro = true, conSesion = true)
+
+    @Test
+    fun `con salida las acciones y la radio se ven en claro`() = comprobar(oscuro = false, conSesion = true)
+
+    @Test
+    fun `con salida plegado es solo un chip en la barrita de la hoja y sus avisos van bajo ella`() {
+        poner(oscuro = true, conSesion = true)
+        assertTrue(banco.hay(ETIQUETA_PANEL_SESION_CHIP))
+        assertFalse("ninguna tarjeta de la salida sobre el mapa", banco.hay(ETIQUETA_PANEL_SESION))
+        assertFalse(banco.hay(ETIQUETA_DESPLEGABLE_ACCIONES))
+        // El chip está dentro del asa: tocarlo abre y cerrar con el asa funciona igual.
+        banco.pulsar(banco.conEtiqueta(ETIQUETA_DESPLEGABLE_ASA))
+        assertTrue(banco.hay(ETIQUETA_PANEL_SESION))
+        assertTrue(banco.hay(ETIQUETA_DESPLEGABLE_ACCIONES))
+        banco.pulsar(banco.conEtiqueta(ETIQUETA_DESPLEGABLE_ASA))
+        assertFalse(banco.hay(ETIQUETA_DESPLEGABLE_ACCIONES))
+        assertFalse(banco.hay(ETIQUETA_PANEL_SESION))
+    }
+
+    @Test
+    fun `el asa va dentro de la hoja en su borde superior`() {
+        poner(oscuro = true)
+        val asa = bounds(ETIQUETA_DESPLEGABLE_ASA)
+        val hoja = bounds(ETIQUETA_HOJA)
+        assertTrue("el asa dentro de la hoja: $asa vs $hoja", asa.top >= hoja.top && asa.bottom <= hoja.bottom)
+        assertTrue("en el borde de arriba: $asa vs $hoja", asa.top - hoja.top < 24 * DENSIDAD)
+    }
+}

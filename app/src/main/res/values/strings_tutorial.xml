@@ -63,7 +63,7 @@
     <!-- Pistas en contexto: un globo que señala un elemento, una sola vez por pantalla -->
     <string name="pista_entendido">Entendido</string>
     <string name="pista_descripcion">Pista</string>
-    <string name="pista_mapa">Aquí cambias lo que te canta. Debajo, el altavoz te silencia de un toque.</string>
+    <string name="pista_mapa">Aquí cambias lo que te canta. El silencio y el micrófono están en el panel de abajo.</string>
     <string name="pista_mis_tramos">Marca con la estrella tus tramos favoritos para tenerlos arriba.</string>
     <string name="pista_analisis">Dale al play para ver la pasada otra vez sobre el mapa.</string>
     <string name="pista_editar_tramo">Toca una nota para elegirla; el lápiz la edita.</string>

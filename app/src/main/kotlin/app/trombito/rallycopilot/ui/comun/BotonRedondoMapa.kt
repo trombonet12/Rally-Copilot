@@ -18,6 +18,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
@@ -53,6 +54,85 @@ fun ConLadoBotonMapa(
 }
 
 /**
+ * Los botones redondos de esta zona van dentro de un panel (el desplegable del mapa): sin sombra, con un fondo propio
+ * que se distingue del panel y la [etiqueta] como texto plano debajo, en lugar de flotando sobre el mapa.
+ */
+val LocalBotonEnPanel = staticCompositionLocalOf { false }
+
+/** Pinta [contenido] con los botones redondos como botones de acción de un panel. */
+@Composable
+fun ConBotonesEnPanel(contenido: @Composable () -> Unit) {
+    CompositionLocalProvider(LocalBotonEnPanel provides true, content = contenido)
+}
+
+private const val OPACIDAD_FONDO_EN_PANEL = 0.12f
+
+/**
+ * El cuerpo de un botón redondo: el círculo de [LocalLadoBotonMapa] con su fondo, el [colorBorde] si lo hay, los
+ * [gestos] del círculo y, debajo, la [etiqueta]. Flotando sobre el mapa lleva sombra y la etiqueta en píldora; dentro
+ * de un panel ([ConBotonesEnPanel]) el fondo se distingue del panel y la etiqueta es texto plano. [modifier] va en el
+ * conjunto (semántica, etiqueta de prueba).
+ */
+@Composable
+fun CuerpoBotonMapa(
+    modifier: Modifier = Modifier,
+    gestos: Modifier = Modifier,
+    colorBorde: Color? = null,
+    etiqueta: String? = null,
+    contenido: @Composable () -> Unit,
+) {
+    val enPanel = LocalBotonEnPanel.current
+    val borde =
+        if (colorBorde != null) {
+            Modifier.border(BorderStroke(Medidas.bordeActivo, colorBorde), Radios.formaCirculo)
+        } else {
+            Modifier
+        }
+    val sombra = if (enPanel) Modifier else Modifier.shadow(Medidas.sombraMapa, Radios.formaCirculo, clip = false)
+    val fondo = if (enPanel) SobreMapa.texto.copy(alpha = OPACIDAD_FONDO_EN_PANEL) else SobreMapa.panel
+    Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = modifier) {
+        Box(
+            contentAlignment = Alignment.Center,
+            modifier =
+                Modifier
+                    .size(LocalLadoBotonMapa.current)
+                    .then(sombra)
+                    .clip(Radios.formaCirculo)
+                    .background(fondo)
+                    .then(borde)
+                    .then(gestos),
+        ) {
+            CompositionLocalProvider(LocalContentColor provides (colorBorde ?: SobreMapa.texto)) { contenido() }
+        }
+        if (etiqueta != null) EtiquetaDelBoton(etiqueta, enPanel)
+    }
+}
+
+@Composable
+private fun EtiquetaDelBoton(
+    etiqueta: String,
+    enPanel: Boolean,
+) {
+    val base = Modifier.padding(top = Espacio.xs)
+    Text(
+        text = etiqueta,
+        style = EtiquetaIcono,
+        color = SobreMapa.texto,
+        textAlign = TextAlign.Center,
+        maxLines = if (enPanel) 2 else 1,
+        modifier =
+            if (enPanel) {
+                base.clearAndSetSemantics {}
+            } else {
+                base
+                    .background(SobreMapa.panel, Radios.formaPildora)
+                    .padding(horizontal = Espacio.s, vertical = Espacio.xs / 2)
+                    .clearAndSetSemantics {}
+            },
+    )
+}
+
+/**
  * Botón redondo que flota sobre el mapa: carbón translúcido con sombra, 48 dp (56 dp si [principal] o dentro de
  * [ConLadoBotonMapa] con `Medidas.botonMapa`). [activo] lo
  * resalta en ámbar (borde de 1,5 dp e icono ámbar). [etiqueta] (12 sp) solo cuando el icono no es obvio. Aunque la
@@ -72,62 +152,31 @@ fun BotonRedondoMapa(
     descripcionEstado: String? = null,
     contenido: @Composable () -> Unit,
 ) {
-    val lado = if (principal) Medidas.accionPrincipal else LocalLadoBotonMapa.current
-    val colorIcono = if (activo) SobreMapa.acento else SobreMapa.texto
-    val borde =
-        if (activo) {
-            Modifier.border(BorderStroke(Medidas.bordeActivo, SobreMapa.acento), Radios.formaCirculo)
-        } else {
-            Modifier
-        }
-    Column(
-        horizontalAlignment = Alignment.CenterHorizontally,
-        modifier =
-            modifier
-                .alpha(if (habilitado) 1f else OPACIDAD_DESHABILITADO)
-                .semantics(mergeDescendants = true) {
-                    contentDescription = descripcion
-                    role = Role.Button
-                    selected = activo
-                    descripcionEstado?.let { stateDescription = it }
-                    // La acción también en el nodo que se fusiona: TalkBack y las pruebas la encuentran aquí.
-                    if (habilitado) {
-                        onClick {
-                            onClick()
-                            true
-                        }
-                    } else {
-                        disabled()
-                    }
-                },
-    ) {
-        Box(
-            contentAlignment = Alignment.Center,
+    val cuerpo: @Composable () -> Unit = {
+        CuerpoBotonMapa(
             modifier =
-                Modifier
-                    .size(lado)
-                    .shadow(Medidas.sombraMapa, Radios.formaCirculo, clip = false)
-                    .clip(Radios.formaCirculo)
-                    .background(SobreMapa.panel)
-                    .then(borde)
-                    .clickable(enabled = habilitado, role = Role.Button, onClick = onClick),
-        ) {
-            CompositionLocalProvider(LocalContentColor provides colorIcono) { contenido() }
-        }
-        if (etiqueta != null) {
-            Text(
-                text = etiqueta,
-                style = EtiquetaIcono,
-                color = SobreMapa.texto,
-                textAlign = TextAlign.Center,
-                maxLines = 1,
-                modifier =
-                    Modifier
-                        .padding(top = Espacio.xs)
-                        .background(SobreMapa.panel, Radios.formaPildora)
-                        .padding(horizontal = Espacio.s, vertical = Espacio.xs / 2)
-                        .clearAndSetSemantics {},
-            )
-        }
+                modifier
+                    .alpha(if (habilitado) 1f else OPACIDAD_DESHABILITADO)
+                    .semantics(mergeDescendants = true) {
+                        contentDescription = descripcion
+                        role = Role.Button
+                        selected = activo
+                        descripcionEstado?.let { stateDescription = it }
+                        // La acción también en el nodo que se fusiona: TalkBack y las pruebas la encuentran aquí.
+                        if (habilitado) {
+                            onClick {
+                                onClick()
+                                true
+                            }
+                        } else {
+                            disabled()
+                        }
+                    },
+            gestos = Modifier.clickable(enabled = habilitado, role = Role.Button, onClick = onClick),
+            colorBorde = if (activo) SobreMapa.acento else null,
+            etiqueta = etiqueta,
+            contenido = contenido,
+        )
     }
+    if (principal) ConLadoBotonMapa(Medidas.accionPrincipal, cuerpo) else cuerpo()
 }

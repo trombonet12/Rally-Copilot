@@ -59,7 +59,7 @@ abstract class NotasGrandesBase {
     protected var copiloto by mutableStateOf(CopilotoUiState(cargado = true, notasGrandes = true))
     protected val pedidas = mutableListOf<Boolean>()
 
-    /** Se va deprisa (más de 20 km/h): esconde los botones táctiles. */
+    /** Se va deprisa (más de 20 km/h): no cambia ninguno de los botones. */
     protected var marcha by mutableStateOf(false)
 
     private val datos = EstadoDatosMapa(instalados = DatosInstalados("2026.10.1", 1_000_000, conSatelite = false))
@@ -113,6 +113,9 @@ abstract class NotasGrandesBase {
     }
 
     protected fun bounds(etiqueta: String) = banco.conEtiqueta(etiqueta).boundsInRoot
+
+    /** El botón de notas grandes está en el desplegable de la hoja: se abre tocando su asa. */
+    protected fun abrirDesplegable() = banco.pulsar(banco.conEtiqueta(ETIQUETA_DESPLEGABLE_ASA))
 
     protected fun comprobarRoadbookEntero() {
         val raiz = banco.raiz().boundsInRoot
@@ -186,12 +189,15 @@ class NotasGrandesVerticalTest : NotasGrandesBase() {
         assertFalse(banco.hay(ETIQUETA_CAPAS_BOTON))
         assertFalse(banco.hay(ETIQUETA_ORIENTACION))
         assertTrue(banco.hay(ETIQUETA_MODO_BOTON))
+        assertFalse("las notas grandes están en el desplegable", banco.hay(ETIQUETA_NOTAS_GRANDES_BOTON))
+        abrirDesplegable()
         assertTrue(banco.hay(ETIQUETA_NOTAS_GRANDES_BOTON))
     }
 
     @Test
     fun `el boton esta marcado y al tocarlo pide volver al mapa, que reaparece`() {
         poner()
+        abrirDesplegable()
         assertEquals("Activadas", banco.descripcionEstado(ETIQUETA_NOTAS_GRANDES_BOTON))
         banco.pulsar(banco.conEtiqueta(ETIQUETA_NOTAS_GRANDES_BOTON))
         assertEquals(listOf(false), pedidas)
@@ -206,6 +212,7 @@ class NotasGrandesVerticalTest : NotasGrandesBase() {
         copiloto = copiloto.copy(notasGrandes = false)
         poner()
         assertTrue(banco.hay(ETIQUETA_MAPA_FALSO))
+        abrirDesplegable()
         banco.pulsar(banco.conEtiqueta(ETIQUETA_NOTAS_GRANDES_BOTON))
         assertEquals(listOf(true), pedidas)
         assertTrue(banco.hay(ETIQUETA_ROADBOOK))
@@ -213,12 +220,13 @@ class NotasGrandesVerticalTest : NotasGrandesBase() {
     }
 
     @Test
-    fun `navegando y en marcha rapida el boton de notas grandes sigue ahi, alterna y las capas se esconden`() {
+    fun `navegando y en marcha rapida el boton de notas grandes sigue en el desplegable, alterna y las capas siguen`() {
         copiloto = copiloto.copy(notasGrandes = false)
         marcha = true
         poner(navegacion = guiando)
+        abrirDesplegable()
         assertTrue(banco.hay(ETIQUETA_NOTAS_GRANDES_BOTON))
-        assertFalse("las capas siguen escondidas en marcha", banco.hay(ETIQUETA_CAPAS_BOTON))
+        assertTrue("las capas siguen a la vista en marcha", banco.hay(ETIQUETA_CAPAS_BOTON))
         banco.pulsar(banco.conEtiqueta(ETIQUETA_NOTAS_GRANDES_BOTON))
         assertEquals(listOf(true), pedidas)
         assertTrue(banco.hay(ETIQUETA_ROADBOOK))
@@ -228,10 +236,11 @@ class NotasGrandesVerticalTest : NotasGrandesBase() {
     }
 
     @Test
-    fun `en libre y en marcha rapida el boton de notas grandes tambien esta y no se mueve al aparecer las capas`() {
+    fun `en libre y en marcha rapida el boton de notas grandes tambien esta y no se mueve al parar`() {
         copiloto = copiloto.copy(notasGrandes = false)
         marcha = true
         poner()
+        abrirDesplegable()
         assertTrue(banco.hay(ETIQUETA_NOTAS_GRANDES_BOTON))
         val deprisa = bounds(ETIQUETA_NOTAS_GRANDES_BOTON)
         marcha = false
@@ -241,11 +250,12 @@ class NotasGrandesVerticalTest : NotasGrandesBase() {
     }
 
     @Test
-    fun `sin navegacion el boton de notas grandes se esconde en marcha rapida como antes`() {
+    fun `sin navegacion el boton de notas grandes tambien esta y en marcha no cambia`() {
         copiloto = copiloto.copy(notasGrandes = false)
         marcha = true
         poner(navegacion = NavegacionUiState())
-        assertFalse(banco.hay(ETIQUETA_NOTAS_GRANDES_BOTON))
+        abrirDesplegable()
+        assertTrue(banco.hay(ETIQUETA_NOTAS_GRANDES_BOTON))
         marcha = false
         banco.reposo()
         assertTrue(banco.hay(ETIQUETA_NOTAS_GRANDES_BOTON))

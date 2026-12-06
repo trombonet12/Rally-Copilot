@@ -223,7 +223,6 @@
     <string name="sesion_compartiendo">Compartiendo posición con %1$s</string>
     <string name="sesion_panel_abierto">Lista abierta</string>
     <string name="sesion_panel_cerrado">Lista cerrada</string>
-    <string name="sesion_panel_accion">Ver u ocultar a los miembros de la salida</string>
     <string name="sesion_sin_conexion">Sin conexión con el grupo</string>
     <string name="sesion_aviso_lider_parado">Líder parado</string>
     <string name="sesion_aviso_reagrupar">Reagrupad</string>

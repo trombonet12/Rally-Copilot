@@ -74,6 +74,34 @@ class BancoCompose {
     }
 
     /**
+     * Arrastra el dedo en vertical desde el centro de [nodo] (negativo = hacia arriba, como `swipeUp`) en [pasos]
+     * movimientos y lo suelta: el gesto con el que se abre y se cierra el desplegable de abajo.
+     */
+    fun deslizarVertical(
+        nodo: SemanticsNode,
+        dyPx: Float,
+        pasos: Int = PASOS_DESLIZAR,
+    ) {
+        val vista = checkNotNull(buscarRaiz(controlador.get().window.decorView) as? View) { "No hay contenido Compose" }
+        val centro = nodo.boundsInRoot.center
+        val inicio = SystemClock.uptimeMillis()
+
+        fun enviar(
+            accion: Int,
+            ms: Long,
+            y: Float,
+        ) {
+            val evento = MotionEvent.obtain(inicio, inicio + ms, accion, centro.x, y, 0)
+            vista.dispatchTouchEvent(evento)
+            evento.recycle()
+        }
+        enviar(MotionEvent.ACTION_DOWN, 0L, centro.y)
+        for (paso in 1..pasos) enviar(MotionEvent.ACTION_MOVE, paso * PASO_DESLIZAR_MS, centro.y + dyPx * paso / pasos)
+        enviar(MotionEvent.ACTION_UP, (pasos + 1) * PASO_DESLIZAR_MS, centro.y + dyPx)
+        reposo()
+    }
+
+    /**
      * Pulsación larga sobre [nodo]: baja el dedo en su centro, espera [ms] milisegundos y lo sube. La espera es de
      * reloj real: los retardos de los gestos de Compose (`delay` en el despachador de la interfaz) no usan el reloj
      * virtual de Robolectric.
@@ -242,6 +270,8 @@ class BancoCompose {
         }
 
     companion object {
+        private const val PASOS_DESLIZAR = 8
+        private const val PASO_DESLIZAR_MS = 16L
         private const val PULSACION_LARGA_MS = 800L
         private const val DESPLAZAMIENTO_AL_FINAL_PX = 100_000f
         private const val DURACION_DESPLAZAMIENTO_MS = 1_000L
