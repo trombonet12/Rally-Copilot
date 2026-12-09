@@ -1,18 +1,22 @@
 package app.trombito.rallycopilot.ui.copiloto
 
+import androidx.annotation.DrawableRes
+import androidx.annotation.StringRes
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.selection.selectable
-import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -23,6 +27,7 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
@@ -41,6 +46,7 @@ import androidx.compose.ui.window.Popup
 import androidx.compose.ui.window.PopupPositionProvider
 import androidx.compose.ui.window.PopupProperties
 import app.trombito.rallycopilot.R
+import app.trombito.rallycopilot.motor.voz.CanalVoz
 import app.trombito.rallycopilot.motor.voz.ModoCopiloto
 import app.trombito.rallycopilot.ui.comun.BotonRedondoMapa
 import app.trombito.rallycopilot.ui.comun.Iconos
@@ -64,10 +70,12 @@ private val LADO_ICONO = 28.dp
 private val LADO_MARCA = 20.dp
 
 /**
- * El botón del casco en la columna del mapa: muestra siempre el icono del modo actual (también en silencio, sin texto)
- * y solo sirve para cambiar de modo: al tocarlo se abre [MenuModoCopiloto] anclado a su izquierda. [onAbrir] abre
- * (true) o cierra (false) el menú; elegir un modo lo aplica con [onModo] y lo cierra, y tocar fuera o el atrás de
- * Android también lo cierra. TalkBack lee el nombre del modo y que al pulsarlo se cambia.
+ * El botón del casco en la columna del mapa: muestra siempre el icono del estado actual (también en silencio, sin
+ * texto: el altavoz tachado en silencio, el casco con los tres canales y el del canal si solo hay uno o dos) y solo
+ * sirve para elegir qué dice el copiloto: al tocarlo se abre [MenuModoCopiloto] anclado a su izquierda. [onAbrir]
+ * abre (true) o cierra (false) el menú. Alertas, Notas y Ruta son interruptores y no lo cierran; Silencio y Completo
+ * aplican su atajo y lo cierran. Tocar fuera o el atrás de Android también lo cierra. TalkBack lee qué canales hay
+ * activos y que al pulsarlo se elige qué dice el copiloto.
  */
 @Composable
 fun BotonModoCopiloto(
@@ -79,31 +87,53 @@ fun BotonModoCopiloto(
 ) {
     Box(modifier) {
         BotonRedondoMapa(
-            descripcion = stringResource(R.string.copiloto_modo_boton, stringResource(modo.nombre())),
+            descripcion = stringResource(R.string.copiloto_modo_boton, modo.etiqueta()),
             onClick = { onAbrir(!abierto) },
             modifier = Modifier.testTag(ETIQUETA_MODO_BOTON),
             activo = abierto,
-        ) { IconoModo(modo, Modifier.testTag(ETIQUETA_MODO_ICONO_PREFIJO + modo.name.lowercase())) }
+        ) { IconoModo(modo, Modifier.testTag(ETIQUETA_MODO_ICONO_PREFIJO + modo.clave())) }
         if (abierto) {
             PresentadorMenuModo(onCerrar = { onAbrir(false) }) {
-                MenuModoCopiloto(modo) {
-                    onModo(it)
-                    onAbrir(false)
-                }
+                MenuModoCopiloto(modo, onCerrar = { onAbrir(false) }, onModo = onModo)
             }
         }
     }
 }
 
+/** Las cinco filas del menú, en orden: dos atajos (Silencio, Completo) y tres interruptores de canal. */
+private enum class OpcionMenu(
+    val clave: String,
+    @StringRes val nombre: Int,
+    @DrawableRes val icono: Int,
+    val canal: CanalVoz?,
+) {
+    SILENCIO("silencio", R.string.copiloto_modo_silencio, R.drawable.ic_modo_silencio, null),
+    ALERTAS("alertas", R.string.copiloto_modo_alertas, R.drawable.ic_modo_alertas, CanalVoz.ALERTAS),
+    NOTAS("notas", R.string.copiloto_modo_notas, R.drawable.ic_modo_notas, CanalVoz.NOTAS),
+    RUTA("ruta", R.string.copiloto_modo_ruta, R.drawable.ic_modo_ruta, CanalVoz.RUTA),
+    COMPLETO("completo", R.string.copiloto_modo_completo, R.drawable.ic_modo_completo, null),
+    ;
+
+    /** `true` si la fila está «puesta»: el canal activo o el atajo que coincide con el modo. */
+    fun puesta(modo: ModoCopiloto): Boolean =
+        when {
+            canal != null -> modo.activo(canal)
+            this == SILENCIO -> modo.silencio
+            else -> modo.completo
+        }
+}
+
 /**
- * Los cuatro modos del copiloto en un menú pequeño: icono y nombre de cada uno, con el actual marcado (color de
- * acento, una marca y «Seleccionado» para TalkBack). Fondo y textos del panel del mapa, que siguen el tema claro u
- * oscuro; cada opción mide 48 dp o más de alto. [onModo] recibe el modo elegido.
+ * El menú de qué dice el copiloto: Silencio, Alertas, Notas, Ruta y Completo, con icono y nombre. Alertas, Notas y
+ * Ruta son interruptores (una marca los enseña activos y TalkBack lee «Activado» o «Desactivado»): [onModo] recibe el
+ * modo con ese canal alternado y no se cierra. Silencio y Completo son atajos: [onModo] recibe el modo y se llama a
+ * [onCerrar]. Fondo y textos del panel del mapa, que siguen el tema claro u oscuro; cada fila mide 48 dp o más.
  */
 @Composable
 internal fun MenuModoCopiloto(
     modo: ModoCopiloto,
     modifier: Modifier = Modifier,
+    onCerrar: () -> Unit = {},
     onModo: (ModoCopiloto) -> Unit,
 ) {
     val descripcion = stringResource(R.string.copiloto_modo_titulo)
@@ -114,8 +144,8 @@ internal fun MenuModoCopiloto(
             border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
             modifier = modifier.testTag(ETIQUETA_MODO_MENU).semantics { contentDescription = descripcion },
         ) {
-            Column(Modifier.padding(Espacio.xs).width(IntrinsicSize.Max).selectableGroup()) {
-                ModoCopiloto.entries.forEach { opcion -> OpcionDelMenu(opcion, opcion == modo, onModo) }
+            Column(Modifier.padding(Espacio.xs).width(IntrinsicSize.Max)) {
+                OpcionMenu.entries.forEach { opcion -> OpcionDelMenu(opcion, modo, onModo, onCerrar) }
             }
         }
     }
@@ -123,46 +153,83 @@ internal fun MenuModoCopiloto(
 
 @Composable
 private fun OpcionDelMenu(
+    opcion: OpcionMenu,
     modo: ModoCopiloto,
-    elegido: Boolean,
     onModo: (ModoCopiloto) -> Unit,
+    onCerrar: () -> Unit,
 ) {
-    val nombre = stringResource(modo.nombre())
-    val textoEstado = stringResource(R.string.ajustes_seleccionado)
-    val color = if (elegido) SobreMapa.acento else SobreMapa.texto
+    val nombre = stringResource(opcion.nombre)
+    val puesta = opcion.puesta(modo)
+    val canal = opcion.canal
+    val textoEstado =
+        stringResource(
+            when {
+                canal == null -> R.string.ajustes_seleccionado
+                puesta -> R.string.mapa_estado_activado
+                else -> R.string.mapa_estado_desactivado
+            },
+        )
+    val color = if (puesta) SobreMapa.acento else SobreMapa.texto
+    val alTocar: () -> Unit = {
+        if (canal != null) {
+            onModo(modo.alternar(canal))
+        } else {
+            onModo(if (opcion == OpcionMenu.SILENCIO) ModoCopiloto.SILENCIO else ModoCopiloto.COMPLETO)
+            onCerrar()
+        }
+    }
+    val tocable =
+        if (canal != null) {
+            Modifier.toggleable(value = puesta, role = Role.Switch, onValueChange = { alTocar() })
+        } else {
+            Modifier.clickable(role = Role.Button, onClick = alTocar)
+        }
     Row(
         modifier =
             Modifier
                 .fillMaxWidth()
                 .heightIn(min = Medidas.zonaTactil)
                 .clip(Radios.formaPildora)
-                .selectable(selected = elegido, role = Role.RadioButton, onClick = { onModo(modo) })
+                .then(tocable)
                 .padding(horizontal = Espacio.m)
-                .testTag(ETIQUETA_MODO_PREFIJO + modo.name.lowercase())
+                .testTag(ETIQUETA_MODO_PREFIJO + opcion.clave)
                 .semantics {
                     contentDescription = nombre
-                    if (elegido) stateDescription = textoEstado
+                    if (canal != null || puesta) stateDescription = textoEstado
                 },
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(Espacio.m),
     ) {
-        Icon(
-            painter = painterResource(modo.icono()),
-            contentDescription = null,
-            modifier = Modifier.size(LADO_ICONO),
-            tint = color,
-        )
-        Text(
-            text = nombre,
-            style = MaterialTheme.typography.titleMedium,
-            fontWeight = if (elegido) FontWeight.Bold else null,
-            color = color,
-            modifier = Modifier.weight(1f),
-        )
-        // La marca del elegido: el color solo no basta para quien no distingue el ámbar del blanco.
-        if (elegido) {
-            Icon(Iconos.Hecho, contentDescription = null, modifier = Modifier.size(LADO_MARCA), tint = color)
-        }
+        ContenidoOpcion(opcion, nombre, puesta, color)
+    }
+}
+
+@Composable
+private fun RowScope.ContenidoOpcion(
+    opcion: OpcionMenu,
+    nombre: String,
+    puesta: Boolean,
+    color: Color,
+) {
+    Icon(
+        painter = painterResource(opcion.icono),
+        contentDescription = null,
+        modifier = Modifier.size(LADO_ICONO),
+        tint = color,
+    )
+    Text(
+        text = nombre,
+        style = MaterialTheme.typography.titleMedium,
+        fontWeight = if (puesta) FontWeight.Bold else null,
+        color = color,
+        modifier = Modifier.weight(1f),
+    )
+    // La marca de lo puesto: el color solo no basta para quien no distingue el ámbar del blanco. El hueco se
+    // reserva siempre para que el menú no cambie de ancho al tocar un interruptor.
+    if (puesta) {
+        Icon(Iconos.Hecho, contentDescription = null, modifier = Modifier.size(LADO_MARCA), tint = color)
+    } else {
+        Spacer(Modifier.size(LADO_MARCA))
     }
 }
 

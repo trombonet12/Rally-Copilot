@@ -358,6 +358,22 @@ class RepositorioAjustesConduccionImplTest {
         }
 
     @Test
+    fun `cada combinacion de canales se guarda y se lee tal cual`() =
+        runBlocking {
+            val modos =
+                listOf(
+                    ModoCopiloto.SILENCIO,
+                    ModoCopiloto.SOLO_NOTAS,
+                    ModoCopiloto.ALERTAS_Y_RUTA,
+                    ModoCopiloto.COMPLETO,
+                )
+            for (modo in modos) {
+                repositorio.elegirModoCopiloto(modo)
+                assertEquals(modo, repositorio.ajustes.first().modoCopiloto)
+            }
+        }
+
+    @Test
     fun `un modo o una voz desconocidos en disco leen completo y sin voz`() =
         runBlocking {
             base.ajustesConduccionDao().guardar(
@@ -367,7 +383,7 @@ class RepositorioAjustesConduccionImplTest {
                     orientacion = "NORTE",
                     capa = "SATELITE",
                     relieve = false,
-                    modoCopiloto = "CHARLATAN",
+                    canalesVoz = "CHARLATAN",
                     voz = "ROBOT",
                 ),
             )

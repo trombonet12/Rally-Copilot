@@ -6,7 +6,7 @@ import org.junit.Test
 
 class PlanificadorFrasesTest {
     private val duraciones = mutableMapOf<String, Double>()
-    private val planificador = PlanificadorFrases { duraciones[it] ?: 1.0 }
+    private val planificador = PlanificadorFrases({ duraciones[it] ?: 1.0 })
 
     private fun frase(
         id: String,
@@ -36,14 +36,14 @@ class PlanificadorFrasesTest {
     @Test
     fun `filtra por modo y deja pasar lo permitido`() {
         val candidatas = listOf(frase("n", TipoFrase.NOTA, 100.0), frase("m", TipoFrase.MANIOBRA, 200.0))
-        assertEquals("m", siguiente(candidatas, modo = ModoCopiloto.SOLO_ALERTAS)?.id)
+        assertEquals("m", siguiente(candidatas, modo = ModoCopiloto.SOLO_RUTA)?.id)
     }
 
     @Test
     fun `una frase callada por el modo no se descarta y suena al cambiar a un modo que la permite`() {
         val nota = frase("n", TipoFrase.NOTA)
-        assertNull(siguiente(listOf(nota), modo = ModoCopiloto.SOLO_ALERTAS))
-        assertEquals("n", siguiente(listOf(nota), modo = ModoCopiloto.NOTAS)?.id)
+        assertNull(siguiente(listOf(nota), modo = ModoCopiloto.ALERTAS_Y_RUTA))
+        assertEquals("n", siguiente(listOf(nota), modo = ModoCopiloto.SOLO_NOTAS)?.id)
     }
 
     @Test
@@ -155,7 +155,7 @@ class PlanificadorFrasesTest {
                 frase("ok2", puntoM = 150.0),
             )
         assertEquals("dicha", siguiente(candidatas.drop(1), posicionM = 60.0)?.id)
-        val proximas = planificador.proximas(candidatas, 60.0, ModoCopiloto.NOTAS, 5)
+        val proximas = planificador.proximas(candidatas, 60.0, ModoCopiloto.SOLO_NOTAS, 5)
         assertEquals(listOf("ok1", "ok2"), proximas.map { it.id })
     }
 
@@ -245,5 +245,62 @@ class PlanificadorFrasesTest {
         assertEquals("a", siguiente(listOf(llamada, suelta), posicionM = 100.0)?.id)
         assertNull(siguiente(listOf(suelta), posicionM = 110.0))
         assertEquals(true, planificador.resuelta("b"))
+    }
+
+    private fun avisoSuelto(
+        id: String,
+        texto: String,
+        puntoM: Double,
+    ) = Frase(id, texto, TipoFrase.NOTA, puntoM, canalPropio = CanalVoz.ALERTAS)
+
+    @Test
+    fun `un aviso suelto del mismo tipo cantado hace 15 s o menos no se vuelve a cantar`() {
+        var ahoraMs = 0L
+        val enfriado = PlanificadorFrases({ 1.0 }) { ahoraMs }
+
+        fun pide(f: Frase) = enfriado.siguiente(listOf(f), 0.0, 20.0, ModoCopiloto.COMPLETO)?.id
+        assertEquals("a", pide(avisoSuelto("a", "Cuidado, resalto", 500.0)))
+        ahoraMs = 9_000
+        assertNull(pide(avisoSuelto("b", "Cuidado, resalto", 520.0)))
+        assertEquals(true, enfriado.resuelta("b"))
+        // Otro tipo no se enfría, y el descartado no renueva el plazo: a los 15 s del primero ya vuelve a sonar.
+        assertEquals("c", pide(avisoSuelto("c", "Semáforo", 540.0)))
+        ahoraMs = 15_000
+        assertNull(pide(avisoSuelto("d", "Cuidado, resalto", 560.0)))
+        ahoraMs = 15_001
+        assertEquals("e", pide(avisoSuelto("e", "Cuidado, resalto", 580.0)))
+    }
+
+    @Test
+    fun `un grupo de avisos y las notas no se enfrian`() {
+        var ahoraMs = 0L
+        val enfriado = PlanificadorFrases({ 1.0 }) { ahoraMs }
+
+        fun pide(f: Frase) = enfriado.siguiente(listOf(f), 0.0, 20.0, ModoCopiloto.COMPLETO)?.id
+        val grupo = { id: String ->
+            Frase(id, "dos semáforos", TipoFrase.NOTA, 500.0, listOf(id, "x$id"), CanalVoz.ALERTAS)
+        }
+        assertEquals("g1", pide(grupo("g1")))
+        ahoraMs = 1_000
+        assertEquals("g2", pide(grupo("g2")))
+        assertEquals("n1", pide(Frase("n1", "izquierda tres", TipoFrase.NOTA, 500.0)))
+        ahoraMs = 2_000
+        assertEquals("n2", pide(Frase("n2", "izquierda tres", TipoFrase.NOTA, 500.0)))
+    }
+
+    @Test
+    fun `un aviso enfriado deja pasar la siguiente frase en la misma consulta`() {
+        var ahoraMs = 0L
+        val enfriado = PlanificadorFrases({ 1.0 }) { ahoraMs }
+        enfriado.siguiente(listOf(avisoSuelto("a", "Semáforo", 500.0)), 0.0, 20.0, ModoCopiloto.COMPLETO)
+        ahoraMs = 5_000
+        val candidatas = listOf(avisoSuelto("b", "Semáforo", 510.0), frase("n", TipoFrase.NOTA, 600.0))
+        assertEquals("n", enfriado.siguiente(candidatas, 0.0, 20.0, ModoCopiloto.COMPLETO)?.id)
+    }
+
+    @Test
+    fun `sin reloj no hay enfriamiento`() {
+        assertEquals("a", siguiente(listOf(avisoSuelto("a", "Semáforo", 500.0)))?.id)
+        assertEquals("b", siguiente(listOf(avisoSuelto("b", "Semáforo", 510.0)))?.id)
     }
 }

@@ -1,6 +1,7 @@
 package app.trombito.rallycopilot.motor.voz
 
 import app.trombito.rallycopilot.motor.notas.ElementoHoja
+import app.trombito.rallycopilot.motor.notas.GruposAvisos
 import app.trombito.rallycopilot.motor.notas.HojaNotas
 import app.trombito.rallycopilot.motor.notas.NivelAnticipacion
 import app.trombito.rallycopilot.motor.notas.NotaVisible
@@ -51,7 +52,7 @@ object LlamadasNotas {
 
     /**
      * Salvaguarda antes de hablar: quita del final de [texto] los conectores colgantes («y», «e», «luego»…) y las
-     * comas, repetidamente («… tres, y luego» → «… tres»). Una llamada cortada que termina en « y» solo vale si la
+     * comas, repetidamente («… tres, y luego» → «… tres»). Una llamada que terminara en « y» solo valdría si la
      * siguiente suena justo detrás; si esa se descarta (llega tarde, el modo la calla) la voz acabaría en «y» y se
      * quedaría callada. Solo cuenta la palabra entera: «yeso» o «treinta y cuatro» no se tocan.
      */
@@ -72,10 +73,10 @@ object LlamadasNotas {
      * - Cadena: notas consecutivas de la hoja con [app.trombito.rallycopilot.motor.notas.Nota.unidaConSiguiente]
      *   forman una llamada de como mucho [MAX_NOTAS_POR_LLAMADA] notas y [MAX_PALABRAS_POR_LLAMADA] palabras; una
      *   cadena más larga se parte desde su primera nota (la 4.ª abre la siguiente llamada), también si la ventana de
-     *   [visibles] empieza a mitad de cadena. Una llamada cortada con la siguiente nota aún unida termina en « y».
-     *   Un aviso suelto en medio corta la cadena (la «y» solo se pone si ese aviso se canta; al hablar,
-     *   [sinConectorColgante] quita igualmente cualquier «y» final). El texto une las frases de cada nota con « y »
-     *   (con sus avisos unidos y la distancia final).
+     *   [visibles] empieza a mitad de cadena. Una llamada cortada NO termina en « y»: la
+     *   continuación es otra llamada que puede esperar, llegar tarde o descartarse. Un aviso suelto en medio también
+     *   corta la cadena. El texto une las frases de cada nota con « y » (una nota idéntica a la anterior no se repite)
+     *   y la distancia final; [sinConectorColgante] sigue siendo la salvaguarda al hablar.
      * - Con [EstadoLlamadas.simplificada] (y siempre con la casi recta, ver [CandidatasNotas.esCasiRecta]) las notas
      *   que no se cantan cortan la cadena: la nota cantada anterior da la distancia hasta la siguiente nota que sí se
      *   canta (nunca una «y» por encima de una curva callada ni la distancia hasta ella). Si queda una sola, es una
@@ -135,6 +136,8 @@ object LlamadasNotas {
                 tipo = TipoFrase.NOTA,
                 puntoM = primero.posicionM,
                 cubre = if (ids.size > 1) ids else emptyList(),
+                // Un aviso suelto (puente, semáforo, resalto…) es de carretera: habla por Alertas aunque sea de la hoja
+                canalPropio = if (grupo.elementos.all { it is ElementoHoja.DeAviso }) CanalVoz.ALERTAS else null,
             )
         return LlamadaNota(frase, grupo.elementos.last().posicionM)
     }
@@ -147,8 +150,24 @@ object LlamadasNotas {
     ): GrupoLlamada? =
         when {
             !CandidatasNotas.seCanta(elemento, simplificada) -> null
-            elemento is ElementoHoja.DeAviso -> GrupoLlamada(listOf(elemento), elemento.frase)
+            elemento is ElementoHoja.DeAviso -> llamadaDeAviso(elementos, elemento)
             elemento is ElementoHoja.DeNota -> CadenasNotas.grupoDe(elementos, elemento, simplificada)
             else -> null
         }
+
+    /**
+     * El aviso suelto, o su grupo si es el primero de avisos del mismo tipo muy seguidos ([GruposAvisos]); los demás
+     * avisos del grupo no abren llamada (los canta el primero).
+     */
+    private fun llamadaDeAviso(
+        elementos: List<ElementoHoja>,
+        aviso: ElementoHoja.DeAviso,
+    ): GrupoLlamada? {
+        val grupo = GruposAvisos.deAviso(elementos, aviso)
+        return when {
+            grupo == null -> GrupoLlamada(listOf(aviso), aviso.frase)
+            grupo.primero == aviso -> GrupoLlamada(grupo.avisos, CandidatasNotas.fraseGrupo(grupo))
+            else -> null
+        }
+    }
 }

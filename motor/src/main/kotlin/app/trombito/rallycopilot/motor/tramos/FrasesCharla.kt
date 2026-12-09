@@ -1,8 +1,8 @@
 package app.trombito.rallycopilot.motor.tramos
 
 /**
- * Quién habla: el fantasma del RÉCORD (el chulo), el de la MEDIA (vacila, pero de buen rollo) o el de un AMIGO del
- * grupo (pique entre colegas; quien lo muestra le añade su nombre).
+ * Quién habla: el fantasma del RÉCORD (el chulo, picantón y faltón con gracia), el de la MEDIA (buena gente: anima,
+ * felicita y quita hierro) o el de un AMIGO del grupo (pique entre colegas; quien lo muestra le añade su nombre).
  */
 enum class QuienHabla { RECORD, MEDIA, AMIGO }
 
@@ -31,6 +31,7 @@ enum class MotivoCharla {
  * Las frases de los fantasmas, de pique entre colegas: vaciles y castizas, sin insultos fuertes ni nada ofensivo. Cada
  * pareja (quién, motivo, a tu favor) tiene varias, cortas (caben en un bocadillo de dos líneas). «A tu favor» solo
  * distingue META y SECTOR: el fantasma pierde frente al jugador (pica de vuelta o pone excusas) o gana (se pavonea).
+ * El récord pica y se pavonea; la media anima y felicita aunque gane.
  */
 object FrasesCharla {
     fun de(
@@ -83,124 +84,72 @@ object FrasesCharla {
             MotivoCharla.RELLENO -> AMIGO_RELLENO
         }
 
+    // Récord: chulo y picantón, faltón con gracia. Nada grosero.
     private val RECORD_SALIDA =
         listOf(
             "¡Chao pescao, que me voy!",
             "Ponte las pilas, abuelo.",
             "Salgo ya. Alcánzame si puedes.",
             "Te espero en la meta, pringao.",
-            "Esto va a ser rápido. Para mí.",
-            "Ni con ventaja me ganas.",
-            "A ver si arrancas hoy.",
-        )
-
-    private val MEDIA_SALIDA =
-        listOf(
-            "¡Vamos allá, campeón!",
-            "Yo salgo tranquilo, ¿y tú?",
-            "Venga, que tú puedes… o no.",
-            "Sígueme, que te enseño el camino.",
-            "Tranqui, no pienso correr. Mucho.",
-            "A ver quién llega antes, colega.",
-            "Arranca ya, que me aburro.",
+            "Esto va a ser un paseo. Para mí.",
+            "Ni con ventaja me ganas, chaval.",
+            "A ver si arrancas hoy, bicho lento.",
         )
 
     private val RECORD_META_GANA =
         listOf(
             "¿Eso es todo, abuelo?",
-            "Mi récord sigue intacto.",
+            "Mi récord sigue intacto, pringao.",
             "A este paso llegas mañana.",
-            "Hasta luego, pringao.",
-            "Otra vez será, campeón.",
+            "Hasta luego, pringao. ¡Chao pescao!",
+            "Otra vez será, campeón. Quizá.",
             "Practica, que te hace falta.",
             "Te lo dije: chao pescao.",
         )
 
     private val RECORD_META_PIERDE =
         listOf(
-            "Me he dejado el freno de mano.",
-            "Hoy no era mi día.",
-            "Iba con las ruedas cuadradas.",
-            "Vale, esta te la regalo.",
+            "Me he dejado el freno de mano, listillo.",
+            "Hoy no era mi día. Mañana te aplasto.",
+            "Iba con las ruedas cuadradas, chaval.",
+            "Vale, esta te la regalo. Pringao.",
             "Había mucho tráfico. En mi cabeza.",
-            "Revancha ya. Sin excusas.",
-            "Suerte de principiante.",
-            "El coche no arrancaba bien.",
-        )
-
-    private val MEDIA_META_GANA =
-        listOf(
-            "Ni a la media llegas, colega.",
-            "Tranqui, otro día será.",
-            "Te he ganado… sin querer.",
-            "Venga, que casi.",
-            "La media te manda un saludo.",
-            "Más lento que yo. Es un logro.",
-        )
-
-    private val MEDIA_META_PIERDE =
-        listOf(
-            "¡Vale, me has ganado!",
-            "Hoy iba con el piloto automático.",
-            "Me he distraído con el paisaje.",
-            "Bien, pero no te acostumbres.",
-            "Me he parado a por un café.",
-            "Anda, que no ibas mal.",
+            "Revancha ya. Sin excusas… bueno, alguna.",
+            "Suerte de principiante, que te veo.",
+            "El coche no arrancaba bien, ¿vale?",
         )
 
     private val RECORD_TE_ADELANTA =
         listOf(
             "¡Por la izquierda, pringao!",
-            "Te veo por el retrovisor.",
+            "Te veo por el retrovisor, chaval.",
             "¡Chao pescao!",
             "Aparta, que tengo prisa.",
-            "Hasta luego, Lucas.",
+            "Hasta luego, pringao, que me voy.",
             "¿Eso es todo lo que tienes?",
             "Con permiso… bueno, sin él.",
-        )
-
-    private val MEDIA_TE_ADELANTA =
-        listOf(
-            "Perdona, voy pasando.",
-            "Te adelanto, sin rencor.",
-            "¡Yuhu! Te paso por la derecha.",
-            "Venga, que tú puedes… o no.",
-            "Con permiso, colega.",
-            "Nos vemos en la meta.",
-            "Ahí te quedas, campeón.",
         )
 
     private val RECORD_LO_ADELANTAS =
         listOf(
             "¡Eh! Se me ha dormido el pie.",
-            "Es el viento, no tú.",
-            "Me he dejado el freno de mano.",
-            "Ahora te cojo, ya verás.",
+            "Es el viento, no tú, campeón.",
+            "Me he dejado el freno de mano, listo.",
+            "Ahora te cojo, ya verás, abuelo.",
             "Disfruta, que dura poco.",
-            "Hoy me falla el cambio.",
-            "Eso ha sido suerte.",
-        )
-
-    private val MEDIA_LO_ADELANTAS =
-        listOf(
-            "¡Vaya! Me dejas atrás.",
-            "Anda, que no corres ni nada.",
-            "Me despisté con el paisaje.",
-            "Bien, pero no te lo creas.",
-            "Guay, me has pillado de siesta.",
-            "Ahí vas, crack. De momento.",
-            "Qué prisas, colega.",
+            "Hoy me falla el cambio, qué faena.",
+            "Eso ha sido suerte de principiante.",
         )
 
     private val RECORD_SECTOR_PIERDE =
         listOf(
-            "Vas por delante. Disfrútalo.",
+            "Vas por delante. Disfrútalo, pringao.",
             "Calentando motores, no te fíes.",
             "El freno de mano, qué despiste.",
-            "Es que me he parado a mirar.",
-            "Dos curvas y te cojo.",
-            "No te emociones, abuelo.",
-            "Esto era el calentamiento.",
+            "Me he parado a mirar. Qué despiste.",
+            "Dos curvas y te cojo, abuelo.",
+            "No te emociones, que es calentamiento.",
+            "Esto era el calentamiento, chaval.",
         )
 
     private val RECORD_SECTOR_GANA =
@@ -210,30 +159,8 @@ object FrasesCharla {
             "¿Frenas o qué? Yo no.",
             "Pierdes tiempo, pringao.",
             "Chao pescao, te dejo atrás.",
-            "¿Vas en bici o qué?",
-            "Sector mío. Otro más.",
-        )
-
-    private val MEDIA_SECTOR_PIERDE =
-        listOf(
-            "¡Vas por delante, crack!",
-            "Buen sector, sigue así.",
-            "Así se hace, colega.",
-            "Me estás dejando atrás.",
-            "Vaya ritmo, ¿eh?",
-            "Qué fino vas hoy.",
-            "Cuidado, que te me escapas.",
-        )
-
-    private val MEDIA_SECTOR_GANA =
-        listOf(
-            "Venga, que tú puedes… o no.",
-            "Aprieta un poquito, colega.",
-            "Ánimo, que aún estás a tiempo.",
-            "Voy delante, pero sin prisa.",
-            "Ese sector, mejorable.",
-            "Te espero, que me da pena.",
-            "Cuidado, que me estás perdiendo.",
+            "¿Vas en bici o qué, abuelo?",
+            "Sector mío. Otro más, campeón.",
         )
 
     private val RECORD_RELLENO =
@@ -241,20 +168,98 @@ object FrasesCharla {
             "¿Aún sigues ahí, abuelo?",
             "Qué carretera tan bonita… para mí.",
             "Sin mirar atrás, que da pena.",
-            "Te saludo desde lejos.",
-            "Esto es un paseo.",
+            "Te saludo desde lejos, pringao.",
+            "Esto es un paseo. Para mí, claro.",
             "Gas y buena letra, pringao.",
             "Aquí sigo, siendo el mejor.",
         )
 
+    // Media: buena gente. Anima, felicita y quita hierro, también cuando gana.
+    private val MEDIA_SALIDA =
+        listOf(
+            "¡Vamos, que lo tienes!",
+            "Tranqui, a tu ritmo. Lo haces bien.",
+            "¡Buena suerte, campeón! Vamos allá.",
+            "Yo voy tranquilo. Disfruta el tramo.",
+            "Sígueme, que te marco el ritmo.",
+            "Sin prisas, que la carretera es larga.",
+            "¡Ánimo, que hoy sale!",
+        )
+
+    private val MEDIA_META_GANA =
+        listOf(
+            "Esta vez gano yo, pero tú vas bien.",
+            "Por poco, colega. Buen trabajo.",
+            "Te gano por poco. ¡Sigue así!",
+            "Tranqui, otro día será. Lo harás.",
+            "Buena carrera. Me quedo con esta.",
+            "Casi me pillas. ¡Muy bien!",
+            "Ánimo, que la próxima es tuya.",
+        )
+
+    private val MEDIA_META_PIERDE =
+        listOf(
+            "¡Enhorabuena, me has ganado!",
+            "¡Qué bien lo has hecho, campeón!",
+            "Me alegro un montón, ¡genial!",
+            "Bien hecho. Hoy eres tú el crack.",
+            "Me he parado a por un café. Nada grave.",
+            "¡Eres una máquina! Felicidades.",
+            "Hoy te lo has ganado. ¡Vamos!",
+        )
+
+    private val MEDIA_TE_ADELANTA =
+        listOf(
+            "Perdona, voy pasando. ¡Tú sigue!",
+            "Te paso sin rencor. ¡Ánimo!",
+            "Con permiso, que tú vas genial.",
+            "Te adelanto, pero no te rindas.",
+            "Nos vemos en la meta. ¡Tú puedes!",
+            "Ánimo, que aún hay carretera.",
+            "Te paso, pero aún te toca a ti.",
+        )
+
+    private val MEDIA_LO_ADELANTAS =
+        listOf(
+            "¡Vaya, me dejas atrás! Bien hecho.",
+            "¡Qué bien vas, campeón! Sigue.",
+            "Me has pillado. Te felicito.",
+            "¡Vas fino! Me alegro un montón.",
+            "Me has pillado despistado. ¡Genial!",
+            "Ahí vas, crack. ¡Así se hace!",
+            "¡Sigue así, que vas de lujo!",
+        )
+
+    private val MEDIA_SECTOR_PIERDE =
+        listOf(
+            "¡Vas por delante, crack! ¡Genial!",
+            "Buen sector, sigue así.",
+            "Así se hace, colega. ¡Vamos!",
+            "Me estás dejando atrás. Bien hecho.",
+            "Vaya ritmo, ¡me encanta!",
+            "Qué fino vas hoy. ¡Ánimo!",
+            "Cuidado, que te me escapas. ¡Bravo!",
+        )
+
+    private val MEDIA_SECTOR_GANA =
+        listOf(
+            "Venga, que tú puedes, ¡a por ello!",
+            "Aprieta un poquito, que lo tienes.",
+            "Ánimo, que aún estás a tiempo.",
+            "Voy delante, pero tú vas a remontar.",
+            "Ese sector se puede mejorar. ¡Vamos!",
+            "Te espero, no te preocupes.",
+            "No te agobies, que vas bien.",
+        )
+
     private val MEDIA_RELLENO =
         listOf(
-            "Voy a mi ritmo, ¿y tú?",
-            "Qué paisaje, colega.",
-            "¿Hacemos una carrerita?",
-            "Venga, que tú puedes… o no.",
-            "Yo, ni prisa ni pausa.",
-            "Hoy hace un día para correr.",
+            "Voy a mi ritmo, ¿y tú qué tal?",
+            "¡Qué paisaje! Disfruta, colega.",
+            "¿Hacemos una carrerita? Sin presión.",
+            "Venga, que lo tienes, ¡sigue!",
+            "Yo, sin prisa. Tú a tu ritmo.",
+            "Hoy hace un día genial para correr.",
             "Aquí estoy, haciéndote compañía.",
         )
 

@@ -135,10 +135,10 @@ class CopilotoViewModelTest {
         runTest {
             repositorio.mutable.value = AjustesConduccion(nivelZoom = 2, voz = VozCopiloto.DAVEFX)
             val vm = crear()
-            vm.onModo(ModoCopiloto.NOTAS)
-            assertEquals(ModoCopiloto.NOTAS, vm.uiState.value.modo)
+            vm.onModo(ModoCopiloto.SOLO_NOTAS)
+            assertEquals(ModoCopiloto.SOLO_NOTAS, vm.uiState.value.modo)
             val guardado = repositorio.mutable.value
-            assertEquals(ModoCopiloto.NOTAS, guardado.modoCopiloto)
+            assertEquals(ModoCopiloto.SOLO_NOTAS, guardado.modoCopiloto)
             assertEquals(2, guardado.nivelZoom)
             assertEquals(VozCopiloto.DAVEFX, guardado.voz)
         }
@@ -169,7 +169,7 @@ class CopilotoViewModelTest {
     @Test
     fun `las notas grandes se guardan, se recuerdan en el estado y conservan lo demas`() =
         runTest {
-            repositorio.mutable.value = AjustesConduccion(modoCopiloto = ModoCopiloto.NOTAS)
+            repositorio.mutable.value = AjustesConduccion(modoCopiloto = ModoCopiloto.SOLO_NOTAS)
             val vm = crear()
             assertFalse(vm.uiState.value.notasGrandes)
 
@@ -177,13 +177,13 @@ class CopilotoViewModelTest {
 
             assertTrue(vm.uiState.value.notasGrandes)
             assertTrue(repositorio.mutable.value.notasGrandes)
-            assertEquals(ModoCopiloto.NOTAS, repositorio.mutable.value.modoCopiloto)
+            assertEquals(ModoCopiloto.SOLO_NOTAS, repositorio.mutable.value.modoCopiloto)
         }
 
     @Test
     fun `los interruptores de indicaciones llegan al estado, se guardan uno a uno y conservan lo demas`() =
         runTest {
-            repositorio.mutable.value = AjustesConduccion(modoCopiloto = ModoCopiloto.NOTAS)
+            repositorio.mutable.value = AjustesConduccion(modoCopiloto = ModoCopiloto.SOLO_NOTAS)
             val vm = crear()
             assertFalse(vm.uiState.value.avisarCruces)
             assertFalse(vm.uiState.value.avisarPuentes)
@@ -210,7 +210,7 @@ class CopilotoViewModelTest {
             vm.onAvisarCruces(false)
             assertFalse(vm.uiState.value.avisarCruces)
             assertFalse(repositorio.mutable.value.avisarRotondas)
-            assertEquals(ModoCopiloto.NOTAS, repositorio.mutable.value.modoCopiloto)
+            assertEquals(ModoCopiloto.SOLO_NOTAS, repositorio.mutable.value.modoCopiloto)
         }
 
     @Test

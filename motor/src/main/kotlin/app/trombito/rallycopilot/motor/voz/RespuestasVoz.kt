@@ -112,14 +112,26 @@ object RespuestasVoz {
         return if (deltaMs == null) tiempo else "$tiempo, ${FormatoHablado.diferencia(deltaMs)}"
     }
 
-    /** «modo notas», «solo avisos», «modo completo»; `null` en silencio (no se dice nada). */
-    fun modo(modo: ModoCopiloto): String? =
-        when (modo) {
-            ModoCopiloto.SILENCIO -> null
-            ModoCopiloto.SOLO_ALERTAS -> "solo avisos"
-            ModoCopiloto.NOTAS -> "modo notas"
-            ModoCopiloto.COMPLETO -> "modo completo"
+    /**
+     * «modo completo», «solo alertas», «solo notas», «solo ruta» o, con dos canales, «alertas y notas»; `null` en
+     * silencio (no se dice nada).
+     */
+    fun modo(modo: ModoCopiloto): String? {
+        val nombres =
+            CanalVoz.entries.filter { modo.activo(it) }.map {
+                when (it) {
+                    CanalVoz.ALERTAS -> "alertas"
+                    CanalVoz.NOTAS -> "notas"
+                    CanalVoz.RUTA -> "ruta"
+                }
+            }
+        return when {
+            modo.silencio -> null
+            modo.completo -> "modo completo"
+            nombres.size == 1 -> "solo ${nombres.first()}"
+            else -> nombres.joinToString(" y ")
         }
+    }
 
     /** «volumen ciento diez»; en el tope, «volumen máximo» o «volumen mínimo». */
     fun volumen(

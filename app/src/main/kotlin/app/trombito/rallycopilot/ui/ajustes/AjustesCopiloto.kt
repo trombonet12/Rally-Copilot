@@ -1,5 +1,7 @@
 package app.trombito.rallycopilot.ui.ajustes
 
+import androidx.annotation.DrawableRes
+import androidx.annotation.StringRes
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -7,13 +9,16 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -23,11 +28,14 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.unit.dp
 import app.trombito.rallycopilot.R
 import app.trombito.rallycopilot.domain.ajustes.AjustesConduccion
 import app.trombito.rallycopilot.domain.voz.VozCopiloto
+import app.trombito.rallycopilot.motor.voz.CanalVoz
 import app.trombito.rallycopilot.motor.voz.ModoCopiloto
 import app.trombito.rallycopilot.ui.comun.BotonIcono
 import app.trombito.rallycopilot.ui.comun.FormatoEs
@@ -35,10 +43,11 @@ import app.trombito.rallycopilot.ui.comun.Iconos
 import app.trombito.rallycopilot.ui.copiloto.AccionesAvisos
 import app.trombito.rallycopilot.ui.copiloto.ETIQUETA_VOZ_OPCION_PREFIJO
 import app.trombito.rallycopilot.ui.copiloto.ETIQUETA_VOZ_PROBAR_PREFIJO
-import app.trombito.rallycopilot.ui.copiloto.IconoModo
 import app.trombito.rallycopilot.ui.copiloto.InterruptoresAvisos
 import app.trombito.rallycopilot.ui.copiloto.SelectorVelocidadHabla
+import app.trombito.rallycopilot.ui.copiloto.clave
 import app.trombito.rallycopilot.ui.copiloto.detalle
+import app.trombito.rallycopilot.ui.copiloto.icono
 import app.trombito.rallycopilot.ui.copiloto.nombre
 import app.trombito.rallycopilot.ui.copiloto.rememberSolicitudMicrofono
 import app.trombito.rallycopilot.ui.theme.Ayuda
@@ -56,21 +65,41 @@ const val ETIQUETA_AJUSTES_ACTIVAR_COPILOTO = "ajustes-activar-con-copiloto"
 const val ETIQUETA_AJUSTES_AUDIO_CASCO = "ajustes-audio-casco"
 const val ETIQUETA_AJUSTES_ESCUCHA_CASCO = "ajustes-escucha-casco"
 
-/** Copiloto: los cuatro modos con icono y una línea cada uno. La vista previa de arriba enseña el elegido. */
+/**
+ * Copiloto: un interruptor por canal (Alertas, Notas, Ruta) con su icono y lo que dice, y dos atajos: Completo los
+ * activa todos y Silencio los apaga. La vista previa de arriba enseña lo que queda.
+ */
 @Composable
 internal fun ControlesCopiloto(
     ajustes: AjustesConduccion,
     acciones: AccionesAjustes,
 ) {
+    val modo = ajustes.modoCopiloto
     Opcion(R.string.copiloto_modo_titulo, R.string.ajustes_modo_detalle) {
         Column(verticalArrangement = Arrangement.spacedBy(Espacio.s)) {
-            ModoCopiloto.entries.forEach { modo ->
-                FilaModo(
-                    modo = modo,
-                    seleccionado = modo == ajustes.modoCopiloto,
-                    onElegir = { acciones.onModoCopiloto(modo) },
+            CanalVoz.entries.forEach { canal ->
+                FilaCanal(
+                    canal = canal,
+                    activo = modo.activo(canal),
+                    onCambio = { acciones.onModoCopiloto(modo.con(canal, it)) },
                 )
             }
+            FilaAtajo(
+                clave = ModoCopiloto.COMPLETO.clave(),
+                icono = ModoCopiloto.COMPLETO.icono(),
+                nombre = R.string.copiloto_modo_completo,
+                detalle = R.string.copiloto_atajo_completo_detalle,
+                seleccionado = modo.completo,
+                onElegir = { acciones.onModoCopiloto(ModoCopiloto.COMPLETO) },
+            )
+            FilaAtajo(
+                clave = ModoCopiloto.SILENCIO.clave(),
+                icono = ModoCopiloto.SILENCIO.icono(),
+                nombre = R.string.copiloto_modo_silencio,
+                detalle = R.string.copiloto_atajo_silencio_detalle,
+                seleccionado = modo.silencio,
+                onElegir = { acciones.onModoCopiloto(ModoCopiloto.SILENCIO) },
+            )
         }
     }
 }
@@ -173,9 +202,54 @@ internal fun ControlesCasco(
     )
 }
 
+/** Un canal de voz: icono, nombre, lo que dice y un interruptor; toda la fila conmuta. */
 @Composable
-private fun FilaModo(
-    modo: ModoCopiloto,
+private fun FilaCanal(
+    canal: CanalVoz,
+    activo: Boolean,
+    onCambio: (Boolean) -> Unit,
+) {
+    val colores = MaterialTheme.colorScheme
+    Surface(
+        color = if (activo) colores.primaryContainer else colores.surfaceContainerHigh,
+        shape = Radios.formaTarjeta,
+        border = if (activo) BorderStroke(Medidas.bordeActivo, colores.primary) else null,
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Row(
+            modifier =
+                Modifier
+                    .fillMaxWidth()
+                    .testTag(ETIQUETA_AJUSTES_MODO_PREFIJO + canal.name.lowercase())
+                    .toggleable(value = activo, role = Role.Switch, onValueChange = onCambio)
+                    .heightIn(min = Medidas.accionPrincipal)
+                    .padding(horizontal = Espacio.l, vertical = Espacio.s),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(Espacio.m),
+        ) {
+            Icon(painterResource(canal.icono()), contentDescription = null, modifier = Modifier.size(ICONO_CANAL))
+            Column(Modifier.weight(1f)) {
+                Text(text = stringResource(canal.nombre()), style = Cuerpo, color = colores.onSurface)
+                Text(
+                    text = stringResource(canal.detalle()),
+                    style = Ayuda,
+                    color = colores.onSurfaceVariant,
+                    maxLines = 3,
+                )
+            }
+            Switch(checked = activo, onCheckedChange = null)
+        }
+    }
+}
+
+/** Un atajo (Completo o Silencio): se marca cuando el estado de los canales coincide con él. */
+@Composable
+@Suppress("LongParameterList") // clave de pruebas, icono, dos textos, estado y acción
+private fun FilaAtajo(
+    clave: String,
+    @DrawableRes icono: Int,
+    @StringRes nombre: Int,
+    @StringRes detalle: Int,
     seleccionado: Boolean,
     onElegir: () -> Unit,
 ) {
@@ -190,18 +264,18 @@ private fun FilaModo(
             modifier =
                 Modifier
                     .fillMaxWidth()
-                    .testTag(ETIQUETA_AJUSTES_MODO_PREFIJO + modo.name.lowercase())
+                    .testTag(ETIQUETA_AJUSTES_MODO_PREFIJO + clave)
                     .selectable(selected = seleccionado, role = Role.RadioButton, onClick = onElegir)
                     .heightIn(min = Medidas.accionPrincipal)
                     .padding(horizontal = Espacio.l, vertical = Espacio.s),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(Espacio.m),
         ) {
-            IconoModo(modo)
+            Icon(painterResource(icono), contentDescription = null, modifier = Modifier.size(ICONO_CANAL))
             Column(Modifier.weight(1f)) {
-                Text(text = stringResource(modo.nombre()), style = Cuerpo, color = colores.onSurface)
+                Text(text = stringResource(nombre), style = Cuerpo, color = colores.onSurface)
                 Text(
-                    text = stringResource(modo.detalle()),
+                    text = stringResource(detalle),
                     style = Ayuda,
                     color = colores.onSurfaceVariant,
                     maxLines = 2,
@@ -351,3 +425,5 @@ private fun OfertaDescargaVoz(
 }
 
 private const val PORCIENTO = 100f
+
+private val ICONO_CANAL = 28.dp

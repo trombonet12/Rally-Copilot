@@ -25,8 +25,9 @@ internal suspend fun RepositorioAjustesConduccion.cambiar(
  * ajustes se guardan en el repositorio, así que se notan al instante (el copiloto, el mapa y la hoja los observan):
  *
  * - [Orden.MasPronto] / [Orden.MasTarde]: un nivel de anticipación más pronto o más tarde (con tope en los extremos).
- * - [Orden.Silencio] / [Orden.Habla]: el modo SILENCIO y el modo en que estaba antes (COMPLETO si no se sabe).
- * - [Orden.Modo]: «modo notas», «solo avisos», «completo».
+ * - [Orden.Silencio] / [Orden.Habla]: el modo SILENCIO (ningún canal) y el modo en que estaba antes (COMPLETO si no
+ *   se sabe).
+ * - [Orden.Modo]: «solo notas», «solo alertas», «solo ruta», «completo» (los canales de voz del copiloto).
  * - [Orden.Volumen]: pasos de [PASO_VOLUMEN] % dentro del rango de `AjustesConduccion`.
  * - [Orden.NotasSimplificadas] y [Orden.Avisar] (cruces, puentes, resaltos, rasantes, rotondas, salidas).
  * - [Orden.Satelite], [Orden.NorteArriba] y [Orden.Zoom]: el mapa ([MapaPorVoz]).

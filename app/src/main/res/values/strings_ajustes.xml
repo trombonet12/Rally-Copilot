@@ -37,7 +37,7 @@
 
     <!-- Una línea de explicación por opción: va dentro del botón ⓘ -->
     <string name="ajustes_info_boton">Más información sobre %1$s</string>
-    <string name="ajustes_modo_detalle">Elige cuánto te habla el copiloto.</string>
+    <string name="ajustes_modo_detalle">Activa lo que quieres que te diga el copiloto: alertas, notas y ruta.</string>
     <string name="ajustes_voz_detalle">Toca el triángulo de una voz para oírla.</string>
     <string name="ajustes_anticipacion_detalle">Cuántos segundos antes de la curva te canta la nota.</string>
     <string name="ajustes_simplificadas_detalle">Dice «media» o «suave» en vez del número de cada curva.</string>

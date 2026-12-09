@@ -34,7 +34,7 @@ class ChuletaVozTest {
         assertEquals("«¿Cuánto falta?»", ChuletaVoz.ejemplo(Orden.Pregunta(TipoPregunta.CUANTO_FALTA)))
         assertEquals(
             "«Modo notas»",
-            ChuletaVoz.ejemplo(Orden.Modo(app.trombito.rallycopilot.motor.voz.ModoCopiloto.NOTAS)),
+            ChuletaVoz.ejemplo(Orden.Modo(app.trombito.rallycopilot.motor.voz.ModoCopiloto.SOLO_NOTAS)),
         )
     }
 

@@ -78,7 +78,7 @@ private fun ejemplosVoz(): List<Pair<ImageVector, String>> {
     val lugar = stringResource(R.string.tutorial_voz_lugar)
     return listOf(
         Iconos.Cronometro to ChuletaVoz.ejemplo(Orden.Pregunta(TipoPregunta.CUANTO_FALTA)),
-        Iconos.Notas to ChuletaVoz.ejemplo(Orden.Modo(ModoCopiloto.NOTAS)),
+        Iconos.Notas to ChuletaVoz.ejemplo(Orden.Modo(ModoCopiloto.SOLO_NOTAS)),
         Iconos.Satelite to ChuletaVoz.ejemplo(Orden.Satelite(true)),
         Iconos.Direcciones to ChuletaVoz.formato("${FrasesOrdenes.PREFIJOS_IR.first()} $lugar", pregunta = false),
     )

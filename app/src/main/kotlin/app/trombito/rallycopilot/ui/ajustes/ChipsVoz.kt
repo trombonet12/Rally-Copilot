@@ -134,7 +134,7 @@ private fun iconoSuelto(
 @Suppress("CyclomaticComplexMethod") // una rama por tipo de orden: es una tabla de iconos
 private fun iconoOrden(orden: Orden): IconoVoz =
     when (orden) {
-        is Orden.Modo -> IconoVoz(if (orden.modo == ModoCopiloto.NOTAS) Iconos.Notas else Iconos.Auricular)
+        is Orden.Modo -> IconoVoz(if (orden.modo == ModoCopiloto.SOLO_NOTAS) Iconos.Notas else Iconos.Auricular)
         Orden.Silencio -> IconoVoz(Iconos.Pausa)
         is Orden.Volumen -> IconoVoz(Iconos.Volumen)
         is Orden.NotasSimplificadas -> IconoVoz(if (orden.activar) Iconos.CurvasSuaves else Iconos.Curvas)

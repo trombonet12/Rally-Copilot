@@ -1,7 +1,10 @@
 package app.trombito.rallycopilot.motor.voz
 
 import app.trombito.rallycopilot.motor.notas.Aviso
+import app.trombito.rallycopilot.motor.notas.DISTANCIAS_NOTA_M
 import app.trombito.rallycopilot.motor.notas.ElementoHoja
+import app.trombito.rallycopilot.motor.notas.FrasesNota
+import app.trombito.rallycopilot.motor.notas.GrupoAvisos
 import app.trombito.rallycopilot.motor.notas.Modificador
 import app.trombito.rallycopilot.motor.notas.NotaVisible
 import app.trombito.rallycopilot.motor.notas.TipoAviso
@@ -69,6 +72,17 @@ object CandidatasNotas {
                     }
                 Frase(idDe(elemento), texto, TipoFrase.NOTA, elemento.posicionM)
             }
+
+    /**
+     * Frase de un [grupo] de avisos seguidos del mismo tipo: el texto en plural del tipo ([TipoAviso.grupo]) y la
+     * distancia que abarca, del primero al último, con la escala de las notas («grupo de resaltos en trescientos»);
+     * sin distancia si abarca menos de 10 m.
+     */
+    fun fraseGrupo(grupo: GrupoAvisos): String {
+        val nombre = checkNotNull(grupo.tipo.grupo) { "El tipo ${grupo.tipo} no se agrupa" }
+        val distancia = DISTANCIAS_NOTA_M.lastOrNull { it <= grupo.abarcaM }
+        return if (distancia == null) nombre else "$nombre en ${FrasesNota.enPalabras(distancia)}"
+    }
 
     /** `true` si [elemento] se canta en el modo dado (el simplificado filtra más; la casi recta nunca se canta). */
     internal fun seCanta(

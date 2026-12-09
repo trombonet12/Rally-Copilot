@@ -7,8 +7,10 @@ package app.trombito.rallycopilot.motor.voz
  */
 class PlanificadorFrases(
     private val duracionS: (String) -> Double,
+    private val ahoraMs: (() -> Long)? = null,
 ) {
     private val resueltas = HashSet<String>()
+    private val cantadosMs = HashMap<String, Long>()
 
     /**
      * La frase que toca decir ahora, o `null`. Filtra por [modo] (lo que el modo calla no se descarta), tira la que
@@ -19,6 +21,11 @@ class PlanificadorFrases(
      * Los avisos de velocidad ([TipoFrase.AVISO_VELOCIDAD]) se difieren (sin descartarlos) mientras haya una nota o
      * maniobra pendiente a menos de [HORIZONTE_AVISO_S] segundos de camino, sea candidata o esté en [venideras] (las
      * notas y maniobras que aún no están activas pero ya vienen): primero se canta la carretera.
+     *
+     * Enfriamiento: un aviso suelto de la hoja (semáforo, resalto, rasante…; canal Alertas, sin [Frase.cubre]) con el
+     * mismo texto que otro cantado hace [ENFRIAMIENTO_AVISO_MS] ms o menos se descarta sin decirse. Los grupos de
+     * avisos ([Frase.cubre] no vacío) ya cubren los seguidos y no se enfrían. Sin reloj ([ahoraMs] `null`) no se
+     * aplica.
      */
     fun siguiente(
         candidatas: List<Frase>,
@@ -29,7 +36,7 @@ class PlanificadorFrases(
     ): Frase? {
         val vigentes =
             candidatas
-                .filter { it.id !in resueltas && modo.permite(it.tipo) }
+                .filter { it.id !in resueltas && modo.permite(it) }
                 .filter { vigente(it, posicionM, vMs) }
         val cercanas =
             if (vigentes.any { it.tipo == TipoFrase.AVISO_VELOCIDAD }) {
@@ -37,15 +44,26 @@ class PlanificadorFrases(
             } else {
                 emptyList()
             }
-        val elegida =
+        val pendientes =
             vigentes
                 .filter { cercanas.isEmpty() || it.tipo != TipoFrase.AVISO_VELOCIDAD }
-                .minWithOrNull(ORDEN_URGENCIA)
-        if (elegida != null) {
-            resueltas.add(elegida.id)
-            resueltas.addAll(elegida.cubre)
+                .sortedWith(ORDEN_URGENCIA)
+        for (frase in pendientes) {
+            resueltas.add(frase.id)
+            resueltas.addAll(frase.cubre)
+            if (!enfriada(frase)) return frase
         }
-        return elegida
+        return null
+    }
+
+    /** `true` si [frase] es un aviso suelto repetido a [ENFRIAMIENTO_AVISO_MS] ms o menos de otro; si no, lo anota. */
+    private fun enfriada(frase: Frase): Boolean {
+        val ahora = ahoraMs?.invoke()
+        if (ahora == null || frase.canalPropio != CanalVoz.ALERTAS || frase.cubre.isNotEmpty()) return false
+        val ultimo = cantadosMs[frase.texto]
+        val repetida = ultimo != null && ahora - ultimo <= ENFRIAMIENTO_AVISO_MS
+        if (!repetida) cantadosMs[frase.texto] = ahora
+        return repetida
     }
 
     /** `true` si la [id] ya se dijo o se descartó (la voz no la repetirá). */
@@ -64,7 +82,7 @@ class PlanificadorFrases(
         modo: ModoCopiloto,
     ): Boolean {
         val punto = frase.puntoM
-        val porCantar = frase.id !in resueltas && modo.permite(frase.tipo)
+        val porCantar = frase.id !in resueltas && modo.permite(frase)
         val deCarretera = frase.tipo == TipoFrase.NOTA || frase.tipo == TipoFrase.MANIOBRA
         if (punto == null || !porCantar || !deCarretera) return false
         val restanteM = punto - posicionM
@@ -82,7 +100,7 @@ class PlanificadorFrases(
         n: Int,
     ): List<Frase> =
         candidatas
-            .filter { it.id !in resueltas && modo.permite(it.tipo) && (it.puntoM == null || it.puntoM > posicionM) }
+            .filter { it.id !in resueltas && modo.permite(it) && (it.puntoM == null || it.puntoM > posicionM) }
             .sortedBy { it.puntoM ?: Double.NEGATIVE_INFINITY }
             .take(n.coerceAtLeast(0))
 
@@ -106,6 +124,9 @@ class PlanificadorFrases(
 
         /** Un aviso de velocidad espera si una nota o maniobra queda a esta distancia en segundos o menos. */
         const val HORIZONTE_AVISO_S = 8.0
+
+        /** Un aviso suelto no se repite si otro igual se cantó hace esto o menos (15 s). */
+        const val ENFRIAMIENTO_AVISO_MS = 15_000L
 
         val ORDEN_URGENCIA =
             compareBy<Frase> { it.tipo.prioridad }.thenBy { it.puntoM ?: Double.NEGATIVE_INFINITY }

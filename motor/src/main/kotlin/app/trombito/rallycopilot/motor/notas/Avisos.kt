@@ -20,26 +20,28 @@ private const val MASCARA_CELDA = 0xFFFFFFFFL
 /**
  * Tipo de aviso de la hoja de notas y lo que se canta. [frase] es la frase suelta; los avisos de precaución
  * ([esCuidado]) se cantan en una nota como «cuidado» al principio de la frase más su [palabra] (vacía si es solo
- * «cuidado»).
+ * «cuidado»). [grupo] es el texto en plural con el que se canta un grupo de avisos de este tipo muy seguidos (ver
+ * [GruposAvisos]); `null` si el tipo nunca se agrupa (stop, ceda, paso a nivel: cada uno se canta).
  */
 enum class TipoAviso(
     val frase: String,
     val esCuidado: Boolean = false,
     val palabra: String = frase,
+    val grupo: String? = null,
 ) {
     PUENTE("puente"),
     TUNEL("túnel"),
     ROTONDA("rotonda"),
     ESTRECHA("estrecha"),
-    BACHE("cuidado, resalto", esCuidado = true, palabra = "resalto"),
-    BADEN("cuidado, badén", esCuidado = true, palabra = "badén"),
+    BACHE("cuidado, resalto", esCuidado = true, palabra = "resalto", grupo = "grupo de resaltos"),
+    BADEN("cuidado, badén", esCuidado = true, palabra = "badén", grupo = "grupo de badenes"),
     PASO_A_NIVEL("paso a nivel"),
     STOP("stop"),
     CEDA("ceda el paso"),
-    SEMAFORO("semáforo"),
-    CRUCE("cruce"),
-    RASANTE("rasante"),
-    CAMBIO_RASANTE("cambio de rasante"),
+    SEMAFORO("semáforo", grupo = "grupo de semáforos"),
+    CRUCE("cruce", grupo = "varios cruces"),
+    RASANTE("rasante", grupo = "varias rasantes"),
+    CAMBIO_RASANTE("cambio de rasante", grupo = "varios cambios de rasante"),
     SALTO("salto"),
     COMPRESION("compresión"),
     CUIDADO("cuidado", esCuidado = true, palabra = ""),

@@ -227,8 +227,15 @@ class InterpreteOrdenesTest {
 
     @Test
     fun `modos del copiloto`() {
-        comprobarTodas(Orden.Modo(ModoCopiloto.NOTAS), "modo notas", "Modo notas", "copiloto modo notas")
+        comprobarTodas(
+            Orden.Modo(ModoCopiloto.SOLO_NOTAS),
+            "modo notas",
+            "Modo notas",
+            "copiloto modo notas",
+            "solo notas",
+        )
         comprobarTodas(Orden.Modo(ModoCopiloto.SOLO_ALERTAS), "solo avisos", "modo solo avisos", "solo alertas")
+        comprobarTodas(Orden.Modo(ModoCopiloto.SOLO_RUTA), "modo ruta", "solo ruta")
         comprobarTodas(Orden.Modo(ModoCopiloto.COMPLETO), "completo", "modo completo")
         comprobarTodas(Orden.Silencio, "modo silencio", "silencio")
     }

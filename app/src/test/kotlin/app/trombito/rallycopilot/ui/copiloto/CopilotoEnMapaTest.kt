@@ -11,6 +11,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.state.ToggleableState
 import app.trombito.rallycopilot.domain.datos.DatosInstalados
 import app.trombito.rallycopilot.domain.datos.EstadoDatosMapa
 import app.trombito.rallycopilot.domain.datos.EstilosMapa
@@ -19,6 +20,7 @@ import app.trombito.rallycopilot.domain.navegacion.Destino
 import app.trombito.rallycopilot.domain.navegacion.EstadoNavegacion
 import app.trombito.rallycopilot.domain.ruta.PerfilRuta
 import app.trombito.rallycopilot.domain.voz.VozCopiloto
+import app.trombito.rallycopilot.motor.voz.CanalVoz
 import app.trombito.rallycopilot.motor.voz.ModoCopiloto
 import app.trombito.rallycopilot.ui.ajustes.ETIQUETA_VOZ_DESCARGAR_PREFIJO
 import app.trombito.rallycopilot.ui.ajustes.ETIQUETA_VOZ_ESTADO_PREFIJO
@@ -186,7 +188,7 @@ class CopilotoEnMapaVerticalTest : CopilotoEnMapaBase() {
         poner()
         val boton = banco.conEtiqueta(ETIQUETA_MODO_BOTON)
         assertTrue(banco.textos(boton).isEmpty())
-        assertEquals("Copiloto: modo Completo. Pulsa para cambiar de modo", banco.descripcion(boton))
+        assertEquals("Copiloto: Completo. Pulsa para elegir qué te dice", banco.descripcion(boton))
         assertTrue("Objetivo táctil de 48 dp", boton.size.width >= 48 * 3 && boton.size.height >= 48 * 3)
     }
 
@@ -195,41 +197,50 @@ class CopilotoEnMapaVerticalTest : CopilotoEnMapaBase() {
         copiloto = copiloto.copy(modo = ModoCopiloto.SILENCIO)
         poner()
         assertEquals(
-            "Copiloto: modo Silencio. Pulsa para cambiar de modo",
+            "Copiloto: Silencio. Pulsa para elegir qué te dice",
             banco.descripcion(banco.conEtiqueta(ETIQUETA_MODO_BOTON)),
         )
-        copiloto = copiloto.copy(modo = ModoCopiloto.NOTAS)
+        copiloto = copiloto.copy(modo = ModoCopiloto.SOLO_NOTAS)
         banco.reposo()
         assertEquals(
-            "Copiloto: modo Notas. Pulsa para cambiar de modo",
+            "Copiloto: Notas. Pulsa para elegir qué te dice",
             banco.descripcion(banco.conEtiqueta(ETIQUETA_MODO_BOTON)),
         )
     }
 
     @Test
-    fun `el boton muestra siempre el icono del modo actual, tambien en silencio`() {
-        ModoCopiloto.entries.forEach { modo ->
+    fun `el boton muestra siempre el icono del estado actual, tambien en silencio`() {
+        val ejemplos =
+            listOf(
+                ModoCopiloto.SILENCIO,
+                ModoCopiloto.SOLO_ALERTAS,
+                ModoCopiloto.SOLO_NOTAS,
+                ModoCopiloto.SOLO_RUTA,
+                ModoCopiloto.ALERTAS_Y_RUTA,
+                ModoCopiloto.COMPLETO,
+            )
+        ejemplos.forEach { modo ->
             copiloto = copiloto.copy(modo = modo)
             poner()
-            val esperado = listOf(ETIQUETA_MODO_ICONO_PREFIJO + modo.name.lowercase())
+            val esperado = listOf(ETIQUETA_MODO_ICONO_PREFIJO + modo.clave())
             assertEquals("un solo icono con $modo", esperado, banco.etiquetas(ETIQUETA_MODO_ICONO_PREFIJO))
         }
     }
 
     @Test
-    fun `tocar el boton abre un menu pequeno con los cuatro modos, icono y nombre, y no la hoja de ajustes`() {
+    fun `tocar el boton abre un menu pequeno con las cinco opciones, icono y nombre, y no la hoja de ajustes`() {
         poner()
         assertFalse(banco.hay(ETIQUETA_MODO_MENU))
         banco.pulsar(banco.conEtiqueta(ETIQUETA_MODO_BOTON))
         assertTrue(banco.hay(ETIQUETA_MODO_MENU))
         assertEquals(
-            listOf("Silencio", "Solo alertas", "Notas", "Completo"),
+            listOf("Silencio", "Alertas", "Notas", "Ruta", "Completo"),
             banco.textos(banco.conEtiqueta(ETIQUETA_MODO_MENU)),
         )
         val opciones = banco.etiquetas(ETIQUETA_MODO_PREFIJO)
-        assertEquals(ModoCopiloto.entries.size, opciones.size)
+        assertEquals(5, opciones.size)
         val nombres = opciones.map { banco.descripcion(banco.conEtiqueta(it)) }
-        assertEquals(listOf("Silencio", "Solo alertas", "Notas", "Completo"), nombres)
+        assertEquals(listOf("Silencio", "Alertas", "Notas", "Ruta", "Completo"), nombres)
         opciones.forEach {
             val nodo = banco.conEtiqueta(it)
             assertTrue("$it mide ${nodo.size}", nodo.size.height >= 48 * 3)
@@ -240,25 +251,30 @@ class CopilotoEnMapaVerticalTest : CopilotoEnMapaBase() {
     }
 
     @Test
-    fun `el menu marca el modo actual con su rol y su estado`() {
-        copiloto = copiloto.copy(modo = ModoCopiloto.NOTAS)
+    fun `el menu marca los canales activos como interruptores con su estado`() {
+        copiloto = copiloto.copy(modo = ModoCopiloto.SOLO_NOTAS)
         poner()
         banco.pulsar(banco.conEtiqueta(ETIQUETA_MODO_BOTON))
-        val elegido = banco.conEtiqueta(ETIQUETA_MODO_PREFIJO + "notas")
-        assertEquals("Seleccionado", elegido.config.getOrNull(SemanticsProperties.StateDescription))
-        assertEquals(true, elegido.config.getOrNull(SemanticsProperties.Selected))
-        assertEquals(Role.RadioButton, elegido.config.getOrNull(SemanticsProperties.Role))
-        val otro = banco.conEtiqueta(ETIQUETA_MODO_PREFIJO + "silencio")
-        assertNull(otro.config.getOrNull(SemanticsProperties.StateDescription))
-        assertEquals(false, otro.config.getOrNull(SemanticsProperties.Selected))
+        val activo = banco.conEtiqueta(ETIQUETA_MODO_PREFIJO + "notas")
+        assertEquals("Activado", activo.config.getOrNull(SemanticsProperties.StateDescription))
+        assertEquals(ToggleableState.On, activo.config.getOrNull(SemanticsProperties.ToggleableState))
+        assertEquals(Role.Switch, activo.config.getOrNull(SemanticsProperties.Role))
+        val otro = banco.conEtiqueta(ETIQUETA_MODO_PREFIJO + "ruta")
+        assertEquals("Desactivado", otro.config.getOrNull(SemanticsProperties.StateDescription))
+        assertEquals(ToggleableState.Off, otro.config.getOrNull(SemanticsProperties.ToggleableState))
+        val atajo = banco.conEtiqueta(ETIQUETA_MODO_PREFIJO + "silencio")
+        assertNull(atajo.config.getOrNull(SemanticsProperties.StateDescription))
     }
 
     @Test
-    fun `elegir un modo lo aplica y cierra el menu`() {
+    fun `un interruptor aplica el canal y deja abierto el menu y un atajo lo cierra`() {
         poner()
         banco.pulsar(banco.conEtiqueta(ETIQUETA_MODO_BOTON))
-        banco.pulsar(banco.conEtiqueta(ETIQUETA_MODO_PREFIJO + "solo_alertas"))
-        assertEquals(listOf(ModoCopiloto.SOLO_ALERTAS), modos)
+        banco.pulsar(banco.conEtiqueta(ETIQUETA_MODO_PREFIJO + "ruta"))
+        assertEquals(listOf(ModoCopiloto.de(CanalVoz.ALERTAS, CanalVoz.NOTAS)), modos)
+        assertTrue(banco.hay(ETIQUETA_MODO_MENU))
+        banco.pulsar(banco.conEtiqueta(ETIQUETA_MODO_PREFIJO + "silencio"))
+        assertEquals(ModoCopiloto.SILENCIO, modos.last())
         assertFalse(banco.hay(ETIQUETA_MODO_MENU))
     }
 
@@ -451,10 +467,10 @@ class CopilotoEnMapaHorizontalTest : CopilotoEnMapaBase() {
     }
 
     @Test
-    fun `en horizontal el casco abre su menu con los cuatro modos`() {
+    fun `en horizontal el casco abre su menu con las cinco opciones`() {
         poner()
         banco.pulsar(banco.conEtiqueta(ETIQUETA_MODO_BOTON))
         assertTrue(banco.hay(ETIQUETA_MODO_MENU))
-        assertEquals(ModoCopiloto.entries.size, banco.etiquetas(ETIQUETA_MODO_PREFIJO).size)
+        assertEquals(5, banco.etiquetas(ETIQUETA_MODO_PREFIJO).size)
     }
 }

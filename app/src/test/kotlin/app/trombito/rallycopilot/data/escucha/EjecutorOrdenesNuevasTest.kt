@@ -163,16 +163,21 @@ class EjecutorOrdenesNuevasTest {
     @Test
     fun `el modo se cambia con confirmacion hablada y silencio no dice nada`() =
         runBlocking {
-            banco.decir(Orden.Modo(ModoCopiloto.NOTAS))
-            assertEquals(ModoCopiloto.NOTAS, banco.ajustes.mutable.value.modoCopiloto)
+            banco.decir(Orden.Modo(ModoCopiloto.SOLO_NOTAS))
+            assertEquals(ModoCopiloto.SOLO_NOTAS, banco.ajustes.mutable.value.modoCopiloto)
             banco.decir(Orden.Modo(ModoCopiloto.SOLO_ALERTAS))
             assertEquals(ModoCopiloto.SOLO_ALERTAS, banco.ajustes.mutable.value.modoCopiloto)
+            banco.decir(Orden.Modo(ModoCopiloto.SOLO_RUTA))
+            assertEquals(ModoCopiloto.SOLO_RUTA, banco.ajustes.mutable.value.modoCopiloto)
             banco.decir(Orden.Modo(ModoCopiloto.COMPLETO))
             assertEquals(ModoCopiloto.COMPLETO, banco.ajustes.mutable.value.modoCopiloto)
             banco.decir(Orden.Modo(ModoCopiloto.SILENCIO))
             assertEquals(ModoCopiloto.SILENCIO, banco.ajustes.mutable.value.modoCopiloto)
 
-            assertEquals(listOf("modo notas", "solo avisos", "modo completo"), banco.locutor.dichas.toList())
+            assertEquals(
+                listOf("solo notas", "solo alertas", "solo ruta", "modo completo"),
+                banco.locutor.dichas.toList(),
+            )
         }
 
     @Test
@@ -182,11 +187,11 @@ class EjecutorOrdenesNuevasTest {
                 banco.ajustes.mutable.value
                     .copy(modoCopiloto = ModoCopiloto.SOLO_ALERTAS)
             banco.decir(Orden.Silencio)
-            banco.decir(Orden.Modo(ModoCopiloto.NOTAS))
+            banco.decir(Orden.Modo(ModoCopiloto.SOLO_NOTAS))
             banco.decir(Orden.Silencio)
             banco.decir(Orden.Habla)
 
-            assertEquals(ModoCopiloto.NOTAS, banco.ajustes.mutable.value.modoCopiloto)
+            assertEquals(ModoCopiloto.SOLO_NOTAS, banco.ajustes.mutable.value.modoCopiloto)
         }
 
     @Test

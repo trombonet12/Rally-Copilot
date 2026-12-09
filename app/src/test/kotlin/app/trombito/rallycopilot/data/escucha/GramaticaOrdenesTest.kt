@@ -67,6 +67,7 @@ class GramaticaOrdenesTest {
                 "cómo voy",
                 "modo notas",
                 "solo avisos",
+                "modo ruta",
                 "completo",
                 "modo silencio",
                 "sube el volumen",

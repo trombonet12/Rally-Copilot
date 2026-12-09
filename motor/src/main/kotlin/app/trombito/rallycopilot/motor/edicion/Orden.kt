@@ -70,7 +70,7 @@ sealed interface Orden {
 
     // --- Control del copiloto -----------------------------------------------------------------------------------
 
-    /** Cambiar cuánto habla el copiloto («modo notas», «solo avisos», «completo»). */
+    /** Cambiar los canales de voz del copiloto («solo notas», «solo alertas», «solo ruta», «completo»). */
     data class Modo(
         val modo: ModoCopiloto,
     ) : Ajuste
