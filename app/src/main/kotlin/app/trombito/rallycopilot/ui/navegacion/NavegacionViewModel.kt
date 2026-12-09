@@ -18,13 +18,19 @@ import app.trombito.rallycopilot.domain.ritmo.SinPerfilRitmo
 import app.trombito.rallycopilot.domain.ritmo.tiempoEstimadoS
 import app.trombito.rallycopilot.domain.ruta.Enrutador
 import app.trombito.rallycopilot.domain.ruta.PerfilRuta
+import app.trombito.rallycopilot.domain.ruta.ProveedorCaminoHabitual
+import app.trombito.rallycopilot.domain.ruta.ProveedorParadasRuta
 import app.trombito.rallycopilot.domain.ruta.ResultadoRuta
+import app.trombito.rallycopilot.domain.ruta.SinCaminoHabitual
+import app.trombito.rallycopilot.domain.ruta.SinParadasRuta
 import app.trombito.rallycopilot.motor.geo.EnlaceUbicacion
 import app.trombito.rallycopilot.motor.geo.PuntoGeo
 import app.trombito.rallycopilot.motor.geo.ResultadoEnlace
+import app.trombito.rallycopilot.motor.ruta.PenalizacionParadas
 import app.trombito.rallycopilot.motor.ruta.PerfilRitmo
 import app.trombito.rallycopilot.ui.comun.PARADA_MS
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.Flow
@@ -54,12 +60,16 @@ private const val LONGITUD_MINIMA_BUSQUEDA = 2
 /** Lo máximo que la vista previa espera al perfil de ritmo; pasado, enseña el tiempo con el perfil de partida. */
 private const val ESPERA_PERFIL_MS = 1_500L
 
+/** Lo máximo que la vista previa espera a las paradas de la ruta; pasado, enseña el tiempo sin ellas. */
+private const val ESPERA_PARADAS_MS = 1_500L
+
 /**
  * Presentación de la navegación sobre el mapa: búsqueda de destino (con espera de ~250 ms al teclear), vista previa
  * con las tres rutas calculadas en paralelo desde la última fijación, y el estado de la conducción que publica
  * [ControlNavegacion], más «Seguir a <destino>» tras la muerte del proceso. La posición se la da la pantalla del mapa
  * con [onPosicion] (ya recoge el GPS con el ciclo de vida y el permiso). Los tiempos de la vista previa son los
- * estimados con el ritmo aprendido de Joan ([perfilRitmo]), sin la corrección en vivo que solo existe al guiar.
+ * estimados con el ritmo aprendido de Joan ([perfilRitmo]) y la espera esperada en semáforos, stops, cedas y rotondas
+ * ([paradasRuta]), como al guiar, sin la corrección en vivo que solo existe al guiar.
  */
 @HiltViewModel
 @OptIn(FlowPreview::class)
@@ -75,6 +85,8 @@ class NavegacionViewModel
         private val ajustes: RepositorioAjustesConduccion,
         private val perfilRitmo: ProveedorPerfilRitmo = SinPerfilRitmo,
         private val destinosRecientes: DestinosRecientes = SinDestinosRecientes,
+        private val paradasRuta: ProveedorParadasRuta = SinParadasRuta,
+        private val caminoHabitual: ProveedorCaminoHabitual = SinCaminoHabitual,
         private val reloj: () -> Long = System::currentTimeMillis,
     ) : ViewModel() {
         @Inject
@@ -88,6 +100,8 @@ class NavegacionViewModel
             ajustes: RepositorioAjustesConduccion,
             perfilRitmo: ProveedorPerfilRitmo,
             destinosRecientes: DestinosRecientes,
+            paradasRuta: ProveedorParadasRuta,
+            caminoHabitual: ProveedorCaminoHabitual,
         ) : this(
             buscador,
             enrutador,
@@ -97,6 +111,8 @@ class NavegacionViewModel
             ajustes,
             perfilRitmo,
             destinosRecientes,
+            paradasRuta,
+            caminoHabitual,
             System::currentTimeMillis,
         )
 
@@ -367,7 +383,12 @@ class NavegacionViewModel
         }
 
         fun elegirPerfil(perfil: PerfilRuta) {
-            vistaPrevia.update { it?.copy(perfil = perfil) }
+            vistaPrevia.update { it?.conPerfil(perfil) }
+        }
+
+        /** «Tu camino»: elige la ruta por el camino habitual de la vista previa (si la hay). */
+        fun elegirHabitual() {
+            vistaPrevia.update { it?.conHabitualElegido() }
         }
 
         fun empezar() {
@@ -465,6 +486,18 @@ class NavegacionViewModel
         private suspend fun perfilParaEstimar(): PerfilRitmo =
             withTimeoutOrNull(ESPERA_PERFIL_MS) { perfilRitmo.perfil() } ?: PerfilRitmo()
 
+        /** La opción de [resultado] con el tiempo estimado: perfil aprendido y espera de las paradas de la ruta. */
+        private suspend fun opcionDe(resultado: ResultadoRuta): OpcionRuta {
+            val perfil = perfilParaEstimar()
+            val esperaS =
+                (resultado as? ResultadoRuta.Ok)?.let { ok ->
+                    withTimeoutOrNull(ESPERA_PARADAS_MS) {
+                        PenalizacionParadas.segundos(paradasRuta.paradas(ok.ruta), 0.0)
+                    }
+                } ?: 0.0
+            return resultado.aOpcion(perfil, esperaS)
+        }
+
         /**
          * Calcula las tres rutas (rápida, equilibrada y con curvas) hacia [destino] pasando por [paradas] (en ese
          * orden) desde la última fijación.
@@ -484,13 +517,56 @@ class NavegacionViewModel
                     PerfilRuta.entries.forEach { p ->
                         launch {
                             val resultado = enrutador.rutaMedida(origen, puntos, destino.punto, p)
-                            val opcion = resultado.aOpcion(perfilParaEstimar())
+                            val opcion = opcionDe(resultado)
                             vistaPrevia.update {
                                 if (it?.destino == destino && it.paradas == paradas) it.conOpcion(p, opcion) else it
                             }
                         }
                     }
+                    // «Tu camino» solo va a un destino sin paradas intermedias.
+                    if (paradas.isEmpty()) launch { calcularHabitual(origen, destino) }
                 }
+        }
+
+        /**
+         * Si hay 3 o más viajes al mismo destino por el mismo camino, calcula la ruta por ese camino (puntos de paso
+         * `through` donde se aparta de la más rápida) y la pone primera en la vista previa, elegida salvo que Joan ya
+         * haya tocado otro chip. Es un extra: sin camino, sin ruta o con un fallo, la vista previa queda como estaba.
+         */
+        @Suppress("TooGenericExceptionCaught", "SwallowedException")
+        private suspend fun calcularHabitual(
+            origen: PuntoGeo,
+            destino: Destino,
+        ) {
+            // Un fallo leyendo los recorridos no debe romper la vista previa.
+            try {
+                opcionHabitual(origen, destino)?.let { opcion ->
+                    vistaPrevia.update {
+                        if (it?.destino == destino && it.paradas.isEmpty()) it.conHabitual(opcion) else it
+                    }
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                // Sin «Tu camino»: las demás opciones no dependen de él.
+            }
+        }
+
+        private suspend fun opcionHabitual(
+            origen: PuntoGeo,
+            destino: Destino,
+        ): OpcionRuta.Lista? {
+            // La rápida de la vista previa, una vez calculada, es la referencia de los desvíos.
+            val previa =
+                vistaPrevia.first {
+                    it?.destino != destino || it.opciones[PerfilRuta.MAS_RAPIDA] != OpcionRuta.Cargando
+                }
+            val rapida = (previa?.opciones?.get(PerfilRuta.MAS_RAPIDA) as? OpcionRuta.Lista)?.ruta?.puntos
+            val camino =
+                previa?.takeIf { it.destino == destino }?.let { caminoHabitual.camino(origen, destino.punto, rapida) }
+                    ?: return null
+            val resultado = enrutador.rutaPorCamino(origen, camino.pasoPor, destino.punto)
+            return (resultado as? ResultadoRuta.Ok)?.let { opcionDe(it) as? OpcionRuta.Lista }
         }
     }
 
@@ -544,9 +620,12 @@ private fun ubicacion(enlace: ResultadoEnlace.Punto): BusquedaDestino.Ubicacion 
 
 private fun coordenadas(punto: PuntoGeo): String = String.format(Locale.ROOT, "%.5f, %.5f", punto.lat, punto.lon)
 
-private fun ResultadoRuta.aOpcion(perfil: PerfilRitmo): OpcionRuta =
+private fun ResultadoRuta.aOpcion(
+    perfil: PerfilRitmo,
+    esperaParadasS: Double,
+): OpcionRuta =
     when (this) {
-        is ResultadoRuta.Ok -> OpcionRuta.Lista(ruta, curvasM, ruta.tiempoEstimadoS(perfil))
+        is ResultadoRuta.Ok -> OpcionRuta.Lista(ruta, curvasM, ruta.tiempoEstimadoS(perfil, esperaParadasS))
         ResultadoRuta.SinDatos -> OpcionRuta.SinDatos
         is ResultadoRuta.Error -> OpcionRuta.Error(motivo)
     }

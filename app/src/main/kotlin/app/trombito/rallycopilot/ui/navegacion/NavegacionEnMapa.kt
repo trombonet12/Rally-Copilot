@@ -18,6 +18,8 @@ data class AccionesNavegacion(
     /** Borra el campo o, con una vista previa abierta, la cancela. */
     val onCancelar: () -> Unit = {},
     val onPerfil: (PerfilRuta) -> Unit = {},
+    /** Elige «Tu camino» (el camino habitual) en la vista previa. */
+    val onHabitual: () -> Unit = {},
     val onEmpezar: () -> Unit = {},
     /** «Probar otra vez» cuando ninguna ruta se pudo calcular. */
     val onReintentar: () -> Unit = {},

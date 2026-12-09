@@ -41,6 +41,8 @@ import app.trombito.rallycopilot.ui.edicion.AccionesEdicionMapa
 import app.trombito.rallycopilot.ui.edicion.EdicionEnMapa
 import app.trombito.rallycopilot.ui.edicion.EdicionMapaUiState
 import app.trombito.rallycopilot.ui.edicion.EdicionMapaViewModel
+import app.trombito.rallycopilot.ui.fuerzas.FuerzasViewModel
+import app.trombito.rallycopilot.ui.fuerzas.LocalFuerzaG
 import app.trombito.rallycopilot.ui.navegacion.AccionesNavegacion
 import app.trombito.rallycopilot.ui.navegacion.NavegacionEnMapa
 import app.trombito.rallycopilot.ui.navegacion.NavegacionUiState
@@ -90,6 +92,7 @@ fun MapaRoute(
     radioViewModel: RadioViewModel = hiltViewModel(),
     puestoViewModel: PuestoProvisionalViewModel = hiltViewModel(),
     amigoViewModel: FantasmaAmigoViewModel = hiltViewModel(),
+    fuerzasViewModel: FuerzasViewModel = hiltViewModel(),
 ) {
     val estadoBase by viewModel.uiState.collectAsStateWithLifecycle()
     val calor by calorViewModel.estado.collectAsStateWithLifecycle()
@@ -122,6 +125,8 @@ fun MapaRoute(
     // Sin `by`: solo el HUD lo lee (con el estado, no el valor) y cambia con cada fijación.
     val puestoProvisional = puestoViewModel.puesto.collectAsStateWithLifecycle()
     val fantasmaAmigo = amigoViewModel.fantasma.collectAsStateWithLifecycle()
+    // Sin `by`: solo el medidor G del panel lo lee (cambia ~10 veces por segundo) y la raíz no se recompone.
+    val fuerzaG = fuerzasViewModel.actual.collectAsStateWithLifecycle()
     // El bocadillo de una curva, un aviso o una bandera tocados lo monta el ViewModel de alertas con lo pintado.
     LaunchedEffect(alertasViewModel, notasMapa, banderas) {
         snapshotFlow { notasMapa.value to banderas.value }
@@ -167,6 +172,7 @@ fun MapaRoute(
         LocalAccionesSalidaCrono provides salida,
         LocalAccionNotaMal provides accionNotaMal,
         LocalFinDeTramoM provides finDeTramoM,
+        LocalFuerzaG provides fuerzaG,
         LocalPuestoProvisional provides puestoProvisional,
     ) {
         MapaScreen(

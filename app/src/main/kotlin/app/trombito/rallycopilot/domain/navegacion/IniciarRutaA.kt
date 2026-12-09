@@ -5,9 +5,13 @@ import app.trombito.rallycopilot.domain.ritmo.SinPerfilRitmo
 import app.trombito.rallycopilot.domain.ritmo.tiempoEstimadoS
 import app.trombito.rallycopilot.domain.ruta.Enrutador
 import app.trombito.rallycopilot.domain.ruta.PerfilRuta
+import app.trombito.rallycopilot.domain.ruta.ProveedorParadasRuta
 import app.trombito.rallycopilot.domain.ruta.ResultadoRuta
+import app.trombito.rallycopilot.domain.ruta.RumboDeSalida
+import app.trombito.rallycopilot.domain.ruta.SinParadasRuta
 import app.trombito.rallycopilot.domain.ubicacion.FuenteUbicacion
-import app.trombito.rallycopilot.domain.ubicacion.posicionActual
+import app.trombito.rallycopilot.domain.ubicacion.posicionEstimadaActual
+import app.trombito.rallycopilot.motor.ruta.PenalizacionParadas
 import app.trombito.rallycopilot.motor.ruta.PerfilRitmo
 import kotlinx.coroutines.withTimeoutOrNull
 
@@ -40,20 +44,24 @@ sealed interface ResultadoInicioRuta {
  * «Ir a [destino]» sin vista previa: calcula la ruta desde la posición actual (la más rápida; guiando, con el perfil y
  * las paradas pendientes del guiado) y empieza el guiado, o, si ya se guía, cambia el destino final conservando las
  * paradas ([ControlNavegacion.cambiarDestino]). Lo usan las órdenes de voz; la vista previa del mapa tiene su propio
- * flujo en la UI. El tiempo que devuelve (y que dice la voz) es el estimado con el [perfilRitmo], como en la vista
- * previa.
+ * flujo en la UI. El tiempo que devuelve (y que dice la voz) es el estimado con el [perfilRitmo] más la espera
+ * esperada en semáforos, stops, cedas y rotondas ([paradasRuta]), como en la vista previa.
  */
 class IniciarRutaA(
     private val control: ControlNavegacion,
     private val enrutador: Enrutador,
     private val ubicacion: FuenteUbicacion,
     private val perfilRitmo: ProveedorPerfilRitmo = SinPerfilRitmo,
+    private val paradasRuta: ProveedorParadasRuta = SinParadasRuta,
 ) {
     @Suppress("ReturnCount") // cada salida temprana es un resultado distinto (sin sesión, sin posición)
     suspend operator fun invoke(destino: Destino): ResultadoInicioRuta {
         val estado = control.estado.value
         if (estado is EstadoNavegacion.Inactiva) return ResultadoInicioRuta.SinConduccion
-        val origen = ubicacion.posicionActual() ?: return ResultadoInicioRuta.SinPosicion
+        val posicion = ubicacion.posicionEstimadaActual() ?: return ResultadoInicioRuta.SinPosicion
+        val origen = posicion.cruda.punto
+        // Si ya se va en marcha, la ruta sale hacia delante (sin media vuelta en una vía de doble sentido).
+        val rumbo = RumboDeSalida.de(posicion.velocidadMs ?: posicion.cruda.velocidadMs, posicion.rumboGrados)
         val guiando = estado as? EstadoNavegacion.Guiando
         val perfil = guiando?.perfil ?: PerfilRuta.MAS_RAPIDA
         val paradas = guiando?.paradas.orEmpty()
@@ -64,6 +72,7 @@ class IniciarRutaA(
                     paradas.map { it.punto },
                     destino.punto,
                     perfil,
+                    rumbo,
                 )
         ) {
             is ResultadoRuta.Ok -> {
@@ -73,7 +82,11 @@ class IniciarRutaA(
                     control.empezar(destino, perfil, resultado.ruta)
                 }
                 val perfil = withTimeoutOrNull(ESPERA_PERFIL_MS) { perfilRitmo.perfil() } ?: PerfilRitmo()
-                ResultadoInicioRuta.Iniciada(resultado.ruta.tiempoEstimadoS(perfil), resultado.ruta.longitudM)
+                val esperaS =
+                    withTimeoutOrNull(ESPERA_PARADAS_MS) {
+                        PenalizacionParadas.segundos(paradasRuta.paradas(resultado.ruta), 0.0)
+                    } ?: 0.0
+                ResultadoInicioRuta.Iniciada(resultado.ruta.tiempoEstimadoS(perfil, esperaS), resultado.ruta.longitudM)
             }
 
             ResultadoRuta.SinDatos -> {
@@ -89,3 +102,6 @@ class IniciarRutaA(
 
 /** Lo máximo que se espera al perfil de ritmo; pasado, el tiempo se estima con el perfil de partida. */
 private const val ESPERA_PERFIL_MS = 1_500L
+
+/** Lo máximo que se espera a las paradas de la ruta; pasado, el tiempo se dice sin ellas. */
+private const val ESPERA_PARADAS_MS = 1_500L

@@ -105,6 +105,23 @@ class EnrutadorValhallaTest {
         }
 
     @Test
+    fun `el rumbo de salida llega a todas las peticiones de Valhalla y sin rumbo no hay heading`() =
+        runTest {
+            val fabrica = FabricaFalsa { rutaOk() }
+            val e = enrutador(tarExistente(), fabrica)
+
+            e.rutaConParadas(a, emptyList(), b, PerfilRuta.SINUOSA, 80.0)
+            val conRumbo = fabrica.motores[0].peticiones.toList()
+            assertTrue(conRumbo.size > 1)
+            assertTrue(conRumbo.all { "\"heading\":80" in it && "\"heading_tolerance\":45" in it })
+
+            e.rutaConParadas(b, emptyList(), a, PerfilRuta.SINUOSA)
+            val sinRumbo = fabrica.motores[0].peticiones.drop(conRumbo.size)
+            assertTrue(sinRumbo.isNotEmpty())
+            assertTrue(sinRumbo.none { "heading" in it })
+        }
+
+    @Test
     fun `si el tar cambia se cierra el motor viejo y se abre otro`() =
         runTest {
             val tar = tarExistente()

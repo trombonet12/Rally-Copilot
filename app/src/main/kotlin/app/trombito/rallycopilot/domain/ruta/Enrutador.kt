@@ -32,6 +32,31 @@ interface Enrutador {
         if (paradas.isEmpty()) ruta(origen, destino, perfil) else ResultadoRuta.Error("Sin soporte de paradas")
 
     /**
+     * Como [rutaConParadas] con el rumbo del coche en el [origen] ([rumboOrigenGrados], desde el norte; null si está
+     * parado o no es fiable): el enrutador debe salir hacia delante y no mandar media vuelta en una vía de doble
+     * sentido. Por defecto lo ignora (los enrutadores sin soporte y los falsos siguen con [rutaConParadas]).
+     */
+    suspend fun rutaConParadas(
+        origen: PuntoGeo,
+        paradas: List<PuntoGeo>,
+        destino: PuntoGeo,
+        perfil: PerfilRuta,
+        rumboOrigenGrados: Double?,
+    ): ResultadoRuta = rutaConParadas(origen, paradas, destino, perfil)
+
+    /**
+     * La ruta rápida de [origen] a [destino] forzada a pasar por los puntos de [pasoPor], en orden, sin anunciar
+     * llegada en ellos (locations `through`): es el camino habitual de Joan. Sale hacia [rumboOrigenGrados] si se da.
+     * Con los metros de curvas medidos. Por defecto no hay soporte.
+     */
+    suspend fun rutaPorCamino(
+        origen: PuntoGeo,
+        pasoPor: List<PuntoGeo>,
+        destino: PuntoGeo,
+        rumboOrigenGrados: Double? = null,
+    ): ResultadoRuta = ResultadoRuta.Error("Sin soporte de camino habitual")
+
+    /**
      * Como [rutaConParadas] pero con los metros de curvas medidos (`Ok.curvasM`), para los chips de la vista previa.
      * Quien no los mide los deja en null.
      */

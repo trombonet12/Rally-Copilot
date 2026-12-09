@@ -79,7 +79,7 @@ class CopilotoVoz(
 ) {
     private val selector = SelectorNotas()
     private val hojaFiltrada = HojaFiltrada()
-    private val planificador = PlanificadorFrases(locutor::duracionEstimadaS)
+    private val planificador = PlanificadorFrases(locutor::duracionEstimadaS, reloj)
     private val ids = IdsEstablesNotas()
 
     @Volatile private var actuales = AjustesConduccion()

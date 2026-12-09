@@ -96,6 +96,7 @@ internal fun accionesNavegacion(vm: NavegacionViewModel) =
         onElegirDestino = vm::elegirDestino,
         onCancelar = vm::cancelar,
         onPerfil = vm::elegirPerfil,
+        onHabitual = vm::elegirHabitual,
         onEmpezar = vm::empezar,
         onTerminar = vm::terminar,
         onSeguir = vm::seguirPendiente,

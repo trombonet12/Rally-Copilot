@@ -9,8 +9,12 @@ import app.trombito.rallycopilot.domain.navegacion.Destino
 import app.trombito.rallycopilot.domain.navegacion.EstadoNavegacion
 import app.trombito.rallycopilot.domain.ritmo.ProveedorPerfilRitmo
 import app.trombito.rallycopilot.domain.ruta.PerfilRuta
+import app.trombito.rallycopilot.domain.ruta.ProveedorParadasRuta
 import app.trombito.rallycopilot.domain.ruta.ResultadoRuta
+import app.trombito.rallycopilot.motor.ruta.ParadaEnRuta
 import app.trombito.rallycopilot.motor.ruta.PerfilRitmo
+import app.trombito.rallycopilot.motor.ruta.Ruta
+import app.trombito.rallycopilot.motor.ruta.TipoParada
 import app.trombito.rallycopilot.ui.comun.FalsoRepositorioAjustesConduccion
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
@@ -37,6 +41,8 @@ private class PerfilFijo(
     override suspend fun perfil() = perfil
 }
 
+// LargeClass: una sola clase de prueba comparte el escenario (buscador, ruta y sesión falsos) de todos los casos.
+@Suppress("LargeClass")
 @OptIn(ExperimentalCoroutinesApi::class)
 class NavegacionViewModelTest {
     private val buscador = FalsoBuscador()
@@ -275,6 +281,38 @@ class NavegacionViewModelTest {
             assertEquals(1_380.0, rapida.ruta.tiempoS, 0.0)
             val sinuosa = opciones.getValue(PerfilRuta.SINUOSA) as OpcionRuta.Lista
             assertEquals(2_100.0 * 1.25, sinuosa.tiempoS, 1e-9)
+        }
+
+    @Test
+    fun `la vista previa suma la espera de los semaforos y stops de cada ruta`() =
+        runTest {
+            rutasOk()
+            val paradas =
+                object : ProveedorParadasRuta {
+                    override suspend fun paradas(ruta: Ruta) =
+                        listOf(ParadaEnRuta(300.0, TipoParada.SEMAFORO), ParadaEnRuta(600.0, TipoParada.STOP))
+                }
+            val vm =
+                NavegacionViewModel(
+                    buscador,
+                    enrutador,
+                    control,
+                    resolvedor,
+                    pendiente,
+                    ajustes,
+                    PerfilFijo(PerfilRitmo(factorPersonal = 1.25)),
+                    paradasRuta = paradas,
+                )
+            recoger(vm)
+            vm.onPosicion(PALMA)
+            vm.elegirDestino(destino)
+
+            val rapida =
+                vm.uiState.value.vistaPrevia!!
+                    .opciones
+                    .getValue(PerfilRuta.MAS_RAPIDA) as OpcionRuta.Lista
+            // Valhalla × 1,25 más (18 + 8) s de paradas por el mismo factor, como al guiar.
+            assertEquals((1_380.0 + 26.0) * 1.25, rapida.tiempoS, 1e-9)
         }
 
     @Test

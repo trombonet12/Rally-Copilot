@@ -49,7 +49,7 @@ abstract class QueCantaEnLaHojaBase {
     @get:Rule val limpieza = LimpiezaCompose()
 
     protected val banco = BancoCompose()
-    private val inicial = CopilotoUiState(cargado = true, voz = VozCopiloto.DAVEFX, modo = ModoCopiloto.NOTAS)
+    private val inicial = CopilotoUiState(cargado = true, voz = VozCopiloto.DAVEFX, modo = ModoCopiloto.SOLO_NOTAS)
     protected var copiloto by mutableStateOf(inicial)
 
     private val datos = EstadoDatosMapa(instalados = DatosInstalados("2026.10.1", 1_000_000, conSatelite = false))

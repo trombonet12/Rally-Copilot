@@ -17,6 +17,7 @@ import app.trombito.rallycopilot.motor.notas.TipoAviso
 import app.trombito.rallycopilot.motor.ruta.Maniobra
 import app.trombito.rallycopilot.motor.ruta.TipoManiobra
 import app.trombito.rallycopilot.motor.voz.AvisosManiobra
+import app.trombito.rallycopilot.motor.voz.CanalVoz
 import app.trombito.rallycopilot.motor.voz.Frase
 import app.trombito.rallycopilot.motor.voz.ModoCopiloto
 import app.trombito.rallycopilot.motor.voz.TipoFrase
@@ -105,7 +106,7 @@ class CopilotoVozTest {
     @Test
     fun `el volumen de los ajustes llega al locutor una sola vez`() {
         val locutor = LocutorFalso()
-        val copiloto = copiloto(locutor, con(ModoCopiloto.NOTAS).copy(volumenVoz = 130))
+        val copiloto = copiloto(locutor, con(ModoCopiloto.COMPLETO).copy(volumenVoz = 130))
         val ruta = ruta()
 
         copiloto.fijar(ruta, 920.0)
@@ -117,7 +118,7 @@ class CopilotoVozTest {
     @Test
     fun `en modo notas dice primero la maniobra y luego la nota, una sola vez cada una`() {
         val locutor = LocutorFalso()
-        val copiloto = copiloto(locutor, con(ModoCopiloto.NOTAS))
+        val copiloto = copiloto(locutor, con(ModoCopiloto.COMPLETO))
         val ruta = ruta()
 
         repeat(4) { copiloto.fijar(ruta, 920.0) }
@@ -130,7 +131,7 @@ class CopilotoVozTest {
         val locutor = LocutorFalso()
         val notasDichas = mutableListOf<Frase>()
         val copiloto =
-            CopilotoVoz(locutor, flowOf(con(ModoCopiloto.NOTAS)), alDecirNota = { notasDichas += it })
+            CopilotoVoz(locutor, flowOf(con(ModoCopiloto.COMPLETO)), alDecirNota = { notasDichas += it })
                 .also { runBlocking { it.seguirAjustes() } }
         val ruta = ruta()
 
@@ -167,7 +168,7 @@ class CopilotoVozTest {
     @Test
     fun `solo alertas dice las maniobras y calla las notas`() {
         val locutor = LocutorFalso()
-        val copiloto = copiloto(locutor, con(ModoCopiloto.SOLO_ALERTAS))
+        val copiloto = copiloto(locutor, con(ModoCopiloto.ALERTAS_Y_RUTA))
         val ruta = ruta()
 
         repeat(3) { copiloto.fijar(ruta, 920.0) }
@@ -178,7 +179,7 @@ class CopilotoVozTest {
     @Test
     fun `en conduccion libre dice las notas sin maniobras`() {
         val locutor = LocutorFalso()
-        val copiloto = copiloto(locutor, con(ModoCopiloto.NOTAS))
+        val copiloto = copiloto(locutor, con(ModoCopiloto.COMPLETO))
 
         repeat(2) { copiloto.alFijar(notas(920.0), null, null, 20.0) }
 
@@ -190,7 +191,7 @@ class CopilotoVozTest {
         val locutor = LocutorFalso()
         var escuchando = true
         val copiloto =
-            CopilotoVoz(locutor, flowOf(con(ModoCopiloto.NOTAS)), escuchando = { escuchando })
+            CopilotoVoz(locutor, flowOf(con(ModoCopiloto.COMPLETO)), escuchando = { escuchando })
                 .also { runBlocking { it.seguirAjustes() } }
         val ruta = ruta()
 
@@ -205,7 +206,7 @@ class CopilotoVozTest {
     @Test
     fun `no habla mientras el locutor esta hablando y lo dice cuando acaba`() {
         val locutor = LocutorFalso()
-        val copiloto = copiloto(locutor, con(ModoCopiloto.NOTAS))
+        val copiloto = copiloto(locutor, con(ModoCopiloto.COMPLETO))
         val ruta = ruta()
 
         locutor.estaHablando.value = true
@@ -233,7 +234,7 @@ class CopilotoVozTest {
     @Test
     fun `fija la voz elegida una sola vez`() {
         val locutor = LocutorFalso()
-        val copiloto = copiloto(locutor, con(ModoCopiloto.NOTAS, VozCopiloto.SHARVARD))
+        val copiloto = copiloto(locutor, con(ModoCopiloto.COMPLETO, VozCopiloto.SHARVARD))
         val ruta = ruta()
 
         repeat(3) { copiloto.fijar(ruta, 920.0) }
@@ -244,7 +245,7 @@ class CopilotoVozTest {
     @Test
     fun `prepara las proximas frases, tambien el aviso inminente que aun no esta vigente`() {
         val locutor = LocutorFalso()
-        val copiloto = copiloto(locutor, con(ModoCopiloto.NOTAS))
+        val copiloto = copiloto(locutor, con(ModoCopiloto.COMPLETO))
 
         // A 600 m la curva y el cruce aun quedan lejos (ni activas ni vigentes), pero ya se sintetizan.
         copiloto.fijar(ruta(), 600.0)
@@ -256,7 +257,7 @@ class CopilotoVozTest {
     @Test
     fun `prepara de una vez todas las variantes del preaviso, que cambia de distancia cada cien metros`() {
         val locutor = LocutorFalso()
-        val copiloto = copiloto(locutor, con(ModoCopiloto.NOTAS))
+        val copiloto = copiloto(locutor, con(ModoCopiloto.COMPLETO))
         val ruta = ruta()
 
         // A 20 m/s el preaviso va de «trescientos» (300 m) a «cien» (justo antes del inminente, a 100 m).
@@ -285,7 +286,7 @@ class CopilotoVozTest {
     fun `una nota caduca cuando el coche llega a su punto y las maniobras no llevan plazo`() {
         val locutor = LocutorFalso()
         val copiloto =
-            CopilotoVoz(locutor, flowOf(con(ModoCopiloto.NOTAS)), reloj = { 5_000L })
+            CopilotoVoz(locutor, flowOf(con(ModoCopiloto.COMPLETO)), reloj = { 5_000L })
                 .also { runBlocking { it.seguirAjustes() } }
 
         // Nota a 960 m desde 920 m a 20 m/s: 2 s.
@@ -329,7 +330,7 @@ class CopilotoVozTest {
     @Test
     fun `tras recalcular una maniobra equivalente ya dicha no se repite`() {
         val locutor = LocutorFalso()
-        val copiloto = copiloto(locutor, con(ModoCopiloto.SOLO_ALERTAS))
+        val copiloto = copiloto(locutor, con(ModoCopiloto.ALERTAS_Y_RUTA))
 
         val primera = ruta()
         copiloto.fijar(primera, 920.0)
@@ -348,7 +349,7 @@ class CopilotoVozTest {
     @Test
     fun `tras recalcular el preaviso dicho no se repite pero el inminente aun no dicho si suena`() {
         val locutor = LocutorFalso()
-        val copiloto = copiloto(locutor, con(ModoCopiloto.SOLO_ALERTAS))
+        val copiloto = copiloto(locutor, con(ModoCopiloto.ALERTAS_Y_RUTA))
 
         copiloto.fijar(ruta(), 720.0) // a 280 m: preaviso
         assertEquals(listOf("a trescientos, izquierda"), locutor.dichas)
@@ -363,7 +364,7 @@ class CopilotoVozTest {
     @Test
     fun `tras recalcular una maniobra de otro tipo suena aunque repita indice`() {
         val locutor = LocutorFalso()
-        val copiloto = copiloto(locutor, con(ModoCopiloto.SOLO_ALERTAS))
+        val copiloto = copiloto(locutor, con(ModoCopiloto.ALERTAS_Y_RUTA))
 
         val primera = ruta()
         copiloto.fijar(primera, 920.0)
@@ -379,7 +380,7 @@ class CopilotoVozTest {
     @Test
     fun `tras recalcular un cruce del mismo tipo a mas de 30 m de donde estaba no hereda lo dicho`() {
         val locutor = LocutorFalso()
-        val copiloto = copiloto(locutor, con(ModoCopiloto.SOLO_ALERTAS))
+        val copiloto = copiloto(locutor, con(ModoCopiloto.ALERTAS_Y_RUTA))
 
         val primera = ruta()
         copiloto.fijar(primera, 920.0)
@@ -415,7 +416,7 @@ class CopilotoVozTest {
     @Test
     fun `una hoja regenerada con otro origen no repite la misma curva y si canta la siguiente`() {
         val locutor = LocutorFalso()
-        val copiloto = copiloto(locutor, con(ModoCopiloto.NOTAS))
+        val copiloto = copiloto(locutor, con(ModoCopiloto.COMPLETO))
 
         // Primera hoja: derecha a 960 m e izquierda a 1100 m.
         copiloto.fijarLibre(hojaRegenerada(960.0, 0.0, 1100.0, posicionM = 920.0))
@@ -435,7 +436,7 @@ class CopilotoVozTest {
     @Test
     fun `curvas distintas en hojas con otro origen suenan las dos`() {
         val locutor = LocutorFalso()
-        val copiloto = copiloto(locutor, con(ModoCopiloto.NOTAS))
+        val copiloto = copiloto(locutor, con(ModoCopiloto.COMPLETO))
 
         copiloto.fijarLibre(hojaRegenerada(960.0, 0.0, posicionM = 920.0))
         copiloto.fijarLibre(hojaRegenerada(960.0, 0.0, posicionM = 921.0))
@@ -449,7 +450,7 @@ class CopilotoVozTest {
     @Test
     fun `tras recalcular la ruta guiada no repite la nota ya dicha`() {
         val locutor = LocutorFalso()
-        val copiloto = copiloto(locutor, con(ModoCopiloto.NOTAS))
+        val copiloto = copiloto(locutor, con(ModoCopiloto.COMPLETO))
         val guiada = { n: NotasEnCurso -> n.copy(origen = OrigenNotas.GUIADO) }
 
         val primera = ruta()
@@ -468,7 +469,7 @@ class CopilotoVozTest {
     fun `registra id metros y velocidad de la frase dicha, sin coordenadas`() {
         val locutor = LocutorFalso()
         val registro = mutableListOf<String>()
-        val copiloto = copiloto(locutor, con(ModoCopiloto.NOTAS), registro::add)
+        val copiloto = copiloto(locutor, con(ModoCopiloto.COMPLETO), registro::add)
 
         copiloto.fijar(ruta(), 920.0)
 
@@ -478,7 +479,7 @@ class CopilotoVozTest {
     @Test
     fun `al cerrar vacia lo que habia por sintetizar`() {
         val locutor = LocutorFalso()
-        val copiloto = copiloto(locutor, con(ModoCopiloto.NOTAS))
+        val copiloto = copiloto(locutor, con(ModoCopiloto.COMPLETO))
         copiloto.fijar(ruta(), 600.0)
 
         copiloto.cerrar()
@@ -494,7 +495,7 @@ class CopilotoVozTest {
     @Test
     fun `en solo alertas dice las alertas aunque callen las notas`() {
         val locutor = LocutorFalso()
-        val copiloto = copiloto(locutor, con(ModoCopiloto.SOLO_ALERTAS))
+        val copiloto = copiloto(locutor, con(ModoCopiloto.ALERTAS_Y_RUTA))
 
         copiloto.alFijar(notas(920.0), null, null, 20.0, listOf(radar()))
 
@@ -515,7 +516,7 @@ class CopilotoVozTest {
     @Test
     fun `una alerta manda sobre la maniobra y la nota cuando coinciden`() {
         val locutor = LocutorFalso()
-        val copiloto = copiloto(locutor, con(ModoCopiloto.NOTAS))
+        val copiloto = copiloto(locutor, con(ModoCopiloto.COMPLETO))
 
         val ruta = ruta()
 
@@ -527,7 +528,7 @@ class CopilotoVozTest {
     @Test
     fun `el exceso de velocidad se dice una vez aunque llegue en cada fijacion`() {
         val locutor = LocutorFalso()
-        val copiloto = copiloto(locutor, con(ModoCopiloto.SOLO_ALERTAS))
+        val copiloto = copiloto(locutor, con(ModoCopiloto.ALERTAS_Y_RUTA))
 
         repeat(5) { copiloto.alFijar(null, null, 500.0 + it, 25.0, listOf(exceso)) }
 
@@ -537,7 +538,7 @@ class CopilotoVozTest {
     @Test
     fun `el exceso va por detras de la maniobra y la nota aunque llegue antes`() {
         val locutor = LocutorFalso()
-        val copiloto = copiloto(locutor, con(ModoCopiloto.NOTAS))
+        val copiloto = copiloto(locutor, con(ModoCopiloto.COMPLETO))
         val ruta = ruta()
 
         repeat(6) { copiloto.alFijar(notas(920.0), ruta, 920.0, 20.0, listOf(exceso)) }
@@ -548,7 +549,7 @@ class CopilotoVozTest {
     @Test
     fun `el exceso espera si una nota queda a menos de 8 s aunque aun no este activa`() {
         val locutor = LocutorFalso()
-        val copiloto = copiloto(locutor, con(ModoCopiloto.NOTAS))
+        val copiloto = copiloto(locutor, con(ModoCopiloto.COMPLETO))
 
         // A 840 m la curva (960 m) queda a 6 s: el exceso espera.
         copiloto.alFijar(notas(840.0), ruta(), 840.0, 20.0, listOf(exceso))
@@ -559,7 +560,7 @@ class CopilotoVozTest {
     @Test
     fun `el exceso suena enseguida si nada queda a menos de 8 s`() {
         val locutor = LocutorFalso()
-        val copiloto = copiloto(locutor, con(ModoCopiloto.NOTAS))
+        val copiloto = copiloto(locutor, con(ModoCopiloto.COMPLETO))
 
         copiloto.alFijar(notas(600.0), ruta(), 600.0, 20.0, listOf(exceso))
 
@@ -569,7 +570,7 @@ class CopilotoVozTest {
     @Test
     fun `el exceso y la media del tramo suenan en solo alertas`() {
         val locutor = LocutorFalso()
-        val copiloto = copiloto(locutor, con(ModoCopiloto.SOLO_ALERTAS))
+        val copiloto = copiloto(locutor, con(ModoCopiloto.ALERTAS_Y_RUTA))
         val media = Frase("tramo-media-t-1", "media alta", TipoFrase.AVISO_VELOCIDAD, null)
 
         repeat(4) { copiloto.alFijar(null, null, null, 25.0, listOf(media, exceso)) }
@@ -592,7 +593,7 @@ class CopilotoVozTest {
     @Test
     fun `recalculando solo se dice si la salida dura mas de 5 s y una vez por episodio`() {
         val locutor = LocutorFalso()
-        val copiloto = copiloto(locutor, con(ModoCopiloto.SOLO_ALERTAS))
+        val copiloto = copiloto(locutor, con(ModoCopiloto.ALERTAS_Y_RUTA))
 
         copiloto.alRecalcular(true, 0L)
         copiloto.alRecalcular(true, 5_000L)
@@ -634,7 +635,7 @@ class CopilotoVozTest {
     @Test
     fun `una alerta ya dicha no se repite y una nueva sin notas en libre suena igual`() {
         val locutor = LocutorFalso()
-        val copiloto = copiloto(locutor, con(ModoCopiloto.SOLO_ALERTAS))
+        val copiloto = copiloto(locutor, con(ModoCopiloto.ALERTAS_Y_RUTA))
 
         // Libre sin notas ni ruta: el eje arranca en 0 y el radar queda a 300 m.
         copiloto.alFijar(null, null, null, 20.0, listOf(radar(puntoM = 300.0)))
@@ -646,7 +647,7 @@ class CopilotoVozTest {
     @Test
     fun `una alerta que ya no llega a tiempo se descarta`() {
         val locutor = LocutorFalso()
-        val copiloto = copiloto(locutor, con(ModoCopiloto.SOLO_ALERTAS))
+        val copiloto = copiloto(locutor, con(ModoCopiloto.ALERTAS_Y_RUTA))
 
         // A 20 m/s quedan 10 m (0,5 s) y la frase dura 1 s: llegaría tarde.
         copiloto.alFijar(null, null, 990.0, 20.0, listOf(radar(puntoM = 1000.0)))
@@ -672,7 +673,7 @@ class CopilotoVozTest {
     @Test
     fun `una parada alcanzada se dice una vez, con prioridad, y no caduca por distancia`() {
         val locutor = LocutorFalso()
-        val c = copiloto(locutor, con(ModoCopiloto.SOLO_ALERTAS))
+        val c = copiloto(locutor, con(ModoCopiloto.ALERTAS_Y_RUTA))
         c.anunciarParada(1, "parada alcanzada, siguiente cruce, izquierda")
 
         c.fijar(ruta(), 100.0)
@@ -684,7 +685,7 @@ class CopilotoVozTest {
     @Test
     fun `una parada alcanzada espera a que el altavoz quede libre`() {
         val locutor = LocutorFalso()
-        val c = copiloto(locutor, con(ModoCopiloto.SOLO_ALERTAS))
+        val c = copiloto(locutor, con(ModoCopiloto.ALERTAS_Y_RUTA))
         locutor.estaHablando.value = true
         c.anunciarParada(1, "parada alcanzada")
         c.fijar(ruta(), 100.0)
@@ -711,7 +712,17 @@ class CopilotoVozTest {
 
     @Test
     fun `el delta del cronometro solo suena en modo completo`() {
-        for (modo in ModoCopiloto.entries.filter { it != ModoCopiloto.COMPLETO }) {
+        val parciales =
+            listOf(
+                ModoCopiloto.SILENCIO,
+                ModoCopiloto.SOLO_ALERTAS,
+                ModoCopiloto.SOLO_NOTAS,
+                ModoCopiloto.SOLO_RUTA,
+                ModoCopiloto.ALERTAS_Y_RUTA,
+                ModoCopiloto.de(CanalVoz.ALERTAS, CanalVoz.NOTAS),
+                ModoCopiloto.de(CanalVoz.NOTAS, CanalVoz.RUTA),
+            )
+        for (modo in parciales) {
             val locutor = LocutorFalso()
             val c = copiloto(locutor, con(modo))
             c.anunciarCrono(delta)
@@ -788,7 +799,7 @@ class CopilotoVozTest {
     fun `con las tres familias apagadas siguen las notas y las maniobras`() {
         val locutor = LocutorFalso()
         val apagado =
-            con(ModoCopiloto.NOTAS).copy(avisarRadares = false, avisarIncidencias = false, avisarVelocidad = false)
+            con(ModoCopiloto.COMPLETO).copy(avisarRadares = false, avisarIncidencias = false, avisarVelocidad = false)
         val copiloto = copiloto(locutor, apagado)
         val ruta = ruta()
 
@@ -817,7 +828,7 @@ class CopilotoVozTest {
     @Test
     fun `la velocidad de habla llega al locutor una sola vez y su cambio regenera lo preparado`() {
         val locutor = LocutorFalso()
-        val ajustes = MutableStateFlow(con(ModoCopiloto.NOTAS))
+        val ajustes = MutableStateFlow(con(ModoCopiloto.COMPLETO))
         val copiloto = CopilotoVoz(locutor, ajustes)
         val trabajo = Job()
         CoroutineScope(Dispatchers.Unconfined + trabajo).launch { copiloto.seguirAjustes() }
@@ -891,7 +902,7 @@ class CopilotoVozIndicacionesTest {
         salidas: Boolean = true,
         rotondas: Boolean = true,
     ) = AjustesConduccion(
-        modoCopiloto = ModoCopiloto.NOTAS,
+        modoCopiloto = ModoCopiloto.COMPLETO,
         voz = VozCopiloto.DAVEFX,
         avisarCruces = cruces,
         avisarSalidasAutopista = salidas,
@@ -983,7 +994,7 @@ class CopilotoVozLlamadasTest {
 
     private fun copiloto(
         locutor: LocutorFalso,
-        ajustes: AjustesConduccion = AjustesConduccion(modoCopiloto = ModoCopiloto.NOTAS, voz = VozCopiloto.DAVEFX),
+        ajustes: AjustesConduccion = AjustesConduccion(modoCopiloto = ModoCopiloto.COMPLETO, voz = VozCopiloto.DAVEFX),
     ) = CopilotoVoz(locutor, flowOf(ajustes)).also { runBlocking { it.seguirAjustes() } }
 
     private fun CopilotoVoz.fijar(
@@ -1103,7 +1114,7 @@ class CopilotoVozLlamadasTest {
         val suave = nota(400.0, grado = 5)
         val cerrada = nota(450.0, Direccion.DERECHA, grado = 2)
         val ajustes =
-            AjustesConduccion(modoCopiloto = ModoCopiloto.NOTAS, voz = VozCopiloto.DAVEFX, notasSimplificadas = true)
+            AjustesConduccion(modoCopiloto = ModoCopiloto.COMPLETO, voz = VozCopiloto.DAVEFX, notasSimplificadas = true)
         val copiloto = copiloto(locutor, ajustes)
 
         listOf(340.0, 341.0, 380.0, 420.0).forEach { copiloto.fijar(listOf(suave, cerrada), it) }

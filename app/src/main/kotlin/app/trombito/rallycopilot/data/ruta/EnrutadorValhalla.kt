@@ -92,14 +92,47 @@ class EnrutadorValhalla internal constructor(
         paradas: List<PuntoGeo>,
         destino: PuntoGeo,
         perfil: PerfilRuta,
-    ): ResultadoRuta = resolver(origen, paradas, destino, perfil, medirSiempre = false)
+    ): ResultadoRuta = resolver(origen, paradas, destino, perfil, medirSiempre = false, rumbo = null)
+
+    /** Como [rutaConParadas] saliendo hacia [rumboOrigenGrados] (heading de Valhalla en el primer location). */
+    override suspend fun rutaConParadas(
+        origen: PuntoGeo,
+        paradas: List<PuntoGeo>,
+        destino: PuntoGeo,
+        perfil: PerfilRuta,
+        rumboOrigenGrados: Double?,
+    ): ResultadoRuta = resolver(origen, paradas, destino, perfil, medirSiempre = false, rumbo = rumboOrigenGrados)
 
     override suspend fun rutaMedida(
         origen: PuntoGeo,
         paradas: List<PuntoGeo>,
         destino: PuntoGeo,
         perfil: PerfilRuta,
-    ): ResultadoRuta = resolver(origen, paradas, destino, perfil, medirSiempre = true)
+    ): ResultadoRuta = resolver(origen, paradas, destino, perfil, medirSiempre = true, rumbo = null)
+
+    /**
+     * El camino habitual: una sola petición rápida con los [pasoPor] como locations `through`; sin variantes ni
+     * selector (el camino lo fija Joan). Mide las curvas para el chip.
+     */
+    override suspend fun rutaPorCamino(
+        origen: PuntoGeo,
+        pasoPor: List<PuntoGeo>,
+        destino: PuntoGeo,
+        rumboOrigenGrados: Double?,
+    ): ResultadoRuta {
+        val resultado =
+            calcular(
+                origen,
+                destino,
+                VarianteRuta.RAPIDA,
+                excluirTuneles = false,
+                rumbo = rumboOrigenGrados,
+                pasoPor = pasoPor,
+            )
+        if (resultado !is ResultadoRuta.Ok) return resultado
+        val curvasM = withContext(dispatcher) { PuntuacionCurvas.medir(resultado.ruta.puntos).curvasM }
+        return resultado.copy(curvasM = curvasM)
+    }
 
     /**
      * Valhalla no tiene coste de curvatura, así que [PerfilRuta.EQUILIBRADA] y [PerfilRuta.SINUOSA] salen de calcular
@@ -115,8 +148,9 @@ class EnrutadorValhalla internal constructor(
         destino: PuntoGeo,
         perfil: PerfilRuta,
         medirSiempre: Boolean,
+        rumbo: Double?,
     ): ResultadoRuta {
-        val candidatas = candidatasDe(Solicitud(origen, paradas, destino, tar.lastModified()))
+        val candidatas = candidatasDe(Solicitud(origen, paradas, destino, tar.lastModified(), rumbo))
         val rapida = candidatas.rapida()
         return when {
             rapida !is ResultadoRuta.Ok -> rapida
@@ -151,6 +185,7 @@ class EnrutadorValhalla internal constructor(
         val paradas: List<PuntoGeo>,
         val destino: PuntoGeo,
         val modificadoDelTar: Long,
+        val rumbo: Double? = null,
     )
 
     /**
@@ -174,9 +209,13 @@ class EnrutadorValhalla internal constructor(
 
         fun calculoMs(): Long = totalMs.get()
 
+        /** Un cálculo de la solicitud: mismos puntos, paradas y rumbo de salida; solo cambia la variante. */
+        private suspend fun pedir(variante: VarianteRuta): ResultadoRuta =
+            calcular(s.origen, s.destino, variante, excluirTuneles = false, paradas = s.paradas, rumbo = s.rumbo)
+
         suspend fun rapida(): ResultadoRuta =
             cerrojoRapida.withLock {
-                rapidaOk ?: calcular(s.origen, s.destino, VarianteRuta.RAPIDA, excluirTuneles = false, s.paradas).also {
+                rapidaOk ?: pedir(VarianteRuta.RAPIDA).also {
                     if (it is ResultadoRuta.Ok) {
                         totalMs.addAndGet(it.calculoMs)
                         rapidaOk = it
@@ -197,9 +236,9 @@ class EnrutadorValhalla internal constructor(
             val rutaRapida = rapidaOk?.ruta
             val resultados =
                 listOf(
-                    calcular(s.origen, s.destino, VarianteRuta.POCAS_AUTOVIAS, excluirTuneles = false, s.paradas),
-                    calcularConTuneles(s.origen, s.destino, VarianteRuta.SINUOSA, s.paradas),
-                    calcular(s.origen, s.destino, VarianteRuta.MUY_SINUOSA, excluirTuneles = false, s.paradas),
+                    pedir(VarianteRuta.POCAS_AUTOVIAS),
+                    calcularConTuneles(s.origen, s.destino, VarianteRuta.SINUOSA, s.paradas, s.rumbo),
+                    pedir(VarianteRuta.MUY_SINUOSA),
                 ).filterIsInstance<ResultadoRuta.Ok>()
             totalMs.addAndGet(resultados.sumOf { it.calculoMs })
             val distintas = ArrayList<Ruta>()
@@ -241,12 +280,13 @@ class EnrutadorValhalla internal constructor(
         destino: PuntoGeo,
         variante: VarianteRuta,
         paradas: List<PuntoGeo> = emptyList(),
+        rumbo: Double? = null,
     ): ResultadoRuta {
-        val excluida = calcular(origen, destino, variante, excluirTuneles = true, paradas = paradas)
+        val excluida = calcular(origen, destino, variante, excluirTuneles = true, paradas = paradas, rumbo = rumbo)
         if (excluida !is ResultadoRuta.Ok) {
-            return calcular(origen, destino, variante, excluirTuneles = false, paradas = paradas)
+            return calcular(origen, destino, variante, excluirTuneles = false, paradas = paradas, rumbo = rumbo)
         }
-        val normal = calcular(origen, destino, variante, excluirTuneles = false, paradas = paradas)
+        val normal = calcular(origen, destino, variante, excluirTuneles = false, paradas = paradas, rumbo = rumbo)
         val total = excluida.calculoMs + ((normal as? ResultadoRuta.Ok)?.calculoMs ?: 0L)
         return when {
             normal !is ResultadoRuta.Ok -> excluida
@@ -262,11 +302,14 @@ class EnrutadorValhalla internal constructor(
         variante: VarianteRuta,
         excluirTuneles: Boolean,
         paradas: List<PuntoGeo> = emptyList(),
+        rumbo: Double? = null,
+        pasoPor: List<PuntoGeo> = emptyList(),
     ): ResultadoRuta =
         withContext(dispatcher) {
             siembra.esperar()
             if (!tar.isFile) return@withContext ResultadoRuta.SinDatos
-            val peticion = PeticionRuta.json(origen, destino, variante, excluirTuneles, paradas)
+            val opciones = OpcionesPeticion(excluirTuneles, paradas, rumbo, pasoPor)
+            val peticion = PeticionRuta.json(origen, destino, variante, opciones)
             cerrojo.withLock {
                 val inicio = reloj()
                 try {

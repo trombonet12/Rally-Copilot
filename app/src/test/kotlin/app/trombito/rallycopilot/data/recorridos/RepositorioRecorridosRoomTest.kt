@@ -335,6 +335,32 @@ class RepositorioRecorridosRoomTest {
             assertNull(repositorio.factorCalibracion())
         }
 
+    @Test
+    fun `las trazas hacia un destino son las de los recorridos terminados que acaban cerca, muestreadas`() =
+        runBlocking {
+            val cerca = repositorio.empezar()
+            repositorio.anadirPuntos(cerca, ruta(12)) // acaba en 39,511
+            repositorio.terminar(cerca)
+            val lejos = repositorio.empezar()
+            repositorio.anadirPuntos(lejos, ruta(22)) // acaba en 39,521: a 1,1 km
+            repositorio.terminar(lejos)
+            val enCurso = repositorio.empezar()
+            repositorio.anadirPuntos(enCurso, ruta(12))
+            ahora = 5_000L
+            val reciente = repositorio.empezar()
+            repositorio.anadirPuntos(reciente, ruta(12))
+            repositorio.terminar(reciente)
+
+            val trazas = repositorio.trazasHacia(PuntoGeo(39.511, 2.9), radioM = 300.0)
+
+            assertEquals(listOf(reciente, cerca), trazas.map { it.id })
+            val ultima = trazas.first().puntos.last()
+            assertEquals(39.511, ultima.lat, 1e-9)
+            assertEquals(7, trazas.first().puntos.size) // 12 puntos grabados: uno de cada dos y el último
+            assertEquals(1, repositorio.trazasHacia(PuntoGeo(39.511, 2.9), radioM = 300.0, limite = 1).size)
+            assertTrue(repositorio.trazasHacia(PuntoGeo(39.6, 2.9), radioM = 300.0).isEmpty())
+        }
+
     private fun muestras(puntos: List<PuntoRecorrido>) =
         puntos.map { MuestraVelocidad(PuntoGeo(it.lat, it.lon), it.velocidadMs) }
 }
@@ -361,6 +387,19 @@ private class DaoContador(
     override fun observarTerminados() = real.observarTerminados()
 
     override suspend fun idsTerminadosRecientes(limite: Int) = real.idsTerminadosRecientes(limite)
+
+    override suspend fun idsTerminadosHacia(
+        latMin: Double,
+        latMax: Double,
+        lonMin: Double,
+        lonMax: Double,
+        limite: Int,
+    ) = real.idsTerminadosHacia(latMin, latMax, lonMin, lonMax, limite)
+
+    override suspend fun puntosMuestreados(
+        id: Long,
+        cada: Int,
+    ) = real.puntosMuestreados(id, cada)
 
     override suspend fun calibracion() = real.calibracion()
 

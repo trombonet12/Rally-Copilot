@@ -19,14 +19,25 @@ object SinPerfilRitmo : ProveedorPerfilRitmo {
     override suspend fun perfil(): PerfilRitmo = PerfilRitmo()
 }
 
+/** Factor personal del [PerfilRitmo] acotado a su rango válido (1,0-1,4). */
+fun PerfilRitmo.factorAcotado(): Double = factorPersonal.coerceIn(MIN_FACTOR, MAX_FACTOR)
+
 /**
  * Tiempo estimado (s) de recorrer la ruta entera según el [perfil], sin corrección en vivo: lo que enseña la vista
  * previa. Es lo mismo que suma [app.trombito.rallycopilot.motor.ruta.SeguidorRuta] al empezar el guiado.
+ *
+ * [esperaParadasS] es la espera esperada en semáforos, stops, cedas y rotondas de la ruta
+ * ([app.trombito.rallycopilot.motor.ruta.PenalizacionParadas]): se suma multiplicada por el factor personal, que se
+ * aprende sobre el tiempo previsto ya con las paradas (Valhalla + paradas), así que no se cuentan dos veces.
  */
-fun Ruta.tiempoEstimadoS(perfil: PerfilRitmo): Double {
+fun Ruta.tiempoEstimadoS(
+    perfil: PerfilRitmo,
+    esperaParadasS: Double = 0.0,
+): Double {
+    val espera = esperaParadasS * perfil.factorAcotado()
     val ajuste = EstimadorLlegada(perfil).comoAjuste()
-    if (maniobras.isEmpty()) return tiempoS * perfil.factorPersonal.coerceIn(MIN_FACTOR, MAX_FACTOR)
-    return maniobras.sumOf { ajuste.tiempoS(it, 1.0) }
+    if (maniobras.isEmpty()) return tiempoS * perfil.factorAcotado() + espera
+    return maniobras.sumOf { ajuste.tiempoS(it, 1.0) } + espera
 }
 
 private const val MIN_FACTOR = PerfilRitmo.FACTOR_PERSONAL_MIN

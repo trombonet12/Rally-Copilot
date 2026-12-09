@@ -103,12 +103,29 @@ class EnrutadorPorRegiones internal constructor(
         perfil: PerfilRuta,
     ): ResultadoRuta = elegir(origen, paradas, destino) { it.rutaConParadas(origen, paradas, destino, perfil) }
 
+    override suspend fun rutaConParadas(
+        origen: PuntoGeo,
+        paradas: List<PuntoGeo>,
+        destino: PuntoGeo,
+        perfil: PerfilRuta,
+        rumboOrigenGrados: Double?,
+    ): ResultadoRuta =
+        elegir(origen, paradas, destino) { it.rutaConParadas(origen, paradas, destino, perfil, rumboOrigenGrados) }
+
     override suspend fun rutaMedida(
         origen: PuntoGeo,
         paradas: List<PuntoGeo>,
         destino: PuntoGeo,
         perfil: PerfilRuta,
     ): ResultadoRuta = elegir(origen, paradas, destino) { it.rutaMedida(origen, paradas, destino, perfil) }
+
+    override suspend fun rutaPorCamino(
+        origen: PuntoGeo,
+        pasoPor: List<PuntoGeo>,
+        destino: PuntoGeo,
+        rumboOrigenGrados: Double?,
+    ): ResultadoRuta =
+        elegir(origen, pasoPor, destino) { it.rutaPorCamino(origen, pasoPor, destino, rumboOrigenGrados) }
 
     private suspend fun elegir(
         origen: PuntoGeo,

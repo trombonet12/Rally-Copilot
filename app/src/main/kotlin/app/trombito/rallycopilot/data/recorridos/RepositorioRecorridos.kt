@@ -1,5 +1,7 @@
 package app.trombito.rallycopilot.data.recorridos
 
+import app.trombito.rallycopilot.motor.geo.PuntoGeo
+import app.trombito.rallycopilot.motor.ruta.TrazaViaje
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 
@@ -44,8 +46,9 @@ interface RepositorioRecorridos {
     suspend fun terminar(id: Long): Recorrido?
 
     /**
-     * Guarda el tiempo previsto (s, el de Valhalla puro) con que se empieza a guiar el recorrido en curso [id]; con él,
-     * al cerrarlo, se aprende cuánto tarda Joan de más frente a lo previsto. Por defecto no hace nada.
+     * Guarda el tiempo previsto (s) con que se empieza a guiar el recorrido en curso [id]: el de Valhalla y, cuando se
+     * conocen, más la espera de semáforos, stops, cedas y rotondas de la ruta (las viejas, solo Valhalla); con él, al
+     * cerrarlo, se aprende cuánto tarda Joan de más frente a lo previsto. Por defecto no hace nada.
      */
     suspend fun guardarTiempoPrevisto(
         id: Long,
@@ -75,6 +78,16 @@ interface RepositorioRecorridos {
 
     suspend fun puntos(id: Long): List<PuntoRecorrido>
 
+    /**
+     * Trazas (muestreadas) de los recorridos terminados que acaban a [radioM] o menos de [destino], el más reciente
+     * primero y como mucho [limite]: la materia prima de «Tu camino» (`RutaHabitual`). Por defecto no hay ninguna.
+     */
+    suspend fun trazasHacia(
+        destino: PuntoGeo,
+        radioM: Double,
+        limite: Int = LIMITE_TRAZAS,
+    ): List<TrazaViaje> = emptyList()
+
     suspend fun borrar(id: Long)
 
     /**
@@ -92,5 +105,8 @@ interface RepositorioRecorridos {
 
         /** Cuántos recorridos recientes entran en la calibración. */
         const val MAX_CALIBRACION = 30
+
+        /** Cuántos recorridos al mismo destino se leen como mucho para buscar el camino habitual. */
+        const val LIMITE_TRAZAS = 40
     }
 }

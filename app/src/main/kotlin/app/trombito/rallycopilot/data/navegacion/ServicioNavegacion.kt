@@ -33,7 +33,9 @@ import app.trombito.rallycopilot.domain.escucha.RepositorioEdiciones
 import app.trombito.rallycopilot.domain.navegacion.EstadoNavegacion
 import app.trombito.rallycopilot.domain.resumen.ViajeTerminado
 import app.trombito.rallycopilot.domain.resumen.ViajesTerminados
+import app.trombito.rallycopilot.domain.ritmo.ProveedorPerfilRitmo
 import app.trombito.rallycopilot.domain.ruta.Enrutador
+import app.trombito.rallycopilot.domain.ruta.ProveedorParadasRuta
 import app.trombito.rallycopilot.domain.tramos.RepositorioTramos
 import app.trombito.rallycopilot.domain.ubicacion.FuenteUbicacion
 import app.trombito.rallycopilot.domain.voz.Locutor
@@ -98,6 +100,10 @@ class ServicioNavegacion : Service() {
     @Inject lateinit var copiaAutomatica: CopiaAutomaticaDatos
 
     @Inject lateinit var viajesTerminados: ViajesTerminados
+
+    @Inject lateinit var perfilRitmo: ProveedorPerfilRitmo
+
+    @Inject lateinit var paradasRuta: ProveedorParadasRuta
 
     @Inject @ApplicationScope
     lateinit var alcanceApp: CoroutineScope
@@ -311,7 +317,7 @@ private fun ServicioNavegacion.alHiloPrincipal(accion: () -> Unit) {
     ContextCompat.getMainExecutor(this).execute { if (!destruido) accion() }
 }
 
-private fun ServicioNavegacion.crearSesion(id: Long) =
+internal fun ServicioNavegacion.crearSesion(id: Long) =
     SesionNavegacion(
         fuente,
         enrutador,
@@ -343,6 +349,9 @@ private fun ServicioNavegacion.crearSesion(id: Long) =
         // En el alcance de la app: la sesión (y el servicio) pueden haber acabado antes de que termine la copia.
         alGuardarRecorrido = { alcanceApp.launch { copiaAutomatica.copiarAlTerminar() } },
         alTerminarViaje = { viajesTerminados.publicar(ViajeTerminado(it.id, System.currentTimeMillis())) },
+        // Sin el perfil aprendido la sesión estimaría siempre con el factor de partida (Valhalla × 1,12).
+        perfilRitmo = perfilRitmo,
+        paradasRuta = paradasRuta,
     )
 
 /** Solo en un APK depurable: una línea por frase dicha para medir la anticipación (sin coordenadas). */

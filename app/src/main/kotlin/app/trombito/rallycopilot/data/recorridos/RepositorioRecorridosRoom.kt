@@ -7,6 +7,7 @@ import app.trombito.rallycopilot.data.db.RecorridosDao
 import app.trombito.rallycopilot.motor.geo.AcumuladorRecorrido
 import app.trombito.rallycopilot.motor.geo.PuntoGeo
 import app.trombito.rallycopilot.motor.geo.distanciaRecorrido
+import app.trombito.rallycopilot.motor.ruta.TrazaViaje
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
@@ -15,6 +16,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlin.math.cos
 
 /**
  * Recorridos en Room. [reloj] (ms epoch) solo se usa para el inicio. Cada recorrido abierto en este proceso lleva su
@@ -123,6 +125,28 @@ class RepositorioRecorridosRoom(
             dao.puntos(id).map { PuntoRecorrido(it.lat, it.lon, it.tiempoMs, it.velocidadMs) }
         }
 
+    override suspend fun trazasHacia(
+        destino: PuntoGeo,
+        radioM: Double,
+        limite: Int,
+    ): List<TrazaViaje> =
+        withContext(dispatcher) {
+            // Caja alrededor del destino (con el radio entero en cada eje); el motor afina con la distancia real.
+            val dLat = Math.toDegrees(radioM / PuntoGeo.RADIO_TIERRA_M)
+            val dLon = dLat / cos(Math.toRadians(destino.lat)).coerceAtLeast(MIN_COS_LAT)
+            val ids =
+                dao.idsTerminadosHacia(
+                    latMin = destino.lat - dLat,
+                    latMax = destino.lat + dLat,
+                    lonMin = destino.lon - dLon,
+                    lonMax = destino.lon + dLon,
+                    limite = limite,
+                )
+            ids.map { id ->
+                TrazaViaje(id, dao.puntosMuestreados(id, CADA_N_PUNTOS).map { PuntoGeo(it.lat, it.lon) })
+            }
+        }
+
     override suspend fun borrar(id: Long) {
         withContext(dispatcher) {
             synchronized(abiertos) { abiertos.remove(id) }
@@ -153,6 +177,12 @@ class RepositorioRecorridosRoom(
     }
 
     private fun claveDe(ids: List<Long>) = ids.joinToString(",")
+
+    private companion object {
+        /** De cada [CADA_N_PUNTOS] puntos grabados se lee uno para el camino habitual. */
+        const val CADA_N_PUNTOS = 2
+        const val MIN_COS_LAT = 0.01
+    }
 }
 
 private fun PuntoRecorrido.aEntidad(recorridoId: Long) =

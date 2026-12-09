@@ -43,6 +43,17 @@ internal data class VarianteRuta(
 }
 
 /**
+ * Lo opcional de una petición: [excluirTuneles], las [paradas] (entre el origen y el destino, en orden), el
+ * [rumboOrigenGrados] del coche (para que la ruta salga hacia delante) y los puntos [pasoPor] del camino habitual.
+ */
+internal data class OpcionesPeticion(
+    val excluirTuneles: Boolean = false,
+    val paradas: List<PuntoGeo> = emptyList(),
+    val rumboOrigenGrados: Double? = null,
+    val pasoPor: List<PuntoGeo> = emptyList(),
+)
+
+/**
  * Petición `route` de Valhalla (docs: valhalla/docs/api/turn-by-turn/api-reference.md, Valhalla 3.6+). Las [paradas]
  * van entre el origen y el destino, en orden. Las opciones de `costing_options.auto` salen de la [VarianteRuta].
  * `exclude_tunnels` es una «hard exclusion» experimental que el motor solo acepta con
@@ -50,38 +61,64 @@ internal data class VarianteRuta(
  * locations y [LectorRutaValhalla] lee una única ruta.
  */
 internal object PeticionRuta {
+    /** Margen del `heading` del origen: calles que salgan a menos de 45° del rumbo del coche. */
+    const val TOLERANCIA_RUMBO_GRADOS = 45
+    private const val GRADOS = 360
+
     fun json(
         origen: PuntoGeo,
         destino: PuntoGeo,
         perfil: PerfilRuta,
-        excluirTuneles: Boolean = false,
-        paradas: List<PuntoGeo> = emptyList(),
-    ): String = json(origen, destino, VarianteRuta.de(perfil), excluirTuneles, paradas)
+        opciones: OpcionesPeticion = OpcionesPeticion(),
+    ): String = json(origen, destino, VarianteRuta.de(perfil), opciones)
 
     fun json(
         origen: PuntoGeo,
         destino: PuntoGeo,
         variante: VarianteRuta,
-        excluirTuneles: Boolean = false,
-        paradas: List<PuntoGeo> = emptyList(),
+        opciones: OpcionesPeticion = OpcionesPeticion(),
     ): String =
         buildJsonObject {
-            // Todas las locations son de tipo break (por defecto): cada parada cierra una leg con su «has llegado».
-            put("locations", JsonArray((listOf(origen) + paradas + destino).map(::punto)))
+            // Origen, paradas y destino son break (por defecto): cada parada cierra una leg con su «has llegado».
+            // Los [pasoPor] (el camino habitual) son `through`: la ruta pasa por ellos sin cerrar leg ni anunciar
+            // llegada. El origen lleva el rumbo del coche (si va en marcha) para que la ruta salga hacia delante.
+            val puntos =
+                listOf(origen to false) + opciones.pasoPor.map { it to true } + opciones.paradas.map { it to false } +
+                    (destino to false)
+            val rumbo = opciones.rumboOrigenGrados
+            put(
+                "locations",
+                JsonArray(
+                    puntos.mapIndexed { i, (p, through) -> punto(p, rumbo.takeIf { i == 0 }, through) },
+                ),
+            )
             put("costing", "auto")
-            opciones(variante, excluirTuneles)?.let { put("costing_options", it) }
+            costingOptions(variante, opciones.excluirTuneles)?.let { put("costing_options", it) }
             put("units", "kilometers")
             put("language", "es-ES")
             put("directions_type", "instructions")
         }.toString()
 
-    private fun punto(p: PuntoGeo): JsonObject =
+    private fun punto(
+        p: PuntoGeo,
+        rumboGrados: Double? = null,
+        through: Boolean = false,
+    ): JsonObject =
         buildJsonObject {
             put("lat", p.lat)
             put("lon", p.lon)
+            if (through) put("type", "through")
+            rumboValido(rumboGrados)?.let {
+                put("heading", it)
+                put("heading_tolerance", TOLERANCIA_RUMBO_GRADOS)
+            }
         }
 
-    private fun opciones(
+    /** Rumbo en grados enteros [0, 360) o null si no es finito (Valhalla lo toma como entero 0-360). */
+    private fun rumboValido(rumboGrados: Double?): Int? =
+        rumboGrados?.takeIf { it.isFinite() }?.let { (Math.round(it).toInt() % GRADOS + GRADOS) % GRADOS }
+
+    private fun costingOptions(
         variante: VarianteRuta,
         excluirTuneles: Boolean,
     ): JsonObject? {

@@ -21,7 +21,11 @@ class PeticionRutaTest {
     private fun json(
         perfil: PerfilRuta,
         excluirTuneles: Boolean = false,
-    ): JsonObject = Json.parseToJsonElement(PeticionRuta.json(palma, soller, perfil, excluirTuneles)).jsonObject
+    ): JsonObject =
+        Json
+            .parseToJsonElement(
+                PeticionRuta.json(palma, soller, perfil, OpcionesPeticion(excluirTuneles = excluirTuneles)),
+            ).jsonObject
 
     private fun auto(peticion: JsonObject): JsonObject =
         peticion
@@ -56,7 +60,12 @@ class PeticionRutaTest {
         val p =
             Json
                 .parseToJsonElement(
-                    PeticionRuta.json(palma, soller, PerfilRuta.MAS_RAPIDA, paradas = listOf(primera, segunda)),
+                    PeticionRuta.json(
+                        palma,
+                        soller,
+                        PerfilRuta.MAS_RAPIDA,
+                        OpcionesPeticion(paradas = listOf(primera, segunda)),
+                    ),
                 ).jsonObject
         val lats =
             p.getValue("locations").jsonArray.map {
@@ -121,5 +130,79 @@ class PeticionRutaTest {
                 .toBoolean(),
         )
         assertFalse("use_highways" in rapida)
+    }
+
+    private fun locations(rumbo: Double?): List<JsonObject> =
+        Json
+            .parseToJsonElement(
+                PeticionRuta.json(palma, soller, PerfilRuta.MAS_RAPIDA, OpcionesPeticion(rumboOrigenGrados = rumbo)),
+            ).jsonObject
+            .getValue("locations")
+            .jsonArray
+            .map { it.jsonObject }
+
+    @Test
+    fun `el origen lleva el rumbo y la tolerancia y el destino no`() {
+        val puntos = locations(123.6)
+        assertEquals(
+            124,
+            puntos[0]
+                .getValue("heading")
+                .jsonPrimitive.content
+                .toInt(),
+        )
+        assertEquals(
+            45,
+            puntos[0]
+                .getValue("heading_tolerance")
+                .jsonPrimitive.content
+                .toInt(),
+        )
+        assertFalse(puntos[1].containsKey("heading"))
+        assertFalse(puntos[1].containsKey("heading_tolerance"))
+    }
+
+    @Test
+    fun `el rumbo se normaliza a 0-359 y sin rumbo no hay heading`() {
+        assertEquals(
+            0,
+            locations(359.7)[0]
+                .getValue("heading")
+                .jsonPrimitive.content
+                .toInt(),
+        )
+        assertEquals(
+            350,
+            locations(-10.0)[0]
+                .getValue("heading")
+                .jsonPrimitive.content
+                .toInt(),
+        )
+        assertFalse(locations(null)[0].containsKey("heading"))
+        assertFalse(locations(Double.NaN)[0].containsKey("heading"))
+        assertFalse(locations(null)[0].containsKey("heading_tolerance"))
+    }
+
+    @Test
+    fun `los puntos de paso van entre origen y destino como through y el rumbo se queda en el origen`() {
+        val paso = listOf(PuntoGeo(39.62, 2.66), PuntoGeo(39.70, 2.69))
+        val peticion =
+            Json
+                .parseToJsonElement(
+                    PeticionRuta.json(
+                        palma,
+                        soller,
+                        PerfilRuta.MAS_RAPIDA,
+                        OpcionesPeticion(rumboOrigenGrados = 90.0, pasoPor = paso),
+                    ),
+                ).jsonObject
+        val puntos = peticion.getValue("locations").jsonArray.map { it.jsonObject }
+        assertEquals(4, puntos.size)
+        assertEquals(39.62, puntos[1].getValue("lat").jsonPrimitive.double, 1e-9)
+        assertEquals(39.70, puntos[2].getValue("lat").jsonPrimitive.double, 1e-9)
+        assertEquals(39.7667, puntos[3].getValue("lat").jsonPrimitive.double, 1e-9)
+        assertEquals(listOf(null, "through", "through", null), puntos.map { it["type"]?.jsonPrimitive?.content })
+        assertTrue(puntos[0].containsKey("heading"))
+        assertFalse(puntos[1].containsKey("heading"))
     }
 }

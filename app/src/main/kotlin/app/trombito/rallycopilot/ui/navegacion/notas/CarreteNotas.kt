@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -31,6 +32,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.CustomAccessibilityAction
@@ -45,10 +47,10 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import app.trombito.rallycopilot.R
 import app.trombito.rallycopilot.motor.notas.NotaVisible
@@ -83,33 +85,29 @@ const val ETIQUETA_NOTA_AVISO_PREFIJO = "notas-aviso-"
 const val ETIQUETA_NOTAS_EN_PAUSA = "notas-en-pausa"
 
 private val SEPARACION_ETIQUETA = 4.dp
-private const val FRACCION_TEXTO_MINIMO = 0.55f
-private const val HOLGURA = 0.97f
-private const val FRACCION_DISTANCIA = 0.85f
-private const val FRACCION_INSIGNIA = 0.62f
+private const val FRACCION_DISTANCIA = 0.6f
 
 private val SEPARACION_SIGUIENTE = 8.dp
 private val ANCHO_SIGUIENTE = 136.dp
-private const val TEXTO_MINIMO_SIGUIENTE_SP = 12f
+private const val TEXTO_PREFERIDO_SIGUIENTE_SP = 12f
 private val LADO_INSIGNIA = 24.dp
 private val LADO_INSIGNIA_COMPACTA = 20.dp
 
-private val MEDIDAS_ACTUAL = Medidas(40.dp, 28.sp, 24.dp, Radios.formaTarjeta, 16.dp, 2, false, true)
-private val MEDIDAS_ACTUAL_COMPACTA = Medidas(32.dp, 22.sp, 20.dp, Radios.formaTarjeta, 8.dp, 2, false, true)
-private val MEDIDAS_SIGUIENTE = Medidas(28.dp, 16.sp, 20.dp, Radios.formaTarjeta, 8.dp, 2, true)
-private val MEDIDAS_SIGUIENTE_COMPACTA = Medidas(22.dp, 14.sp, 16.dp, Radios.formaTarjeta, 6.dp, 2, true)
+private val MEDIDAS_ACTUAL = Medidas(40.dp, 28.sp, 24.dp, Radios.formaTarjeta, 16.dp, 5, false, true)
+private val MEDIDAS_ACTUAL_COMPACTA = Medidas(32.dp, 22.sp, 20.dp, Radios.formaTarjeta, 8.dp, 5, false, true)
+private val MEDIDAS_SIGUIENTE = Medidas(28.dp, 16.sp, 20.dp, Radios.formaTarjeta, 8.dp, 4, true)
+private val MEDIDAS_SIGUIENTE_COMPACTA = Medidas(22.dp, 14.sp, 16.dp, Radios.formaTarjeta, 6.dp, 4, true)
 
 /**
  * Carrete de notas bajo el banner de maniobra (o arriba del todo en modo libre): la nota actual en una tarjeta de
  * carbón con su icono de roadbook, el texto en cursiva Black (de 28 sp, que se reduce antes de partirse), la distancia
  * hasta ella a la derecha («120 m») y una insignia ámbar «!» si pide cuidado; la que ya toca cantar
  * ([NotaVisible.activa]) lleva el borde ámbar. A su derecha va, más pequeña (carbón opaco) y entera, dentro de los
- * márgenes, la siguiente aún no cantada (texto de 12 sp como mínimo, hasta dos líneas). Al cantarse la actual, todo
- * el carrete se desliza hacia la izquierda (la siguiente pasa a ser la actual) como un carrete de
- * fotos. El texto es solo la curva: los avisos unidos y el
- * puente van como iconos; un aviso suelto (cruce, rasante…) es una nota más. Con [compacta] (pantalla apaisada) las
- * tarjetas son más bajas. Solo enseña las notas a 1000 m o menos ([enVentana]); sin ninguna no pinta nada (ni
- * ocupa pantalla).
+ * márgenes, la siguiente aún no cantada (texto que se encoge hasta 10 sp y, si no cabe en una línea, pasa a cuatro
+ * o cinco líneas). Al cantarse la actual, todo el carrete se desliza hacia la izquierda (la siguiente pasa a ser la
+ * actual) como un carrete de fotos. El texto es solo la curva: los avisos unidos y el puente van como iconos; un
+ * aviso suelto (cruce, rasante…) es una nota más. Con [compacta] (pantalla apaisada) las tarjetas son más bajas.
+ * Solo enseña las notas a 1000 m o menos ([enVentana]); sin ninguna no pinta nada (ni ocupa pantalla).
  */
 @Composable
 fun CarreteNotas(
@@ -275,7 +273,7 @@ private fun ContenidoActual(
         Text(
             text = stringResource(R.string.notas_distancia_nota, distanciaRedondeadaM(visible.distanciaM)),
             color = color,
-            style = Rotulo.copy(fontSize = medidas.texto * FRACCION_DISTANCIA, lineHeight = TextUnit.Unspecified),
+            style = Rotulo.copy(fontSize = tamanoDistancia(medidas), lineHeight = TextUnit.Unspecified),
             maxLines = 1,
             softWrap = false,
             modifier = Modifier.testTag(ETIQUETA_NOTA_DISTANCIA_PREFIJO + 0),
@@ -288,6 +286,11 @@ private fun ContenidoActual(
         }
     }
 }
+
+/** La distancia cede antes que la nota: más pequeña que ella y sin crecer con la letra grande del sistema. */
+@Composable
+private fun tamanoDistancia(medidas: Medidas): TextUnit =
+    medidas.texto * FRACCION_DISTANCIA / maxOf(LocalDensity.current.fontScale, 1f)
 
 @Composable
 private fun TarjetaSiguiente(
@@ -320,66 +323,8 @@ private fun TarjetaSiguiente(
                 color = color,
                 medidas = medidas,
                 modifier = Modifier.weight(1f),
-                minimoSp = TEXTO_MINIMO_SIGUIENTE_SP,
+                minimoSp = TEXTO_PREFERIDO_SIGUIENTE_SP,
             )
         }
-    }
-}
-
-/**
- * Texto de la nota en el estilo [Rotulo], ajustado de una sola vez (se mide antes de pintar, sin parpadeo): si no cabe
- * en una línea se reduce la fuente hasta el 55 %; ya en el mínimo admite [Medidas.lineas] líneas y, si aun así no cabe,
- * se recorta con «…».
- */
-@Composable
-private fun TextoRotulo(
-    texto: AnnotatedString,
-    color: Color,
-    medidas: Medidas,
-    modifier: Modifier = Modifier,
-    minimoSp: Float = 0f,
-) {
-    val medidor = rememberTextMeasurer()
-    BoxWithConstraints(modifier) {
-        val disponible = constraints.maxWidth
-        val completo = medidas.texto.value
-        val minimo = maxOf(completo * FRACCION_TEXTO_MINIMO, minimoSp)
-        val tamano =
-            remember(texto, medidas, disponible) {
-                val ancho =
-                    medidor
-                        .measure(texto, estiloRotulo(completo), softWrap = false, maxLines = 1)
-                        .size.width
-                if (ancho <= disponible) completo else (completo * disponible / ancho * HOLGURA).coerceAtLeast(minimo)
-            }
-        Text(
-            text = texto,
-            color = color,
-            style = estiloRotulo(tamano),
-            maxLines = if (tamano <= minimo) medidas.lineas else 1,
-            textAlign = TextAlign.Start,
-            overflow = TextOverflow.Ellipsis,
-        )
-    }
-}
-
-private fun estiloRotulo(tamano: Float): TextStyle = Rotulo.copy(fontSize = tamano.sp, lineHeight = (tamano * 1.1f).sp)
-
-/** Círculo ámbar con «!»: la nota pide precaución (resalto, badén, cuidado). */
-@Composable
-private fun InsigniaCuidado(
-    lado: Dp,
-    modifier: Modifier = Modifier,
-) {
-    Box(
-        modifier = modifier.size(lado).background(SobreMapa.acento, CircleShape),
-        contentAlignment = Alignment.Center,
-    ) {
-        Text(
-            text = stringResource(R.string.notas_insignia_cuidado),
-            color = SobreMapa.panelOpaco,
-            style = estiloRotulo(lado.value * FRACCION_INSIGNIA).copy(fontWeight = FontWeight.Black),
-            maxLines = 1,
-        )
     }
 }

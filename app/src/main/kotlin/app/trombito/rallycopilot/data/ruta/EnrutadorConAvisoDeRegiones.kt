@@ -38,12 +38,27 @@ class EnrutadorConAvisoDeRegiones internal constructor(
         perfil: PerfilRuta,
     ): ResultadoRuta = avisar(delegado.rutaConParadas(origen, paradas, destino, perfil))
 
+    override suspend fun rutaConParadas(
+        origen: PuntoGeo,
+        paradas: List<PuntoGeo>,
+        destino: PuntoGeo,
+        perfil: PerfilRuta,
+        rumboOrigenGrados: Double?,
+    ): ResultadoRuta = avisar(delegado.rutaConParadas(origen, paradas, destino, perfil, rumboOrigenGrados))
+
     override suspend fun rutaMedida(
         origen: PuntoGeo,
         paradas: List<PuntoGeo>,
         destino: PuntoGeo,
         perfil: PerfilRuta,
     ): ResultadoRuta = avisar(delegado.rutaMedida(origen, paradas, destino, perfil))
+
+    override suspend fun rutaPorCamino(
+        origen: PuntoGeo,
+        pasoPor: List<PuntoGeo>,
+        destino: PuntoGeo,
+        rumboOrigenGrados: Double?,
+    ): ResultadoRuta = avisar(delegado.rutaPorCamino(origen, pasoPor, destino, rumboOrigenGrados))
 
     private fun avisar(resultado: ResultadoRuta): ResultadoRuta {
         if (resultado is ResultadoRuta.Ok) alRuta(resultado.ruta.puntos)

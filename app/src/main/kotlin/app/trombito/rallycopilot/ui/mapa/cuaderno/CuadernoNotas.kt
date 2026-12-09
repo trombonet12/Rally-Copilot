@@ -35,6 +35,7 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -44,7 +45,6 @@ import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
@@ -79,11 +79,11 @@ private val ANCHO_ESTRECHO = 400.dp
 private val ALTO_DOS_LINEAS = 64.dp
 private val ICONO_MINIMO = 28.dp
 private val ICONO_MAXIMO = 56.dp
-private const val TEXTO_MINIMO_SP = 18f
+private const val RENGLON_MINIMO_SP = 18f
 private const val TEXTO_MAXIMO_SP = 32f
 private const val FRACCION_TEXTO_DE_ALTO = 0.42f
-private const val FRACCION_TEXTO_MINIMO = 0.5f
-private const val FRACCION_DISTANCIA = 0.68f
+private const val TEXTO_MINIMO_SP = 10f
+private const val FRACCION_DISTANCIA = 0.55f
 private const val OPACIDAD_HECHA = 0.5f
 
 /**
@@ -183,21 +183,21 @@ private class AjusteHoja(
 
 /**
  * Medidas de un renglón según el alto que le toca: el icono y el texto crecen hasta un tope y se encogen si no
- * caben. Con alto para ello (≥ [ALTO_DOS_LINEAS]) el texto de la nota puede ir en dos líneas.
+ * caben. El texto de la nota puede ir en dos líneas y, con alto para ello (≥ [ALTO_DOS_LINEAS]), en tres.
  */
 private fun medidasRenglon(
     alto: Dp,
     ancho: Dp,
 ): Medidas {
     val icono = (alto - 14.dp).coerceIn(ICONO_MINIMO, ICONO_MAXIMO)
-    val texto = (alto.value * FRACCION_TEXTO_DE_ALTO).coerceIn(TEXTO_MINIMO_SP, TEXTO_MAXIMO_SP).sp
+    val texto = (alto.value * FRACCION_TEXTO_DE_ALTO).coerceIn(RENGLON_MINIMO_SP, TEXTO_MAXIMO_SP).sp
     return Medidas(
         icono = icono,
         texto = texto,
         avisoUnido = icono * 0.6f,
         forma = RectangleShape,
         relleno = 8.dp,
-        lineas = if (alto >= ALTO_DOS_LINEAS) 2 else 1,
+        lineas = if (alto >= ALTO_DOS_LINEAS) 3 else 2,
         abreviar = ancho < ANCHO_ESTRECHO,
         distancia = true,
     )
@@ -278,7 +278,7 @@ private fun Renglon(
 }
 
 /**
- * El texto de la nota, hasta [Medidas.lineas] líneas: el tamaño se ajusta solo (entre el 50 % y el máximo de las
+ * El texto de la nota, hasta [Medidas.lineas] líneas: el tamaño se ajusta solo (entre 10 dp y el máximo de las
  * medidas) para que quepa entero, sin cortes ni puntos suspensivos.
  */
 @Composable
@@ -288,6 +288,7 @@ private fun TextoRenglon(
     medidas: Medidas,
     modifier: Modifier = Modifier,
 ) {
+    val escala = LocalDensity.current.fontScale
     Text(
         text = texto,
         color = color,
@@ -298,10 +299,9 @@ private fun TextoRenglon(
                 lineHeight = 1.1.em,
             ),
         maxLines = medidas.lineas,
-        overflow = TextOverflow.Ellipsis,
         autoSize =
             TextAutoSize.StepBased(
-                minFontSize = medidas.texto * FRACCION_TEXTO_MINIMO,
+                minFontSize = (TEXTO_MINIMO_SP / maxOf(escala, 1f)).sp,
                 maxFontSize = medidas.texto,
                 stepSize = 0.5.sp,
             ),

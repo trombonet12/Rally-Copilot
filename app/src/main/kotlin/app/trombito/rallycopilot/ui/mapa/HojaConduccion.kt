@@ -28,6 +28,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -39,6 +40,7 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.trombito.rallycopilot.R
@@ -49,6 +51,7 @@ import app.trombito.rallycopilot.ui.comun.Iconos
 import app.trombito.rallycopilot.ui.comun.LADO_TACTIL
 import app.trombito.rallycopilot.ui.comun.PlacaCarretera
 import app.trombito.rallycopilot.ui.comun.TamanoPlaca
+import app.trombito.rallycopilot.ui.fuerzas.MedidorGEnVivo
 import app.trombito.rallycopilot.ui.navegacion.BotonBuscarGuiando
 import app.trombito.rallycopilot.ui.navegacion.BotonSalirMapa
 import app.trombito.rallycopilot.ui.navegacion.BotonTerminar
@@ -343,25 +346,45 @@ private fun CentroGuiado(
     }
 }
 
-/** El cronómetro pequeño con el icono de pausa si se perdió el GPS; con HUD arriba no se repite aquí. */
+/**
+ * El cronómetro con el icono de pausa si se perdió el GPS y, al lado, el medidor G; con HUD arriba no se repite. El
+ * medidor solo se pinta si tras las cifras queda su ancho: si no cabe, se esconde él, nunca los datos.
+ */
 @Composable
 private fun Cronometro(
     datos: DatosHoja,
     escala: EscalaCronoMini,
     reloj: () -> Long,
 ) {
-    Row(horizontalArrangement = Arrangement.spacedBy(Espacio.xs), verticalAlignment = Alignment.CenterVertically) {
-        CronoMiniEnPanel(datos.crono, reloj = reloj, escala = escala)
-        if (datos.estado.sinSenalGps && datos.crono != null) {
-            Icon(
-                imageVector = Iconos.Pausa,
-                contentDescription = stringResource(R.string.hoja_crono_en_pausa),
-                tint = LocalColoresRally.current.aviso,
-                modifier = Modifier.size(if (escala == EscalaCronoMini.GRANDE) 28.dp else 20.dp),
-            )
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Row(horizontalArrangement = Arrangement.spacedBy(Espacio.xs), verticalAlignment = Alignment.CenterVertically) {
+            CronoMiniEnPanel(datos.crono, reloj = reloj, escala = escala)
+            if (datos.estado.sinSenalGps && datos.crono != null) {
+                Icon(
+                    imageVector = Iconos.Pausa,
+                    contentDescription = stringResource(R.string.hoja_crono_en_pausa),
+                    tint = LocalColoresRally.current.aviso,
+                    modifier = Modifier.size(if (escala == EscalaCronoMini.GRANDE) 28.dp else 20.dp),
+                )
+            }
         }
+        // Junto al cronómetro: solo conduciendo, con la fuerza G de ahora y solo si cabe tras las cifras.
+        MedidorGEnVivo(Modifier.soloSiCabe(Espacio.s))
     }
 }
+
+/** Mide el contenido con [separacion] a la izquierda solo si cabe en el ancho que sobra; si no, no ocupa nada. */
+private fun Modifier.soloSiCabe(separacion: Dp): Modifier =
+    layout { medible, restricciones ->
+        val hueco = separacion.roundToPx()
+        val ancho = medible.maxIntrinsicWidth(restricciones.maxHeight)
+        if (!restricciones.hasBoundedWidth || ancho + hueco > restricciones.maxWidth) {
+            layout(0, 0) {}
+        } else {
+            val colocable = medible.measure(restricciones.copy(maxWidth = restricciones.maxWidth - hueco))
+            layout(colocable.width + hueco, colocable.height) { colocable.placeRelative(hueco, 0) }
+        }
+    }
 
 /**
  * La placa (28 dp) de la vía en la que se va, o su nombre si no tiene `ref`. Solo con la vía que coincide con el
