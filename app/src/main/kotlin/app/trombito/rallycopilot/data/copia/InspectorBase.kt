@@ -95,6 +95,7 @@ internal object EstructuraRoom {
             "calibracion",
             "edicion_nota",
             "estado_datos",
+            "estilo_recorrido",
             "grupo",
             "guiado_pendiente",
             "identidad_respaldo",

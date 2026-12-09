@@ -12,6 +12,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import app.trombito.rallycopilot.ui.fuerzas.EstiloTotalViewModel
 import kotlinx.coroutines.launch
 import java.io.File
 
@@ -45,8 +46,11 @@ fun PerfilRoute(
     onVerGrupos: () -> Unit,
     modifier: Modifier = Modifier,
     viewModel: PerfilViewModel = hiltViewModel(),
+    estiloViewModel: EstiloTotalViewModel = hiltViewModel(),
 ) {
     val estado by viewModel.uiState.collectAsStateWithLifecycle()
+    val estilo by estiloViewModel.estilo.collectAsStateWithLifecycle()
+    val conduccion by viewModel.conduccion.collectAsStateWithLifecycle()
     val contexto = LocalContext.current
     val alcance = rememberCoroutineScope()
     var falloCompartir by remember { mutableStateOf(false) }
@@ -68,5 +72,7 @@ fun PerfilRoute(
             ),
         modifier = modifier,
         falloCompartir = falloCompartir,
+        estilo = estilo,
+        conduccion = conduccion,
     )
 }

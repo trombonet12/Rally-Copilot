@@ -17,6 +17,7 @@ import app.trombito.rallycopilot.motor.analisis.AnalisisRecorrido
 import app.trombito.rallycopilot.motor.analisis.RecorridoTemporada
 import app.trombito.rallycopilot.motor.analisis.Temporada
 import app.trombito.rallycopilot.motor.geo.PuntoGeo
+import app.trombito.rallycopilot.motor.perfil.ResumenVias
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.currentCoroutineContext
@@ -82,7 +83,14 @@ class CalculadorTemporada(
                 zona = zona(),
                 ahoraMs = ahoraMs(),
             )
-        return TemporadaPiloto(temporada, CarneCarreteras.de(analizados.map { it.second.usos }))
+        val usos = analizados.map { it.second.usos }
+        return TemporadaPiloto(
+            temporada = temporada,
+            carne = CarneCarreteras.de(usos),
+            vias = ResumenVias.de(usos),
+            tramosGuardados = resumenes.size,
+            curvas = analizados.sumOf { it.second.curvas.total },
+        )
     }
 
     private suspend fun analisisDe(

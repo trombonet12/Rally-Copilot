@@ -53,6 +53,44 @@ abstract class RecorridosDao {
     @Query("SELECT id FROM recorrido WHERE finMs IS NOT NULL ORDER BY inicioMs DESC, id DESC LIMIT :limite")
     abstract suspend fun idsTerminadosRecientes(limite: Int): List<Long>
 
+    /**
+     * Ids de los recorridos terminados cuyo último punto cae en la caja dada (el destino ± unos cientos de metros), el
+     * más reciente primero, hasta [limite]. El último punto se busca por la clave (recorridoId, orden): no se leen los
+     * demás puntos.
+     */
+    @Query(
+        """
+        SELECT r.id FROM recorrido r
+        JOIN recorrido_punto p ON p.recorridoId = r.id
+            AND p.orden = (SELECT MAX(orden) FROM recorrido_punto WHERE recorridoId = r.id)
+        WHERE r.finMs IS NOT NULL
+            AND p.lat BETWEEN :latMin AND :latMax AND p.lon BETWEEN :lonMin AND :lonMax
+        ORDER BY r.inicioMs DESC, r.id DESC
+        LIMIT :limite
+        """,
+    )
+    abstract suspend fun idsTerminadosHacia(
+        latMin: Double,
+        latMax: Double,
+        lonMin: Double,
+        lonMax: Double,
+        limite: Int,
+    ): List<Long>
+
+    /** Un punto de cada [cada] del recorrido (por `orden`) y siempre el último, en orden. */
+    @Query(
+        """
+        SELECT * FROM recorrido_punto
+        WHERE recorridoId = :id
+            AND (orden % :cada = 0 OR orden = (SELECT MAX(orden) FROM recorrido_punto WHERE recorridoId = :id))
+        ORDER BY orden
+        """,
+    )
+    abstract suspend fun puntosMuestreados(
+        id: Long,
+        cada: Int,
+    ): List<RecorridoPuntoEntity>
+
     @Query("SELECT * FROM calibracion WHERE id = $FILA_UNICA")
     abstract suspend fun calibracion(): CalibracionEntity?
 

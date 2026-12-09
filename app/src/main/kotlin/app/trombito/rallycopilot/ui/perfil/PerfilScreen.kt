@@ -30,6 +30,8 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import app.trombito.rallycopilot.R
+import app.trombito.rallycopilot.domain.fuerzas.EstiloConduccion
+import app.trombito.rallycopilot.domain.perfil.ConduccionPerfil
 import app.trombito.rallycopilot.domain.perfil.TableroPiloto
 import app.trombito.rallycopilot.domain.perfil.UltimoViaje
 import app.trombito.rallycopilot.motor.analisis.ResumenMes
@@ -87,14 +89,19 @@ data class AccionesPerfil(
  * con el nivel, la racha, los kilómetros por semana, los hitos, el carné de carreteras, los récords y el resumen del
  * mes compartible; el tablero, la cabecera, el último viaje y una tarjeta por conclusión. [falloCompartir] avisa de
  * que no se pudo preparar la imagen y [pestanaInicial] es la pestaña con la que se abre (por defecto, la temporada).
+ * [estilo] es el estilo de conducción de todos los viajes (null si aún no hay datos) y [conduccion] las estadísticas
+ * de por dónde y cómo conduce con sus medallas (null mientras se calculan); van al final de la temporada.
  */
 @Composable
+@Suppress("LongParameterList") // estado, acciones y los datos opcionales de la pantalla
 fun PerfilScreen(
     estado: PerfilUiState,
     acciones: AccionesPerfil,
     modifier: Modifier = Modifier,
     falloCompartir: Boolean = false,
     pestanaInicial: PestanaPerfil = PestanaPerfil.TEMPORADA,
+    estilo: EstiloConduccion? = null,
+    conduccion: ConduccionPerfil? = null,
 ) {
     PantallaWrc(titulo = stringResource(R.string.inicio_perfil), onVolver = acciones.onVolver, modifier = modifier) {
         when {
@@ -125,18 +132,21 @@ fun PerfilScreen(
             }
 
             else -> {
-                PerfilConPestanas(estado, acciones, falloCompartir, pestanaInicial)
+                PerfilConPestanas(estado, acciones, falloCompartir, pestanaInicial, estilo, conduccion)
             }
         }
     }
 }
 
 @Composable
+@Suppress("LongParameterList") // estado, acciones y los datos opcionales de la pantalla
 private fun PerfilConPestanas(
     estado: PerfilUiState,
     acciones: AccionesPerfil,
     falloCompartir: Boolean,
     pestanaInicial: PestanaPerfil,
+    estilo: EstiloConduccion?,
+    conduccion: ConduccionPerfil?,
 ) {
     var pestana by rememberSaveable { mutableStateOf(pestanaInicial) }
     val opciones =
@@ -158,7 +168,7 @@ private fun PerfilConPestanas(
         )
         when (pestana) {
             PestanaPerfil.TABLERO -> TableroPerfil(estado, acciones)
-            PestanaPerfil.TEMPORADA -> TemporadaPerfil(estado, acciones, falloCompartir)
+            PestanaPerfil.TEMPORADA -> TemporadaPerfil(estado, acciones, falloCompartir, estilo, conduccion)
         }
     }
 }

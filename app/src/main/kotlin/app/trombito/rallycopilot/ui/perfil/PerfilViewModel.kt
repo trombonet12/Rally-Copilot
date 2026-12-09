@@ -5,8 +5,10 @@ import android.database.sqlite.SQLiteException
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import app.trombito.rallycopilot.di.DispatcherDefault
+import app.trombito.rallycopilot.domain.perfil.CalculoMedallas
 import app.trombito.rallycopilot.domain.perfil.CalculoTablero
 import app.trombito.rallycopilot.domain.perfil.CalculoTemporada
+import app.trombito.rallycopilot.domain.perfil.ConduccionPerfil
 import app.trombito.rallycopilot.domain.perfil.TemporadaPiloto
 import app.trombito.rallycopilot.motor.analisis.ResumenMes
 import app.trombito.rallycopilot.ui.comun.PARADA_MS
@@ -18,7 +20,9 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.mapNotNull
 import kotlinx.coroutines.flow.onStart
+import kotlinx.coroutines.flow.shareIn
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.withContext
 import java.io.File
@@ -45,10 +49,15 @@ class PerfilViewModel
     constructor(
         calculo: CalculoTablero,
         calculoTemporada: CalculoTemporada,
+        calculoMedallas: CalculoMedallas,
         @DispatcherDefault private val despachador: CoroutineDispatcher,
     ) : ViewModel() {
+        // Un solo cálculo de la temporada para la pestaña y para las medallas.
+        private val temporadaCompartida: Flow<EstadoTemporada> =
+            temporadaDe(calculoTemporada).shareIn(viewModelScope, SharingStarted.WhileSubscribed(PARADA_MS), 1)
+
         val uiState: StateFlow<PerfilUiState> =
-            combine(calculo.observar(), temporadaDe(calculoTemporada)) { tablero, temporada ->
+            combine(calculo.observar(), temporadaCompartida) { tablero, temporada ->
                 PerfilUiState(
                     cargando = false,
                     tablero = tablero,
@@ -62,6 +71,17 @@ class PerfilViewModel
                     throw fallo
                 }
             }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(PARADA_MS), PerfilUiState())
+
+        /**
+         * Cómo conduce el piloto (estadísticas y medallas): null mientras se calcula o si la lectura falla (el resto
+         * del perfil sigue visible sin esa sección).
+         */
+        val conduccion: StateFlow<ConduccionPerfil?> =
+            calculoMedallas
+                .observar(temporadaCompartida.mapNotNull { it.temporada })
+                .map<ConduccionPerfil, ConduccionPerfil?> { it }
+                .catch { fallo -> if (esFalloDeLectura(fallo)) emit(null) else throw fallo }
+                .stateIn(viewModelScope, SharingStarted.WhileSubscribed(PARADA_MS), null)
 
         private fun temporadaDe(calculo: CalculoTemporada): Flow<EstadoTemporada> =
             calculo

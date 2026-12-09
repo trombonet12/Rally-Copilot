@@ -1,6 +1,9 @@
 package app.trombito.rallycopilot.ui.perfil
 
+import app.trombito.rallycopilot.data.carreteras.RecorridosFalsos
 import app.trombito.rallycopilot.data.carreteras.viaFalsa
+import app.trombito.rallycopilot.data.perfil.CalculadorMedallas
+import app.trombito.rallycopilot.domain.perfil.CalculoMedallas
 import app.trombito.rallycopilot.domain.perfil.CarneCarreteras
 import app.trombito.rallycopilot.domain.perfil.TemporadaPiloto
 import app.trombito.rallycopilot.motor.analisis.CurvasPorGrado
@@ -9,7 +12,9 @@ import app.trombito.rallycopilot.motor.analisis.RecorridoTemporada
 import app.trombito.rallycopilot.motor.analisis.Temporada
 import app.trombito.rallycopilot.motor.analisis.TramoRegistrado
 import app.trombito.rallycopilot.motor.analisis.UsoVia
+import app.trombito.rallycopilot.motor.perfil.ResumenVias
 import app.trombito.rallycopilot.ui.comun.pasadaFalsa
+import app.trombito.rallycopilot.ui.fuerzas.RepositorioEstiloFalso
 import java.time.ZoneOffset
 import java.time.ZonedDateTime
 
@@ -61,5 +66,15 @@ internal fun temporadaDePrueba(): TemporadaPiloto {
             ),
         )
     val temporada = Temporada.de(recorridos, tramos, ZoneOffset.UTC, AHORA_PRUEBA_MS)
-    return TemporadaPiloto(temporada, CarneCarreteras.de(recorridos.map { it.usos }))
+    return TemporadaPiloto(
+        temporada = temporada,
+        carne = CarneCarreteras.de(recorridos.map { it.usos }),
+        vias = ResumenVias.de(recorridos.map { it.usos }),
+        tramosGuardados = 1,
+        curvas = recorridos.sumOf { it.curvas.total },
+    )
 }
+
+/** Calculador de medallas sin estilo ni recorridos: las medallas salen solo de la temporada. */
+internal fun medallasFalsas(): CalculoMedallas =
+    CalculadorMedallas(RepositorioEstiloFalso(), RecorridosFalsos(emptyMap()))

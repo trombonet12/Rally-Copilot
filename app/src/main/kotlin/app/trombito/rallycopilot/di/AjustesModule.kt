@@ -7,10 +7,14 @@ import app.trombito.rallycopilot.data.db.AjustesConduccionDao
 import app.trombito.rallycopilot.data.db.GuiadoPendienteDao
 import app.trombito.rallycopilot.data.db.RallyDatabase
 import app.trombito.rallycopilot.data.db.RecorridosDao
+import app.trombito.rallycopilot.data.fuerzas.RepositorioEstiloRoom
+import app.trombito.rallycopilot.data.fuerzas.RepositorioRecorridosConEstilo
+import app.trombito.rallycopilot.data.fuerzas.SeguidorFuerzas
 import app.trombito.rallycopilot.data.navegacion.RepositorioGuiadoPendienteRoom
 import app.trombito.rallycopilot.data.recorridos.RepositorioRecorridos
 import app.trombito.rallycopilot.data.recorridos.RepositorioRecorridosRoom
 import app.trombito.rallycopilot.domain.ajustes.RepositorioAjustesConduccion
+import app.trombito.rallycopilot.domain.diagnostico.RegistroDiagnostico
 import app.trombito.rallycopilot.domain.navegacion.RepositorioGuiadoPendiente
 import dagger.Binds
 import dagger.Module
@@ -49,6 +53,16 @@ abstract class AjustesModule {
         fun repositorioRecorridos(
             dao: RecorridosDao,
             @DispatcherIo dispatcher: CoroutineDispatcher,
-        ): RepositorioRecorridos = RepositorioRecorridosRoom(dao, dispatcher)
+            seguidorFuerzas: SeguidorFuerzas,
+            estilos: RepositorioEstiloRoom,
+            registro: RegistroDiagnostico,
+        ): RepositorioRecorridos =
+            // Al abrir y cerrar cada recorrido, el estilo de conducción (fuerzas G) se acumula y se guarda aparte.
+            RepositorioRecorridosConEstilo(
+                RepositorioRecorridosRoom(dao, dispatcher),
+                seguidorFuerzas,
+                estilos,
+                registro,
+            )
     }
 }

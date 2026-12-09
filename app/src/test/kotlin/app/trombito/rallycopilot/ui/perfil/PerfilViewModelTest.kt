@@ -90,7 +90,7 @@ class PerfilViewModelTest {
         calculo: CalculoTablero,
         temporada: CalculoTemporada = CalculoTemporadaFalso(),
     ): PerfilViewModel {
-        val vm = PerfilViewModel(calculo, temporada, UnconfinedTestDispatcher(testScheduler))
+        val vm = PerfilViewModel(calculo, temporada, medallasFalsas(), UnconfinedTestDispatcher(testScheduler))
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { vm.uiState.collect {} }
         return vm
     }
@@ -102,6 +102,7 @@ class PerfilViewModelTest {
                 PerfilViewModel(
                     CalculoTableroFalso(tablero),
                     CalculoTemporadaFalso(),
+                    medallasFalsas(),
                     UnconfinedTestDispatcher(testScheduler),
                 )
             assertTrue(vm.uiState.value.cargando)
@@ -221,5 +222,33 @@ class PerfilViewModelTest {
             assertTrue(estado.temporadaError)
             assertNull(estado.temporada)
             assertEquals(3, estado.tablero.viajes)
+        }
+
+    @Test
+    fun `la conduccion con medallas llega con la temporada y no depende del tablero`() =
+        runTest {
+            val lenta = MutableSharedFlow<TemporadaPiloto>()
+            val vm =
+                crear(
+                    CalculoTableroFalso(tablero),
+                    object : CalculoTemporada {
+                        override fun observar(): Flow<TemporadaPiloto> = lenta
+                    },
+                )
+            backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { vm.conduccion.collect {} }
+            assertNull(vm.conduccion.value)
+            lenta.emit(temporadaDePrueba())
+            val conduccion = vm.conduccion.value
+            assertEquals(3, conduccion?.resumen?.viajes)
+            assertTrue(conduccion?.medallas.orEmpty().any { it.medalla.id == "kilometros" })
+        }
+
+    @Test
+    fun `un fallo de la temporada deja la conduccion en nada sin romper el perfil`() =
+        runTest {
+            val vm = crear(CalculoTableroFalso(tablero), CalculoTemporadaFalso(fallo = IOException("puntos")))
+            backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { vm.conduccion.collect {} }
+            assertNull(vm.conduccion.value)
+            assertFalse(vm.uiState.value.error)
         }
 }

@@ -1,10 +1,13 @@
 package app.trombito.rallycopilot.di
 
+import app.trombito.rallycopilot.data.perfil.CalculadorMedallas
 import app.trombito.rallycopilot.data.perfil.CalculadorTablero
 import app.trombito.rallycopilot.data.perfil.CalculadorTemporada
 import app.trombito.rallycopilot.data.recorridos.RepositorioRecorridos
 import app.trombito.rallycopilot.data.vias.FuenteVias
 import app.trombito.rallycopilot.domain.carreteras.CalculoCarreteras
+import app.trombito.rallycopilot.domain.fuerzas.RepositorioEstilo
+import app.trombito.rallycopilot.domain.perfil.CalculoMedallas
 import app.trombito.rallycopilot.domain.perfil.CalculoTablero
 import app.trombito.rallycopilot.domain.perfil.CalculoTemporada
 import app.trombito.rallycopilot.domain.tramos.RepositorioTramos
@@ -15,7 +18,7 @@ import dagger.hilt.components.SingletonComponent
 import kotlinx.coroutines.CoroutineDispatcher
 import javax.inject.Singleton
 
-/** El tablero y la temporada del piloto: un solo cálculo de cada uno, así su caché por recorrido se aprovecha. */
+/** Tablero, temporada y medallas del piloto: un solo cálculo de cada uno, así su caché por recorrido se aprovecha. */
 @Module
 @InstallIn(SingletonComponent::class)
 object PerfilModule {
@@ -36,4 +39,11 @@ object PerfilModule {
         vias: FuenteVias,
         @DispatcherDefault dispatcher: CoroutineDispatcher,
     ): CalculoTemporada = CalculadorTemporada(recorridos, tramos, vias, dispatcher)
+
+    @Provides
+    @Singleton
+    fun calculoMedallas(
+        estilo: RepositorioEstilo,
+        recorridos: RepositorioRecorridos,
+    ): CalculoMedallas = CalculadorMedallas(estilo, recorridos)
 }

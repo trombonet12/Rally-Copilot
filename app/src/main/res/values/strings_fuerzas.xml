@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Medidor de fuerzas G del panel de conducción -->
+    <string name="fuerzas_medidor_descripcion">Fuerza G: %1$s g</string>
+
+    <!-- Perfil: estilo de conducción -->
+    <string name="estilo_titulo">Estilo de conducción</string>
+    <string name="estilo_vacio">Aún no hay datos: conduce un poco</string>
+    <string name="estilo_suavidad_leyenda">Suavidad de 0 a 100</string>
+    <string name="estilo_etiqueta_suave">Suave</string>
+    <string name="estilo_etiqueta_normal">Normal</string>
+    <string name="estilo_etiqueta_brusco">Brusco</string>
+
+    <string name="estilo_bruscas_titulo">Maniobras bruscas por 100 km</string>
+    <string name="estilo_frenadas">Frenadas</string>
+    <string name="estilo_aceleraciones">Aceleraciones</string>
+    <string name="estilo_curvas">Curvas</string>
+    <string name="estilo_valor_por_100">%1$s</string>
+    <string name="estilo_sin_dato">—</string>
+
+    <string name="estilo_picos_titulo">Picos de G</string>
+    <string name="estilo_pico_frenada">Frenada</string>
+    <string name="estilo_pico_aceleracion">Aceleración</string>
+    <string name="estilo_pico_curva">Curva</string>
+    <string name="estilo_valor_g">%1$s g</string>
+
+    <string name="estilo_limite_titulo">Límite de velocidad</string>
+    <string name="estilo_limite_porcentaje">%1$d %% del tiempo por encima del límite</string>
+    <string name="estilo_limite_exceso">Exceso medio: %1$d km/h</string>
+    <string name="estilo_limite_respetas">Respetas los límites</string>
+    <string name="estilo_limite_por_encima">Sueles ir por encima del límite</string>
+
+    <!-- Resumen del viaje: una línea con el estilo del viaje -->
+    <string name="estilo_resumen_linea">Suavidad %1$d · Bruscas: %2$d frenadas, %3$d aceleraciones, %4$d curvas</string>
+</resources>

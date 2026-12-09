@@ -23,6 +23,8 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import app.trombito.rallycopilot.R
+import app.trombito.rallycopilot.domain.fuerzas.EstiloConduccion
+import app.trombito.rallycopilot.domain.perfil.ConduccionPerfil
 import app.trombito.rallycopilot.domain.perfil.TemporadaPiloto
 import app.trombito.rallycopilot.motor.analisis.KmSemana
 import app.trombito.rallycopilot.motor.analisis.NivelProgreso
@@ -63,11 +65,13 @@ internal fun TemporadaPerfil(
     estado: PerfilUiState,
     acciones: AccionesPerfil,
     falloCompartir: Boolean,
+    estilo: EstiloConduccion? = null,
+    conduccion: ConduccionPerfil? = null,
 ) {
     val datos = estado.temporada
     when {
         datos != null -> {
-            ContenidoTemporada(datos, acciones, falloCompartir)
+            ContenidoTemporada(datos, acciones, falloCompartir, estilo, conduccion)
         }
 
         estado.temporadaError -> {
@@ -92,6 +96,8 @@ private fun ContenidoTemporada(
     datos: TemporadaPiloto,
     acciones: AccionesPerfil,
     falloCompartir: Boolean,
+    estilo: EstiloConduccion?,
+    conduccion: ConduccionPerfil?,
 ) {
     val temporada = datos.temporada
     LazyColumn(
@@ -108,6 +114,9 @@ private fun ContenidoTemporada(
         item { TarjetaCarne(datos.carne, temporada.carreterasDistintas) }
         item { TarjetaRecords(temporada.records) }
         item { TarjetaResumenMes(temporada.resumenMes, acciones.onCompartirMes, falloCompartir) }
+        conduccion?.let { item { TarjetaComoConduces(it.resumen) } }
+        item { TarjetaEstilo(estilo) }
+        conduccion?.let { item { TarjetaMedallas(it.medallas) } }
     }
 }
 

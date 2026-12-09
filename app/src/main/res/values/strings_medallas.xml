@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="conduce_titulo">Cómo conduces</string>
+    <string name="conduce_tiempos_titulo">Tus tiempos</string>
+    <string name="conduce_km">Kilómetros</string>
+    <string name="conduce_horas">Horas al volante</string>
+    <string name="conduce_velocidad">Velocidad media</string>
+    <string name="conduce_valor_horas">%1$s h</string>
+    <string name="conduce_valor_velocidad">%1$d km/h</string>
+    <string name="conduce_velocidad_nota">Con las paradas incluidas.</string>
+    <string name="conduce_carreteras_titulo">Tus carreteras</string>
+    <string name="conduce_carretera_fila">%1$d. %2$s</string>
+    <string name="conduce_tipos_titulo">Por tipo de vía</string>
+    <string name="conduce_tipo_porcentaje">%1$d %%</string>
+    <string name="conduce_tipo_descripcion">%1$s: %2$d %% de tus kilómetros</string>
+    <string name="conduce_tipo_autovia">Autovías</string>
+    <string name="conduce_tipo_principal">Carreteras principales</string>
+    <string name="conduce_tipo_secundaria">Secundarias</string>
+    <string name="conduce_tipo_urbana">Urbanas</string>
+    <string name="conduce_tipo_otras">Caminos y otras</string>
+    <string name="conduce_sin_vias">Descarga los datos de carreteras de tu región para ver por cuáles conduces.</string>
+
+    <string name="medallas_titulo">Medallas</string>
+    <string name="medallas_contador">%1$d de %2$d</string>
+    <string name="medallas_ayuda">Toca una medalla para ver qué dice de ti.</string>
+    <string name="medallas_vacio">Con unos viajes más empezarán a llegar las medallas.</string>
+    <string name="medallas_nivel_bronce">Bronce</string>
+    <string name="medallas_nivel_plata">Plata</string>
+    <string name="medallas_nivel_oro">Oro</string>
+    <string name="medallas_sin_conseguir">Sin conseguir</string>
+    <string name="medallas_como_conseguirla">Cómo conseguirla: %1$s</string>
+    <string name="medallas_desc_conseguida">%1$s, conseguida</string>
+    <string name="medallas_desc_nivel">%1$s, nivel %2$s</string>
+    <string name="medallas_desc_bloqueada">%1$s, sin conseguir</string>
+</resources>

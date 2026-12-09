@@ -7,6 +7,7 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.trombito.rallycopilot.ui.comunidad.GrupoViajeViewModel
 import app.trombito.rallycopilot.ui.comunidad.seccionGrupoViaje
+import app.trombito.rallycopilot.ui.fuerzas.EstiloViajeViewModel
 
 /** Conecta el resumen de un viaje con su ViewModel y el mapa real; [grupo] aporta tu puesto en el grupo. */
 @Composable
@@ -15,14 +16,17 @@ fun ResumenViajeRoute(
     modifier: Modifier = Modifier,
     viewModel: ResumenViajeViewModel = hiltViewModel(),
     grupo: GrupoViajeViewModel = hiltViewModel(),
+    estiloViewModel: EstiloViajeViewModel = hiltViewModel(),
 ) {
     val estado by viewModel.uiState.collectAsStateWithLifecycle()
     val clasificacion by grupo.uiState.collectAsStateWithLifecycle()
+    val estiloViaje by estiloViewModel.estilo.collectAsStateWithLifecycle()
     ResumenViajeScreen(
         estado = estado,
         onVolver = onVolver,
         mapa = MapaResumenReal,
         modifier = modifier,
         seccionGrupo = { seccionGrupoViaje(clasificacion) },
+        estiloViaje = estiloViaje,
     )
 }

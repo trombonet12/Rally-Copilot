@@ -120,7 +120,7 @@ class MigracionRoomV27Test {
             sembrarV26ConDuplicados()
             val dao = migrar().tramosDao()
 
-            assertEquals(27, RallyDatabase.VERSION)
+            assertTrue(RallyDatabase.VERSION >= 27)
             assertEquals(listOf(1L, 2L, 5L), dao.pasadas("t1").map { it.id }.sorted())
             assertEquals(listOf(4L), dao.pasadas("t2").map { it.id })
             assertEquals(listOf(10L, 13L), dao.pasadasSector("t1").map { it.id }.sorted())

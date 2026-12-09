@@ -23,6 +23,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import app.trombito.rallycopilot.R
+import app.trombito.rallycopilot.domain.fuerzas.EstiloConduccion
 import app.trombito.rallycopilot.domain.resumen.ViajeResumido
 import app.trombito.rallycopilot.motor.analisis.ResumenViaje
 import app.trombito.rallycopilot.ui.analisis.LeyendaVelocidad
@@ -59,15 +60,18 @@ private const val SEGUNDOS_MINUTO = 60L
  * Resumen del viaje al terminar un recorrido (o al reabrirlo desde la lista de viajes): el mapa coloreado por
  * velocidad, los datos del viaje, la llegada frente a lo previsto, las conclusiones, los tramos cronometrados y las
  * carreteras frente a tu media. Sin lógica: estado inmutable y un callback; el mapa lo pone [mapa] para poder probar
- * la pantalla sin MapLibre. [seccionGrupo] añade, si la hay, tu puesto en el grupo.
+ * la pantalla sin MapLibre. [seccionGrupo] añade, si la hay, tu puesto en el grupo y [estiloViaje] (si hay datos de
+ * fuerzas G) una línea con la suavidad y las maniobras bruscas del viaje.
  */
 @Composable
+@Suppress("LongParameterList") // estado, mapa y los bloques opcionales (grupo y estilo) de la pantalla
 fun ResumenViajeScreen(
     estado: ResumenViajeUiState,
     onVolver: () -> Unit,
     mapa: MapaDelResumen,
     modifier: Modifier = Modifier,
     seccionGrupo: LazyListScope.() -> Unit = {},
+    estiloViaje: EstiloConduccion? = null,
 ) {
     val viaje = estado.viaje
     PantallaWrc(
@@ -103,7 +107,14 @@ fun ResumenViajeScreen(
             }
 
             else -> {
-                ContenidoResumen(viaje.resumen, estado.estiloMapaJson, mapa, Modifier.weight(1f), seccionGrupo)
+                ContenidoResumen(
+                    viaje.resumen,
+                    estado.estiloMapaJson,
+                    mapa,
+                    Modifier.weight(1f),
+                    seccionGrupo,
+                    estiloViaje,
+                )
             }
         }
     }
@@ -118,12 +129,14 @@ private fun subtituloDe(viaje: ViajeResumido): String {
 }
 
 @Composable
+@Suppress("LongParameterList") // lo que pinta la lista, con sus bloques opcionales
 private fun ContenidoResumen(
     resumen: ResumenViaje,
     estiloMapaJson: String?,
     mapa: MapaDelResumen,
     modifier: Modifier = Modifier,
     seccionGrupo: LazyListScope.() -> Unit = {},
+    estiloViaje: EstiloConduccion? = null,
 ) {
     LazyColumn(
         modifier = modifier.fillMaxWidth().testTag(ETIQUETA_RESUMEN_LISTA),
@@ -143,6 +156,9 @@ private fun ContenidoResumen(
                 icono = Iconos.Informacion,
                 modifier = Modifier.fillMaxWidth().testTag(ETIQUETA_RESUMEN_CONCLUSION_PREFIJO + i),
             )
+        }
+        if (estiloViaje != null) {
+            item(key = "estilo") { TarjetaEstiloViaje(estiloViaje) }
         }
         seccionGrupo()
         if (resumen.tramos.isNotEmpty()) {

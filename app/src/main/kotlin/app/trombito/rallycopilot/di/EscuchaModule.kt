@@ -44,6 +44,7 @@ import app.trombito.rallycopilot.domain.navegacion.ControlNavegacion
 import app.trombito.rallycopilot.domain.navegacion.IniciarRutaA
 import app.trombito.rallycopilot.domain.ritmo.ProveedorPerfilRitmo
 import app.trombito.rallycopilot.domain.ruta.Enrutador
+import app.trombito.rallycopilot.domain.ruta.ProveedorParadasRuta
 import app.trombito.rallycopilot.domain.tramos.ControlSalidaCrono
 import app.trombito.rallycopilot.domain.tramos.ProveedorCrono
 import app.trombito.rallycopilot.domain.ubicacion.FuenteUbicacion
@@ -145,6 +146,7 @@ abstract class EscuchaModule {
             buscador: Buscador,
             enrutador: Enrutador,
             perfilRitmo: ProveedorPerfilRitmo,
+            paradasRuta: ProveedorParadasRuta,
             radio: RadioGrupo,
             @ApplicationScope ambito: CoroutineScope,
         ): ControlOrdenes {
@@ -172,7 +174,7 @@ abstract class EscuchaModule {
             val navegacionPorVoz =
                 NavegacionPorVoz(
                     buscador = buscador,
-                    iniciar = IniciarRutaA(navegacion, enrutador, ubicacion, perfilRitmo),
+                    iniciar = IniciarRutaA(navegacion, enrutador, ubicacion, perfilRitmo, paradasRuta),
                     control = navegacion,
                     ajustes = ajustes,
                     ubicacion = ubicacion,

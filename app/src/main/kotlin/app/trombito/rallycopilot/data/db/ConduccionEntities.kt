@@ -48,6 +48,9 @@ data class AjustesConduccionEntity(
     // Intercom del casco (v20): «Audio por el casco» automático (1) y «Escucha con casco» solo al pulsar (0).
     @ColumnInfo(defaultValue = "1") val audioCasco: Boolean = true,
     @ColumnInfo(defaultValue = "0") val escuchaCascoSiempre: Boolean = false,
+    // Canales de voz activos del copiloto (v29), separados por comas; vacío = silencio. Sustituye a [modoCopiloto],
+    // que se queda en la tabla (legado, ya no se lee ni se escribe).
+    @ColumnInfo(defaultValue = "'ALERTAS,NOTAS,RUTA'") val canalesVoz: String = "ALERTAS,NOTAS,RUTA",
 )
 
 /**
