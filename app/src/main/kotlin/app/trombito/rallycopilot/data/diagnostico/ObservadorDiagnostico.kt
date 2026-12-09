@@ -1,5 +1,6 @@
 package app.trombito.rallycopilot.data.diagnostico
 
+import app.trombito.rallycopilot.domain.ajustes.AjustesConduccion
 import app.trombito.rallycopilot.domain.diagnostico.RegistroDiagnostico
 import app.trombito.rallycopilot.domain.navegacion.EstadoNavegacion
 import app.trombito.rallycopilot.domain.tramos.CronoEnCurso
@@ -16,20 +17,32 @@ import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import java.util.Locale
 
+/** Lo que observa [ObservadorDiagnostico]: los flujos de navegación, cronómetro y GPS, y los ajustes de voz. */
+class FuentesDiagnostico(
+    val estado: Flow<EstadoNavegacion>,
+    val crono: Flow<CronoEnCurso?>,
+    val posiciones: () -> Flow<PosicionEstimada>,
+    val ajustesVoz: suspend () -> AjustesConduccion? = { null },
+)
+
 /**
  * Anota en el [registro] lo que ya publican la sesión de navegación, el cronómetro y el GPS, sin tocar a sus
- * dueños: observa [estado] y [crono] desde [alcance] (de proceso). Las posiciones ([posiciones]) solo se recogen
- * mientras hay una conducción libre o guiada, que es cuando el servicio ya las está recogiendo (no enciende el GPS por
- * su cuenta). Nunca escribe coordenadas: km, segundos, deltas, nombres de tramo, precisiones y velocidades.
+ * dueños: observa las [fuentes] desde [alcance] (de proceso). Las posiciones solo se recogen mientras hay una
+ * conducción libre o guiada, que es cuando el servicio ya las está recogiendo (no enciende el GPS por su cuenta).
+ * Nunca escribe coordenadas: km, segundos, deltas, nombres de tramo, precisiones y velocidades.
+ *
+ * Al empezar a navegar anota también los canales de voz activos (ver [AnotadorVoz]): sin eso no se distingue un
+ * copiloto callado por ajuste de uno que falla.
  */
 class ObservadorDiagnostico(
-    private val estado: Flow<EstadoNavegacion>,
-    private val crono: Flow<CronoEnCurso?>,
-    private val posiciones: () -> Flow<PosicionEstimada>,
+    private val fuentes: FuentesDiagnostico,
     private val registro: RegistroDiagnostico,
     private val alcance: CoroutineScope,
     private val relojMonotonicoMs: () -> Long,
 ) {
+    private val estado = fuentes.estado
+    private val anotadorVoz = AnotadorVoz(registro, alcance, fuentes.ajustesVoz)
+
     fun iniciar() {
         alcance.launch {
             var anterior: EstadoNavegacion = EstadoNavegacion.Inactiva
@@ -42,7 +55,7 @@ class ObservadorDiagnostico(
         val anotadorCrono = AnotadorCrono(registro)
         alcance.launch {
             var anterior: CronoEnCurso? = null
-            crono.collect { nuevo ->
+            fuentes.crono.collect { nuevo ->
                 anotadorCrono.anotar(anterior, nuevo)
                 anterior = nuevo
             }
@@ -71,11 +84,13 @@ class ObservadorDiagnostico(
 
             is EstadoNavegacion.Libre -> {
                 registro.info(ETIQUETA, "navegacion inicio modo=${modo(ahora)}")
+                anotadorVoz.anotar()
             }
 
             is EstadoNavegacion.Guiando -> {
                 registro.info(ETIQUETA, "navegacion inicio modo=guiado perfil=${ahora.perfil.name}")
                 registro.info(ETIQUETA, descripcionRuta("ruta calculada", ahora))
+                anotadorVoz.anotar()
             }
 
             is EstadoNavegacion.Llegada -> {
@@ -133,7 +148,7 @@ class ObservadorDiagnostico(
     private suspend fun vigilarConduccion() =
         coroutineScope {
             val monitor = MonitorGps(registro)
-            launch { posiciones().collect { monitor.fijacion(it.cruda, relojMonotonicoMs()) } }
+            launch { fuentes.posiciones().collect { monitor.fijacion(it.cruda, relojMonotonicoMs()) } }
             while (isActive) {
                 delay(TICK_GPS_MS)
                 monitor.tick(relojMonotonicoMs())
@@ -143,7 +158,7 @@ class ObservadorDiagnostico(
     private fun decimal(valor: Double): String = String.format(Locale.ROOT, "%.2f", valor)
 
     private companion object {
-        const val ETIQUETA = "Diagnostico"
+        const val ETIQUETA = ETIQUETA_DIAGNOSTICO
         const val TICK_GPS_MS = 1_000L
         const val METROS_POR_KM = 1_000.0
     }

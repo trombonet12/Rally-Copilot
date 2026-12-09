@@ -1,5 +1,6 @@
 package app.trombito.rallycopilot.data.tramos
 
+import app.trombito.rallycopilot.domain.tramos.ClaseCrono
 import app.trombito.rallycopilot.domain.tramos.ParcialCrono
 import app.trombito.rallycopilot.domain.tramos.PasadaDeSector
 import app.trombito.rallycopilot.domain.tramos.ResultadoCrono
@@ -296,6 +297,7 @@ internal class SeccionViva(
                     .filter { it > 0.0 && it < longitudM }
                     .sorted(),
             microsectoresM = emptyList(),
+            clase = ClaseCrono.SECCION,
         )
 
     fun contiene(tramoId: String): Boolean = tramoId in medida.inicios

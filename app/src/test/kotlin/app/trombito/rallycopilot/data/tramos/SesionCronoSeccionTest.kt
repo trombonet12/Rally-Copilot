@@ -381,4 +381,36 @@ class SesionCronoSeccionTest {
             assertEquals(1, repo.creados.size)
             assertTrue(repo.guardadas.none { it.tramoId == "W" })
         }
+
+    @Test
+    fun `un viaje abortado de menos de 2 km sin llegar al destino no crea tramo viaje`() =
+        runTest {
+            val repo = RepoDeSecciones(FalsoRepositorioTramos())
+            val crono = sesion(repo)
+            crono.arrancar(this)
+            runCurrent()
+            crono.fijarRuta(ruta(3_100.0))
+            conducir(crono, 1_500.0)
+            runCurrent()
+
+            crono.cerrar(Recorrido(1L, 0L, 160_000L, 1_600.0, null, llegado = false)) { grabados(1_500.0) }
+
+            assertTrue(repo.creados.isEmpty())
+        }
+
+    @Test
+    fun `un viaje corto que llega al destino si crea su tramo viaje`() =
+        runTest {
+            val repo = RepoDeSecciones(FalsoRepositorioTramos())
+            val crono = sesion(repo)
+            crono.arrancar(this)
+            runCurrent()
+            crono.fijarRuta(ruta(1_600.0))
+            conducir(crono, 1_500.0)
+            runCurrent()
+
+            crono.cerrar(Recorrido(1L, 0L, 160_000L, 1_600.0, null, llegado = true)) { grabados(1_500.0) }
+
+            assertEquals(1, repo.creados.size)
+        }
 }

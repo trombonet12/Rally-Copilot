@@ -83,8 +83,11 @@ data class TiemposVivo(
     val reconvocarMs: Long = 30_000,
     /** Una convocatoria que no se repite en este tiempo se da por acabada. */
     val vigenciaConvocatoriaMs: Long = 90_000,
+    /** Primera espera tras caer un relay; se duplica en cada caída seguida hasta [reconexionMaxMs]. */
     val reconexionBaseMs: Long = 1_000,
-    val reconexionMaxMs: Long = 30_000,
+    val reconexionMaxMs: Long = 300_000,
+    /** Una conexión debe aguantar suscrita tanto como esto para que el backoff vuelva a [reconexionBaseMs]. */
+    val conexionEstableMs: Long = 60_000,
     val plazoEnvioMs: Long = 2_000,
 )
 
@@ -552,7 +555,7 @@ class SesionVivoNostr(
         porClave = grupos.associateBy { it.nostr.clavePublica }
         val urls = relays.urls().take(MAX_RELAYS)
         coroutineScope {
-            urls.forEach { url -> launch { mantener(url, grupos) } }
+            urls.forEachIndexed { indice, url -> launch { mantener(indice, url, grupos) } }
             // El estado de la conexión se refleja en cuanto cambia: no espera al refresco periódico.
             launch { conectados.collect { refrescar() } }
             launch {
@@ -572,18 +575,27 @@ class SesionVivoNostr(
     ): Set<String>? =
         if (hayInteres && comunidad.normasAceptadas && grupos.isNotEmpty()) grupos.map { it.id }.toSet() else null
 
+    /**
+     * Mantiene la conexión con un relay. Tras cada caída espera `base * 2^intento` ms (tope
+     * [TiemposVivo.reconexionMaxMs]); el contador solo vuelve a cero si la conexión estuvo suscrita al menos
+     * [TiemposVivo.conexionEstableMs]: un relay que acepta y corta enseguida no debe reintentarse cada segundo. El log
+     * lleva el [indice] del relay, no su URL.
+     */
     private suspend fun mantener(
+        indice: Int,
         url: String,
         grupos: List<GrupoVivo>,
     ) {
         var intento = 0
         while (true) {
+            var suscritaDesdeMs: Long? = null
             try {
-                escuchar(url, grupos) { intento = 0 }
+                escuchar(url, grupos) { suscritaDesdeMs = monotonicoMs() }
             } catch (e: IOException) {
-                registro.info(ETIQUETA, "Relay del vivo sin conexión: ${e.javaClass.simpleName}")
+                registro.info(ETIQUETA, "Relay del vivo #$indice sin conexión: ${e.javaClass.simpleName}")
             }
             reconexiones.incrementAndGet()
+            if (suscritaDesdeMs?.let { monotonicoMs() - it >= tiempos.conexionEstableMs } == true) intento = 0
             delay(minOf(tiempos.reconexionMaxMs, tiempos.reconexionBaseMs shl minOf(intento, MAX_DESPLAZAMIENTO)))
             intento++
         }
@@ -793,7 +805,9 @@ class SesionVivoNostr(
          * líder.
          */
         const val MIN_COCHES_TRAS_LIDER = 2
-        const val MAX_DESPLAZAMIENTO = 5
+
+        /** Tope del desplazamiento del backoff: evita el desbordamiento; el tope real es `reconexionMaxMs`. */
+        const val MAX_DESPLAZAMIENTO = 20
         const val VENTANA_INICIAL_S = 120L
         const val FRESCURA_MAX_S = 600L
         const val SEUDONIMO_SUPLENTE = 4

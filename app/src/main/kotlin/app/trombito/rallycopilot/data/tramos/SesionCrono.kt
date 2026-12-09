@@ -4,6 +4,7 @@ import android.database.sqlite.SQLiteException
 import app.trombito.rallycopilot.data.recorridos.PuntoRecorrido
 import app.trombito.rallycopilot.data.recorridos.Recorrido
 import app.trombito.rallycopilot.data.rejilla.SeguimientoCeldas
+import app.trombito.rallycopilot.domain.tramos.ClaseCrono
 import app.trombito.rallycopilot.domain.tramos.CronoEnCurso
 import app.trombito.rallycopilot.domain.tramos.FantasmaEnCurso
 import app.trombito.rallycopilot.domain.tramos.OrigenPasada
@@ -834,7 +835,19 @@ class SesionCrono(
     }
 
     private fun descripcion(tramo: Tramo) =
-        TramoCronometrado(tramo.id, null, tramo.longitudM, tramo.metaM, tramo.sectores, tramo.microsectores)
+        TramoCronometrado(
+            tramo.id,
+            null,
+            tramo.longitudM,
+            tramo.metaM,
+            tramo.sectores,
+            tramo.microsectores,
+            when (tipos[tramo.id]) {
+                TipoTramo.VIA -> ClaseCrono.VIA
+                TipoTramo.VIAJE -> ClaseCrono.VIAJE
+                null -> null
+            },
+        )
 
     /**
      * Fin de la conducción: espera los guardados en curso, deja de publicar, reintenta las pasadas sin guardar y crea
@@ -861,7 +874,7 @@ class SesionCrono(
         if (recorrido != null) {
             guardar {
                 val todos = puntos()
-                creado = crearTramoNuevo(recorrido.id, todos)
+                creado = crearTramoNuevo(recorrido.id, todos, recorrido.llegado)
                 trocearEnSegundoPlano(recorrido.id, todos)
             }
         }
@@ -921,11 +934,23 @@ class SesionCrono(
     private suspend fun crearTramoNuevo(
         recorridoId: Long,
         todos: List<PuntoRecorrido>,
+        llegado: Boolean,
     ): Tramo? {
         // El tramo empieza en la salida (el recorrido se graba desde ella); sin salida no hay tramo.
         val salida = salidaEpochMs
         val puntos = if (salida == null) emptyList() else todos.filter { it.tiempoMs >= salida }
         val traza = puntos.map { PuntoGeo(it.lat, it.lon) }
+        // Un viaje abortado (corto y sin llegar al destino) no deja tramo-viaje basura en el historial.
+        if (!llegado && traza.distanciaRecorrido() < LONGITUD_MIN_VIAJE_SIN_LLEGADA_M) return null
+        return guardarTramoNuevo(recorridoId, puntos, traza)
+    }
+
+    /** Crea el tramo del recorrido salvo que repita uno guardado o se sume a un viaje anterior (entonces `null`). */
+    private suspend fun guardarTramoNuevo(
+        recorridoId: Long,
+        puntos: List<PuntoRecorrido>,
+        traza: List<PuntoGeo>,
+    ): Tramo? {
         val repetido =
             completadas.any { c ->
                 val guardado = catalogo[c.pasada.tramoId]?.takeIf { tipos[it.id] != TipoTramo.VIA }
@@ -992,6 +1017,9 @@ class SesionCrono(
         private const val RAZON_LONGITUD_MIN = 0.8
         private const val RAZON_LONGITUD_MAX = 1.25
         private const val MS_POR_SEGUNDO = 1000.0
+
+        /** Sin llegada al destino, un viaje de menos de esta longitud (m) no crea tramo-viaje. */
+        const val LONGITUD_MIN_VIAJE_SIN_LLEGADA_M = 2_000.0
 
         /** Tiempo (ms) tras la meta de la sección en que sus tramos de vía aún abiertos no toman el panel. */
         private const val RUTA_TERMINADA_MS = 30_000L
