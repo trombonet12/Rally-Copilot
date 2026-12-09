@@ -1,6 +1,6 @@
 # Memoria del proyecto
 
-> Propósito: lo que Joan ha pedido que se recuerde entre sesiones · Audiencia: Claude (se carga desde CLAUDE.md) · Actualizado: 2026-12-02 · Relacionado: skill `recordar`
+> Propósito: lo que Joan ha pedido que se recuerde entre sesiones · Audiencia: el asistente (se carga desde CLAUDE.md) · Actualizado: 2026-12-02 · Relacionado: skill `recordar`
 
 Formato: `- AAAA-MM-DD · ámbito · lo que pidió el usuario · porqué/cómo aplicarlo`. La entrada más reciente manda;
 las contradicciones se reescriben, no se acumulan. Se mantiene con la skill `recordar`.
@@ -22,7 +22,7 @@ las contradicciones se reescriben, no se acumulan. Se mantiene con la skill `rec
 - 2026-11-23 · pruebas · «Solo se prueba una vez al final»: emulador y capturas una sola vez al cerrar el bloque de hitos, no en cada arreglo; sin parches intermedios (la 1.7.2 va dentro de la 1.8.0) · refuerza «emulador y capturas solo al cierre».
 - 2026-11-23 · delegación · Con 8 agentes compilando a la vez el PC se quedó sin RAM (0 de 31 GB, CPU 90 %) y todo fue 3-4 veces más lento; Joan notó el cuello de botella y quiere ir rápido · los agentes en paralelo escriben código y tests SIN ejecutar Gradle; como mucho 2 compilaciones a la vez; el principal hace una sola compilación de integración y reparte los fallos.
 - 2026-11-02 · consumo · Queda ~12 % del límite semanal y Joan quiere acabar todos los hitos con eso: ahorrar tokens y no repetir tareas · un agente por frente e hito con brief corto y respuesta ≤ 6 líneas; gate completo y push solo al cerrar el hito; emulador y capturas solo al cierre; sin revisiones opus salvo seguridad imprescindible. Preguntar no es problema: ante la duda, preguntar en vez de asumir.
-- 2026-11-14 · datos · Joan no quiere exportar nada a mano para que Claude analice sus datos: la app debe dejar copias y registros donde se puedan sacar por adb/USB sin tocar el móvil (copia automática en la carpeta externa de la app, con interruptor) · «no quiero exportar yo nada manualmente… a partir de ahora que venga con una opción». Para analizar, `adb pull` de esa carpeta; si falta algo, se compila e instala una versión que lo exporte.
+- 2026-11-14 · datos · Joan no quiere exportar nada a mano para que el asistente analice sus datos: la app debe dejar copias y registros donde se puedan sacar por adb/USB sin tocar el móvil (copia automática en la carpeta externa de la app, con interruptor) · «no quiero exportar yo nada manualmente… a partir de ahora que venga con una opción». Para analizar, `adb pull` de esa carpeta; si falta algo, se compila e instala una versión que lo exporte.
 - 2026-12-02 · release · Play activado: «hazlo tú, es el mismo que de Sous Chef» · cada versión menor va a GitHub Release (Obtainium) y a Play (interna + cerrada) con la cuenta de servicio de Sous Chef; `PLAY_ESTADO=completed` (ya hay versión publicada) · sustituye a «Play más adelante, no activar sin que lo pida» (2026-10-28).
 
 ## Producto

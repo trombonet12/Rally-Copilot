@@ -1,4 +1,4 @@
-# Rally Copilot — Prompt inicial para Claude Code
+# Rally Copilot — Prompt inicial para el asistente
 
 ## 1. Contexto
 

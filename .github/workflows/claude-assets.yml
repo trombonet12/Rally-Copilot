@@ -1,4 +1,4 @@
-name: Claude assets
+name: Assets del asistente
 
 on:
   push:
