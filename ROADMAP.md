@@ -591,7 +591,7 @@ Por lotes (ids de los informes de [docs/auditoria/2026-11/](docs/auditoria/2026-
 - **L4 Base de datos:** lista única de migraciones, `marca` con FK e índice, test de la cadena completa contra el esquema, calibración guardada en vez de releer recorridos (QA-6, QA-7, ARQ-6, ARQ-7, ARQ-14, REN-6, REN-24, REN-25).
 - **L5 Peso:** release solo arm64, espeak solo español, sin `cxx-api`; la segunda voz y el relieve con curvas se descargan al elegirlos y quedan offline (REN-1, REN-10, REN-11, REN-12, REN-27).
 - **L6 Batería y memoria:** medir «Copiloto» con y sin escucha y no escuchar mientras habla el copiloto; liberar Vosk y Piper; notificación cada ≥ 5 s; HUD del crono sin recomponer a 20 Hz; resto de REN (REN-2, REN-4, REN-5, REN-7, REN-13, REN-17 a REN-19, REN-23, REN-26, REN-28, REN-29).
-- **L7 Seguridad y CI:** firma en un paso aparte, verificación de dependencias de Gradle, `cooldown` de Dependabot, secretos en un Environment `release`, copias importadas inspeccionadas, micrófono solo con «Copiloto», APK firmado verificado antes de publicar (SEG-1 a SEG-3, SEG-5, SEG-7, SEG-10, SEG-12, QA-8, QA-14, QA-17 a QA-20, QA-27, QA-28).
+- **L7 Seguridad y CI:** firma en un paso aparte, verificación de dependencias de Gradle, `cooldown` del bot de dependencias, secretos en un Environment `release`, copias importadas inspeccionadas, micrófono solo con «Copiloto», APK firmado verificado antes de publicar (SEG-1 a SEG-3, SEG-5, SEG-7, SEG-10, SEG-12, QA-8, QA-14, QA-17 a QA-20, QA-27, QA-28).
 - **L8 Tests:** humo del release minificado, voz nativa, cronómetro con huecos de GPS, esperas sin reloj real, cobertura con Kover, detekt y lint más estrictos (QA-3 a QA-5, QA-9 a QA-13, QA-15, QA-16, QA-21, QA-23 a QA-25, QA-29 a QA-31).
 - **L9 Geometría en `:motor`:** proyección plana, rumbo, unidades y formato de distancia comunes; la lógica pura de `:app` pasa a `:motor` (ARQ-3 a ARQ-5, ARQ-8, ARQ-9, ARQ-16, ARQ-17).
 - **L10 Limpieza:** scopes y dispatchers inyectados, tareas de descarga fuera de `app/build.gradle.kts`, código y strings sin uso, `MapaRoute` en partes (ARQ-11 a ARQ-13, ARQ-15, ARQ-18 a ARQ-29, ARQ-31, REN-8, REN-15).
@@ -614,7 +614,7 @@ Por lotes (ids de los informes de [docs/auditoria/2026-11/](docs/auditoria/2026-
 ### Estado
 completado (2026-11-07, v1.3.0) · Depende de: H14 · Dudas: [QUESTIONS.md § Auditoría](QUESTIONS.md#respondidas-en-la-auditoría-2026-11-07-en-el-chat)
 **Hecho:** los 13 lotes; además, a petición de Joan durante el hito, la píldora de velocidad crece hacia arriba con el exceso y el relieve solo dibuja una curva cada 100 m, tenue y de cerca (`datos-2026.11.07-16`). Voz Sharvard publicada en la release de datos. Pruebas en el emulador: 9/9 ([capturas/h15/](docs/capturas/h15/README.md)).
-**Decidido sin hacer:** `verification-metadata.xml` de Gradle (choca con Dependabot; ver DECISIONES), test de Hilt con el grafo real (no hay `hilt-android-testing`).
+**Decidido sin hacer:** `verification-metadata.xml` de Gradle (choca con el bot de dependencias; ver DECISIONES), test de Hilt con el grafo real (no hay `hilt-android-testing`).
 **Pendiente:** medir batería con «Copiloto» en el móvil con ruido real; mover los secretos de firma al Environment `release` (Joan); `runBlocking` del servicio (necesario para declarar el micrófono a tiempo); revisar las excepciones de lint PluralsCandidate y LocalContextResourcesRead; renombrar «Origen → Destino» los tramos antiguos.
 
 ## H15b — Lo que salió conduciendo
@@ -1285,6 +1285,19 @@ fantasma siempre en guiado y una interfaz que siga el tema.
 - [ ] Release de datos con las 19 comunidades con relieve.
 ### Estado
 completado (2026-12-06, v2.2.0, GitHub y Play interna/alpha) · ver docs/ESTADO.md
+
+## v2.3 — Tras conducir con la 2.2 (2026-12-09)
+### Hecho
+- Fantasmas con carácter (récord vacilón, media buena gente); avisos seguidos agrupados («grupo de semáforos», ≤ 100 m) y enfriamiento de 15 s del mismo aviso.
+- Voz por canales activables (Alertas, Notas, Ruta) con atajos Silencio y Completo (Room v29).
+- Fuerzas G desde el GPS: medidor en el panel inferior y estilo de conducción por viaje y total en Perfil y en el resumen (Room v28).
+- Llegada estimada con semáforos, stops, cedas y rotondas, y el factor personal por fin conectado a la conducción.
+- Freno de recálculos (20 s entre recálculos, arranque tranquilo), reconexión de relays con backoff real, frases sin «y» colgada, registro de canales de voz y fallos de TTS, sin tramos VIAJE basura.
+- Pipeline de datos: Canarias aparte, rangos de altura y reintentos de publicación.
+- Recálculo con rumbo (sin pedir media vuelta), «Tu camino» (ruta habitual con ≥ 3 viajes), notas que se encogen sin cortarse, agrupación de avisos a 250 m, Perfil con «Cómo conduces» y 24 medallas.
+- Repo sin Dependabot ni menciones del asistente; historial reescrito sin quitar commits.
+### Estado
+en cierre (2026-12-09) · gate en verde y revisión de Joan en el emulador antes de publicar
 
 ## Más adelante
 - Retoques de H29b aplazados para no retrasar la v1.8.0: iconos por categoría en la búsqueda, Dibujar ruta con la plantilla «mapa con panel» y un solo snackbar en toda la app.

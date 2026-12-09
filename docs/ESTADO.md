@@ -4,19 +4,19 @@
 
 | Campo | Valor |
 |---|---|
-| Hito | **v2.2** (2026-12-06): fantasma de toda la ruta guiada, pasadas duplicadas, crono mínimo con sectores, cuaderno de notas, 3 botones a la derecha con el casco que solo cambia de modo, panel inferior arrastrable con acciones, avisos y sesión, grupos con pestañas y mapa, tema claro/oscuro y las 19 regiones |
-| Estado | **Publicada la 2.2.0 (2026-12-06)**: GitHub Release (Obtainium) y Play interna + alpha, con el visto bueno de Joan tras revisarla en el emulador. En marcha: run 47693829091 de rally-copilot-data con las 19 regiones y relieve |
+| Hito | **v2.3** (2026-12-09): fuerzas G y estilo, Perfil con medallas, voz por canales, avisos agrupados, llegada con semáforos y ritmo real, recálculo con rumbo y freno, «Tu camino», notas sin cortes, repo limpio |
+| Estado | **Publicando la 2.3.0 (2026-12-09)** a petición de Joan sin esperar al gate local (el CI pasa el gate antes de publicar). Pendiente: reescribir el historial con `scratchpad/limpieza/reescribir.sh` y force-push (autorizado por Joan); run 48263147490 de datos con las 19 regiones |
 | Último commit | ver `git log -1` |
 
 ## Próxima acción
 0. ~~Publicar la v2.2~~ hecho (2.2.0 en GitHub y Play interna/alpha).
 1. **Datos**: vigilar el run 47693829091 (19 regiones con relieve; el arreglo de «Borradores huerfanos» ya está en `main`); si falla, logs y relanzar. No hacer push a `main` del repo de datos mientras corre un run.
-2. **Pendiente de Joan (con su permiso explícito en la herramienta)**: quitar Dependabot y cerrar sus PR; cambiar el texto «Claude» de los docs (las rutas `.claude/` y `CLAUDE.md` se quedan) y el nombre del workflow «Claude assets»; reescribir el historial.
+2. **Pendiente de Joan (con su permiso explícito en la herramienta)**: quitar el bot de dependencias y cerrar sus PR; cambiar el nombre del asistente de los docs (las rutas `.claude/` y `CLAUDE.md` se quedan) y el nombre del workflow «Claude assets»; reescribir el historial.
 3. **Pendientes técnicos**:
    - rutas entre comunidades (Valhalla con un solo `tile_extract`, [investigacion/enrutado-offline.md](investigacion/enrutado-offline.md));
    - incidencias SCT/Trafikoa sin coordenadas; retención de relays a días;
    - la sesión en vivo con dos móviles solo se ha probado en tests;
-   - Dependabot avisa de 3 vulnerabilidades en `video/package-lock.json` (herramienta del vídeo, no va en la app): `npm audit fix` en `video/`;
+   - El bot de dependencias avisa de 3 vulnerabilidades en `video/package-lock.json` (herramienta del vídeo, no va en la app): `npm audit fix` en `video/`;
    - guardar la pasada real de una sección completa (hoy fantasma ideal).
 4. **Joan prueba la 2.2 en el coche**: hoja inferior (arrastre y anclajes, umbral de lanzamiento 2.500 dp/s), casco con los 4 modos, avisos desde la hoja, crono mínimo con sectores, fantasma en toda la ruta guiada, cuaderno, «Salir juntos» y «Esperando al grupo».
 
@@ -117,7 +117,7 @@
 - 2026-10-28 · Respuestas de Joan a las 18 preguntas registradas en DECISIONES.md, QUESTIONS.md y ROADMAP.md. Casco más cuadrado. Licencia GPL-3.0 + README. Distribución por GitHub Release + Obtainium; Play pospuesto (`PLAY_HABILITADO`). `scripts/svg-a-vector.py` para regenerar los iconos.
 - 2026-10-28 · Keystore nueva en `~/.rallycopilot/`, secretos de firma en GitHub, push y repo público (con permiso de Joan). Primera release **v0.1.11** publicada por `workflow_dispatch` (APK + AAB + checksums), lista para Obtainium.
 - 2026-10-28 · `scripts/gps-replay.mjs` + traza real de la Ma-2141 ([rutas/](rutas/)), verificado en el emulador; `voice-lab/README.md` con dónde dejar el material de voz.
-- 2026-10-28 · **H1**: PRs #1 y #2 de Dependabot fusionados (con permiso). Repo público [`trombonet12/rally-copilot-data`](https://github.com/trombonet12/rally-copilot-data) con workflow mensual (decidir → build sin token → publicar) y release `datos-2026.10.28-2`. Motor: manifest, plan de descarga, vías/límites, velocidad. App: MapLibre 13.6.1, Room, WorkManager, descarga reanudable verificada, GPS sin GMS, mapa vectorial/satélite, velocidad y límite, Mapas offline, Ajustes/Acerca de. Revisión de seguridad aplicada. Capturas en [capturas/h1/](capturas/h1/).
+- 2026-10-28 · **H1**: PRs #1 y #2 del bot de dependencias fusionados (con permiso). Repo público [`trombonet12/rally-copilot-data`](https://github.com/trombonet12/rally-copilot-data) con workflow mensual (decidir → build sin token → publicar) y release `datos-2026.10.28-2`. Motor: manifest, plan de descarga, vías/límites, velocidad. App: MapLibre 13.6.1, Room, WorkManager, descarga reanudable verificada, GPS sin GMS, mapa vectorial/satélite, velocidad y límite, Mapas offline, Ajustes/Acerca de. Revisión de seguridad aplicada. Capturas en [capturas/h1/](capturas/h1/).
 
 - 2026-11-02 · **H10**: Ajustes con vista previa, hoja de copiloto, tema claro con mapa claro, notas grandes, menú simplificado, Room v12. Capturas en [capturas/h10/](capturas/h10/).
 - 2026-11-02 · **H9**: importar GPX/KML, dibujar rutas, satélite z18 en corredor y zona manual z18–19.
@@ -173,7 +173,7 @@
 
 ## Pendiente del usuario
 - Probar la 2.2 en el coche.
-- Permiso explícito para quitar Dependabot y reescribir el historial.
+- Permiso explícito para quitar el bot de dependencias y reescribir el historial.
 
 ## Archivos importantes
 `CLAUDE.md` · `ROADMAP.md` · `QUESTIONS.md` · `docs/DECISIONES.md` · `docs/HERENCIA.md` · `docs/MEMORIA.md` · `docs/investigacion/` · `app/build.gradle.kts` · `.github/workflows/android.yml`
