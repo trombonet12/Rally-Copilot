@@ -2,21 +2,34 @@ package app.trombito.rallycopilot.ui.miscarreteras
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
 import app.trombito.rallycopilot.R
+import app.trombito.rallycopilot.motor.analisis.FichaCarretera
 import app.trombito.rallycopilot.motor.analisis.OrdenCarreteras
 import app.trombito.rallycopilot.ui.comun.CargandoWrc
 import app.trombito.rallycopilot.ui.comun.EstadoVacioWrc
@@ -24,16 +37,20 @@ import app.trombito.rallycopilot.ui.comun.Iconos
 import app.trombito.rallycopilot.ui.comun.OpcionSegmento
 import app.trombito.rallycopilot.ui.comun.PantallaWrc
 import app.trombito.rallycopilot.ui.comun.SelectorSegmentadoWrc
+import app.trombito.rallycopilot.ui.comun.TarjetaWrc
 import app.trombito.rallycopilot.ui.comun.VarianteVacio
 import app.trombito.rallycopilot.ui.mapa.ModoCalor
-import app.trombito.rallycopilot.ui.theme.Ayuda
 import app.trombito.rallycopilot.ui.theme.Espacio
+import app.trombito.rallycopilot.ui.theme.Medidas
+
+/** El mapa de la lista es más bajo que el de la ficha: las filas son lo que se busca. */
+private val ALTO_MAPA_LISTA = 200.dp
 
 const val ETIQUETA_CARRETERAS_VACIO = "carreteras-vacio"
 const val ETIQUETA_CARRETERAS_ERROR = "carreteras-error"
 const val ETIQUETA_CARRETERAS_LISTA = "carreteras-lista"
 const val ETIQUETA_CARRETERAS_ORDEN = "carreteras-orden"
-const val ETIQUETA_CARRETERAS_ORDEN_AYUDA = "carreteras-orden-ayuda"
+const val ETIQUETA_CARRETERAS_CALLES = "carreteras-calles"
 
 /** Lo que se puede hacer en «Mis carreteras»: volver, abrir una ficha y cambiar el orden y el modo del mapa. */
 @Immutable
@@ -46,9 +63,10 @@ class AccionesMisCarreteras(
 
 /**
  * La pestaña «Mapa» de «Mis carreteras»: arriba el mapa de calor de lo conducido (por uso o por velocidad media) y
- * debajo una tarjeta por carretera con sus kilómetros, viajes, ritmo y curvas por kilómetro, ordenable por uso, curvas
- * o reciente; cada una abre su ficha. Cierra con las curvas por grado de todo lo conducido. Con [conMarco] es una
- * pantalla entera con su barra superior; sin él es solo el contenido, para la pantalla con pestañas.
+ * debajo una fila por carretera con placa, barra, kilómetros y pasadas, ordenable por uso, curvas o reciente; las
+ * calles sin referencia van plegadas en «Calles · N». Cada fila abre su ficha. Cierra con las curvas por grado de todo
+ * lo conducido. Con [conMarco] es una pantalla entera con su barra superior; sin él es solo el contenido, para la
+ * pantalla con pestañas.
  */
 @Composable
 fun MisCarreterasScreen(
@@ -122,25 +140,44 @@ private fun Contenido(
             estiloMapaJson = estado.estiloMapaJson,
             hayVias = estado.hayVias,
         )
+    val (carreteras, calles) = remember(estado.fichas) { separarCalles(estado.fichas) }
+    var callesAbiertas by rememberSaveable { mutableStateOf(false) }
     LazyColumn(
         modifier = Modifier.fillMaxSize().testTag(ETIQUETA_CARRETERAS_LISTA),
         contentPadding = PaddingValues(Espacio.l),
-        verticalArrangement = Arrangement.spacedBy(Espacio.m),
+        verticalArrangement = Arrangement.spacedBy(Espacio.s),
     ) {
-        item(key = "mapa") { ZonaMapaCalor(zona, acciones.onModo, mapa) }
+        item(key = "mapa") {
+            ZonaMapaCalor(zona, acciones.onModo, mapa, Modifier.padding(bottom = Espacio.s), ALTO_MAPA_LISTA)
+        }
         if (estado.fichas.isNotEmpty()) {
-            item(key = "orden") { CabeceraLista(estado.orden, acciones.onOrden) }
-            items(estado.fichas, key = { it.id }) { ficha ->
-                TarjetaCarretera(ficha, onClick = { acciones.onFicha(ficha.id) })
+            item(key = "orden") { SelectorOrden(estado.orden, acciones.onOrden) }
+            filasCarreteras(carreteras, estado.orden, acciones.onFicha)
+            if (calles.isNotEmpty()) {
+                item(key = "calles") {
+                    GrupoCalles(calles.size, callesAbiertas) { callesAbiertas = !callesAbiertas }
+                }
+                if (callesAbiertas) filasCarreteras(calles, estado.orden, acciones.onFicha)
             }
         }
-        item(key = "curvas") { TarjetaCurvasPorGrado(estado.curvas) }
+        item(key = "curvas") { TarjetaCurvasPorGrado(estado.curvas, Modifier.padding(top = Espacio.s)) }
     }
 }
 
-/** El título de la lista, el selector de orden y una línea que dice por qué está ordenada así. */
+private fun LazyListScope.filasCarreteras(
+    fichas: List<FichaCarretera>,
+    orden: OrdenCarreteras,
+    onFicha: (String) -> Unit,
+) {
+    val escala = EscalaFilas.de(fichas)
+    items(fichas, key = { it.id }) { ficha ->
+        TarjetaCarretera(ficha, orden, escala, onClick = { onFicha(ficha.id) })
+    }
+}
+
+/** El selector de orden con un icono por opción; la cifra destacada de cada fila sigue al orden elegido. */
 @Composable
-private fun CabeceraLista(
+private fun SelectorOrden(
     orden: OrdenCarreteras,
     onOrden: (OrdenCarreteras) -> Unit,
 ) {
@@ -154,25 +191,39 @@ private fun CabeceraLista(
                 Iconos.Cronometro,
             ),
         )
-    val ayuda =
-        when (orden) {
-            OrdenCarreteras.USO -> R.string.carreteras_orden_ayuda_uso
-            OrdenCarreteras.CURVAS -> R.string.carreteras_orden_ayuda_curvas
-            OrdenCarreteras.RECIENTE -> R.string.carreteras_orden_ayuda_reciente
+    SelectorSegmentadoWrc(opciones, orden, onOrden, Modifier.testTag(ETIQUETA_CARRETERAS_ORDEN))
+}
+
+/** «Calles · 30»: las vías sin referencia, plegadas al final de la lista hasta que se tocan. */
+@Composable
+private fun GrupoCalles(
+    cuantas: Int,
+    abiertas: Boolean,
+    onAlternar: () -> Unit,
+) {
+    val estado =
+        stringResource(if (abiertas) R.string.carreteras_calles_desplegadas else R.string.carreteras_calles_plegadas)
+    TarjetaWrc(
+        Modifier.testTag(ETIQUETA_CARRETERAS_CALLES).semantics { stateDescription = estado },
+        relleno = Espacio.m,
+        onClick = onAlternar,
+    ) {
+        Row(
+            Modifier.heightIn(min = Medidas.zonaTactil - Espacio.l),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(Espacio.m),
+        ) {
+            Icon(
+                if (abiertas) Iconos.ExpandirMenos else Iconos.ExpandirMas,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            Text(
+                stringResource(R.string.carreteras_calles, cuantas),
+                style = MaterialTheme.typography.bodyLarge,
+                fontWeight = FontWeight.SemiBold,
+                color = MaterialTheme.colorScheme.onSurface,
+            )
         }
-    Column(verticalArrangement = Arrangement.spacedBy(Espacio.s)) {
-        Text(
-            stringResource(R.string.carreteras_lista_titulo),
-            style = MaterialTheme.typography.titleMedium,
-            color = MaterialTheme.colorScheme.primary,
-            modifier = Modifier.semantics { heading() },
-        )
-        SelectorSegmentadoWrc(opciones, orden, onOrden, Modifier.testTag(ETIQUETA_CARRETERAS_ORDEN))
-        Text(
-            stringResource(ayuda),
-            style = Ayuda,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.testTag(ETIQUETA_CARRETERAS_ORDEN_AYUDA),
-        )
     }
 }

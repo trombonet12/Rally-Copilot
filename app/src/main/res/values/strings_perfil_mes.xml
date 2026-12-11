@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="perfil_mes_anterior">Mes anterior</string>
+    <string name="perfil_mes_siguiente">Mes siguiente</string>
+    <string name="perfil_mes_elegido">Mes: %1$s</string>
+</resources>

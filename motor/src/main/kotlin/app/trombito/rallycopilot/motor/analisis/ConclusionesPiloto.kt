@@ -38,12 +38,27 @@ data class Conclusion(
 )
 
 /**
+ * Ritmo en marcha del último viaje ([kmh]) frente al de todos los demás ([habitualKmh]), en km/h redondeados.
+ * [diferenciaKmh] es positiva si fue más rápido y negativa si más lento; es el número que hay detrás de la frase de
+ * [TipoConclusion.ULTIMO_VIAJE].
+ */
+data class RitmoViaje(
+    val kmh: Int,
+    val habitualKmh: Int,
+    val diferenciaKmh: Int,
+) {
+    /** Dentro del margen de redondeo: la frase dice «como siempre» y no hay diferencia que enseñar. */
+    val comoSiempre: Boolean get() = abs(diferenciaKmh) <= ConclusionesPiloto.DIFERENCIA_IGUAL_KMH
+}
+
+/**
  * Conclusiones del perfil del piloto: frases cortas y deterministas a partir de lo ya agregado. Cada una tiene un
  * umbral mínimo y, si no lo cumple, no aparece. Puro: sin reloj ni formato de fecha del sistema.
  *
  * No premia la velocidad: la velocidad que se enseña es siempre una media (en marcha, o de paso por curva), nunca una
  * máxima.
  */
+@Suppress("TooManyFunctions") // una función por tarjeta más los números de ritmo
 object ConclusionesPiloto {
     /** Metros en marcha para hablar del ritmo global, y del último viaje, y de lo previo a este para compararlos. */
     const val MIN_METROS_RITMO = 5_000.0
@@ -69,7 +84,36 @@ object ConclusionesPiloto {
     const val MAX_GRADOS_VELOCIDAD = 3
 
     /** Diferencia (km/h, redondeada) por debajo de la cual el último viaje «va como siempre». */
-    private const val DIFERENCIA_IGUAL_KMH = 1
+    internal const val DIFERENCIA_IGUAL_KMH = 1
+
+    private fun marchaGlobal(velocidades: List<VelocidadVia>) = velocidades.fold(Marcha()) { acc, v -> acc + v.total }
+
+    /** Ritmo en marcha (km/h redondeados) de todos los viajes; null con menos de [MIN_METROS_RITMO] en marcha. */
+    fun ritmoKmh(velocidades: List<VelocidadVia>): Int? = ritmoKmh(marchaGlobal(velocidades))
+
+    private fun ritmoKmh(marcha: Marcha): Int? =
+        marcha.velMediaKmh?.takeIf { marcha.metros >= MIN_METROS_RITMO }?.roundToInt()
+
+    /**
+     * Ritmo del [ultimoViaje] frente al de los demás ([velocidades] ya lo incluye); null sin metros suficientes en el
+     * último viaje ([MIN_METROS_ULTIMO_VIAJE]) o en el resto ([MIN_METROS_RITMO]).
+     */
+    fun ritmoUltimoViaje(
+        velocidades: List<VelocidadVia>,
+        ultimoViaje: AnalisisMarcha?,
+    ): RitmoViaje? = ritmoViaje(marchaGlobal(velocidades), ultimoViaje)
+
+    private fun ritmoViaje(
+        global: Marcha,
+        ultimoViaje: AnalisisMarcha?,
+    ): RitmoViaje? {
+        val ultimo = ultimoViaje?.usos?.fold(Marcha()) { acc, uso -> acc + uso.total }
+        val resto = ultimo?.let { Marcha(global.metros - it.metros, global.tiempoMs - it.tiempoMs) }
+        val velUltimo = ultimo?.takeIf { it.metros >= MIN_METROS_ULTIMO_VIAJE }?.velMediaKmh?.roundToInt()
+        val velResto = resto?.takeIf { it.metros >= MIN_METROS_RITMO }?.velMediaKmh?.roundToInt()
+        if (velUltimo == null || velResto == null) return null
+        return RitmoViaje(velUltimo, velResto, velUltimo - velResto)
+    }
 
     /**
      * Tarjetas de [perfil], [carreteras], [velocidades] (agregado de `VelocidadVias`, que ya incluye el último viaje)
@@ -88,7 +132,7 @@ object ConclusionesPiloto {
         primerViajeMs: Long? = null,
         zona: ZoneId = ZoneOffset.UTC,
     ): List<Conclusion> {
-        val global = velocidades.fold(Marcha()) { acc, v -> acc + v.total }
+        val global = marchaGlobal(velocidades)
         return listOfNotNull(
             ritmo(global),
             ultimoViaje(global, ultimoViaje),
@@ -102,8 +146,8 @@ object ConclusionesPiloto {
     }
 
     private fun ritmo(global: Marcha): Conclusion? {
-        val vel = global.velMediaKmh?.takeIf { global.metros >= MIN_METROS_RITMO } ?: return null
-        val cifra = "${vel.roundToInt()} km/h"
+        val vel = ritmoKmh(global) ?: return null
+        val cifra = "$vel km/h"
         return Conclusion(TipoConclusion.RITMO, cifra, "Vas a $cifra de media en marcha, sin contar las paradas.")
     }
 
@@ -111,18 +155,14 @@ object ConclusionesPiloto {
         global: Marcha,
         ultimoViaje: AnalisisMarcha?,
     ): Conclusion? {
-        val ultimo = ultimoViaje?.usos?.fold(Marcha()) { acc, uso -> acc + uso.total }
-        val resto = ultimo?.let { Marcha(global.metros - it.metros, global.tiempoMs - it.tiempoMs) }
-        val velUltimo = ultimo?.takeIf { it.metros >= MIN_METROS_ULTIMO_VIAJE }?.velMediaKmh?.roundToInt()
-        val velResto = resto?.takeIf { it.metros >= MIN_METROS_RITMO }?.velMediaKmh?.roundToInt()
-        if (velUltimo == null || velResto == null) return null
-        val diferencia = velUltimo - velResto
-        val cifra = "$velUltimo km/h"
+        val ritmo = ritmoViaje(global, ultimoViaje) ?: return null
+        val diferencia = ritmo.diferenciaKmh
+        val cifra = "${ritmo.kmh} km/h"
         val comparacion =
             when {
-                abs(diferencia) <= DIFERENCIA_IGUAL_KMH -> "como siempre ($velResto)"
-                diferencia > 0 -> "$diferencia por encima de tu ritmo habitual ($velResto)"
-                else -> "${-diferencia} por debajo de tu ritmo habitual ($velResto)"
+                ritmo.comoSiempre -> "como siempre (${ritmo.habitualKmh})"
+                diferencia > 0 -> "$diferencia por encima de tu ritmo habitual (${ritmo.habitualKmh})"
+                else -> "${-diferencia} por debajo de tu ritmo habitual (${ritmo.habitualKmh})"
             }
         return Conclusion(
             TipoConclusion.ULTIMO_VIAJE,

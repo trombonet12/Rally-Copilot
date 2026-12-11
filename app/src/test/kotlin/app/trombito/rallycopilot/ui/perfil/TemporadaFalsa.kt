@@ -75,6 +75,21 @@ internal fun temporadaDePrueba(): TemporadaPiloto {
     )
 }
 
+/** Octubre (100 km, 1 viaje) y noviembre (120 y 200 km, 2 viajes) de 2026, «hoy» el 23 de noviembre. */
+internal fun temporadaDosMeses(): TemporadaPiloto {
+    val ma10 = viaFalsa(1, "Ma-10", 0, 1_000)
+    val curvas = CurvasPorGrado(horquillas = 5)
+    val usos = listOf(UsoVia(ma10, 5_000.0, 40))
+    val recorridos =
+        listOf(
+            RecorridoTemporada(diaMs(10, mes = 10), 100_000.0, curvas, usos),
+            RecorridoTemporada(diaMs(3), 120_000.0, curvas, usos),
+            RecorridoTemporada(diaMs(17), 200_000.0, curvas, usos),
+        )
+    val temporada = Temporada.de(recorridos, emptyList(), ZoneOffset.UTC, AHORA_PRUEBA_MS)
+    return TemporadaPiloto(temporada = temporada, carne = CarneCarreteras.de(recorridos.map { it.usos }))
+}
+
 /** Calculador de medallas sin estilo ni recorridos: las medallas salen solo de la temporada. */
 internal fun medallasFalsas(): CalculoMedallas =
     CalculadorMedallas(RepositorioEstiloFalso(), RecorridosFalsos(emptyMap()))

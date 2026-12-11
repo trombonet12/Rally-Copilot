@@ -34,24 +34,24 @@ private const val SUBIDA_REPARACION_GRADOS = 3.0
 private const val PASADAS_REPARACION = 3
 
 private const val DESPEGUE_D0 = 150.0
-private const val DESPEGUE_D1 = 600.0
-private const val DESPEGUE_E0 = 80.0
-private const val DESPEGUE_E1 = 30.0
+private const val DESPEGUE_D1 = 500.0
+private const val DESPEGUE_E0 = 50.0
+private const val DESPEGUE_E1 = 16.0
 private const val PERSECUCION_D_BAJA = 400.0
 private const val PERSECUCION_D_ALTA = 900.0
 private const val PERSECUCION_D_TRAMO = 300.0
-private const val PERSECUCION_E = 32.0
-private const val PERSECUCION_E_TRAMO = 22.0
-private const val ORBITA_E = 22.0
-private const val LATERAL_E = 12.0
+private const val PERSECUCION_E = 18.0
+private const val PERSECUCION_E_TRAMO = 13.0
+private const val ORBITA_E = 18.0
+private const val LATERAL_E = 10.0
 private const val CENITAL_D = 750.0
-private const val CENITAL_E = 70.0
+private const val CENITAL_E = 55.0
 private const val GENERAL_D = 2500.0
-private const val GENERAL_E = 35.0
+private const val GENERAL_E = 20.0
 private const val LLEGADA_D0 = 250.0
 private const val LLEGADA_D1 = 1500.0
 private const val LLEGADA_E0 = 20.0
-private const val LLEGADA_E1 = 60.0
+private const val LLEGADA_E1 = 40.0
 private const val MEDIA_VUELTA = 180.0
 private const val VUELTA = 360.0
 
@@ -60,7 +60,7 @@ private const val FOV_PERSECUCION = 40.0
 private const val FOV_ORBITA = 30.0
 private const val FOV_LATERAL = 28.0
 private const val FOV_CENITAL = 45.0
-private const val FOV_GENERAL = 50.0
+private const val FOV_GENERAL = 45.0
 private const val FOV_LLEGADA = 40.0
 
 /** Frecuencias (Hz) y mezcla del balanceo de helicóptero. */
@@ -72,7 +72,7 @@ private const val BALANCEO_MEZCLA_1 = 0.6
 private const val BALANCEO_MEZCLA_2 = 0.4
 
 /**
- * Cómo se encuadra cada formato: el vertical necesita más campo de visión y más distancia que el horizontal.
+ * Cómo se encuadra cada formato: el vertical encuadra con más distancia, no con un campo de visión exagerado (≤ 50°).
  * [relacionMax] es la relación de aspecto mayor que uno (ancho/alto en horizontal): el campo de visión horizontal es
  * esa vez más ancho que el vertical, y la huella en el suelo se mide con el mayor de los dos.
  */
@@ -81,7 +81,7 @@ internal enum class PerfilFormato(
     val escalaDistancia: Double,
     val relacionMax: Double,
 ) {
-    VERTICAL(1.35, 1.0, 1.0),
+    VERTICAL(1.1, 1.2, 1.0),
     HORIZONTAL(1.0, 0.9, 16.0 / 9.0),
     ;
 

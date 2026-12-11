@@ -27,6 +27,11 @@ class RepositorioEstiloFalso(
 
     override fun total(): Flow<EstiloConduccion?> = totalFlujo
 
+    /** Viajes con estilo: por defecto 1 si hay total y 0 si no; se puede fijar en el test. */
+    val viajesConEstiloFlujo = MutableStateFlow(if (total != null) 1 else 0)
+
+    override fun viajesConEstilo(): Flow<Int> = viajesConEstiloFlujo
+
     override fun delViaje(idRecorrido: Long): Flow<EstiloConduccion?> {
         pedidos += idRecorrido
         return viajes[idRecorrido] ?: MutableStateFlow(null)

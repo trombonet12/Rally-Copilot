@@ -5,8 +5,6 @@ import app.trombito.rallycopilot.R
 import app.trombito.rallycopilot.motor.analisis.NivelProgreso
 import app.trombito.rallycopilot.motor.analisis.ResumenMes
 import app.trombito.rallycopilot.ui.comun.FormatoEs
-import app.trombito.rallycopilot.ui.comun.TipoPlaca
-import app.trombito.rallycopilot.ui.comun.tipoPlaca
 import java.time.format.TextStyle
 import java.util.Locale
 
@@ -74,7 +72,7 @@ internal data class ContenidoPoster(
                     listOf(
                         CifraPoster(resumen.viajes.toString(), recursos.getString(R.string.perfil_poster_viajes)),
                         CifraPoster(
-                            resumen.carreterasNuevas.size.toString(),
+                            carreterasNuevasConReferencia(resumen).size.toString(),
                             recursos.getString(R.string.perfil_poster_carreteras),
                         ),
                         CifraPoster(
@@ -90,7 +88,7 @@ internal data class ContenidoPoster(
                 puntos = textoPuntos(resumen.nivel, recursos),
                 progreso = resumen.nivel.progreso.toFloat(),
                 hitos = resumen.hitosConseguidos.take(MAX_HITOS_POSTER).map { it.titulo },
-                refsCarreteras = resumen.refsNuevas().take(MAX_PLACAS_POSTER),
+                refsCarreteras = carreterasNuevasConReferencia(resumen).take(MAX_PLACAS_POSTER),
                 pie = recursos.getString(R.string.perfil_poster_pie),
             )
         }
@@ -108,9 +106,3 @@ internal data class ContenidoPoster(
         }
     }
 }
-
-/**
- * Las carreteras estrenadas que tienen una referencia con forma de placa (Ma-10, A-11, AP-7…). Las que solo tienen
- * nombre (una calle, un paseo) se descartan: pueden ser un lugar exacto y la imagen se comparte fuera de la app.
- */
-internal fun ResumenMes.refsNuevas(): List<String> = carreterasNuevas.filter { tipoPlaca(it) != TipoPlaca.NEUTRA }

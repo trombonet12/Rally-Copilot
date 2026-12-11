@@ -13,6 +13,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.Dp
 import app.trombito.rallycopilot.R
 import app.trombito.rallycopilot.motor.geo.PuntoGeo
 import app.trombito.rallycopilot.ui.comun.Iconos
@@ -50,6 +51,7 @@ internal fun ZonaMapaCalor(
     onModo: (ModoCalor) -> Unit,
     mapa: MapaDelCalor,
     modifier: Modifier = Modifier,
+    alto: Dp = ALTO_MAPA_CALOR,
 ) {
     val estilo = datos.estiloMapaJson
     Column(modifier, verticalArrangement = Arrangement.spacedBy(Espacio.s)) {
@@ -57,7 +59,7 @@ internal fun ZonaMapaCalor(
             Box(
                 Modifier
                     .fillMaxWidth()
-                    .height(ALTO_MAPA_CALOR)
+                    .height(alto)
                     .clip(RoundedCornerShape(Radios.tarjeta))
                     .background(SobreMapa.panelOpaco)
                     .testTag(ETIQUETA_CARRETERAS_MAPA_BASE),
@@ -67,7 +69,7 @@ internal fun ZonaMapaCalor(
         } else {
             val aviso =
                 if (datos.hayVias) R.string.carreteras_mapa_sin_coincidencias else R.string.carreteras_mapa_sin_vias
-            MapaCalorCarreteras(datos.trazos, stringResource(aviso), modo = datos.modo)
+            MapaCalorCarreteras(datos.trazos, stringResource(aviso), modo = datos.modo, alto = alto)
         }
         if (datos.trazos.isNotEmpty()) {
             SelectorModoCalor(datos.modo, onModo)
@@ -80,6 +82,7 @@ internal fun ZonaMapaCalor(
 private fun SelectorModoCalor(
     modo: ModoCalor,
     onModo: (ModoCalor) -> Unit,
+    modifier: Modifier = Modifier,
 ) {
     val opciones =
         listOf(
@@ -90,6 +93,6 @@ private fun SelectorModoCalor(
         opciones = opciones,
         seleccionada = modo,
         onSeleccion = onModo,
-        modifier = Modifier.testTag(ETIQUETA_CARRETERAS_MODO),
+        modifier = modifier.testTag(ETIQUETA_CARRETERAS_MODO),
     )
 }

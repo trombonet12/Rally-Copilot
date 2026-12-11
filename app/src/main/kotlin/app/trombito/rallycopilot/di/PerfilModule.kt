@@ -18,7 +18,7 @@ import dagger.hilt.components.SingletonComponent
 import kotlinx.coroutines.CoroutineDispatcher
 import javax.inject.Singleton
 
-/** Tablero, temporada y medallas del piloto: un solo cálculo de cada uno, así su caché por recorrido se aprovecha. */
+/** Tablero (con su análisis), temporada y medallas del piloto: un solo cálculo de cada uno, y su caché se aprovecha. */
 @Module
 @InstallIn(SingletonComponent::class)
 object PerfilModule {
@@ -27,9 +27,9 @@ object PerfilModule {
     fun calculoTablero(
         carreteras: CalculoCarreteras,
         recorridos: RepositorioRecorridos,
-        tramos: RepositorioTramos,
+        estilo: RepositorioEstilo,
         @DispatcherDefault dispatcher: CoroutineDispatcher,
-    ): CalculoTablero = CalculadorTablero(carreteras, recorridos, tramos, dispatcher)
+    ): CalculoTablero = CalculadorTablero(carreteras, recorridos, dispatcher, estilo = estilo)
 
     @Provides
     @Singleton

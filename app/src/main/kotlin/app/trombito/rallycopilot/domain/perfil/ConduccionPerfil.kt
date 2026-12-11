@@ -5,7 +5,7 @@ import app.trombito.rallycopilot.motor.perfil.ResumenConduccion
 
 /**
  * Cómo conduce el piloto: el [resumen] de estadísticas (por dónde conduce, tiempos, estilo) y las [medallas] que salen
- * de él (conseguidas o no, solo las que se han podido evaluar).
+ * de él (todo el catálogo, conseguidas o no; las que no se pueden evaluar llevan su motivo de bloqueo).
  */
 data class ConduccionPerfil(
     val resumen: ResumenConduccion,

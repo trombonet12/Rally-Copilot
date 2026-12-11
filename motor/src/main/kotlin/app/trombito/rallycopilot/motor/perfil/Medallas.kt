@@ -1,26 +1,180 @@
 package app.trombito.rallycopilot.motor.perfil
 
-/** Nivel de una medalla por escalones: bronce, plata u oro. */
+import app.trombito.rallycopilot.motor.analisis.CategoriaHito
+import app.trombito.rallycopilot.motor.analisis.Hito
+import kotlin.math.ceil
+
+/** Nivel de un trofeo por escalones: bronce, plata u oro. */
 enum class NivelMedalla { BRONCE, PLATA, ORO }
 
+/** Estante de la vitrina donde vive un trofeo, en el orden en que se enseñan. [CARACTER] son etiquetas, no trofeos. */
+enum class CategoriaVitrina { CARRETERA, VIAS, ESTILO, CONSTANCIA, CARACTER }
+
+/** Qué mide un trofeo: la interfaz la traduce a texto («km», «viajes», «% de km»…). */
+enum class UnidadMedalla {
+    KM,
+    HORAS,
+    VIAJES,
+    TRAMOS,
+    RECORDS,
+    SEMANAS,
+    CARRETERAS,
+    CURVAS,
+    HORQUILLAS,
+
+    /** Porcentaje de los kilómetros por un tipo de vía. */
+    PORCIENTO_KM,
+
+    /** Porcentaje del tiempo por encima del límite. */
+    PORCIENTO_SOBRE_LIMITE,
+
+    /** Velocidad media del viaje. */
+    KMH_MEDIA,
+
+    /** Exceso medio cuando te pasas del límite. */
+    KMH_EXCESO,
+    SUAVIDAD,
+
+    /** Fuerza lateral máxima. */
+    G,
+
+    /** Curvas bruscas por 100 km. */
+    CURVAS_BRUSCAS,
+
+    /** Frenadas bruscas por 100 km. */
+    FRENADAS_BRUSCAS,
+
+    /** Aceleraciones bruscas por 100 km. */
+    ACELERACIONES_BRUSCAS,
+}
+
+/** Si una etiqueta se gana con «al menos» ([MAYOR]) o «como mucho» ([MENOR]) el umbral. */
+enum class SentidoMedalla { MAYOR, MENOR }
+
+/** Los tres umbrales de un trofeo por niveles, en la unidad de la medalla: cada uno mayor que el anterior. */
+data class Baremos(
+    val bronce: Double,
+    val plata: Double,
+    val oro: Double,
+) {
+    init {
+        require(bronce < plata && plata < oro) { "Los baremos deben crecer: $bronce, $plata, $oro" }
+    }
+
+    fun de(nivel: NivelMedalla): Double =
+        when (nivel) {
+            NivelMedalla.BRONCE -> bronce
+            NivelMedalla.PLATA -> plata
+            NivelMedalla.ORO -> oro
+        }
+}
+
+/** Qué dato falta para poder evaluar un trofeo. */
+enum class DatoFaltante {
+    /** Hacen falta kilómetros con el acelerómetro (fuerzas G). */
+    FUERZAS_G,
+
+    /** Los datos de carreteras de la región no están instalados. */
+    VIAS_SIN_INSTALAR,
+
+    /** Hacen falta kilómetros sobre vías conocidas. */
+    KM_SOBRE_VIAS,
+
+    /** Hacen falta kilómetros totales para medir el ritmo. */
+    KM_PARA_RITMO,
+
+    /** Las curvas no se han medido todavía. */
+    CURVAS_SIN_MEDIR,
+}
+
+/** Por qué un trofeo no se puede evaluar: el [dato] que falta y, si se sabe, cuántos km [faltan] para tenerlo. */
+data class MotivoBloqueo(
+    val dato: DatoFaltante,
+    val faltan: Double? = null,
+)
+
 /**
- * Una medalla del catálogo: [id] estable (clave del icono), [nombre] y [descripcion] con el tono de la app, y la [pista]
- * de cómo conseguirla. [porNiveles] si tiene bronce, plata y oro (la descripción dice los umbrales).
+ * Un trofeo del catálogo. [id] es estable (clave del icono), [nombre] el completo y [corto] el de los estantes;
+ * [descripcion] es solo una frase con humor (los umbrales son datos).
+ *
+ * Con [baremos] es un trofeo por niveles (bronce, plata y oro); sin ellos es una etiqueta con un único [umbral] y su
+ * [sentido]. [picante] marca las etiquetas de conducción atrevida (franja roja). Los de la categoría
+ * [CategoriaVitrina.CARACTER] son etiquetas de carácter: se cuentan aparte y no puntúan para «completar».
  */
+@Suppress("LongParameterList") // un parámetro por dato del catálogo
 data class Medalla(
     val id: String,
     val nombre: String,
+    val corto: String,
     val descripcion: String,
-    val pista: String,
-    val porNiveles: Boolean = false,
-)
+    val categoria: CategoriaVitrina,
+    val unidad: UnidadMedalla,
+    val baremos: Baremos? = null,
+    val umbral: Double? = null,
+    val sentido: SentidoMedalla = SentidoMedalla.MAYOR,
+    val picante: Boolean = false,
+) {
+    init {
+        require((baremos == null) != (umbral == null)) { "$id: o baremos o umbral, no los dos ni ninguno" }
+    }
 
-/** Estado de una medalla evaluable: [conseguida] y, si es [Medalla.porNiveles] y está conseguida, su [nivel]. */
+    /** Si tiene bronce, plata y oro. */
+    val porNiveles: Boolean get() = baremos != null
+
+    val esCaracter: Boolean get() = categoria == CategoriaVitrina.CARACTER
+}
+
+/**
+ * Estado de un trofeo: [conseguida] y, si es por niveles y está conseguida, su [nivel]; el [valor] actual (null si no
+ * se puede evaluar), el [siguiente] nivel (null en el oro y en las etiquetas), el [progreso] 0..1 hacia él (o hacia el
+ * umbral de una etiqueta; 1 si ya no hay más), las [fechas] en que se alcanzó cada nivel (solo las que se pueden
+ * deducir) y, si faltan datos, el [motivoBloqueo]. [ritmoSemanal] es lo que sube el valor por semana (null si no se
+ * sabe).
+ */
 data class EstadoMedalla(
     val medalla: Medalla,
     val conseguida: Boolean,
     val nivel: NivelMedalla? = null,
-)
+    val valor: Double? = null,
+    val siguiente: NivelMedalla? = null,
+    val progreso: Double = 0.0,
+    val fechas: Map<NivelMedalla, Long> = emptyMap(),
+    val motivoBloqueo: MotivoBloqueo? = null,
+    val ritmoSemanal: Double? = null,
+) {
+    /** Los tres umbrales de un trofeo por niveles; null en una etiqueta. */
+    val baremos: Baremos? get() = medalla.baremos
+
+    /** El umbral de una etiqueta; null en un trofeo por niveles. */
+    val umbral: Double? get() = medalla.umbral
+
+    /** Faltan datos para evaluarlo: se enseña con candado. */
+    val bloqueada: Boolean get() = motivoBloqueo != null
+
+    /** Lo que falta (en la unidad de la medalla) para el siguiente nivel o el umbral; null si no hay más ni valor. */
+    val faltan: Double?
+        get() {
+            val actual = valor ?: return null
+            val baremos = medalla.baremos
+            return when {
+                baremos != null -> siguiente?.let { (baremos.de(it) - actual).coerceAtLeast(0.0) }
+                conseguida -> null
+                medalla.sentido == SentidoMedalla.MAYOR -> ((medalla.umbral ?: 0.0) - actual).coerceAtLeast(0.0)
+                else -> (actual - (medalla.umbral ?: 0.0)).coerceAtLeast(0.0)
+            }
+        }
+
+    /** Semanas que tardarás en subir de nivel con tu [ritmoSemanal]; null sin ritmo, sin siguiente o «como mucho». */
+    val semanasHastaSiguiente: Int?
+        get() {
+            val ritmo = ritmoSemanal?.takeIf { it > 0.0 } ?: return null
+            if (medalla.sentido == SentidoMedalla.MENOR) return null
+            return faltan?.let { ceil(it / ritmo).toInt().coerceAtLeast(1) }
+        }
+
+    /** La fecha en que se consiguió el nivel actual, si se sabe. */
+    val fechaActual: Long? get() = nivel?.let { fechas[it] }
+}
 
 /**
  * Estilo de conducción de todos los viajes, tal como lo necesitan las medallas. Las cifras por 100 km son null si
@@ -42,7 +196,7 @@ data class EstiloResumen(
 
 /**
  * Resumen de estadísticas del piloto sobre el que se evalúan las medallas. Lo que no se ha podido medir es null (o 0
- * en los contadores): la medalla que lo necesita no se evalúa y no aparece.
+ * en los contadores): el trofeo que lo necesita sale con candado y dice qué falta.
  */
 data class ResumenConduccion(
     val kmTotales: Double,
@@ -56,6 +210,9 @@ data class ResumenConduccion(
     val records: Int = 0,
     /** Curvas tomadas en total; null si no se midieron. */
     val curvas: Int? = null,
+    /** Horquillas tomadas en total; null si no se midieron. */
+    val horquillas: Int? = null,
+    /** Carreteras distintas contando las calles; el trofeo Explorador usa solo las que tienen referencia (`vias`). */
     val carreterasDistintas: Int? = null,
     val mejorRachaSemanas: Int = 0,
     val viajeMasLargoKm: Double = 0.0,
@@ -63,28 +220,24 @@ data class ResumenConduccion(
     val viajesNocturnos: Int = 0,
     /** Estilo con fuerzas G; null si aún no hay datos del acelerómetro. */
     val estilo: EstiloResumen? = null,
+    /** Cuánto sube cada trofeo por semana según las últimas 12 (por id de medalla); sin entrada, no hay proyección. */
+    val ritmoSemanal: Map<String, Double> = emptyMap(),
+    /** Lo acumulado por trofeo (por id) en cada fecha (epoch ms), en orden: de ahí salen las fechas de los niveles. */
+    val historial: Map<String, List<Pair<Long, Double>>> = emptyMap(),
 ) {
     /** Velocidad media (km/h) de los viajes, con las paradas; null sin horas. */
     val velocidadMediaKmh: Double? get() = if (horas > 0.0) kmTotales / horas else null
 }
 
 /**
- * Catálogo de medallas y sus reglas, puras y deterministas. Cada una devuelve null (no se evalúa: falta el dato) o si
- * está conseguida y con qué nivel. Umbrales (todos «≥» salvo los marcados):
+ * Catálogo de trofeos y sus reglas, puras y deterministas (los umbrales viven en cada [Medalla], no en su texto).
+ * Estantes: Carretera, Vías, Estilo, Constancia y Carácter (etiquetas). Reglas con letra pequeña:
  *
- * - **Por recorrido total** (nivel bronce / plata / oro): Kilómetros 100 / 500 / 2 000 km; Horas de vuelo 5 / 25 /
- *   100 h; Habitual 10 / 50 / 200 viajes; Coleccionista de tramos 3 / 10 / 25 tramos; Récord man 1 / 5 / 15 récords;
- *   Constancia 4 / 12 / 26 semanas seguidas; Viaje largo 50 / 100 / 200 km en un viaje; Explorador 10 / 30 / 60
- *   carreteras; Cazacurvas 300 / 1 500 / 6 000 curvas; El más rápido 45 / 55 / 65 km/h de media (mín. 50 km).
- * - **Por tipo de vía** (con al menos 20 km sobre vías conocidas): Rey de las secundarias 60 % de los km en
- *   secundarias; Señor de la autovía 40 % en autovías; Alcalde del barrio 50 % en urbanas; Fiel a su carretera 40 % en
- *   una misma carretera (mín. 30 km).
- * - **Estilo** (con al menos 20 km de estilo): Pie de plomo más del 20 % del tiempo sobre el límite (estricto);
- *   Ciudadano ejemplar 3 % o menos; Exceso de velocidad 15 km/h de exceso medio cuando te pasas; Seda suavidad 85;
- *   Kamikaze 15 curvas bruscas por 100 km; Frenazo 10 frenadas bruscas por 100 km; Cohete 10 aceleraciones bruscas por
- *   100 km; Fuerza G pico lateral 0,6 g.
- * - **Horario**: Madrugador 5 viajes que salen entre las 05:00 y las 07:59; Búho 5 que salen entre las 22:00 y las
- *   04:59.
+ * - **Explorador** cuenta solo carreteras con referencia (Ma-10…), no calles.
+ * - **Vías** pide al menos [MIN_KM_VIAS] km sobre vías conocidas (Fiel a su carretera, [MIN_KM_FIEL]).
+ * - **Estilo** pide al menos [MIN_KM_ESTILO] km con fuerzas G (Fuerza G se evalúa con cualquier cantidad).
+ * - **El más rápido** pide [MIN_KM_VELOCIDAD] km y es una etiqueta de carácter: la velocidad nunca puntúa.
+ * - Las fechas de cada nivel salen de los hitos de la temporada cuando su umbral coincide con el baremo.
  */
 object Medallas {
     const val MIN_KM_ESTILO = 20.0
@@ -92,255 +245,121 @@ object Medallas {
     const val MIN_KM_FIEL = 30.0
     const val MIN_KM_VELOCIDAD = 50.0
 
-    private const val SECUNDARIAS_FRACCION = 0.60
-    private const val AUTOVIA_FRACCION = 0.40
-    private const val URBANA_FRACCION = 0.50
-    private const val FIEL_FRACCION = 0.40
-    private const val PIE_PLOMO_FRACCION = 0.20f
-    private const val EJEMPLAR_FRACCION = 0.03f
-    private const val EXCESO_MEDIO_KMH = 15f
-    private const val SEDA_SUAVIDAD = 85
-    private const val KAMIKAZE_POR_100 = 15.0
-    private const val FRENAZO_POR_100 = 10.0
-    private const val COHETE_POR_100 = 10.0
-    private const val FUERZA_G_LATERAL = 0.6f
-    private const val VIAJES_HORARIO = 5
-
-    private class Resultado(
-        val conseguida: Boolean,
-        val nivel: NivelMedalla? = null,
-    )
-
-    private class Regla(
-        val medalla: Medalla,
-        val evaluar: (ResumenConduccion) -> Resultado?,
-    )
-
-    private fun si(cumple: Boolean?): Resultado? = cumple?.let { Resultado(it) }
-
-    private fun escalones(
-        valor: Double?,
-        bronce: Double,
-        plata: Double,
-        oro: Double,
-    ): Resultado? {
-        if (valor == null) return null
-        val nivel =
-            when {
-                valor >= oro -> NivelMedalla.ORO
-                valor >= plata -> NivelMedalla.PLATA
-                valor >= bronce -> NivelMedalla.BRONCE
-                else -> null
-            }
-        return Resultado(nivel != null, nivel)
-    }
-
-    private fun escalones(
-        valor: Int?,
-        bronce: Int,
-        plata: Int,
-        oro: Int,
-    ): Resultado? = escalones(valor?.toDouble(), bronce.toDouble(), plata.toDouble(), oro.toDouble())
-
-    private fun escalonada(
-        id: String,
-        nombre: String,
-        descripcion: String,
-        pista: String,
-        evaluar: (ResumenConduccion) -> Resultado?,
-    ) = Regla(Medalla(id, nombre, descripcion, pista, porNiveles = true), evaluar)
-
-    private fun simple(
-        id: String,
-        nombre: String,
-        descripcion: String,
-        pista: String,
-        evaluar: (ResumenConduccion) -> Resultado?,
-    ) = Regla(Medalla(id, nombre, descripcion, pista), evaluar)
-
-    /** Fracción de los km en [tipo] (null sin vías o con menos de [MIN_KM_VIAS] km sobre vías conocidas). */
-    private fun fraccionVia(
-        resumen: ResumenConduccion,
-        tipo: TipoVia,
-    ): Double? = resumen.vias?.takeIf { it.kmTotales >= MIN_KM_VIAS }?.fraccion(tipo)
-
-    private fun estilo(resumen: ResumenConduccion): EstiloResumen? = resumen.estilo?.takeIf { it.km >= MIN_KM_ESTILO }
-
-    private val recorrido =
-        listOf(
-            escalonada(
-                "kilometros",
-                "Kilómetros",
-                "Asfalto gastado: bronce 100 km, plata 500 km, oro 2.000 km.",
-                "Suma 100 km para el bronce.",
-            ) { escalones(it.kmTotales, 100.0, 500.0, 2_000.0) },
-            escalonada(
-                "horas_de_vuelo",
-                "Horas de vuelo",
-                "Tiempo al volante: bronce 5 h, plata 25 h, oro 100 h.",
-                "Pasa 5 horas al volante para el bronce.",
-            ) { escalones(it.horas.takeIf { h -> h > 0.0 }, 5.0, 25.0, 100.0) },
-            escalonada(
-                "habitual",
-                "Habitual",
-                "Aquí ya te conocen: bronce 10 viajes, plata 50, oro 200.",
-                "Haz 10 viajes para el bronce.",
-            ) { escalones(it.viajes, 10, 50, 200) },
-            escalonada(
-                "coleccionista_de_tramos",
-                "Coleccionista de tramos",
-                "Cromos de carretera: bronce 3 tramos guardados, plata 10, oro 25.",
-                "Guarda 3 tramos para el bronce.",
-            ) { escalones(it.tramos, 3, 10, 25) },
-            escalonada(
-                "record_man",
-                "Récord man",
-                "Te ganas a ti mismo: bronce 1 récord, plata 5, oro 15.",
-                "Mejora tu mejor tiempo en un tramo.",
-            ) { escalones(it.records, 1, 5, 15) },
-            escalonada(
-                "constancia",
-                "Constancia",
-                "Semanas seguidas al volante: bronce 4, plata 12, oro 26.",
-                "Sal al menos una vez por semana durante 4 semanas.",
-            ) { escalones(it.mejorRachaSemanas, 4, 12, 26) },
-            escalonada(
-                "viaje_largo",
-                "Viaje largo",
-                "El viaje más largo de una tirada: bronce 50 km, plata 100 km, oro 200 km.",
-                "Haz un viaje de 50 km.",
-            ) { escalones(it.viajeMasLargoKm.takeIf { km -> km > 0.0 }, 50.0, 100.0, 200.0) },
-            escalonada(
-                "explorador",
-                "Explorador",
-                "Carreteras distintas: bronce 10, plata 30, oro 60.",
-                "Conduce por 10 carreteras distintas.",
-            ) { escalones(it.carreterasDistintas, 10, 30, 60) },
-            escalonada(
-                "cazacurvas",
-                "Cazacurvas",
-                "Curvas tomadas: bronce 300, plata 1.500, oro 6.000.",
-                "Toma 300 curvas.",
-            ) { escalones(it.curvas, 300, 1_500, 6_000) },
-            escalonada(
-                "el_mas_rapido",
-                "El más rápido",
-                "Velocidad media con paradas incluidas: bronce 45 km/h, plata 55, oro 65 (con 50 km o más).",
-                "Mantén 45 km/h de media a lo largo de 50 km.",
-            ) { r -> escalones(r.velocidadMediaKmh?.takeIf { r.kmTotales >= MIN_KM_VELOCIDAD }, 45.0, 55.0, 65.0) },
+    /** Hito de la temporada que da la fecha de cada nivel de estos trofeos (si el umbral del hito coincide). */
+    private val HITO_DE: Map<String, CategoriaHito> =
+        mapOf(
+            "kilometros" to CategoriaHito.KM,
+            "horquillas" to CategoriaHito.HORQUILLAS,
+            "constancia" to CategoriaHito.RACHA,
         )
-
-    private val porVia =
-        listOf(
-            simple(
-                "rey_de_las_secundarias",
-                "Rey de las secundarias",
-                "Al menos el 60 % de tus kilómetros por carreteras secundarias. Las rectas son para otros.",
-                "Conduce el 60 % de tus km por carreteras secundarias.",
-            ) { si(fraccionVia(it, TipoVia.SECUNDARIA)?.let { f -> f >= SECUNDARIAS_FRACCION }) },
-            simple(
-                "senor_de_la_autovia",
-                "Señor de la autovía",
-                "Al menos el 40 % de tus kilómetros por autovía. Piloto automático activado.",
-                "Conduce el 40 % de tus km por autovías.",
-            ) { si(fraccionVia(it, TipoVia.AUTOVIA)?.let { f -> f >= AUTOVIA_FRACCION }) },
-            simple(
-                "alcalde_del_barrio",
-                "Alcalde del barrio",
-                "Al menos el 50 % de tus kilómetros por calles urbanas. Saludas a todo el mundo.",
-                "Conduce el 50 % de tus km por calles urbanas.",
-            ) { si(fraccionVia(it, TipoVia.URBANA)?.let { f -> f >= URBANA_FRACCION }) },
-            simple(
-                "fiel_a_su_carretera",
-                "Fiel a su carretera",
-                "Al menos el 40 % de tus kilómetros en una misma carretera. Te la sabes de memoria.",
-                "Conduce el 40 % de tus km por una misma carretera (con 30 km o más).",
-            ) { r -> si(r.vias?.takeIf { it.kmTotales >= MIN_KM_FIEL }?.let { it.fraccionMasUsada >= FIEL_FRACCION }) },
-        )
-
-    private val porEstilo =
-        listOf(
-            simple(
-                "pie_de_plomo",
-                "Pie de plomo",
-                "Más del 20 % del tiempo por encima del límite. El acelerador te quiere.",
-                "Pasa más del 20 % del tiempo por encima del límite.",
-            ) { si(estilo(it)?.let { e -> e.fraccionSobreLimite > PIE_PLOMO_FRACCION }) },
-            simple(
-                "ciudadano_ejemplar",
-                "Ciudadano ejemplar",
-                "El 3 % o menos del tiempo por encima del límite. La DGT te adora.",
-                "Respeta el límite el 97 % del tiempo (con 20 km de estilo).",
-            ) { si(estilo(it)?.let { e -> e.fraccionSobreLimite <= EJEMPLAR_FRACCION }) },
-            simple(
-                "exceso_de_velocidad",
-                "Exceso de velocidad",
-                "Cuando te pasas del límite, te pasas 15 km/h o más de media. Con cariño, pero te pasas.",
-                "Pásate del límite 15 km/h de media.",
-            ) { si(estilo(it)?.let { e -> e.fraccionSobreLimite > 0f && e.excesoMedioKmh >= EXCESO_MEDIO_KMH }) },
-            simple(
-                "seda",
-                "Seda",
-                "Suavidad de 85 o más. Tus pasajeros no derraman el café.",
-                "Conduce con suavidad 85 o más.",
-            ) { si(estilo(it)?.let { e -> e.suavidad >= SEDA_SUAVIDAD }) },
-            simple(
-                "kamikaze",
-                "Kamikaze",
-                "15 curvas bruscas o más cada 100 km. Las curvas te tienen miedo.",
-                "Toma 15 curvas bruscas por cada 100 km.",
-            ) { si(estilo(it)?.curvasPor100Km?.let { v -> v >= KAMIKAZE_POR_100 }) },
-            simple(
-                "frenazo",
-                "Frenazo",
-                "10 frenadas bruscas o más cada 100 km. Los frenos te echan de menos.",
-                "Da 10 frenazos por cada 100 km.",
-            ) { si(estilo(it)?.frenadasPor100Km?.let { v -> v >= FRENAZO_POR_100 }) },
-            simple(
-                "cohete",
-                "Cohete",
-                "10 aceleraciones bruscas o más cada 100 km. Del semáforo, a la luna.",
-                "Da 10 acelerones por cada 100 km.",
-            ) { si(estilo(it)?.aceleracionesPor100Km?.let { v -> v >= COHETE_POR_100 }) },
-            simple(
-                "fuerza_g",
-                "Fuerza G",
-                "Un pico lateral de 0,6 g o más en una curva. Casi un piloto de verdad.",
-                "Saca 0,6 g laterales en una curva.",
-            ) { si(it.estilo?.let { e -> e.maxLateralG >= FUERZA_G_LATERAL }) },
-        )
-
-    private val porHorario =
-        listOf(
-            simple(
-                "madrugador",
-                "Madrugador",
-                "5 viajes que salen entre las 05:00 y las 07:59. El sol aún no ha llegado.",
-                "Sal de viaje de madrugada, entre las 5 y las 8, cinco veces.",
-            ) { si(it.viajesMadrugada >= VIAJES_HORARIO) },
-            simple(
-                "buho",
-                "Búho",
-                "5 viajes que salen entre las 22:00 y las 04:59. La noche es tuya.",
-                "Sal de viaje de noche, entre las 22 y las 5, cinco veces.",
-            ) { si(it.viajesNocturnos >= VIAJES_HORARIO) },
-        )
-
-    private val catalogo: List<Regla> = recorrido + porVia + porEstilo + porHorario
 
     /** Todas las medallas del catálogo (conseguidas o no), en el orden en que se enseñan. */
-    val todas: List<Medalla> get() = catalogo.map { it.medalla }
+    val todas: List<Medalla> get() = CatalogoMedallas.reglas.map { it.medalla }
 
     /**
-     * Las medallas evaluables con el [resumen], en el orden del catálogo; las que necesitan un dato que no hay no
-     * aparecen. Con un resumen sin viajes no hay ninguna.
+     * Las medallas con el [resumen], siempre todas y en el orden del catálogo: las que no se pueden evaluar salen con
+     * su [EstadoMedalla.motivoBloqueo]. [hitos] da la fecha de cada nivel cuando coincide con uno de sus umbrales.
      */
-    fun evaluar(resumen: ResumenConduccion): List<EstadoMedalla> =
-        if (resumen.viajes <= 0) {
-            emptyList()
-        } else {
-            catalogo.mapNotNull { regla ->
-                regla.evaluar(resumen)?.let { EstadoMedalla(regla.medalla, it.conseguida, it.nivel) }
+    fun evaluar(
+        resumen: ResumenConduccion,
+        hitos: List<Hito> = emptyList(),
+    ): List<EstadoMedalla> =
+        CatalogoMedallas.reglas.map { regla ->
+            val ritmo = resumen.ritmoSemanal[regla.medalla.id]
+            when (val lectura = regla.leer(resumen)) {
+                is Lectura.Falta -> {
+                    EstadoMedalla(regla.medalla, false, motivoBloqueo = lectura.motivo)
+                }
+
+                is Lectura.Valor -> {
+                    estado(regla.medalla, lectura, hitos, resumen.historial[regla.medalla.id].orEmpty())
+                        .copy(ritmoSemanal = ritmo)
+                }
             }
         }
+
+    private fun estado(
+        medalla: Medalla,
+        lectura: Lectura.Valor,
+        hitos: List<Hito>,
+        historial: List<Pair<Long, Double>>,
+    ): EstadoMedalla {
+        val baremos = medalla.baremos
+        return if (baremos != null) {
+            porNiveles(medalla, baremos, lectura.valor, hitos, historial)
+        } else {
+            etiqueta(medalla, lectura)
+        }
+    }
+
+    private fun porNiveles(
+        medalla: Medalla,
+        baremos: Baremos,
+        valor: Double,
+        hitos: List<Hito>,
+        historial: List<Pair<Long, Double>>,
+    ): EstadoMedalla {
+        val nivel = NivelMedalla.entries.lastOrNull { valor >= baremos.de(it) }
+        val siguiente = if (nivel == null) NivelMedalla.BRONCE else NivelMedalla.entries.getOrNull(nivel.ordinal + 1)
+        val progreso =
+            if (siguiente == null) {
+                1.0
+            } else {
+                val desde = nivel?.let { baremos.de(it) } ?: 0.0
+                ((valor - desde) / (baremos.de(siguiente) - desde)).coerceIn(0.0, 1.0)
+            }
+        return EstadoMedalla(
+            medalla = medalla,
+            conseguida = nivel != null,
+            nivel = nivel,
+            valor = valor,
+            siguiente = siguiente,
+            progreso = progreso,
+            fechas = fechasDe(medalla, baremos, hitos, historial),
+        )
+    }
+
+    private fun etiqueta(
+        medalla: Medalla,
+        lectura: Lectura.Valor,
+    ): EstadoMedalla {
+        val umbral = checkNotNull(medalla.umbral)
+        val mayor = medalla.sentido == SentidoMedalla.MAYOR
+        val conseguida = lectura.conseguida ?: if (mayor) lectura.valor >= umbral else lectura.valor <= umbral
+        val acercamiento =
+            when {
+                conseguida -> 1.0
+                mayor -> lectura.valor / umbral
+                else -> umbral / lectura.valor
+            }
+        val progreso = if (conseguida) 1.0 else acercamiento.coerceIn(0.0, SIN_LOGRAR_MAXIMO)
+        return EstadoMedalla(medalla, conseguida, valor = lectura.valor, progreso = progreso)
+    }
+
+    /**
+     * La fecha de cada nivel ya alcanzado: la del primer punto del [historial] que llega al baremo y, sin historial,
+     * la del hito de la temporada cuyo umbral coincide con él.
+     */
+    private fun fechasDe(
+        medalla: Medalla,
+        baremos: Baremos,
+        hitos: List<Hito>,
+        historial: List<Pair<Long, Double>>,
+    ): Map<NivelMedalla, Long> {
+        val categoria = HITO_DE[medalla.id]
+        return buildMap {
+            NivelMedalla.entries.forEach { nivel ->
+                val baremo = baremos.de(nivel)
+                val fecha =
+                    historial.firstOrNull { it.second >= baremo }?.first
+                        ?: categoria?.let { c ->
+                            hitos.firstOrNull { it.categoria == c && it.umbral.toDouble() == baremo }?.conseguidoMs
+                        }
+                if (fecha != null) put(nivel, fecha)
+            }
+        }
+    }
+
+    /** Una etiqueta sin conseguir nunca llega al 100 %: la barra llena sería una promesa rota. */
+    private const val SIN_LOGRAR_MAXIMO = 0.99
 }

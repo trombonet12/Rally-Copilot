@@ -1,5 +1,6 @@
 package app.trombito.rallycopilot.ui.resumen
 
+import app.trombito.rallycopilot.motor.analisis.ViaRecorrida
 import app.trombito.rallycopilot.ui.comun.FormatoEs
 import java.util.Locale
 import kotlin.math.abs
@@ -42,3 +43,23 @@ internal fun formatearKmhEntero(kmh: Double): String = Math.round(kmh.coerceAtLe
 
 /** Kilómetros con una décima y sin unidad («31,9»), para la tarjeta que la pone aparte. */
 internal fun formatearKm(metros: Double): String = String.format(ES, "%.1f", metros.coerceAtLeast(0.0) / M_POR_KM)
+
+/**
+ * Cuántos km/h más (positivo) o menos rápido que tu media fue el viaje: la media, ponderada por los metros de cada
+ * carretera, de la diferencia entre la velocidad media de hoy y la histórica. Solo cuentan las carreteras con
+ * histórico; null si ninguna lo tiene.
+ */
+internal fun deltaKmhFrenteATuMedia(vias: List<ViaRecorrida>): Int? {
+    val comparables =
+        vias.mapNotNull { via ->
+            val hoy = via.velMediaKmh
+            val antes = via.velMediaHistoricaKmh
+            if (hoy != null && antes != null && via.metros > 0.0) Triple(via.metros, hoy, antes) else null
+        }
+    val metros = comparables.sumOf { it.first }
+    return if (metros > 0.0) {
+        Math.round(comparables.sumOf { (m, hoy, antes) -> m * (hoy - antes) } / metros).toInt()
+    } else {
+        null
+    }
+}

@@ -6,6 +6,7 @@ import app.trombito.rallycopilot.data.vias.DatosVias
 import app.trombito.rallycopilot.data.vias.FuenteVias
 import app.trombito.rallycopilot.data.vias.PuntosDeViajes
 import app.trombito.rallycopilot.data.vias.datosDeViajes
+import app.trombito.rallycopilot.domain.perfil.AporteViaje
 import app.trombito.rallycopilot.domain.perfil.CalculoTemporada
 import app.trombito.rallycopilot.domain.perfil.CarneCarreteras
 import app.trombito.rallycopilot.domain.perfil.TemporadaPiloto
@@ -90,6 +91,9 @@ class CalculadorTemporada(
             vias = ResumenVias.de(usos),
             tramosGuardados = resumenes.size,
             curvas = analizados.sumOf { it.second.curvas.total },
+            horquillas = analizados.sumOf { it.second.curvas.horquillas },
+            aportes =
+                analizados.map { (r, a) -> AporteViaje(r.inicioMs, a.curvas.total, a.curvas.horquillas) },
         )
     }
 

@@ -170,6 +170,34 @@ class FichasCarreterasTest {
         assertEquals(0, ficha.decreciente.viajes)
     }
 
+    private fun viajeA(
+        inicioMs: Long,
+        segundos: Int,
+    ) = viaje(inicioMs, listOf(uso(a, 1_000.0)), listOf(UsoViaMarcha(a, marcha(1_000.0, segundos), Marcha())))
+
+    @Test
+    fun `el ritmo de cada viaje sale en orden cronologico aunque los viajes lleguen desordenados`() {
+        val ficha =
+            FichasCarreteras
+                .agregar(listOf(viajeA(30L, 100), viajeA(10L, 50), viajeA(20L, 25)), OrientacionVia { true })
+                .single()
+        assertEquals(listOf(72.0, 144.0, 36.0), ficha.creciente.ritmos)
+        assertTrue(ficha.decreciente.ritmos.isEmpty())
+    }
+
+    @Test
+    fun `el ritmo guarda solo los ultimos viajes`() {
+        val viajes = (1..15).map { viajeA(it.toLong(), 10 + it) }
+        val ritmos =
+            FichasCarreteras
+                .agregar(viajes, OrientacionVia { true })
+                .single()
+                .creciente.ritmos
+        assertEquals(MAX_RITMOS, ritmos.size)
+        assertEquals(3_600.0 / 25, ritmos.last(), 1e-9)
+        assertEquals(3_600.0 / 16, ritmos.first(), 1e-9)
+    }
+
     @Test
     fun `sin tiempos la ficha existe pero sin ritmo`() {
         val ficha = FichasCarreteras.agregar(listOf(viaje(1L, listOf(uso(a, 900.0))))).single()

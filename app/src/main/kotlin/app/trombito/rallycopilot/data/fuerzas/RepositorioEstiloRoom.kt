@@ -23,6 +23,8 @@ class RepositorioEstiloRoom
     ) : RepositorioEstilo {
         override fun total(): Flow<EstiloConduccion?> = dao.observarTodos().map { filas -> filas.aEstiloTotal() }
 
+        override fun viajesConEstilo(): Flow<Int> = dao.observarTodos().map { filas -> filas.size }
+
         override fun delViaje(idRecorrido: Long): Flow<EstiloConduccion?> =
             dao.observar(idRecorrido).map { it?.aEstilo() }
 

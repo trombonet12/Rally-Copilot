@@ -119,6 +119,7 @@ class CalculadorCarreteras
                 velocidades = VelocidadVias.agregar(analisis.map { it.marcha }),
                 // `listar()` va del más reciente al más antiguo.
                 ultimoViaje = analisis.firstOrNull()?.marcha,
+                viajes = viajes,
             )
         }
 

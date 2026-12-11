@@ -1,6 +1,8 @@
 package app.trombito.rallycopilot.ui.resumen
 
+import app.trombito.rallycopilot.motor.analisis.ViaRecorrida
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Test
 
 class FormatoResumenTest {
@@ -35,5 +37,19 @@ class FormatoResumenTest {
         assertEquals("0,9", formatearKm(900.0))
         assertEquals("55", formatearKmhEntero(54.7))
         assertEquals("0", formatearKmhEntero(-3.0))
+    }
+
+    @Test
+    fun `el delta frente a tu media pesa cada carretera por sus metros y salta las que no tienen historico`() {
+        val vias =
+            listOf(
+                ViaRecorrida("Ma-10", null, 10_000.0, 66.0, 60.0, 10.0),
+                ViaRecorrida("Ma-13", null, 5_000.0, 54.0, 60.0, -10.0),
+                ViaRecorrida("Ma-15", null, 9_000.0, 90.0, null, null),
+            )
+        // (10 000 · 6 + 5 000 · −6) / 15 000 = +2 km/h; la tercera no cuenta.
+        assertEquals(2, deltaKmhFrenteATuMedia(vias))
+        assertNull(deltaKmhFrenteATuMedia(listOf(vias[2])))
+        assertNull(deltaKmhFrenteATuMedia(emptyList()))
     }
 }

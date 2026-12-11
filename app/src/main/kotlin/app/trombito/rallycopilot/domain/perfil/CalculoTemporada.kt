@@ -14,7 +14,8 @@ data class CarreteraCarne(
 /**
  * La [temporada] del piloto con su [carne] de carreteras, las más repetidas primero. Para las medallas, [vias] dice
  * por dónde conduce (null sin vías instaladas), [tramosGuardados] cuántos tramos hay guardados y [curvas] cuántas
- * curvas ha tomado en total (null si no se midieron).
+ * curvas ha tomado en total (null si no se midieron), [horquillas] cuántas de ellas son horquillas y [aportes] lo
+ * que sumó cada viaje (para el ritmo semanal de los trofeos).
  */
 data class TemporadaPiloto(
     val temporada: Temporada,
@@ -22,6 +23,15 @@ data class TemporadaPiloto(
     val vias: ResumenVias? = null,
     val tramosGuardados: Int = 0,
     val curvas: Int? = null,
+    val horquillas: Int? = null,
+    val aportes: List<AporteViaje> = emptyList(),
+)
+
+/** Lo que un viaje (empezado en [fechaMs], epoch ms) suma a las curvas y a las horquillas del piloto. */
+data class AporteViaje(
+    val fechaMs: Long,
+    val curvas: Int,
+    val horquillas: Int,
 )
 
 /** Cálculo de la temporada sobre los viajes terminados y las pasadas guardadas. */

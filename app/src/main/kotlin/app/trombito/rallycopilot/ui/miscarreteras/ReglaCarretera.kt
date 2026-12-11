@@ -9,17 +9,21 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.testTag
@@ -48,6 +52,7 @@ const val ETIQUETA_FICHA_REGLA_VACIA = "ficha-regla-vacia"
 private val ALTO_CARRIL = 48.dp
 private val ALTO_FRANJA = 32.dp
 private val ANCHO_MINIMO_FRANJA = 14.dp
+private val LADO_FLECHA_CARRIL = 20.dp
 private const val MARCAS = 4
 private const val MIN_LARGO_KM = 0.1
 private const val OPACIDAD_FRANJA = 0.85f
@@ -103,9 +108,9 @@ internal fun etiquetaSentido(
     }
 
 /**
- * Los tramos de la carretera como franjas sobre una regla de kilómetros, un carril por sentido (con su destino). Cada
- * franja es un botón de al menos 48 dp de alto; la elegida ([seleccionado]) se pinta en rojo. Debajo, cinco marcas con
- * los kilómetros de la regla.
+ * Los tramos de la carretera como franjas sobre una regla de kilómetros, un carril por sentido (con su flecha; el
+ * destino va en el bloque de sentidos). Cada franja es un botón de al menos 48 dp de alto; la elegida ([seleccionado])
+ * se pinta en rojo. Debajo, cinco marcas con los kilómetros de la regla.
  */
 @Composable
 internal fun ReglaDeTramos(
@@ -120,20 +125,43 @@ internal fun ReglaDeTramos(
             .groupBy { it.sentido }
             .toList()
             .sortedBy { it.first.ordinal }
-    Column(modifier.testTag(ETIQUETA_FICHA_REGLA), verticalArrangement = Arrangement.spacedBy(Espacio.s)) {
+    Column(modifier.testTag(ETIQUETA_FICHA_REGLA), verticalArrangement = Arrangement.spacedBy(Espacio.xs)) {
         carriles.forEach { (sentido, franjas) ->
-            Column {
-                Text(
-                    etiquetaSentido(sentido, destinos[sentido]),
-                    style = Ayuda,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(bottom = Espacio.xs),
-                )
-                Carril(regla, franjas, destinos[sentido], seleccionado, onTramo)
+            // Un tramo contenido en otro del mismo sentido va en un carril propio para que se pueda tocar.
+            carrilesSinSolape(franjas).forEachIndexed { i, carril ->
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(Espacio.s),
+                ) {
+                    if (i == 0) {
+                        Icon(
+                            iconoDeSentido(sentido),
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.size(LADO_FLECHA_CARRIL),
+                        )
+                    } else {
+                        Spacer(Modifier.size(LADO_FLECHA_CARRIL))
+                    }
+                    Box(Modifier.weight(1f)) { Carril(regla, carril, destinos[sentido], seleccionado, onTramo) }
+                }
             }
         }
-        MarcasDeKm(regla)
+        MarcasDeKm(regla, Modifier.padding(start = LADO_FLECHA_CARRIL + Espacio.s))
     }
+}
+
+/**
+ * Reparte las [franjas] de un mismo sentido en carriles en los que ninguna se solapa con otra: cada franja, de la que
+ * empieza antes a la que empieza después, va al primer carril donde cabe. Así todo tramo tiene su franja tocable.
+ */
+internal fun carrilesSinSolape(franjas: List<FranjaRegla>): List<List<FranjaRegla>> {
+    val carriles = mutableListOf<MutableList<FranjaRegla>>()
+    for (franja in franjas.sortedWith(compareBy({ it.desdeKm }, { it.hastaKm }))) {
+        val libre = carriles.firstOrNull { it.last().hastaKm <= franja.desdeKm }
+        if (libre != null) libre += franja else carriles += mutableListOf(franja)
+    }
+    return carriles
 }
 
 @Composable
@@ -213,8 +241,11 @@ private fun Franja(
 
 /** Cinco marcas repartidas por igual de un extremo al otro de la regla, con sus kilómetros redondeados. */
 @Composable
-private fun MarcasDeKm(regla: ReglaCarretera) {
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+private fun MarcasDeKm(
+    regla: ReglaCarretera,
+    modifier: Modifier = Modifier,
+) {
+    Row(modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
         for (i in 0..MARCAS) {
             Text(
                 formatoMarcaKm(regla.minKm + regla.largoKm * i / MARCAS),

@@ -53,7 +53,7 @@ data class Hito(
 
 /** Serie acumulada monótona: en cada instante (epoch ms) el valor acumulado hasta ese momento. */
 internal class SerieAcumulada(
-    private val puntos: List<Pair<Long, Double>>,
+    val puntos: List<Pair<Long, Double>>,
 ) {
     val total: Double get() = puntos.lastOrNull()?.second ?: 0.0
 

@@ -56,7 +56,7 @@ class PosterMesTest {
         assertEquals("Mi noviembre de 2026", c.titulo)
         assertEquals("420,0", c.kilometros)
         assertEquals(
-            listOf("3" to "viajes", "5" to "carreteras nuevas", "1" to "hitos", "1" to "récords"),
+            listOf("3" to "viajes", "3" to "carreteras nuevas", "1" to "hitos", "1" to "récords"),
             c.cifras.map { it.valor to it.etiqueta },
         )
         assertEquals("Piloto de club", c.nivel)

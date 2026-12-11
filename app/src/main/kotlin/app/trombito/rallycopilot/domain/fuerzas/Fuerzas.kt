@@ -49,4 +49,7 @@ interface RepositorioEstilo {
     fun total(): Flow<EstiloConduccion?>
 
     fun delViaje(idRecorrido: Long): Flow<EstiloConduccion?>
+
+    /** Cuántos viajes tienen estilo guardado (datos de fuerzas G): los que cuentan en la suavidad y los picos. */
+    fun viajesConEstilo(): Flow<Int>
 }

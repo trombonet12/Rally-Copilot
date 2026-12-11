@@ -1,13 +1,16 @@
 package app.trombito.rallycopilot.ui.perfil
 
 import android.database.sqlite.SQLiteException
+import app.trombito.rallycopilot.domain.perfil.AnalisisPerfil
 import app.trombito.rallycopilot.domain.perfil.CalculoTablero
 import app.trombito.rallycopilot.domain.perfil.CalculoTemporada
+import app.trombito.rallycopilot.domain.perfil.MesPerfil
 import app.trombito.rallycopilot.domain.perfil.TableroPiloto
 import app.trombito.rallycopilot.domain.perfil.TemporadaPiloto
 import app.trombito.rallycopilot.domain.perfil.UltimoViaje
-import app.trombito.rallycopilot.motor.analisis.Conclusion
-import app.trombito.rallycopilot.motor.analisis.TipoConclusion
+import app.trombito.rallycopilot.motor.analisis.CurvasPorGrado
+import app.trombito.rallycopilot.motor.analisis.RitmoViaje
+import app.trombito.rallycopilot.motor.analisis.VelocidadPorGrado
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
@@ -30,6 +33,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import java.io.IOException
+import java.time.YearMonth
 
 /** Cálculo en memoria: emite lo que se le ponga en [tablero], o lanza [fallo] al observarlo. */
 private class CalculoTableroFalso(
@@ -64,16 +68,12 @@ private class CalculoTemporadaFalso(
 @OptIn(ExperimentalCoroutinesApi::class)
 @RunWith(RobolectricTestRunner::class)
 class PerfilViewModelTest {
-    private val ritmo = Conclusion(TipoConclusion.RITMO, "71 km/h", "Vas a 71 km/h de media en marcha.")
-    private val records = Conclusion(TipoConclusion.RECORDS, "2", "Has mejorado tu mejor tiempo 2 veces.")
     private val tablero =
         TableroPiloto(
             viajes = 3,
             kmTotales = 42.5,
             primerViajeMs = 1_000L,
             ultimoViaje = UltimoViaje(7L, 3_000L, 12_000.0, "Sóller"),
-            // Desordenadas a propósito: el estado las ordena como el tablero.
-            conclusiones = listOf(records, ritmo),
         )
 
     @Before
@@ -116,17 +116,6 @@ class PerfilViewModelTest {
         }
 
     @Test
-    fun `las conclusiones salen en el orden del tablero`() =
-        runTest {
-            val vm = crear(CalculoTableroFalso(tablero))
-            assertEquals(
-                listOf(TipoConclusion.RITMO, TipoConclusion.RECORDS),
-                vm.uiState.value.conclusiones
-                    .map { it.tipo },
-            )
-        }
-
-    @Test
     fun `sin viajes el perfil esta vacio`() =
         runTest {
             val vm = crear(CalculoTableroFalso())
@@ -135,14 +124,10 @@ class PerfilViewModelTest {
         }
 
     @Test
-    fun `con un viaje pero sin conclusiones no esta vacio`() =
+    fun `con un viaje pero sin analisis no esta vacio`() =
         runTest {
             val vm = crear(CalculoTableroFalso(TableroPiloto(viajes = 1, kmTotales = 2.0)))
             assertFalse(vm.uiState.value.vacio)
-            assertTrue(
-                vm.uiState.value.conclusiones
-                    .isEmpty(),
-            )
         }
 
     @Test
@@ -250,5 +235,138 @@ class PerfilViewModelTest {
             backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { vm.conduccion.collect {} }
             assertNull(vm.conduccion.value)
             assertFalse(vm.uiState.value.error)
+        }
+
+    @Test
+    fun `por defecto las cifras son las de Todo`() =
+        runTest {
+            val vm = crear(CalculoTableroFalso(tablero))
+            assertEquals(PeriodoKpi.TODO, vm.uiState.value.periodo)
+        }
+
+    @Test
+    fun `elegir Este mes cambia el periodo y volver a Todo lo deja como estaba`() =
+        runTest {
+            val vm = crear(CalculoTableroFalso(tablero))
+            vm.elegirPeriodo(PeriodoKpi.MES)
+            assertEquals(PeriodoKpi.MES, vm.uiState.value.periodo)
+            vm.elegirPeriodo(PeriodoKpi.TODO)
+            assertEquals(PeriodoKpi.TODO, vm.uiState.value.periodo)
+        }
+
+    @Test
+    fun `el periodo elegido sobrevive a un viaje nuevo y a una temporada nueva`() =
+        runTest {
+            val calculo = CalculoTableroFalso(tablero)
+            val calculoTemporada = CalculoTemporadaFalso()
+            val vm = crear(calculo, calculoTemporada)
+            vm.elegirPeriodo(PeriodoKpi.MES)
+            calculo.tablero.value = tablero.copy(viajes = 4)
+            calculoTemporada.temporada.value = temporadaDePrueba().let { it.copy(carne = it.carne.take(1)) }
+            assertEquals(PeriodoKpi.MES, vm.uiState.value.periodo)
+            assertEquals(4, vm.uiState.value.tablero.viajes)
+        }
+
+    @Test
+    fun `sin datos de analisis el estado trae el analisis vacio`() =
+        runTest {
+            val vm = crear(CalculoTableroFalso(tablero))
+            assertEquals(AnalisisPerfil(), vm.uiState.value.analisis)
+        }
+
+    @Test
+    fun `sin elegir mes el poster es el del mes en curso y los meses salen de la temporada`() =
+        runTest {
+            val vm = crear(CalculoTableroFalso(tablero), CalculoTemporadaFalso(temporadaDosMeses()))
+            val estado = vm.uiState.value
+            assertNull(estado.mesPoster)
+            assertEquals(listOf(YearMonth.of(2026, 10), YearMonth.of(2026, 11)), estado.mesesPoster)
+            assertEquals(YearMonth.of(2026, 11), estado.resumenPoster?.mes)
+            assertEquals(2, estado.resumenPoster?.viajes)
+        }
+
+    @Test
+    fun `elegir un mes pasado da su resumen y se puede volver al actual`() =
+        runTest {
+            val vm = crear(CalculoTableroFalso(tablero), CalculoTemporadaFalso(temporadaDosMeses()))
+            vm.elegirMesPoster(2026, 10)
+            val octubre = vm.uiState.value.resumenPoster
+            assertEquals(YearMonth.of(2026, 10), octubre?.mes)
+            assertEquals(1, octubre?.viajes)
+            assertEquals(100.0, octubre?.km ?: 0.0, 1e-9)
+            vm.elegirMesPoster(2026, 11)
+            assertEquals(
+                YearMonth.of(2026, 11),
+                vm.uiState.value.resumenPoster
+                    ?.mes,
+            )
+        }
+
+    @Test
+    fun `un mes fuera de rango se ignora y uno sin datos cae en el mes en curso`() =
+        runTest {
+            val vm = crear(CalculoTableroFalso(tablero), CalculoTemporadaFalso(temporadaDosMeses()))
+            vm.elegirMesPoster(2026, 13)
+            vm.elegirMesPoster(2026, 0)
+            assertNull(vm.uiState.value.mesPoster)
+            vm.elegirMesPoster(2025, 3)
+            assertEquals(
+                YearMonth.of(2026, 11),
+                vm.uiState.value.resumenPoster
+                    ?.mes,
+            )
+        }
+
+    @Test
+    fun `el mes del poster sobrevive a un viaje nuevo y sin temporada no hay resumen`() =
+        runTest {
+            val calculo = CalculoTableroFalso(tablero)
+            val lenta = MutableSharedFlow<TemporadaPiloto>()
+            val vm =
+                crear(
+                    calculo,
+                    object : CalculoTemporada {
+                        override fun observar(): Flow<TemporadaPiloto> = lenta
+                    },
+                )
+            vm.elegirMesPoster(2026, 10)
+            assertNull(vm.uiState.value.resumenPoster)
+            assertTrue(
+                vm.uiState.value.mesesPoster
+                    .isEmpty(),
+            )
+            lenta.emit(temporadaDosMeses())
+            calculo.tablero.value = tablero.copy(viajes = 4)
+            assertEquals(
+                YearMonth.of(2026, 10),
+                vm.uiState.value.resumenPoster
+                    ?.mes,
+            )
+        }
+
+    @Test
+    fun `el analisis y los ritmos del tablero llegan al estado y se actualizan con cada viaje`() =
+        runTest {
+            val analisis =
+                AnalisisPerfil(
+                    salidas = List(28) { if (it == 9) 3 else 0 },
+                    curvas = CurvasPorGrado(porGrado = listOf(1, 2, 3, 4, 5, 6), escuadras = 7, horquillas = 8),
+                    velocidad = VelocidadPorGrado(),
+                    viajesConG = 2,
+                    meses = listOf(MesPerfil(YearMonth.of(2026, 11), horas = 3.5, ritmoKmh = 66, curvas = 500)),
+                )
+            val ritmoUltimo = RitmoViaje(80, 70, 10)
+            val conAnalisis = tablero.copy(ritmoKmh = 71, ritmoUltimoViaje = ritmoUltimo, analisis = analisis)
+            val calculo = CalculoTableroFalso(conAnalisis)
+            val vm = crear(calculo)
+            val estado = vm.uiState.value
+            assertEquals(analisis, estado.analisis)
+            assertEquals(3, estado.analisis.salidas?.get(9))
+            assertEquals(2, estado.analisis.viajesConG)
+            assertEquals(66, estado.analisis.delMes(YearMonth.of(2026, 11))?.ritmoKmh)
+            assertEquals(71, estado.tablero.ritmoKmh)
+            assertEquals(10, estado.tablero.ritmoUltimoViaje?.diferenciaKmh)
+            calculo.tablero.value = conAnalisis.copy(analisis = analisis.copy(viajesConG = 3))
+            assertEquals(3, vm.uiState.value.analisis.viajesConG)
         }
 }

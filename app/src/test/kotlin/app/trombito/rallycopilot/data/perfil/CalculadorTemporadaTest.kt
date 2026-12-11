@@ -76,6 +76,17 @@ class CalculadorTemporadaTest {
         }
 
     @Test
+    fun `cada viaje aporta sus curvas y horquillas para los trofeos`() =
+        runTest {
+            val datos = calculador(tresViajes()).temporada()
+            // Las trazas de prueba son rectas: sin curvas ni horquillas, pero con un aporte por viaje y su fecha.
+            assertEquals(0, datos.curvas)
+            assertEquals(0, datos.horquillas)
+            assertEquals(setOf(diaMs(3), diaMs(10), diaMs(17)), datos.aportes.map { it.fechaMs }.toSet())
+            assertTrue(datos.aportes.all { it.curvas == 0 && it.horquillas == 0 })
+        }
+
+    @Test
     fun `el carne cuenta las carreteras de cada viaje`() =
         runTest {
             val carne = calculador(tresViajes()).temporada().carne

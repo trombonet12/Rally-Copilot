@@ -1,120 +1,148 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <!-- Estados de la pantalla -->
     <string name="perfil_vacio_titulo">Tu perfil empieza aquí</string>
-    <string name="perfil_vacio_texto">Cuando termines tu primer viaje verás aquí tus kilómetros, tu ritmo y lo que dicen tus carreteras.</string>
+    <string name="perfil_vacio_texto">Termina tu primer viaje y verás aquí tus cifras.</string>
     <string name="perfil_error_titulo">No se ha podido leer tu perfil</string>
     <string name="perfil_error_texto">Cierra la pantalla y vuelve a abrirla. Si sigue igual, reinicia la app.</string>
+    <string name="perfil_temporada_error">No se ha podido calcular tu nivel. Cierra la pantalla y vuelve a abrirla.</string>
 
-    <string name="perfil_cabecera">Desde el %1$s · %2$s · %3$s</string>
-    <plurals name="perfil_viajes">
-        <item quantity="one">%d viaje</item>
-        <item quantity="other">%d viajes</item>
-    </plurals>
-
-    <string name="perfil_ultimo_titulo">Último viaje</string>
-    <string name="perfil_ultimo_libre">Viaje libre</string>
-    <string name="perfil_ultimo_detalle">%1$s · %2$s</string>
-    <string name="perfil_ultimo_accion">Ver el resumen del último viaje</string>
-
-    <string name="perfil_sin_conclusiones">Con unos kilómetros más de carretera irán apareciendo aquí tus conclusiones.</string>
-
-    <string name="perfil_conclusion_ritmo">Tu ritmo en marcha</string>
-    <string name="perfil_conclusion_ultimo_viaje">Último viaje frente a tu ritmo</string>
-    <string name="perfil_conclusion_carretera_favorita">Tu carretera</string>
-    <string name="perfil_conclusion_carretera_revirada">La más revirada</string>
-    <string name="perfil_conclusion_curva_tipo">Tu curva tipo</string>
-    <string name="perfil_conclusion_km_estrenados">Carretera estrenada</string>
-    <string name="perfil_conclusion_records">Récords</string>
-    <string name="perfil_conclusion_velocidad_por_grado">Velocidad en curva</string>
-
-    <string name="perfil_ver_viajes">Ver todos los viajes</string>
-    <string name="perfil_ver_carreteras">Ver carreteras</string>
-
-    <string name="perfil_grafico_descripcion">Evolución del tiempo: %1$d pasadas, mejor tiempo %2$s, %3$d récords</string>
-    <string name="perfil_grafico_leyenda">El punto grande marca un récord: un nuevo mejor tiempo del tramo.</string>
-
-    <!-- Temporada -->
-    <string name="perfil_pestana_tablero">Tablero</string>
-    <string name="perfil_pestana_temporada">Temporada</string>
-
-    <string name="perfil_temporada_error">No se ha podido calcular tu temporada. Cierra la pantalla y vuelve a abrirla.</string>
-
-    <string name="perfil_temporada_ficha">Ficha de piloto</string>
-    <string name="perfil_temporada_nivel">%1$s · %2$s</string>
-    <string name="perfil_temporada_progreso">%1$d/%2$d</string>
-    <string name="perfil_temporada_puntos">%d puntos</string>
-    <string name="perfil_temporada_siguiente_nivel">Siguiente nivel: %1$s</string>
-    <string name="perfil_temporada_nivel_maximo">Has llegado al nivel más alto.</string>
-    <string name="perfil_temporada_resumen">%1$s · %2$s</string>
-    <string name="perfil_temporada_puntos_nota">Los puntos salen de los kilómetros, las curvas, las carreteras distintas y las semanas con salida. Nunca de la velocidad.</string>
-    <string name="perfil_temporada_barra_descripcion">%1$s, %2$d%% del camino al siguiente nivel</string>
-
-    <string name="perfil_racha_titulo">Racha</string>
+    <!-- Cabecera del piloto -->
+    <string name="perfil_porcentaje">%1$d%%</string>
+    <string name="perfil_nivel_descripcion">%1$s, %2$d%% del camino al siguiente nivel</string>
+    <string name="perfil_nivel_faltan">faltan %1$s pts · %2$s</string>
+    <string name="perfil_nivel_maximo">Nivel máximo</string>
+    <string name="perfil_racha_chip">%d sem</string>
     <plurals name="perfil_racha_semanas">
         <item quantity="one">%d semana seguida</item>
         <item quantity="other">%d semanas seguidas</item>
     </plurals>
-    <plurals name="perfil_semanas">
-        <item quantity="one">%d semana</item>
-        <item quantity="other">%d semanas</item>
+    <plurals name="perfil_trofeos_descripcion">
+        <item quantity="one">%d trofeo</item>
+        <item quantity="other">%d trofeos</item>
     </plurals>
-    <string name="perfil_racha_mejor">Tu mejor racha: %1$s</string>
-    <string name="perfil_racha_ninguna">Sin racha ahora. Sal esta semana y la empiezas.</string>
 
-    <string name="perfil_semanas_titulo">Kilómetros por semana</string>
+    <!-- Cifras -->
+    <string name="perfil_periodo_todo">Todo</string>
+    <string name="perfil_periodo_mes">Este mes</string>
+    <string name="perfil_kpi_km">km</string>
+    <string name="perfil_kpi_viajes">viajes</string>
+    <string name="perfil_kpi_horas">horas</string>
+    <string name="perfil_kpi_ritmo">km/h</string>
+    <string name="perfil_kpi_curvas">curvas</string>
+    <string name="perfil_kpi_carreteras">carreteras</string>
+    <string name="perfil_kpi_estrenadas">estrenadas</string>
+    <string name="perfil_kpi_sin_dato">–</string>
+    <string name="perfil_kpi_este_mes">mes</string>
+    <string name="perfil_kpi_descripcion">%1$s %2$s</string>
+    <string name="perfil_kpi_descripcion_sin_dato">%1$s, sin dato</string>
+    <string name="perfil_kpi_descripcion_sube">sube %1$s %2$s</string>
+    <string name="perfil_kpi_descripcion_baja">baja %1$s %2$s</string>
+    <string name="perfil_kpi_cuando_mes">este mes</string>
+    <string name="perfil_kpi_cuando_anterior">frente al mes anterior</string>
+
+    <!-- Último viaje -->
+    <string name="perfil_ultimo_titulo_fecha">Último viaje · %1$s</string>
+    <string name="perfil_ultimo_km_ritmo">%1$s · %2$d km/h</string>
+    <string name="perfil_ultimo_delta">%1$d km/h</string>
+    <string name="perfil_ultimo_delta_encima">%1$d km/h por encima de tu ritmo</string>
+    <string name="perfil_ultimo_delta_debajo">%1$d km/h por debajo de tu ritmo</string>
+    <string name="perfil_ultimo_accion">Ver el resumen del último viaje</string>
+
+    <!-- Actividad -->
+    <string name="perfil_actividad_titulo">Actividad</string>
+    <string name="perfil_actividad_contador">%d sem</string>
     <string name="perfil_semanas_descripcion">Kilómetros por semana, últimas %1$d semanas: %2$s en total, la mejor %3$s</string>
-    <string name="perfil_semanas_mejor">Mejor semana: %1$s</string>
-    <string name="perfil_semanas_esta">Esta semana</string>
+    <string name="perfil_calor_titulo">Cuándo conduces</string>
+    <string name="perfil_calor_descripcion">Salidas por día de la semana y franja del día</string>
+    <string name="perfil_calor_descripcion_max">Cuándo conduces: lo que más, los %1$s %2$s, con %3$d salidas</string>
+    <string-array name="perfil_dias_largo">
+        <item>lunes</item>
+        <item>martes</item>
+        <item>miércoles</item>
+        <item>jueves</item>
+        <item>viernes</item>
+        <item>sábados</item>
+        <item>domingos</item>
+    </string-array>
+    <string-array name="perfil_franjas_calor">
+        <item>por la mañana</item>
+        <item>a mediodía</item>
+        <item>por la tarde</item>
+        <item>por la noche</item>
+    </string-array>
+    <string-array name="perfil_dias_corto">
+        <item>L</item>
+        <item>M</item>
+        <item>X</item>
+        <item>J</item>
+        <item>V</item>
+        <item>S</item>
+        <item>D</item>
+    </string-array>
 
-    <string name="perfil_hitos_titulo">Hitos</string>
-    <string name="perfil_hitos_siguiente">Siguiente: %1$s</string>
-    <string name="perfil_hitos_avance">%1$d de %2$d %3$s</string>
-    <string name="perfil_hitos_todos">Has conseguido todos los hitos.</string>
-    <string name="perfil_hitos_ninguno">Todavía no hay hitos conseguidos.</string>
-    <string name="perfil_hito_conseguido">%1$s · %2$s</string>
-    <string name="perfil_hito_barra_descripcion">%1$s, %2$d%% conseguido</string>
-    <string name="perfil_unidad_km">km</string>
-    <string name="perfil_unidad_curvas">curvas</string>
-    <string name="perfil_unidad_horquillas">horquillas</string>
-    <string name="perfil_unidad_carreteras">carreteras</string>
-    <string name="perfil_unidad_semanas">semanas</string>
+    <!-- Cómo conduces -->
+    <string name="perfil_conduces_vacio">Conduce un poco y aparecerá aquí.</string>
+    <string name="perfil_conduces_km_g">%1$s con G</string>
+    <string name="perfil_suavidad_descripcion">Suavidad %1$d de 100, %2$s</string>
+    <string name="perfil_pico_frenada">Frenada</string>
+    <string name="perfil_pico_acelera">Acelera</string>
+    <string name="perfil_pico_curva">Curva</string>
+    <string name="perfil_valor_g">%1$s g</string>
+    <string name="perfil_pico_descripcion">%1$s: pico de %2$s, brusca desde %3$s g</string>
+    <string name="perfil_conduces_limite">Límite</string>
+    <string name="perfil_porcentaje_espaciado">%1$d %%</string>
+    <string name="perfil_limite_descripcion">%1$d%% del tiempo por encima del límite</string>
+    <string name="perfil_conduces_vias">Vías</string>
+    <string name="perfil_via_principal">Principales</string>
+    <string name="perfil_via_otras">Otras</string>
+    <string name="perfil_via_leyenda">%1$s %2$d %%</string>
+    <string name="perfil_vias_descripcion">Tipo de vía: %1$s</string>
+    <string name="perfil_curvas_titulo">Curvas por grado</string>
+    <string name="perfil_curvas_kmh">km/h de paso por grado</string>
+    <string name="perfil_curvas_descripcion">Curvas por grado, %1$d en total, con la velocidad de paso de cada grado</string>
 
-    <string name="perfil_carne_titulo">Carné de carreteras</string>
-    <plurals name="perfil_carne_resumen">
-        <item quantity="one">%d carretera distinta</item>
-        <item quantity="other">%d carreteras distintas</item>
+    <!-- Récords y carreteras -->
+    <string name="perfil_records_titulo">Récords</string>
+    <string name="perfil_ver">Ver</string>
+    <string name="chip_delta_sube">Sube %1$s</string>
+    <string name="chip_delta_baja">Baja %1$s</string>
+    <string name="perfil_poster_vista_previa">Vista previa del póster de %1$s</string>
+    <string name="perfil_ver_vitrinas">Ver las vitrinas de trofeos</string>
+    <string name="perfil_ver_records">Ver los tramos con récords</string>
+    <string name="perfil_record_descripcion">%1$s, %2$s, tiempo %3$s, mejora %4$s</string>
+    <string name="perfil_carreteras_titulo">Tus carreteras</string>
+    <string name="perfil_ver_carreteras_lista">Ver tus carreteras</string>
+    <string name="perfil_km">%1$s km</string>
+    <string name="perfil_veces">×%1$d</string>
+    <plurals name="perfil_carretera_descripcion">
+        <item quantity="one">%1$s: %2$s km en %3$d viaje</item>
+        <item quantity="other">%1$s: %2$s km en %3$d viajes</item>
     </plurals>
-    <string name="perfil_carne_vacio">Aún no se ha reconocido ninguna carretera en tus viajes.</string>
-    <string name="perfil_carne_placa">%1$s: %2$s</string>
-    <string name="perfil_carne_contador">×%d</string>
+    <string name="perfil_carretera_descripcion_km">%1$s: %2$s km</string>
 
-    <string name="perfil_records_titulo">Vitrina de récords</string>
-    <string name="perfil_records_vacio">Aquí aparecen los tiempos que mejoran uno anterior de tu mismo tramo.</string>
-    <string name="perfil_record_detalle">%1$s · mejora %2$s · %3$s</string>
+    <!-- Accesos -->
+    <string name="perfil_acceso_viajes">Viajes</string>
+    <string name="perfil_acceso_carreteras">Carreteras</string>
+    <string name="perfil_acceso_grupos">Grupos</string>
 
+    <!-- Compartir el mes (icono de la barra y hoja) -->
+    <string name="perfil_compartir_accion">Compartir el resumen del mes</string>
     <string name="perfil_mes_titulo">Resumen de %1$s</string>
-    <string name="perfil_mes_cifras">%1$s · %2$s</string>
-    <plurals name="perfil_mes_carreteras_nuevas">
-        <item quantity="one">%d carretera nueva</item>
-        <item quantity="other">%d carreteras nuevas</item>
-    </plurals>
-    <plurals name="perfil_mes_hitos">
-        <item quantity="one">%d hito</item>
-        <item quantity="other">%d hitos</item>
-    </plurals>
-    <plurals name="perfil_mes_records">
-        <item quantity="one">%d récord</item>
-        <item quantity="other">%d récords</item>
-    </plurals>
-    <string name="perfil_mes_nivel">Nivel: %1$s</string>
-    <string name="perfil_mes_vacio">Este mes todavía no has salido. Cuando lo hagas, aquí tendrás tu resumen para compartir.</string>
+    <string name="perfil_compartir_sin_salidas">Este mes aún no has salido.</string>
     <string name="perfil_mes_compartir">Compartir</string>
     <string name="perfil_mes_compartir_accion">Compartir el resumen de %1$s como imagen</string>
     <string name="perfil_mes_compartir_titulo">Compartir resumen del mes</string>
-    <string name="perfil_mes_compartir_fallo">No se ha podido preparar la imagen. Inténtalo de nuevo.</string>
-    <string name="perfil_mes_privacidad">La imagen no lleva mapa ni lugares: solo cifras y referencias de carretera.</string>
+    <string name="perfil_compartir_privacidad">Sin mapa ni lugares: solo cifras.</string>
+    <string name="perfil_compartir_fallo">No se pudo preparar la imagen.</string>
+
+    <!-- Evolución del tiempo (detalle de un tramo) -->
+    <string name="perfil_grafico_descripcion">Evolución del tiempo: %1$d pasadas, mejor tiempo %2$s, %3$d récords</string>
+    <string name="perfil_grafico_leyenda">El punto grande marca un récord: un nuevo mejor tiempo del tramo.</string>
 
     <!-- Póster del resumen del mes (se dibuja en una imagen) -->
+    <string name="perfil_temporada_progreso">%1$d/%2$d</string>
+    <string name="perfil_temporada_puntos">%d puntos</string>
     <string name="perfil_poster_marca">RALLY COPILOT</string>
     <string name="perfil_poster_titulo">Mi %1$s de %2$d</string>
     <string name="perfil_poster_kilometros">kilómetros este mes</string>

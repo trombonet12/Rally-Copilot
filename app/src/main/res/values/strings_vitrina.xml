@@ -1,0 +1,150 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="vitrina_titulo">Vitrinas</string>
+    <string name="vitrina_estrellas">%1$d ★</string>
+    <plurals name="vitrina_estrellas_desc">
+        <item quantity="one">%1$d trofeo conseguido</item>
+        <item quantity="other">%1$d trofeos conseguidos</item>
+    </plurals>
+    <plurals name="vitrina_etiquetas">
+        <item quantity="one">%1$d etiqueta</item>
+        <item quantity="other">%1$d etiquetas</item>
+    </plurals>
+    <string name="vitrina_nota_g">con G: %1$s</string>
+    <string name="vitrina_cargando">Abriendo la vitrina…</string>
+    <string name="vitrina_error_titulo">No se pudo abrir la vitrina</string>
+    <string name="vitrina_error_texto">Vuelve a intentarlo en unos segundos.</string>
+    <string name="vitrina_vacio_conseguidas_titulo">Aún no hay trofeos</string>
+    <string name="vitrina_vacio_conseguidas_texto">Cada viaje te acerca al primero.</string>
+    <string name="vitrina_vacio_cerca_titulo">Ninguno está cerca</string>
+    <string name="vitrina_vacio_cerca_texto">Aquí salen los que pasan del 60 %.</string>
+
+    <string name="vitrina_filtro_todas">Todas</string>
+    <string name="vitrina_filtro_conseguidas">Conseguidas</string>
+    <string name="vitrina_filtro_cerca">Cerca</string>
+
+    <string name="vitrina_cat_carretera">Carretera</string>
+    <string name="vitrina_cat_vias">Vías</string>
+    <string name="vitrina_cat_estilo">Estilo</string>
+    <string name="vitrina_cat_constancia">Constancia</string>
+    <string name="vitrina_cat_caracter">Carácter</string>
+
+    <string name="vitrina_nivel_bronce">Bronce</string>
+    <string name="vitrina_nivel_plata">Plata</string>
+    <string name="vitrina_nivel_oro">Oro</string>
+    <string name="vitrina_nivel_etiqueta">Etiqueta</string>
+
+    <string name="vitrina_humor">«%1$s»</string>
+    <string name="vitrina_union">%1$s · %2$s</string>
+    <string name="vitrina_sin_fecha">—</string>
+    <string name="vitrina_porcentaje">%1$d %%</string>
+
+    <string name="vitrina_hacia_bronce">Hacia el bronce</string>
+    <string name="vitrina_hacia_plata">Hacia la plata</string>
+    <string name="vitrina_hacia_oro">Hacia el oro</string>
+    <string name="vitrina_acercandote">Acercándote</string>
+    <string name="vitrina_maximo">Máximo nivel</string>
+    <string name="vitrina_etiqueta_conseguida">Etiqueta conseguida</string>
+    <string name="vitrina_sin_datos">Sin datos suficientes</string>
+    <string name="vitrina_faltan">faltan %1$s</string>
+    <string name="vitrina_sobran">te sobran %1$s</string>
+    <plurals name="vitrina_semanas_aprox">
+        <item quantity="one">~%1$d semana</item>
+        <item quantity="other">~%1$d semanas</item>
+    </plurals>
+
+    <string name="vitrina_semanas_mucho">más de 1 año</string>
+    <string name="vitrina_cantidad_suavidad">%1$s de suavidad</string>
+    <string name="vitrina_escalera_niveles">%1$s: bronce %2$s, plata %3$s, oro %4$s</string>
+    <string name="vitrina_escalera_umbral">%1$s: %2$s</string>
+    <string name="vitrina_escalera_tu">%1$s. Tú: %2$s</string>
+    <string name="vitrina_baremos">Baremos</string>
+    <string name="vitrina_umbral">Umbral</string>
+    <string name="vitrina_al_menos">al menos</string>
+    <string name="vitrina_como_mucho">como mucho</string>
+    <string name="vitrina_tu">tú · %1$s</string>
+
+    <string name="vitrina_falta_g">faltan %1$s km con G</string>
+    <string name="vitrina_falta_g_sin_cifra">sin datos de G</string>
+    <string name="vitrina_falta_vias">sin mapa de vías</string>
+    <string name="vitrina_falta_km_vias">faltan %1$s km de vías</string>
+    <string name="vitrina_falta_km_ritmo">faltan %1$s km</string>
+    <string name="vitrina_falta_curvas">sin curvas medidas</string>
+    <string name="vitrina_ayuda_g">Conduce con las fuerzas G activadas</string>
+    <string name="vitrina_ayuda_vias">Descarga las carreteras de tu región</string>
+    <string name="vitrina_ayuda_km_vias">Conduce por vías conocidas</string>
+    <string name="vitrina_ayuda_km_ritmo">Sigue conduciendo para medir tu ritmo</string>
+    <string name="vitrina_ayuda_curvas">Aún no se han medido tus curvas</string>
+
+    <plurals name="vitrina_valor_viajes">
+        <item quantity="one">%1$s viaje</item>
+        <item quantity="other">%1$s viajes</item>
+    </plurals>
+    <plurals name="vitrina_valor_tramos">
+        <item quantity="one">%1$s tramo</item>
+        <item quantity="other">%1$s tramos</item>
+    </plurals>
+    <plurals name="vitrina_valor_records">
+        <item quantity="one">%1$s récord</item>
+        <item quantity="other">%1$s récords</item>
+    </plurals>
+    <plurals name="vitrina_valor_semanas">
+        <item quantity="one">%1$s semana</item>
+        <item quantity="other">%1$s semanas</item>
+    </plurals>
+    <plurals name="vitrina_valor_carreteras">
+        <item quantity="one">%1$s carretera</item>
+        <item quantity="other">%1$s carreteras</item>
+    </plurals>
+    <plurals name="vitrina_valor_curvas">
+        <item quantity="one">%1$s curva</item>
+        <item quantity="other">%1$s curvas</item>
+    </plurals>
+    <plurals name="vitrina_valor_horquillas">
+        <item quantity="one">%1$s horquilla</item>
+        <item quantity="other">%1$s horquillas</item>
+    </plurals>
+    <string name="vitrina_valor_km">%1$s km</string>
+    <string name="vitrina_valor_horas">%1$s h</string>
+    <string name="vitrina_valor_porciento_km">%1$s %% de km</string>
+    <string name="vitrina_valor_porciento_limite">%1$s %% sobre el límite</string>
+    <string name="vitrina_valor_kmh_media">%1$s km/h de media</string>
+    <string name="vitrina_valor_kmh_exceso">%1$s km/h de exceso</string>
+    <string name="vitrina_valor_suavidad">suavidad %1$s</string>
+    <string name="vitrina_valor_g">%1$s g</string>
+    <string name="vitrina_valor_curvas_bruscas">%1$s curvas bruscas por 100 km</string>
+    <string name="vitrina_valor_frenadas_bruscas">%1$s frenadas bruscas por 100 km</string>
+    <string name="vitrina_valor_aceleraciones_bruscas">%1$s aceleraciones bruscas por 100 km</string>
+
+    <string name="vitrina_unidad_km">km</string>
+    <string name="vitrina_unidad_horas">horas</string>
+    <string name="vitrina_unidad_viajes">viajes</string>
+    <string name="vitrina_unidad_tramos">tramos</string>
+    <string name="vitrina_unidad_records">récords</string>
+    <string name="vitrina_unidad_semanas">semanas</string>
+    <string name="vitrina_unidad_carreteras">carreteras</string>
+    <string name="vitrina_unidad_curvas">curvas</string>
+    <string name="vitrina_unidad_horquillas">horquillas</string>
+    <string name="vitrina_unidad_porciento_km">% de km</string>
+    <string name="vitrina_unidad_porciento_limite">% del tiempo sobre el límite</string>
+    <string name="vitrina_unidad_kmh_media">km/h de media</string>
+    <string name="vitrina_unidad_kmh_exceso">km/h de exceso</string>
+    <string name="vitrina_unidad_suavidad">de suavidad</string>
+    <string name="vitrina_unidad_g">g laterales</string>
+    <string name="vitrina_unidad_curvas_bruscas">curvas bruscas por 100 km</string>
+    <string name="vitrina_unidad_frenadas_bruscas">frenadas bruscas por 100 km</string>
+    <string name="vitrina_unidad_aceleraciones_bruscas">aceleraciones bruscas por 100 km</string>
+
+    <string name="vitrina_desc_nivel">%1$s, %2$s, %3$s</string>
+    <string name="vitrina_desc_etiqueta">%1$s, etiqueta conseguida</string>
+    <string name="vitrina_desc_progreso">%1$s, sin conseguir, %2$d %%</string>
+    <string name="vitrina_desc_bloqueado">%1$s, bloqueado, %2$s</string>
+    <string name="vitrina_desc_estante">Estante de %1$s, %2$s</string>
+    <string name="vitrina_desc_resumen">Tus mejores trofeos</string>
+    <string name="vitrina_desc_trofeo_hoja">Trofeo %1$s</string>
+    <string name="vitrina_anterior">Trofeo anterior: %1$s</string>
+    <string name="vitrina_siguiente">Trofeo siguiente: %1$s</string>
+    <string name="vitrina_cerrar">Cerrar el trofeo</string>
+    <string name="vitrina_casi">Casi</string>
+    <string name="vitrina_casi_desc">Casi: %1$s, %2$d %%</string>
+</resources>

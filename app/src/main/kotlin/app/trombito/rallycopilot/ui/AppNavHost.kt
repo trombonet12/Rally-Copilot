@@ -60,6 +60,9 @@ import app.trombito.rallycopilot.ui.mistramos.EditarTramoRoute
 import app.trombito.rallycopilot.ui.mistramos.ImportarViewModel
 import app.trombito.rallycopilot.ui.navegacion.NavegacionViewModel
 import app.trombito.rallycopilot.ui.perfil.PerfilRoute
+import app.trombito.rallycopilot.ui.perfil.vitrina.RutaTrofeo
+import app.trombito.rallycopilot.ui.perfil.vitrina.RutaVitrinas
+import app.trombito.rallycopilot.ui.perfil.vitrina.VitrinasRoute
 import app.trombito.rallycopilot.ui.reconocimiento.ReconocimientoViewModel
 import app.trombito.rallycopilot.ui.resumen.ResumenPendienteViewModel
 import app.trombito.rallycopilot.ui.resumen.ResumenViajeRoute
@@ -181,6 +184,7 @@ fun AppNavHost(
                     atajoPendiente = null
                 }
                 destinosComunidad(nav, unirse)
+                destinosVitrinas(nav)
             }
             SesionSobrePantalla(sesion, nav)
         }
@@ -237,8 +241,22 @@ private fun NavGraphBuilder.destinos(
             onVolver = { nav.popBackStack() },
             onVerViaje = { nav.navigate(RutaResumenViaje(it)) },
             onVerViajes = { nav.navigate(RutaMisCarreteras(PestanaCarreteras.VIAJES)) },
+            onVerRecords = { nav.navigate(RutaMisCarreteras(PestanaCarreteras.TRAMOS)) },
             onVerCarreteras = { nav.navigate(RutaMisCarreteras()) },
             onVerGrupos = { nav.navigate(RutaGrupos) },
+            onVerVitrinas = { nav.navigate(RutaVitrinas) },
+            onVerTrofeo = { nav.navigate(RutaTrofeo(it)) },
+        )
+    }
+}
+
+/** La pantalla de vitrinas y la misma con el detalle de un trofeo ya abierto. */
+private fun NavGraphBuilder.destinosVitrinas(nav: NavHostController) {
+    composable<RutaVitrinas> { VitrinasRoute(onVolver = { nav.popBackStack() }) }
+    composable<RutaTrofeo> { entrada ->
+        VitrinasRoute(
+            onVolver = { nav.popBackStack() },
+            trofeoInicial = entrada.toRoute<RutaTrofeo>().trofeoId,
         )
     }
 }

@@ -46,14 +46,21 @@ class ViajeParaFichas(
     val marcha: AnalisisMarcha,
 )
 
-/** Lo hecho en una carretera en un sentido: en cuántos viajes se circuló así y la marcha acumulada. */
+/**
+ * Lo hecho en una carretera en un sentido: en cuántos viajes se circuló así, la marcha acumulada y el ritmo (km/h) de
+ * cada viaje ([ritmos]: del más antiguo al más reciente, solo los últimos [MAX_RITMOS]).
+ */
 data class SentidoCarretera(
     val viajes: Int = 0,
     val marcha: Marcha = Marcha(),
+    val ritmos: List<Double> = emptyList(),
 ) {
     /** Velocidad media en marcha (km/h); null si no hay tiempos. */
     val velMediaKmh: Double? get() = marcha.velMediaKmh
 }
+
+/** Cuántos viajes recientes como mucho guarda el ritmo de un sentido ([SentidoCarretera.ritmos]). */
+const val MAX_RITMOS = 10
 
 /**
  * Todo lo conducido en una carretera ([id] es la identidad estable de [FichasCarreteras.idCarretera], la misma que
@@ -110,8 +117,8 @@ object FichasCarreteras {
 
     private class Acumulado(
         val id: String,
-        val ref: String?,
-        val nombre: String?,
+        var ref: String?,
+        var nombre: String?,
     ) {
         var viajes = 0
         var metros = 0.0
@@ -132,7 +139,10 @@ object FichasCarreteras {
         var sinSentido = Marcha()
     }
 
-    /** Las fichas de [viajes], las de más kilómetros primero. [orientacion] decide el sentido de cada vía. */
+    /**
+     * Las fichas de [viajes] (se recorren por fecha para el ritmo), las de más kilómetros primero. [orientacion]
+     * decide el sentido de cada vía.
+     */
     fun agregar(
         viajes: List<ViajeParaFichas>,
         orientacion: OrientacionVia = OrientacionVia { null },
@@ -140,7 +150,7 @@ object FichasCarreteras {
         val porId = LinkedHashMap<String, Acumulado>()
         val memoria = HashMap<Long, Boolean?>()
         val orientar = { via: Via -> memoria.getOrPut(via.id) { orientacion.adelanteCreciente(via) } }
-        for (viaje in viajes) {
+        for (viaje in viajes.sortedBy { it.inicioMs }) {
             sumarUsos(viaje, porId)
             sumarMarcha(viaje, porId, orientar)
         }
@@ -161,6 +171,9 @@ object FichasCarreteras {
                 destino.getOrPut(id) {
                     Acumulado(id, primeraRef(principal.ref), principal.nombre?.trim()?.takeIf { it.isNotEmpty() })
                 }
+            // Se recorre del viaje más antiguo al más reciente: el nombre y la ref que quedan son los más recientes.
+            acumulado.ref = primeraRef(principal.ref) ?: acumulado.ref
+            acumulado.nombre = principal.nombre?.trim()?.takeIf { it.isNotEmpty() } ?: acumulado.nombre
             acumulado.viajes++
             acumulado.metros += grupo.sumOf { it.metros }
             acumulado.curvas = grupo.fold(acumulado.curvas) { suma, uso -> suma + uso.grados }
@@ -204,7 +217,11 @@ object FichasCarreteras {
     /** Suma la marcha de un viaje; cuenta como viaje en este sentido solo si hubo al menos una pasada de marcha. */
     private fun SentidoCarretera.sumar(delViaje: Marcha): SentidoCarretera =
         if (delViaje.metros >= VelocidadVias.MIN_PASADA_M) {
-            SentidoCarretera(viajes + 1, marcha + delViaje)
+            SentidoCarretera(
+                viajes + 1,
+                marcha + delViaje,
+                (ritmos + listOfNotNull(delViaje.velMediaKmh)).takeLast(MAX_RITMOS),
+            )
         } else {
             this
         }

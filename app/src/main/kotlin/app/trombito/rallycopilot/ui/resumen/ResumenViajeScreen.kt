@@ -5,16 +5,22 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -26,18 +32,17 @@ import app.trombito.rallycopilot.R
 import app.trombito.rallycopilot.domain.fuerzas.EstiloConduccion
 import app.trombito.rallycopilot.domain.resumen.ViajeResumido
 import app.trombito.rallycopilot.motor.analisis.ResumenViaje
+import app.trombito.rallycopilot.motor.fuerzas.MAXIMO_PICOS_G
+import app.trombito.rallycopilot.motor.fuerzas.PicoG
 import app.trombito.rallycopilot.ui.analisis.LeyendaVelocidad
 import app.trombito.rallycopilot.ui.comun.CargandoWrc
 import app.trombito.rallycopilot.ui.comun.EstadoVacioWrc
 import app.trombito.rallycopilot.ui.comun.Iconos
 import app.trombito.rallycopilot.ui.comun.PantallaWrc
-import app.trombito.rallycopilot.ui.comun.PoseMascota
-import app.trombito.rallycopilot.ui.comun.TarjetaDato
-import app.trombito.rallycopilot.ui.comun.TarjetaDatoFrase
-import app.trombito.rallycopilot.ui.comun.TrombitoAnimado
 import app.trombito.rallycopilot.ui.comun.VarianteVacio
 import app.trombito.rallycopilot.ui.mistramos.formatearFechaHora
 import app.trombito.rallycopilot.ui.theme.Espacio
+import kotlinx.coroutines.launch
 
 const val ETIQUETA_RESUMEN_LISTA = "resumen-lista"
 const val ETIQUETA_RESUMEN_CABECERA = "resumen-cabecera"
@@ -47,21 +52,18 @@ const val ETIQUETA_RESUMEN_SIN_MAPA = "resumen-sin-mapa"
 const val ETIQUETA_RESUMEN_KM = "resumen-km"
 const val ETIQUETA_RESUMEN_EN_MARCHA = "resumen-en-marcha"
 const val ETIQUETA_RESUMEN_MEDIA = "resumen-media"
-const val ETIQUETA_RESUMEN_TOTAL = "resumen-total"
-const val ETIQUETA_RESUMEN_MAXIMA = "resumen-maxima"
-const val ETIQUETA_RESUMEN_CONCLUSION_PREFIJO = "resumen-conclusion-"
 
 private val ALTO_MAPA = 260.dp
-private val LADO_MASCOTA_CABECERA = 72.dp
 private const val SEGUNDOS_HORA = 3_600L
 private const val SEGUNDOS_MINUTO = 60L
 
 /**
  * Resumen del viaje al terminar un recorrido (o al reabrirlo desde la lista de viajes): el mapa coloreado por
- * velocidad, los datos del viaje, la llegada frente a lo previsto, las conclusiones, los tramos cronometrados y las
- * carreteras frente a tu media. Sin lógica: estado inmutable y un callback; el mapa lo pone [mapa] para poder probar
- * la pantalla sin MapLibre. [seccionGrupo] añade, si la hay, tu puesto en el grupo y [estiloViaje] (si hay datos de
- * fuerzas G) una línea con la suavidad y las maniobras bruscas del viaje.
+ * velocidad con los picos de G numerados, las cifras del viaje, la llegada frente a lo previsto, las fuerzas G (anillo
+ * de suavidad, rosa de calor y lista de picos), los tramos cronometrados y las carreteras frente a tu media. Sin
+ * lógica de negocio: estado inmutable y un callback; el mapa lo pone [mapa] para poder probar la pantalla sin MapLibre.
+ * [seccionGrupo] añade, si la hay, tu puesto en el grupo y [estiloViaje] (si hay datos de fuerzas G) las dos tarjetas
+ * de fuerzas.
  */
 @Composable
 @Suppress("LongParameterList") // estado, mapa y los bloques opcionales (grupo y estilo) de la pantalla
@@ -138,27 +140,40 @@ private fun ContenidoResumen(
     seccionGrupo: LazyListScope.() -> Unit = {},
     estiloViaje: EstiloConduccion? = null,
 ) {
+    val lista = rememberLazyListState()
+    val alcance = rememberCoroutineScope()
+    var enfocado by rememberSaveable { mutableStateOf<Int?>(null) }
+    val picos =
+        remember(estiloViaje) {
+            estiloViaje
+                ?.picos
+                .orEmpty()
+                .sortedByDescending { it.g }
+                .take(MAXIMO_PICOS_G)
+        }
     LazyColumn(
+        state = lista,
         modifier = modifier.fillMaxWidth().testTag(ETIQUETA_RESUMEN_LISTA),
         contentPadding = PaddingValues(Espacio.l),
         verticalArrangement = Arrangement.spacedBy(Espacio.m),
     ) {
+        item(key = "mapa") { ZonaMapa(resumen, estiloMapaJson, mapa, picos, enfocado) }
         item(key = "cabecera") { CabeceraResumen(resumen) }
-        item(key = "mapa") { ZonaMapa(resumen, estiloMapaJson, mapa) }
-        item(key = "datos") { DatosDelViaje(resumen) }
         if (resumen.llegada.previstoS != null) {
             item(key = "llegada") { TarjetaLlegada(resumen) }
         }
-        items(resumen.conclusiones.size, key = { "conclusion-$it" }) { i ->
-            TarjetaDatoFrase(
-                frase = resumen.conclusiones[i],
-                etiqueta = stringResource(R.string.resumen_conclusion),
-                icono = Iconos.Informacion,
-                modifier = Modifier.fillMaxWidth().testTag(ETIQUETA_RESUMEN_CONCLUSION_PREFIJO + i),
-            )
-        }
         if (estiloViaje != null) {
-            item(key = "estilo") { TarjetaEstiloViaje(estiloViaje) }
+            item(key = "estilo") { TarjetaFuerzasG(estiloViaje, picos) }
+        }
+        if (picos.isNotEmpty()) {
+            item(key = "picos") {
+                TarjetaPicos(picos, resumen.tiempoTotalS.toDouble(), enfocado) { i ->
+                    val abrir = enfocado != i
+                    enfocado = if (abrir) i else null
+                    // El mapa está arriba: al elegir un pico se sube a él para ver dónde fue.
+                    if (abrir) alcance.launch { lista.animateScrollToItem(0) }
+                }
+            }
         }
         seccionGrupo()
         if (resumen.tramos.isNotEmpty()) {
@@ -170,41 +185,17 @@ private fun ContenidoResumen(
     }
 }
 
-/** Trombito con la bandera de meta y, al lado, que el viaje ha terminado con su distancia y su tiempo total. */
-@Composable
-private fun CabeceraResumen(resumen: ResumenViaje) {
-    Row(
-        modifier = Modifier.fillMaxWidth().testTag(ETIQUETA_RESUMEN_CABECERA),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(Espacio.m),
-    ) {
-        TrombitoAnimado(PoseMascota.BANDERA, lado = LADO_MASCOTA_CABECERA)
-        Column(verticalArrangement = Arrangement.spacedBy(Espacio.xs)) {
-            Text(
-                text = stringResource(R.string.resumen_cabecera_titulo),
-                style = MaterialTheme.typography.titleLarge,
-                color = MaterialTheme.colorScheme.onSurface,
-            )
-            Text(
-                text =
-                    stringResource(
-                        R.string.resumen_cabecera_detalle,
-                        formatearKm(resumen.distanciaM),
-                        formatearDuracion(resumen.tiempoTotalS),
-                    ),
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
-    }
-}
-
-/** El mapa con la leyenda de velocidad en una línea debajo; sin datos de mapa instalados, un aviso en su lugar. */
+/**
+ * El mapa con los picos numerados, el área de velocidad y la leyenda de velocidad debajo; sin datos de mapa instalados,
+ * un aviso en su lugar.
+ */
 @Composable
 private fun ZonaMapa(
     resumen: ResumenViaje,
     estiloMapaJson: String?,
     mapa: MapaDelResumen,
+    picos: List<PicoG>,
+    enfocado: Int?,
 ) {
     if (resumen.segmentos.isEmpty()) return
     Column(verticalArrangement = Arrangement.spacedBy(Espacio.xs)) {
@@ -216,7 +207,7 @@ private fun ZonaMapa(
                 .background(MaterialTheme.colorScheme.surfaceContainerLowest),
         ) {
             if (estiloMapaJson != null) {
-                mapa(estiloMapaJson, resumen, Modifier.fillMaxSize())
+                mapa(estiloMapaJson, resumen, picos, enfocado, Modifier.fillMaxSize())
             } else {
                 Text(
                     text = stringResource(R.string.resumen_sin_mapa),
@@ -227,54 +218,8 @@ private fun ZonaMapa(
                 )
             }
         }
+        AreaVelocidad(resumen, Modifier.padding(horizontal = Espacio.xs))
         if (estiloMapaJson != null) LeyendaVelocidad(resumen.escala, Modifier.padding(horizontal = Espacio.xs))
-    }
-}
-
-/** Distancia, tiempo en marcha y media en una fila; el tiempo total y la máxima debajo. */
-@Composable
-private fun DatosDelViaje(resumen: ResumenViaje) {
-    val enMarcha = duracionDeTarjeta(resumen.tiempoEnMarchaS)
-    val kmh = stringResource(R.string.resumen_unidad_kmh)
-    Column(verticalArrangement = Arrangement.spacedBy(Espacio.m)) {
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Espacio.m)) {
-            TarjetaDato(
-                cifra = formatearKm(resumen.distanciaM),
-                etiqueta = stringResource(R.string.resumen_dato_km),
-                unidad = "km",
-                icono = Iconos.Regla,
-                modifier = Modifier.weight(1f).testTag(ETIQUETA_RESUMEN_KM),
-            )
-            TarjetaDato(
-                cifra = enMarcha.cifra,
-                etiqueta = stringResource(R.string.resumen_dato_en_marcha),
-                unidad = enMarcha.unidad,
-                icono = Iconos.Cronometro,
-                modifier = Modifier.weight(1f).testTag(ETIQUETA_RESUMEN_EN_MARCHA),
-            )
-            TarjetaDato(
-                cifra = resumen.mediaEnMarchaKmh?.let { formatearKmhEntero(it) } ?: "—",
-                etiqueta = stringResource(R.string.resumen_dato_media),
-                unidad = kmh,
-                icono = Iconos.Velocimetro,
-                modifier = Modifier.weight(1f).testTag(ETIQUETA_RESUMEN_MEDIA),
-            )
-        }
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Espacio.m)) {
-            TarjetaDato(
-                cifra = formatearDuracion(resumen.tiempoTotalS),
-                etiqueta = stringResource(R.string.resumen_dato_total),
-                icono = Iconos.Bandera,
-                modifier = Modifier.weight(1f).testTag(ETIQUETA_RESUMEN_TOTAL),
-            )
-            TarjetaDato(
-                cifra = formatearKmhEntero(resumen.velocidadMaxKmh),
-                etiqueta = stringResource(R.string.resumen_dato_maxima),
-                unidad = kmh,
-                icono = Iconos.Rayo,
-                modifier = Modifier.weight(1f).testTag(ETIQUETA_RESUMEN_MAXIMA),
-            )
-        }
     }
 }
 

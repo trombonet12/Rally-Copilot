@@ -81,7 +81,9 @@ class MisCarreterasScreenTest {
     private fun filaCurvas(clave: String) =
         banco.descripcion(banco.conEtiqueta("$ETIQUETA_CARRETERAS_CURVAS_FILA_PREFIJO$clave"))
 
-    private fun tarjeta(id: String) = banco.textos(banco.conEtiqueta("$ETIQUETA_CARRETERAS_TARJETA_PREFIJO$id"))
+    private fun fila(id: String) = banco.conEtiqueta("$ETIQUETA_CARRETERAS_TARJETA_PREFIJO$id")
+
+    private fun tarjeta(id: String) = banco.textos(fila(id))
 
     @Test
     fun `sin estilo de mapa dibuja el mapa de calor sin base con su leyenda y el conmutador`() {
@@ -119,26 +121,66 @@ class MisCarreterasScreenTest {
     }
 
     @Test
-    fun `la tarjeta de la carretera resume kilometros, viajes, ritmo y curvas por km`() {
+    fun `la fila de la carretera da placa, kilometros y pasadas sin frase de resumen`() {
         poner(lleno)
         val textos = tarjeta("MA10")
-        assertTrue("Carretera de Valldemossa" in textos)
-        // 86 km en 6 viajes; 80 km en marcha en 5 100 s = 56 km/h; 608 curvas en 86 km = 7 curvas/km.
-        assertTrue("86,0 km en 6 viajes · 56 km/h · 7,1 curvas/km" in textos)
-        assertTrue(textos.any { it.startsWith("Última vez:") })
+        assertTrue("Ma-10" in textos)
+        assertTrue("86,0 km" in textos)
+        assertTrue("×6" in textos)
+        // Ni la frase larga de antes ni «Última vez» ni la línea del nombre: la placa ya dice cuál es.
+        assertFalse(textos.any { it.contains(" en 6 viajes") || it.startsWith("Última vez") })
+        assertFalse("Carretera de Valldemossa" in textos)
+        val descripciones = banco.nodos().mapNotNull { banco.descripcion(it) }
+        assertTrue("Ma-10 Carretera de Valldemossa, 86,0 km, 6 viajes" in descripciones)
     }
 
     @Test
-    fun `una carretera sin ritmo ni curvas solo dice kilometros y viajes`() {
+    fun `la cifra destacada de la fila sigue al orden elegido`() {
+        poner(lleno.copy(orden = OrdenCarreteras.CURVAS))
+        // 608 curvas en 86 km = 7,1 curvas/km; los kilómetros pasan a ser la segunda cifra.
+        assertTrue(tarjeta("MA10").containsAll(listOf("Ma-10", "7,1 c/km", "86,0 km")))
+        assertFalse("×6" in tarjeta("MA10"))
+        poner(lleno.copy(orden = OrdenCarreteras.RECIENTE))
+        assertTrue(formatoFechaCorta(ma10.ultimaVezMs!!) in tarjeta("MA10"))
+        assertTrue("86,0 km" in tarjeta("MA10"))
+    }
+
+    @Test
+    fun `las calles van plegadas en un grupo con su contador y se despliegan al tocarlo`() {
         poner(lleno)
+        assertFalse(banco.hay(ETIQUETA_CARRETERAS_TARJETA_PREFIJO + "~CAMIDESACALOBRA"))
+        val grupo = banco.conEtiqueta(ETIQUETA_CARRETERAS_CALLES)
+        assertTrue("Calles · 1" in banco.textos(grupo))
+        assertEquals("Plegado", banco.descripcionEstado(ETIQUETA_CARRETERAS_CALLES))
+        banco.pulsar(grupo)
+        banco.esperar(500)
         val textos = tarjeta("~CAMIDESACALOBRA")
         assertTrue("Camí de Sa Calobra" in textos)
-        assertTrue("850 m en 1 viaje" in textos)
-        assertFalse(textos.any { it.startsWith("Última vez") })
+        assertTrue("850 m" in textos)
+        assertEquals("Desplegado", banco.descripcionEstado(ETIQUETA_CARRETERAS_CALLES))
     }
 
     @Test
-    fun `tocar la tarjeta abre la ficha con el id de la carretera`() {
+    fun `sin calles no hay grupo`() {
+        poner(lleno.copy(fichas = listOf(ma10)))
+        assertFalse(banco.hay(ETIQUETA_CARRETERAS_CALLES))
+    }
+
+    @Test
+    fun `las carreteras con referencia van antes que las calles y la barra mide el orden activo`() {
+        val calle = camino.copy(metros = 90_000.0)
+        val (conRef, calles) = separarCalles(listOf(calle, ma10))
+        assertEquals(listOf(ma10), conRef)
+        assertEquals(listOf(calle), calles)
+        val escala = EscalaFilas.de(listOf(ma10, calle))
+        assertEquals(86_000.0 / 90_000.0, fraccionDeFila(ma10, OrdenCarreteras.USO, escala).toDouble(), 0.001)
+        assertEquals(1f, fraccionDeFila(calle, OrdenCarreteras.USO, escala), 0f)
+        // Sin curvas ni kilómetros suficientes, la barra de curvas queda vacía.
+        assertEquals(0f, fraccionDeFila(calle, OrdenCarreteras.CURVAS, escala), 0f)
+    }
+
+    @Test
+    fun `tocar la fila abre la ficha con el id de la carretera`() {
         val abiertas = mutableListOf<String>()
         poner(lleno, AccionesMisCarreteras(onFicha = { abiertas += it }))
         banco.pulsar(banco.conEtiqueta(ETIQUETA_CARRETERAS_TARJETA_PREFIJO + "MA10"))
@@ -146,20 +188,14 @@ class MisCarreterasScreenTest {
     }
 
     @Test
-    fun `el orden se elige con el selector y la ayuda dice como esta ordenado`() {
+    fun `el orden se elige con el selector y no hay frase de ayuda`() {
         val ordenes = mutableListOf<OrdenCarreteras>()
         poner(lleno, AccionesMisCarreteras(onOrden = { ordenes += it }))
-        val ayuda = banco.textos(banco.conEtiqueta(ETIQUETA_CARRETERAS_ORDEN_AYUDA))
-        assertTrue("Ordenadas por kilómetros conducidos" in ayuda)
+        val todos = banco.todosLosTextos()
+        assertFalse(todos.any { it.startsWith("Ordenadas por") })
+        assertFalse("Tus carreteras" in todos)
         banco.pulsar(banco.pulsableConTexto("Curvas", dentroDe = banco.conEtiqueta(ETIQUETA_CARRETERAS_ORDEN)))
         assertEquals(listOf(OrdenCarreteras.CURVAS), ordenes)
-    }
-
-    @Test
-    fun `la ayuda sigue al orden del estado`() {
-        poner(lleno.copy(orden = OrdenCarreteras.RECIENTE))
-        val ayuda = banco.textos(banco.conEtiqueta(ETIQUETA_CARRETERAS_ORDEN_AYUDA))
-        assertTrue("Ordenadas por la última vez que pasaste" in ayuda)
     }
 
     @Test
@@ -171,13 +207,13 @@ class MisCarreterasScreenTest {
     }
 
     @Test
-    fun `las barras de curvas describen cada categoria y dicen que 1 es la mas cerrada`() {
+    fun `las ocho columnas de curvas describen cada categoria`() {
         poner(lleno)
         assertEquals("Grado 3: 3 curvas", filaCurvas("g3"))
         assertEquals("Escuadra: 2 curvas", filaCurvas("escuadra"))
         assertEquals("Horquilla: 7 curvas", filaCurvas("horquilla"))
         assertEquals(8, banco.etiquetas(ETIQUETA_CARRETERAS_CURVAS_FILA_PREFIJO).size)
-        assertTrue("1 = la más cerrada · 6 = la más suave" in banco.todosLosTextos())
+        assertFalse("1 = la más cerrada · 6 = la más suave" in banco.todosLosTextos())
     }
 
     @Test

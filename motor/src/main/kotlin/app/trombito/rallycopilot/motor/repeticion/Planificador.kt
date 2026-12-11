@@ -7,16 +7,16 @@ import kotlin.math.min
 import kotlin.math.sin
 import kotlin.random.Random
 
-private const val DESPEGUE_FRACCION = 0.06
+private const val DESPEGUE_FRACCION = 0.05
 private const val DESPEGUE_MIN_S = 2.0
-private const val DESPEGUE_MAX_S = 4.0
+private const val DESPEGUE_MAX_S = 3.0
 private const val LLEGADA_FRACCION = 0.12
 private const val LLEGADA_MIN_S = 4.0
 private const val LLEGADA_MAX_S = 10.0
 private const val ORBITA_S = 6.0
 private const val ORBITA_CORTA_S = 4.0
 private const val LATERAL_S = 4.0
-private const val CENITAL_S = 4.0
+private const val CENITAL_S = 2.5
 private const val GENERAL_S = 4.0
 private const val VENTANA_MIN_S = 1.5
 private const val HUECO_GENERAL_MIN_S = 3.5
@@ -32,7 +32,7 @@ private const val BARRIDO_MAX = 180.0
 internal const val BARRIDO_MAX_POR_S = 24.0
 private const val DISTANCIA_ORBITA_M = 250.0
 private const val DISTANCIA_CUMBRE_M = 200.0
-private const val DISTANCIA_LATERAL_M = 250.0
+private const val DISTANCIA_LATERAL_M = 350.0
 private const val ANGULO_LATERAL = 90.0
 private const val MEDIA_VUELTA = 180.0
 private const val TOLERANCIA_LADO_M = 1e-6

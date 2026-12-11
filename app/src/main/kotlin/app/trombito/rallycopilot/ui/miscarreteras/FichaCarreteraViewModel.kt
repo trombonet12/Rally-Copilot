@@ -15,6 +15,7 @@ import app.trombito.rallycopilot.domain.tramos.ResumenTramo
 import app.trombito.rallycopilot.domain.tramos.TipoTramo
 import app.trombito.rallycopilot.motor.analisis.FichaCarretera
 import app.trombito.rallycopilot.motor.analisis.FichasCarreteras
+import app.trombito.rallycopilot.motor.vias.SentidoVia
 import app.trombito.rallycopilot.ui.RutaFichaCarretera
 import app.trombito.rallycopilot.ui.comun.PARADA_MS
 import app.trombito.rallycopilot.ui.mapa.ModoCalor
@@ -119,6 +120,7 @@ class FichaCarreteraViewModel
                 geoJson = geoJson,
                 esquinas = esquinasDe(conducido.tramos),
                 estiloMapaJson = estilo,
+                ritmos = conducido.ficha?.ritmosPorSentido().orEmpty(),
             )
         }
     }
@@ -135,6 +137,12 @@ private class MemoriaGeoJsonFicha(
     val modo: ModoCalor,
     val geoJson: String,
 )
+
+/** El ritmo (km/h) viaje a viaje de cada sentido con algún viaje con tiempos; los sentidos sin ritmo no entran. */
+private fun FichaCarretera.ritmosPorSentido(): Map<SentidoVia, List<Double>> =
+    SentidoVia.entries
+        .associateWith { deSentido(it).ritmos }
+        .filterValues { it.isNotEmpty() }
 
 private fun MisCarreteras.deEstaCarretera(id: String): Conducido {
     val vias =

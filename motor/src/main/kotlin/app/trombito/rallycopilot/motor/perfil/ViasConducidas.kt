@@ -30,11 +30,15 @@ enum class TipoVia {
     }
 }
 
-/** Una carretera (por `ref` o, sin él, por nombre) con los [km] que se han conducido por ella y su [tipo] dominante. */
+/**
+ * Una carretera (por `ref` o, sin él, por nombre) con los [km] que se han conducido por ella y su [tipo] dominante.
+ * [conReferencia] es false para las calles que solo tienen nombre.
+ */
 data class CarreteraUsada(
     val nombre: String,
     val km: Double,
     val tipo: TipoVia,
+    val conReferencia: Boolean = true,
 )
 
 /**
@@ -46,6 +50,9 @@ data class ResumenVias(
     val carreteras: List<CarreteraUsada>,
 ) {
     val kmTotales: Double get() = kmPorTipo.values.sum()
+
+    /** Cuántas carreteras distintas tienen referencia (Ma-10…): las calles con solo nombre no cuentan. */
+    val carreterasConReferencia: Int get() = carreteras.count { it.conReferencia }
 
     /** Fracción 0..1 de los kilómetros de [tipo]; 0 sin kilómetros. */
     fun fraccion(tipo: TipoVia): Double = if (kmTotales > 0.0) (kmPorTipo[tipo] ?: 0.0) / kmTotales else 0.0
@@ -91,7 +98,8 @@ data class ResumenVias(
                 nombres
                     .map { (clave, nombre) ->
                         val tipo = metrosPorTipoEnCarretera.getValue(clave).maxBy { it.value }.key
-                        CarreteraUsada(nombre, metrosPorCarretera.getValue(clave) / M_POR_KM, tipo)
+                        val km = metrosPorCarretera.getValue(clave) / M_POR_KM
+                        CarreteraUsada(nombre, km, tipo, conReferencia = clave.startsWith("ref:"))
                     }.sortedWith(compareByDescending<CarreteraUsada> { it.km }.thenBy { it.nombre.lowercase() })
             return ResumenVias(porTipo, carreteras)
         }
