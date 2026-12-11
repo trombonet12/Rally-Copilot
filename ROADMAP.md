@@ -1299,9 +1299,32 @@ completado (2026-12-06, v2.2.0, GitHub y Play interna/alpha) · ver docs/ESTADO.
 ### Estado
 en cierre (2026-12-09) · gate en verde y revisión de Joan en el emulador antes de publicar
 
+## v2.4 — Tras conducir con la 2.3 (2026-12-11)
+### Hecho
+- Rutas por tiempo personal total (ritmo por vía, factor, esperas de semáforos/stops/cedas/rotondas, incidencias DGT con corte que descarta), «Tu camino» con aproximación habitual y origen flexible, recálculo que respeta tu vía (mejora ≥ 2 %, tope 1,6×), ETA en vivo = prevista.
+- Conducción: micrófono en la fila, desplegable con chips para todos los avisos del mapa (radares e incidencias ocultan su capa), medidor G ampliable, «Conducir» abre el mapa en reposo y la bandera arranca, ubicación del trabajo.
+- Mapa: fantasmas con flecha, inicial, rótulo (nombre, velocidad, distancia) y tarjeta; fantasmas de todos los miembros del grupo con sus curvas reales; animación «buscando camino»; modo caos (5 toques) y senda arcoíris (pulsación larga).
+- Notas: escuadras y horquillas que salen, stop/cruce delante, rotondas con salida, filtro de picos GPS; banner de maniobra con letra fija y sin «…» (salvo calles).
+- Perfil único con KPIs Todo/Mes, vitrinas de trofeos por categoría con detalle y baremos, análisis G del viaje (rosa de calor por maniobra, picos en lista, tiempo y mapa), Mis carreteras con menos texto.
+- Room v30 (trabajo, avisos ocultos, rosa/picos G, pasada real de sección, exploración), editor con deshacer/fusionar/dividir también en el mapa, incidencias SCT/Euskadi por PK, walkie con efecto de radio.
+- Repetición 3D: guion de cámara, lector PMTiles/Terrarium, rótulos WRC, pantalla con todas las opciones, zonas privadas y música CC0. El render (terreno, rama `spike/repeticion-render`) se une en la 2.5; en la 2.4 «Generar» indica que aún no está disponible.
+### Estado
+publicada (2026-12-11)
+
 ## v2.5 — Próxima versión (apuntado por Joan el 2026-12-11)
+### Plan acordado con Joan (2026-12-11)
+1. **Repetición funcionando + H51 completo**: unir la rama del render, `GeneradorRepeticionGl` (render + rótulos + música/audio + corredor), voz del copiloto cantando la curva destacada, fantasma del récord en el tramo, cortes al ritmo de la música, z19 en los destacados y vídeos fuera de Mallorca. Medición en el Poco F3 por USB (Joan lo conecta cuando se le avise).
+2. **Iconografía unificada**: auditoría + propuesta de Fable con maqueta para aprobar antes de implementar; icono de posición por defecto, la flecha.
+3. **Descarga por comunidad por capas**: mapa+vías siempre; relieve sí/no; satélite no/general/detallado, viendo el tamaño de cada opción.
+4. **Rutas entre comunidades**: Valhalla con varias regiones a la vez.
+5. **Avisos nuevos**: paso de peatones (voz, carrete, icono y chip) y obras programadas refrescadas a diario.
+6. **Ronda de limpieza**: los BAJA pendientes de los informes de revisión de la 2.4.
+7. Antes de empezar: reescritura del historial de git (autorizada, sin perder commits).
+### Pendiente de antes (sin cambios)
+- **Repetición en vídeo funcionando**: unir la rama `spike/repeticion-render` (render GLES con terreno, faldones, mar, cielo, cinta por velocidad y corredor descargable), `GeneradorRepeticionGl` con rótulos, música y audio, y prueba en el Poco F3.
 - **Iconografía revisada y unificada en toda la app**: radares, todos los tipos de incidencia de la DGT (y SCT/Euskadi), avisos del mapa (los resaltos parecen una estrella), chips de «Qué canta» y los iconos de las interfaces; un solo sistema coherente ahora que se conocen todos los casos.
 - **Icono de posición por defecto: la flecha** (hoy es `FLECHA_WRC`).
+- **Repetición, pulido (H51)**: voz del copiloto cantando la curva destacada, fantasma del récord dentro del tramo, cortes al ritmo de la música, z19 en los destacados y vídeos fuera de Mallorca (relieve por rangos). La 2.4 sale con la repetición de Mallorca (terreno, rótulos, música, opciones, compartir).
 - **Descarga por comunidad completa**: hoy solo baja mapa y vías; el satélite no aparece y el relieve sale como opcional pero no se descarga. Que se puedan elegir y descargar satélite y relieve de cada comunidad.
 
 ## Más adelante

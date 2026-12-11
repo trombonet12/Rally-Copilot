@@ -1,26 +1,20 @@
 # Estado
 
-> Propósito: estado de la sesión y próxima acción exacta · Audiencia: agentes y Joan · Actualizado: 2026-12-06 · Relacionado: [../ROADMAP.md](../ROADMAP.md), [../QUESTIONS.md](../QUESTIONS.md)
+> Propósito: estado de la sesión y próxima acción exacta · Audiencia: agentes y Joan · Actualizado: 2026-12-11 · Relacionado: [../ROADMAP.md](../ROADMAP.md), [../QUESTIONS.md](../QUESTIONS.md)
 
 | Campo | Valor |
 |---|---|
-| Hito | **v2.3** (2026-12-09): fuerzas G y estilo, Perfil con medallas, voz por canales, avisos agrupados, llegada con semáforos y ritmo real, recálculo con rumbo y freno, «Tu camino», notas sin cortes, repo limpio |
-| Estado | **Publicando la 2.3.0 (2026-12-09)** a petición de Joan sin esperar al gate local (el CI pasa el gate antes de publicar). Pendiente: reescribir el historial con `scratchpad/limpieza/reescribir.sh` y force-push (autorizado por Joan); run 48263147490 de datos con las 19 regiones |
+| Hito | **v2.4** (2026-12-11): rutas con tu ritmo y la DGT, conducción rehecha, fantasmas del grupo, escuadras/horquillas, Perfil y vitrinas, análisis G, Mis carreteras, base de la repetición 3D (render en rama aparte) |
+| Estado | **Publicando la 2.4.0** (gate 8 en verde salvo un test de tiempos que pasa al repetir). Siguiente: reescribir el historial (autorizado) y empezar la 2.5 (ROADMAP § v2.5) |
 | Último commit | ver `git log -1` |
 
 ## Próxima acción
-0. ~~Publicar la v2.2~~ hecho (2.2.0 en GitHub y Play interna/alpha).
-1. **Datos**: vigilar el run 47693829091 (19 regiones con relieve; el arreglo de «Borradores huerfanos» ya está en `main`); si falla, logs y relanzar. No hacer push a `main` del repo de datos mientras corre un run.
-2. **Pendiente de Joan (con su permiso explícito en la herramienta)**: quitar el bot de dependencias y cerrar sus PR; cambiar el nombre del asistente de los docs (las rutas `.claude/` y `CLAUDE.md` se quedan) y el nombre del workflow «Claude assets»; reescribir el historial.
-3. **Pendientes técnicos**:
-   - rutas entre comunidades (Valhalla con un solo `tile_extract`, [investigacion/enrutado-offline.md](investigacion/enrutado-offline.md));
-   - incidencias SCT/Trafikoa sin coordenadas; retención de relays a días;
-   - la sesión en vivo con dos móviles solo se ha probado en tests;
-   - El bot de dependencias avisa de 3 vulnerabilidades en `video/package-lock.json` (herramienta del vídeo, no va en la app): `npm audit fix` en `video/`;
-   - guardar la pasada real de una sección completa (hoy fantasma ideal).
-4. **Joan prueba la 2.2 en el coche**: hoja inferior (arrastre y anclajes, umbral de lanzamiento 2.500 dp/s), casco con los 4 modos, avisos desde la hoja, crono mínimo con sectores, fantasma en toda la ruta guiada, cuaderno, «Salir juntos» y «Esperando al grupo».
+1. Tras el push de la 2.4: reescritura del historial con `scratchpad/limpieza/reescribir.sh` en árbol limpio (sin perder commits; versionCode) y force-push autorizado.
+2. **v2.5** según ROADMAP § v2.5: unir `spike/repeticion-render` (commit 54eb5ec) + H51, iconografía con maqueta de Fable, descarga por capas, rutas entre comunidades, pasos de peatones y obras diarias, ronda de BAJA pendientes (`scratchpad/revisiones/*.md`).
+3. Tests inestables en Windows: `InstaladorDatosTest` (mover archivo con el PC cargado) y `HojaConduccionTest` «mantener pulsados los km» (tiempos reales); `test-hooks.sh` falla con `MSYS_NO_PATHCONV=1` exportado.
 
 ## Completado
+- 2026-12-11 · **v2.4.0**: ver ROADMAP § v2.4. Auditoría de Fable del Perfil, revisión independiente por frente y 8 gates.
 - 2026-12-06 · **v2.2.0** publicada: feedback de Joan tras usar la 2.1 (ver ROADMAP § v2.2 y DECISIONES § v2.2). Arreglos de fondo: pasadas duplicadas (intervalo en epoch, índice único y migración Room v27) y fuga de memoria del `ManejadorCrashes` en los tests. Pipeline de datos: una descarga de España recortada por región en tandas de 4, relieve por trozos, espejo de Maven y `regiones.json` con las 19.
 - 2026-12-04 · **v2.1.0**: tarjeta Grupos en Inicio y Regiones siempre visible. Play: 2.0.1 y 2.1.0 en interna y alpha.
 - 2026-12-03 · **H37–H47** (v2.0.0), noche desatendida:
