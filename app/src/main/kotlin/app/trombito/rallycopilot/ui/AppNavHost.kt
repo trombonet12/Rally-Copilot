@@ -34,6 +34,7 @@ import app.trombito.rallycopilot.ui.ajustes.AjustesRoute
 import app.trombito.rallycopilot.ui.ajustes.AjustesSeccionRoute
 import app.trombito.rallycopilot.ui.ajustes.AyudaNotasScreen
 import app.trombito.rallycopilot.ui.ajustes.AyudaVozScreen
+import app.trombito.rallycopilot.ui.ajustes.ZonasPrivadasRoute
 import app.trombito.rallycopilot.ui.analisis.AnalisisRoute
 import app.trombito.rallycopilot.ui.comun.TransicionesWrc
 import app.trombito.rallycopilot.ui.comun.rememberReducirMovimiento
@@ -64,6 +65,7 @@ import app.trombito.rallycopilot.ui.perfil.vitrina.RutaTrofeo
 import app.trombito.rallycopilot.ui.perfil.vitrina.RutaVitrinas
 import app.trombito.rallycopilot.ui.perfil.vitrina.VitrinasRoute
 import app.trombito.rallycopilot.ui.reconocimiento.ReconocimientoViewModel
+import app.trombito.rallycopilot.ui.repeticion.RepeticionRoute
 import app.trombito.rallycopilot.ui.resumen.ResumenPendienteViewModel
 import app.trombito.rallycopilot.ui.resumen.ResumenViajeRoute
 import app.trombito.rallycopilot.ui.resumen.resumenAlParar
@@ -229,9 +231,10 @@ private fun NavGraphBuilder.destinos(
             },
             onVerAnalisis = { tramoId, pasadaId -> nav.navigate(RutaAnalisis(tramoId, pasadaId)) },
             onVerResumen = { recorridoId -> nav.navigate(RutaResumenViaje(recorridoId)) },
+            onRepeticion = { recorridoId -> nav.navigate(RutaRepeticion(recorridoId)) },
         )
     }
-    composable<RutaResumenViaje> { ResumenViajeRoute(onVolver = { nav.popBackStack() }) }
+    destinosRepeticion(nav)
     composable<RutaEditarTramo> {
         EditarTramoRoute(onVolver = { nav.popBackStack() }, onAyudaNotas = { nav.navigate(RutaAyudaNotas) })
     }
@@ -248,6 +251,26 @@ private fun NavGraphBuilder.destinos(
             onVerTrofeo = { nav.navigate(RutaTrofeo(it)) },
         )
     }
+}
+
+/**
+ * El resumen de un viaje (con su botón «Repetición»), la repetición en vídeo del viaje y las zonas privadas (Ajustes)
+ * que ocultan sitios en ella.
+ */
+private fun NavGraphBuilder.destinosRepeticion(nav: NavHostController) {
+    composable<RutaResumenViaje> { entrada ->
+        ResumenViajeRoute(
+            onVolver = { nav.popBackStack() },
+            onRepeticion = { nav.navigate(RutaRepeticion(entrada.toRoute<RutaResumenViaje>().recorridoId)) },
+        )
+    }
+    composable<RutaRepeticion> {
+        RepeticionRoute(
+            onVolver = { nav.popBackStack() },
+            onEditarZonas = { nav.navigate(RutaZonasPrivadas) },
+        )
+    }
+    composable<RutaZonasPrivadas> { ZonasPrivadasRoute(onVolver = { nav.popBackStack() }) }
 }
 
 /** La pantalla de vitrinas y la misma con el detalle de un trofeo ya abierto. */
@@ -405,6 +428,7 @@ private fun NavGraphBuilder.destinosAjustes(
             previa = entrada.toRoute<RutaAjustesSeccion>().previa,
             onMapasOffline = { nav.navigate(RutaMapasOffline) },
             onGrupos = { nav.navigate(RutaGrupos) },
+            onZonasPrivadas = { nav.navigate(RutaZonasPrivadas) },
             onVolver = { nav.popBackStack() },
             ayuda =
                 AccionesAyuda(

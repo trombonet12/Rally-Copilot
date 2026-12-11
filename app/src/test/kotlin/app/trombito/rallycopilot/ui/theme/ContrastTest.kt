@@ -3,7 +3,7 @@ package app.trombito.rallycopilot.ui.theme
 import androidx.compose.material3.ColorScheme
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.compositeOver
-import app.trombito.rallycopilot.ui.comun.TipoPlaca
+import app.trombito.rallycopilot.domain.carreteras.TipoPlaca
 import app.trombito.rallycopilot.ui.comun.colores
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue

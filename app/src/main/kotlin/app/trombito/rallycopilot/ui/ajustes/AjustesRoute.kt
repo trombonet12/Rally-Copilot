@@ -49,6 +49,7 @@ fun AjustesSeccionRoute(
     onVolver: () -> Unit,
     modifier: Modifier = Modifier,
     onGrupos: () -> Unit = {},
+    onZonasPrivadas: () -> Unit = {},
     previa: String? = null,
     ayuda: AccionesAyuda = AccionesAyuda(),
     viewModel: AjustesViewModel = hiltViewModel(),
@@ -82,6 +83,7 @@ fun AjustesSeccionRoute(
                 accionesDe(viewModel, onVolver).copy(
                     onMapasOffline = onMapasOffline,
                     onGrupos = onGrupos,
+                    onZonasPrivadas = onZonasPrivadas,
                     onVerTutorial = ayuda.onVerTutorial,
                     onAyudaNotas = ayuda.onNotas,
                     onAyudaVoz = ayuda.onVoz,

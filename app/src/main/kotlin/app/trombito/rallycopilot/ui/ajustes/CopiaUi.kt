@@ -19,12 +19,14 @@ import app.trombito.rallycopilot.R
 import app.trombito.rallycopilot.domain.copia.MotivoCopiaInvalida
 import app.trombito.rallycopilot.ui.comun.Iconos
 import app.trombito.rallycopilot.ui.comunidad.IconosComunidad
+import app.trombito.rallycopilot.ui.repeticion.IconosRepeticion
 import app.trombito.rallycopilot.ui.theme.Ayuda
 import app.trombito.rallycopilot.ui.theme.Espacio
 import java.time.LocalDate
 
 const val ETIQUETA_AJUSTES_GRUPOS = "ajustes-datos-grupos"
 const val ETIQUETA_AJUSTES_PRIVACIDAD = "ajustes-datos-privacidad"
+const val ETIQUETA_AJUSTES_ZONAS_PRIVADAS = "ajustes-datos-zonas-privadas"
 const val ETIQUETA_AJUSTES_EXPORTAR = "ajustes-copia-exportar"
 const val ETIQUETA_AJUSTES_IMPORTAR = "ajustes-copia-importar"
 const val ETIQUETA_AJUSTES_COPIA_AUTOMATICA = "ajustes-copia-automatica"
@@ -55,6 +57,14 @@ internal fun ControlesDatos(
         etiqueta = ETIQUETA_AJUSTES_GRUPOS,
         onClick = acciones.onGrupos,
         icono = IconosComunidad.Grupo,
+        navega = true,
+    )
+    FilaAccion(
+        titulo = stringResource(R.string.zonas_titulo),
+        detalle = stringResource(R.string.zonas_ajustes_detalle),
+        etiqueta = ETIQUETA_AJUSTES_ZONAS_PRIVADAS,
+        onClick = acciones.onZonasPrivadas,
+        icono = IconosRepeticion.Candado,
         navega = true,
     )
     Opcion(R.string.ajustes_datos_copia_titulo, null) {
@@ -96,6 +106,11 @@ internal fun ControlesDatos(
             }
         }
     }
+    NotaPrivacidadDatos()
+}
+
+@Composable
+private fun NotaPrivacidadDatos() {
     Opcion(R.string.ajustes_datos_privacidad_titulo, null) {
         Text(
             text = stringResource(R.string.ajustes_datos_privacidad_texto),

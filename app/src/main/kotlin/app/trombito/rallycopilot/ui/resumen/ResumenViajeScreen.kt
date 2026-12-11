@@ -41,6 +41,7 @@ import app.trombito.rallycopilot.ui.comun.Iconos
 import app.trombito.rallycopilot.ui.comun.PantallaWrc
 import app.trombito.rallycopilot.ui.comun.VarianteVacio
 import app.trombito.rallycopilot.ui.mistramos.formatearFechaHora
+import app.trombito.rallycopilot.ui.repeticion.BotonRepeticion
 import app.trombito.rallycopilot.ui.theme.Espacio
 import kotlinx.coroutines.launch
 
@@ -63,7 +64,7 @@ private const val SEGUNDOS_MINUTO = 60L
  * de suavidad, rosa de calor y lista de picos), los tramos cronometrados y las carreteras frente a tu media. Sin
  * lógica de negocio: estado inmutable y un callback; el mapa lo pone [mapa] para poder probar la pantalla sin MapLibre.
  * [seccionGrupo] añade, si la hay, tu puesto en el grupo y [estiloViaje] (si hay datos de fuerzas G) las dos tarjetas
- * de fuerzas.
+ * de fuerzas; con [onRepeticion] la cabecera lleva el botón «Repetición».
  */
 @Composable
 @Suppress("LongParameterList") // estado, mapa y los bloques opcionales (grupo y estilo) de la pantalla
@@ -74,6 +75,7 @@ fun ResumenViajeScreen(
     modifier: Modifier = Modifier,
     seccionGrupo: LazyListScope.() -> Unit = {},
     estiloViaje: EstiloConduccion? = null,
+    onRepeticion: (() -> Unit)? = null,
 ) {
     val viaje = estado.viaje
     PantallaWrc(
@@ -81,6 +83,7 @@ fun ResumenViajeScreen(
         onVolver = onVolver,
         modifier = modifier,
         subtitulo = viaje?.let { subtituloDe(it) },
+        acciones = { if (viaje != null && onRepeticion != null) BotonRepeticion(onRepeticion) },
     ) {
         when {
             estado.cargando -> {

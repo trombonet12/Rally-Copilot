@@ -33,6 +33,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.CustomAccessibilityAction
@@ -51,9 +52,11 @@ import app.trombito.rallycopilot.ui.comun.Iconos
 import app.trombito.rallycopilot.ui.comun.ListaEsqueletoWrc
 import app.trombito.rallycopilot.ui.comun.PantallaWrc
 import app.trombito.rallycopilot.ui.comun.TarjetaWrc
+import app.trombito.rallycopilot.ui.repeticion.IconosRepeticion
 import app.trombito.rallycopilot.ui.theme.Ayuda
 import app.trombito.rallycopilot.ui.theme.Espacio
 import app.trombito.rallycopilot.ui.theme.LocalColoresRally
+import app.trombito.rallycopilot.ui.theme.Medidas
 import app.trombito.rallycopilot.ui.theme.Radios
 import app.trombito.rallycopilot.ui.theme.Rotulo
 import app.trombito.rallycopilot.ui.theme.Titulo
@@ -71,6 +74,7 @@ const val ETIQUETA_DETALLE_COMPARTIR = "detalle-compartir"
 const val ETIQUETA_PASADA_PREFIJO = "pasada-"
 const val ETIQUETA_ANALISIS_PREFIJO = "pasada-analisis-"
 const val ETIQUETA_RESUMEN_PASADA_PREFIJO = "pasada-resumen-"
+const val ETIQUETA_REPETICION_PASADA_PREFIJO = "pasada-repeticion-"
 const val ETIQUETA_PASADAS_VACIAS = "detalle-sin-pasadas"
 const val ETIQUETA_MAPA_TRAMO = "detalle-mapa"
 
@@ -79,9 +83,6 @@ private val ALTO_FILA_PASADA = 56.dp
 
 /** Con menos pasadas, ser la «mejor» no dice nada: no hay con qué compararla. */
 private const val PASADAS_PARA_MEJOR = 2
-
-/** Cifra de un tile o de una pasada: 22 sp, cursiva Black, sin el apretado de las cifras grandes. */
-private val CifraTile = Rotulo.copy(fontSize = 22.sp, lineHeight = 26.sp, letterSpacing = 0.sp)
 
 /** El mapa del detalle: recibe el estilo, la traza del tramo y el modificador (tamaño y forma). */
 typealias MapaDelTramo = @Composable (estiloJson: String, traza: List<PuntoGeo>, modifier: Modifier) -> Unit
@@ -101,6 +102,8 @@ data class AccionesDetalleTramo(
     val onCancelarRenombrar: () -> Unit = {},
     val onVerAnalisis: (pasadaId: Long) -> Unit = {},
     val onVerResumen: (recorridoId: Long) -> Unit = {},
+    /** «Repetición» en vídeo del viaje que grabó la pasada. */
+    val onRepeticion: (recorridoId: Long) -> Unit = {},
     val onEditarNotas: () -> Unit = {},
     val onReconocer: () -> Unit = {},
     val onCompartir: () -> Unit = {},
@@ -249,6 +252,7 @@ private fun ContenidoDetalle(
                 marcarMejor = variasPasadas,
                 onVerAnalisis = { acciones.onVerAnalisis(pasada.id) },
                 onVerResumen = pasada.recorridoId?.let { id -> { acciones.onVerResumen(id) } },
+                onRepeticion = pasada.recorridoId?.let { id -> { acciones.onRepeticion(id) } },
             )
         }
         seccionSectores(estado.sectores)
@@ -290,9 +294,11 @@ private fun TarjetaPasada(
     marcarMejor: Boolean,
     onVerAnalisis: () -> Unit,
     onVerResumen: (() -> Unit)?,
+    onRepeticion: (() -> Unit)? = null,
 ) {
     val verAnalisis = stringResource(R.string.detalle_ver_analisis)
     val verResumen = stringResource(R.string.detalle_ver_resumen)
+    val verRepeticion = stringResource(R.string.repeticion_entrada_desc)
     TarjetaWrc(
         modifier =
             Modifier
@@ -302,13 +308,7 @@ private fun TarjetaPasada(
                 .semantics(mergeDescendants = true) {
                     onClick(label = verAnalisis, action = null)
                     if (onVerResumen != null) {
-                        customActions =
-                            listOf(
-                                CustomAccessibilityAction(verResumen) {
-                                    onVerResumen()
-                                    true
-                                },
-                            )
+                        customActions = accionesDeLaPasada(verResumen, onVerResumen, verRepeticion, onRepeticion)
                     }
                 },
         relleno = Espacio.m,
@@ -323,17 +323,16 @@ private fun TarjetaPasada(
                 )
                 TiempoYDiferencia(pasada, marcarMejor)
             }
+            if (onRepeticion != null) {
+                BotonDePasada(
+                    IconosRepeticion.Claqueta,
+                    verRepeticion,
+                    ETIQUETA_REPETICION_PASADA_PREFIJO + pasada.id,
+                    onRepeticion,
+                )
+            }
             if (onVerResumen != null) {
-                IconButton(
-                    onClick = onVerResumen,
-                    modifier = Modifier.testTag(ETIQUETA_RESUMEN_PASADA_PREFIJO + pasada.id),
-                ) {
-                    Icon(
-                        imageVector = Iconos.Grafico,
-                        contentDescription = verResumen,
-                        tint = MaterialTheme.colorScheme.primary,
-                    )
-                }
+                BotonDePasada(Iconos.Grafico, verResumen, ETIQUETA_RESUMEN_PASADA_PREFIJO + pasada.id, onVerResumen)
             }
             Icon(
                 imageVector = Iconos.Siguiente,
@@ -345,36 +344,35 @@ private fun TarjetaPasada(
     }
 }
 
-@Composable
-private fun TiempoYDiferencia(
-    pasada: FilaPasada,
-    marcarMejor: Boolean,
-) {
-    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Espacio.s)) {
-        Text(
-            text = formatearTiempo(pasada.totalMs),
-            style = CifraTile,
-            color = MaterialTheme.colorScheme.onSurface,
-        )
-        if (pasada.esMejor) {
-            if (marcarMejor) MarcaMejor()
-        } else {
-            Text(
-                text = formatearDelta(pasada.deltaMejorMs),
-                style = MaterialTheme.typography.titleMedium,
-                color = colorDelta(pasada.deltaMejorMs, LocalColoresRally.current, MaterialTheme.colorScheme.onSurface),
-            )
-        }
-    }
-}
-
-/** Estrella y «Mejor»: la pasada más rápida del tramo (no es un récord: la primera pasada tampoco lo sería). */
-@Composable
-private fun MarcaMejor() {
-    Icon(Iconos.Estrella, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
-    Text(
-        text = stringResource(R.string.mistramos_mejor),
-        style = MaterialTheme.typography.labelLarge,
-        color = MaterialTheme.colorScheme.primary,
+/** Las acciones de TalkBack de la tarjeta: abrir el resumen del viaje y, si se puede, su repetición. */
+private fun accionesDeLaPasada(
+    verResumen: String,
+    onVerResumen: () -> Unit,
+    verRepeticion: String,
+    onRepeticion: (() -> Unit)?,
+): List<CustomAccessibilityAction> =
+    listOfNotNull(
+        CustomAccessibilityAction(verResumen) {
+            onVerResumen()
+            true
+        },
+        onRepeticion?.let {
+            CustomAccessibilityAction(verRepeticion) {
+                it()
+                true
+            }
+        },
     )
+
+/** Un botón de icono de la tarjeta de la pasada (resumen o repetición del viaje). */
+@Composable
+private fun BotonDePasada(
+    icono: ImageVector,
+    descripcion: String,
+    etiqueta: String,
+    onClick: () -> Unit,
+) {
+    IconButton(onClick = onClick, modifier = Modifier.size(Medidas.zonaTactil).testTag(etiqueta)) {
+        Icon(imageVector = icono, contentDescription = descripcion, tint = MaterialTheme.colorScheme.primary)
+    }
 }

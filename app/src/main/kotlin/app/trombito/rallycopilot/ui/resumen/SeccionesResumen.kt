@@ -35,6 +35,7 @@ import app.trombito.rallycopilot.motor.analisis.ViaRecorrida
 import app.trombito.rallycopilot.ui.comun.FormatoEs
 import app.trombito.rallycopilot.ui.comun.Iconos
 import app.trombito.rallycopilot.ui.comun.PlacaCarretera
+import app.trombito.rallycopilot.ui.comun.TamanoPlaca
 import app.trombito.rallycopilot.ui.comun.TarjetaWrc
 import app.trombito.rallycopilot.ui.theme.Ayuda
 import app.trombito.rallycopilot.ui.theme.CifraPequena
@@ -270,9 +271,9 @@ private fun FilaVia(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(Espacio.m),
     ) {
-        Box(Modifier.widthIn(min = ANCHO_PLACA, max = ANCHO_PLACA_MAXIMO), contentAlignment = Alignment.CenterStart) {
+        Box(Modifier.widthIn(min = ANCHO_PLACA), contentAlignment = Alignment.CenterStart) {
             if (ref != null) {
-                PlacaCarretera(ref)
+                PlacaCarretera(ref, tamano = TamanoPlaca.PEQUENA)
             } else {
                 Text(
                     text = via.etiqueta.orEmpty(),
@@ -280,6 +281,7 @@ private fun FilaVia(
                     color = MaterialTheme.colorScheme.onSurface,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.widthIn(max = ANCHO_PLACA_MAXIMO),
                 )
             }
         }

@@ -9,11 +9,16 @@ import app.trombito.rallycopilot.ui.comunidad.GrupoViajeViewModel
 import app.trombito.rallycopilot.ui.comunidad.seccionGrupoViaje
 import app.trombito.rallycopilot.ui.fuerzas.EstiloViajeViewModel
 
-/** Conecta el resumen de un viaje con su ViewModel y el mapa real; [grupo] aporta tu puesto en el grupo. */
+/**
+ * Conecta el resumen de un viaje con su ViewModel y el mapa real; [grupo] aporta tu puesto en el grupo. Con
+ * [onRepeticion] la cabecera lleva el botón «Repetición».
+ */
+@Suppress("LongParameterList") // los tres ViewModels llegan inyectables para las pruebas
 @Composable
 fun ResumenViajeRoute(
     onVolver: () -> Unit,
     modifier: Modifier = Modifier,
+    onRepeticion: (() -> Unit)? = null,
     viewModel: ResumenViajeViewModel = hiltViewModel(),
     grupo: GrupoViajeViewModel = hiltViewModel(),
     estiloViewModel: EstiloViajeViewModel = hiltViewModel(),
@@ -28,5 +33,6 @@ fun ResumenViajeRoute(
         modifier = modifier,
         seccionGrupo = { seccionGrupoViaje(clasificacion) },
         estiloViaje = estiloViaje,
+        onRepeticion = onRepeticion,
     )
 }

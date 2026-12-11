@@ -94,6 +94,8 @@ data class AccionesAjustes(
     val onAyudaNotas: () -> Unit = {},
     val onAyudaVoz: () -> Unit = {},
     val onAcercaDe: () -> Unit = {},
+    /** Ajustes > Datos > Zonas privadas (las que no salen en los vídeos de repetición). */
+    val onZonasPrivadas: () -> Unit = {},
     val onBorrarCasa: () -> Unit = {},
     /** «Borrar» el trabajo guardado desde el mapa (Ajustes > Mapa). */
     val onBorrarTrabajo: () -> Unit = {},

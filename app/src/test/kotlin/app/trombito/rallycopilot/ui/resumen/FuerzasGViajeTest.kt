@@ -169,10 +169,7 @@ class FuerzasGViajeTest {
 
     private fun disposiciones(): List<TextLayoutResult> {
         val resultado = mutableListOf<TextLayoutResult>()
-        // Solo lo de este frente: tarjetas de fuerzas, cifras y llegada (las placas de carretera son de otro frente).
-        val etiquetas =
-            listOf(ETIQUETA_RESUMEN_ESTILO, ETIQUETA_RESUMEN_PICOS, ETIQUETA_RESUMEN_CABECERA, ETIQUETA_RESUMEN_LLEGADA)
-        etiquetas.filter { banco.hay(it) }.flatMap { hojas(banco.conEtiqueta(it)) }.forEach { n ->
+        hojas(banco.raiz()).forEach { n ->
             n.config
                 .getOrNull(SemanticsActions.GetTextLayoutResult)
                 ?.action

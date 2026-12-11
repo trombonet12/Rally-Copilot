@@ -1,0 +1,161 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Repetición en vídeo de un viaje (H50). -->
+    <string name="repeticion_titulo">Repetición</string>
+    <string name="repeticion_entrada">Repetición</string>
+    <string name="repeticion_entrada_desc">Crear la repetición en vídeo de este viaje</string>
+    <string name="repeticion_previa_desc">Vista previa del vídeo, formato %1$s</string>
+    <string name="repeticion_previa_crono">12:34.5</string>
+    <string name="repeticion_previa_delta">−1,2</string>
+    <string name="repeticion_previa_velocidad">87</string>
+    <string name="repeticion_previa_marca">Rally Copilot</string>
+    <string name="repeticion_previa_pie">Vista previa de ejemplo</string>
+
+    <!-- Opciones -->
+    <string name="repeticion_grupo_formato">Formato</string>
+    <string name="repeticion_formato_vertical">Vertical</string>
+    <string name="repeticion_formato_horizontal">Horizontal</string>
+    <string name="repeticion_formato_dos">Los dos</string>
+    <string name="repeticion_grupo_duracion">Duración</string>
+    <string name="repeticion_duracion_30">30 s</string>
+    <string name="repeticion_duracion_60">60 s</string>
+    <string name="repeticion_duracion_120">120 s</string>
+    <string name="repeticion_duracion_auto">Auto</string>
+    <string name="repeticion_grupo_recorte">Recorte</string>
+    <string name="repeticion_recorte_inicio">Inicio</string>
+    <string name="repeticion_recorte_fin">Final</string>
+    <string name="repeticion_recorte_cero">Sin recorte</string>
+    <string name="repeticion_recorte_metros">%1$d m</string>
+    <string name="repeticion_recorte_limite">Viaje corto: entre inicio y final se pueden quitar %1$d m como máximo</string>
+    <string name="repeticion_grupo_pantalla">En pantalla</string>
+    <string name="repeticion_velocidad">Velocidad</string>
+    <string name="repeticion_logo">Logo</string>
+    <string name="repeticion_grupo_aspecto">Aspecto</string>
+    <string name="repeticion_relieve">Relieve</string>
+    <string name="repeticion_relieve_1">×1,0</string>
+    <string name="repeticion_relieve_2">×1,25</string>
+    <string name="repeticion_relieve_3">×1,5</string>
+    <string name="repeticion_destacados">Destacados</string>
+    <string name="repeticion_orbitas">Órbitas</string>
+    <string name="repeticion_intensidad_nada">Nada</string>
+    <string name="repeticion_intensidad_normal">Normal</string>
+    <string name="repeticion_intensidad_mucho">Mucho</string>
+    <string name="repeticion_grupo_musica">Música</string>
+    <string name="repeticion_musica_ninguna">Sin música</string>
+    <string name="repeticion_pista_war_around_us">War Around Us</string>
+    <string name="repeticion_pista_war_around_us_estilo">Épica</string>
+    <string name="repeticion_pista_flux_rocker">Flux Rocker</string>
+    <string name="repeticion_pista_flux_rocker_estilo">Rock</string>
+    <string name="repeticion_pista_heroic_charge">Heroic Charge</string>
+    <string name="repeticion_pista_heroic_charge_estilo">Heroica</string>
+    <string name="repeticion_grupo_privacidad">Zonas privadas</string>
+    <string name="repeticion_zonas_ninguna">Sin zonas privadas</string>
+    <string name="repeticion_zonas_editar">Editar en Ajustes</string>
+    <string name="repeticion_zona_estado_on">Oculta</string>
+    <string name="repeticion_zona_estado_off">Visible</string>
+
+    <!-- Preparación y descarga -->
+    <string name="repeticion_prep_cargando">Calculando lo que falta…</string>
+    <string name="repeticion_prep_nada">No falta nada: se genera sin descargar</string>
+    <string name="repeticion_prep_wifi">Faltan %1$d MB de satélite · se descargan con Wi-Fi</string>
+    <string name="repeticion_prep_movil">Faltan %1$d MB de satélite · estás con datos móviles</string>
+    <string name="repeticion_prep_sin_red">Sin red · el satélite saldrá %1$s</string>
+    <string name="repeticion_prep_duracion">Durará %1$d s</string>
+    <string name="repeticion_prep_no_disponible">La repetición en vídeo aún no está disponible en esta versión</string>
+    <string name="repeticion_prep_error">No se pudo calcular lo que falta</string>
+    <string name="repeticion_calidad_z18">nítido</string>
+    <string name="repeticion_calidad_z17">algo ampliado de cerca</string>
+    <string name="repeticion_calidad_z16">borroso de cerca</string>
+    <string name="repeticion_calidad_ninguno">sin ortofoto</string>
+    <string name="repeticion_generar">Generar</string>
+    <string name="repeticion_generar_desc">Generar la repetición en vídeo</string>
+
+    <!-- Progreso -->
+    <string name="repeticion_progreso_preparando">Preparando…</string>
+    <string name="repeticion_progreso_descargando">Descargando satélite · %1$d %%</string>
+    <string name="repeticion_progreso_descargando_mb">Faltan %1$d MB</string>
+    <string name="repeticion_progreso_render">Generando vídeo · %1$d %%</string>
+    <string name="repeticion_progreso_render_n">Vídeo %1$d de %2$d · %3$d %%</string>
+    <string name="repeticion_progreso_aviso">Deja la app abierta y la pantalla encendida</string>
+    <string name="repeticion_cancelar">Cancelar</string>
+    <string name="repeticion_progreso_desc">Progreso de la repetición: %1$d %%</string>
+
+    <!-- Datos móviles -->
+    <string name="repeticion_movil_titulo">Estás con datos móviles</string>
+    <string name="repeticion_movil_texto">Faltan %1$d MB de satélite. ¿Los descargo con datos móviles?</string>
+    <string name="repeticion_movil_descargar">Descargar</string>
+    <string name="repeticion_movil_sin_descargar">Sin descargar</string>
+
+    <!-- Resultado y fallos -->
+    <string name="repeticion_listo">Repetición lista</string>
+    <string name="repeticion_listo_otra">Generar otra</string>
+    <string name="repeticion_fallo_titulo">No se pudo generar</string>
+    <string name="repeticion_fallo_viaje">Este viaje ya no está disponible.</string>
+    <string name="repeticion_fallo_espacio">No hay espacio suficiente en el móvil.</string>
+    <string name="repeticion_fallo_descarga">Falló la descarga del satélite. Prueba con otra red.</string>
+    <string name="repeticion_fallo_codificador">Falló el codificador de vídeo del móvil.</string>
+    <string name="repeticion_fallo_no_disponible">Esta función aún no está disponible en tu versión.</string>
+    <string name="repeticion_fallo_desconocido">Algo ha fallado. Inténtalo de nuevo.</string>
+    <string name="repeticion_fallo_reintentar">Volver a las opciones</string>
+
+    <!-- Vídeos -->
+    <string name="repeticion_videos_titulo">Vídeos de este viaje</string>
+    <string name="repeticion_videos_vacio">Aún no has generado ninguno</string>
+    <string name="repeticion_video_datos">%1$s · %2$s</string>
+    <string name="repeticion_video_reproducir">Reproducir el vídeo %1$s</string>
+    <string name="repeticion_video_guardar">Guardar en la galería el vídeo %1$s</string>
+    <string name="repeticion_video_compartir">Compartir el vídeo %1$s</string>
+    <string name="repeticion_video_borrar">Borrar el vídeo %1$s</string>
+    <string name="repeticion_guardado">Guardado en la galería</string>
+    <string name="repeticion_guardado_error">No se pudo guardar en la galería. Usa Compartir.</string>
+    <string name="repeticion_borrado">Vídeo borrado</string>
+    <string name="repeticion_salir_titulo">¿Cancelar la repetición?</string>
+    <string name="repeticion_salir_texto">Si sales ahora se pierde lo que llevas generado.</string>
+    <string name="repeticion_salir_confirmar">Cancelar y salir</string>
+    <string name="repeticion_salir_seguir">Seguir generando</string>
+    <string name="repeticion_borrar_titulo">¿Borrar este vídeo?</string>
+    <string name="repeticion_borrar_texto">Se borra del móvil. Si no lo has guardado en la galería o compartido, no se puede recuperar.</string>
+    <string name="repeticion_borrar_confirmar">Borrar</string>
+    <string name="repeticion_borrar_cancelar">Conservar</string>
+    <string name="repeticion_compartir_error">No se encontró el vídeo para compartirlo</string>
+    <string name="repeticion_sin_reproductor">No hay ninguna app para reproducir el vídeo</string>
+    <string name="repeticion_compartir_titulo">Compartir la repetición</string>
+
+    <!-- Zonas privadas (Ajustes) -->
+    <string name="zonas_titulo">Zonas privadas</string>
+    <string name="zonas_ayuda">No salen en los vídeos de repetición ni se encuadran de cerca.</string>
+    <string name="zonas_ajustes_detalle">Lo que no sale en tus vídeos</string>
+    <string name="zonas_vacio_titulo">Sin zonas privadas</string>
+    <string name="zonas_vacio_texto">Añade tu casa o tu trabajo para que no aparezcan en los vídeos.</string>
+    <string name="zonas_sugerencias">Sugeridas</string>
+    <string name="zonas_sugerir_casa">Casa</string>
+    <string name="zonas_sugerir_trabajo">Trabajo</string>
+    <string name="zonas_anadir">Añadir zona</string>
+    <string name="zonas_nueva_titulo">Nueva zona</string>
+    <string name="zonas_editar_titulo">Editar zona</string>
+    <string name="zonas_campo_nombre">Nombre</string>
+    <string name="zonas_campo_latitud">Latitud</string>
+    <string name="zonas_campo_longitud">Longitud</string>
+    <string name="zonas_radio">Radio · %1$d m</string>
+    <string name="zonas_error_nombre">Pon un nombre</string>
+    <string name="zonas_error_coordenadas">Coordenadas no válidas</string>
+    <string name="zonas_guardar">Guardar</string>
+    <string name="zonas_cancelar">Cancelar</string>
+    <string name="zonas_fila_detalle">%1$d m · %2$s, %3$s</string>
+    <string name="zonas_borrar">Borrar la zona %1$s</string>
+    <string name="zonas_editar">Editar la zona %1$s</string>
+
+    <!-- Acerca de: música de la repetición -->
+    <string name="acerca_musica_titulo">Música de la repetición</string>
+    <string name="acerca_musica_licencia">CC0 · dominio público</string>
+    <string name="acerca_musica_abrir">Abrir la ficha de %1$s</string>
+    <string name="acerca_musica_war_around_us_titulo">War Around Us</string>
+    <string name="acerca_musica_war_around_us_autor">MusicByMisterbates</string>
+    <string name="acerca_musica_war_around_us_enlace">https://freesound.org/s/608811/</string>
+    <string name="acerca_musica_flux_rocker_titulo">Flux Rocker</string>
+    <string name="acerca_musica_flux_rocker_autor">BaDoink</string>
+    <string name="acerca_musica_flux_rocker_enlace">https://freesound.org/s/585938/</string>
+    <string name="acerca_musica_heroic_charge_titulo">Heroic Charge</string>
+    <string name="acerca_musica_heroic_charge_autor">code_box</string>
+    <string name="acerca_musica_heroic_charge_enlace">https://freesound.org/s/521417/</string>
+</resources>

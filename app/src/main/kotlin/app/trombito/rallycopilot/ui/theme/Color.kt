@@ -5,6 +5,7 @@ import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
+import app.trombito.rallycopilot.domain.marca.PaletaMarca
 
 // Paleta de la marca Trombito (latón del trombón, rojo de las gafas) sobre carbón de retransmisión. Sin colores
 // dinámicos. ContrastTest exige AA (≥ 4,5:1) en cada pareja de texto y fondo.
@@ -97,9 +98,9 @@ data class ColoresRally(
 
 val RallyOscuro =
     ColoresRally(
-        deltaMejor = Color(0xFF3DDC84),
-        deltaPeor = Color(0xFFFF6B5E),
-        aviso = Color(0xFFFFC94A),
+        deltaMejor = Color(PaletaMarca.DELTA_MEJOR),
+        deltaPeor = Color(PaletaMarca.DELTA_PEOR),
+        aviso = Color(PaletaMarca.AVISO),
         franja = RojoAcento,
     )
 

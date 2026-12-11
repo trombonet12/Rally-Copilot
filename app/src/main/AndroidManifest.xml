@@ -166,8 +166,9 @@
         </receiver>
 
         <!--
-            Compartir un tramo como GPX por el menú de Android: el archivo se escribe en cache/compartir/ y se entrega con un
-            permiso temporal de lectura. No está exportado y no sirve nada más que esa carpeta.
+            Compartir por el menú de Android, con un permiso temporal de lectura por archivo: los GPX de los tramos
+            (cache/compartir/), los paquetes de grupos (cache/grupos/) y los vídeos de repetición (files/repeticion/).
+            No está exportado y no sirve nada fuera de esas carpetas (ver res/xml/file_paths.xml).
         -->
         <provider
             android:name="androidx.core.content.FileProvider"
