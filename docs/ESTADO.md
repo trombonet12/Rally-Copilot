@@ -5,13 +5,12 @@
 | Campo | Valor |
 |---|---|
 | Hito | **v2.4** (2026-12-11): rutas con tu ritmo y la DGT, conducción rehecha, fantasmas del grupo, escuadras/horquillas, Perfil y vitrinas, análisis G, Mis carreteras, base de la repetición 3D (render en rama aparte) |
-| Estado | **Publicando la 2.4.0** (gate 8 en verde salvo un test de tiempos que pasa al repetir). Siguiente: reescribir el historial (autorizado) y empezar la 2.5 (ROADMAP § v2.5) |
+| Estado | **2.4.0 publicada** (GitHub y Play interna/cerrada, 2026-12-11). Siguiente: la 2.5 (ROADMAP § v2.5) |
 | Último commit | ver `git log -1` |
 
 ## Próxima acción
-1. Tras el push de la 2.4: reescritura del historial con `scratchpad/limpieza/reescribir.sh` en árbol limpio (sin perder commits; versionCode) y force-push autorizado.
-2. **v2.5** según ROADMAP § v2.5: unir `spike/repeticion-render` (commit 54eb5ec) + H51, iconografía con maqueta de Fable, descarga por capas, rutas entre comunidades, pasos de peatones y obras diarias, ronda de BAJA pendientes (`scratchpad/revisiones/*.md`).
-3. Tests inestables en Windows: `InstaladorDatosTest` (mover archivo con el PC cargado) y `HojaConduccionTest` «mantener pulsados los km» (tiempos reales); `test-hooks.sh` falla con `MSYS_NO_PATHCONV=1` exportado.
+1. **v2.5** según ROADMAP § v2.5: unir `spike/repeticion-render` (commit 54eb5ec) + H51, iconografía con maqueta de Fable, descarga por capas, rutas entre comunidades, pasos de peatones y obras diarias, ronda de BAJA pendientes (`scratchpad/revisiones/*.md`).
+2. Tests inestables en Windows: `InstaladorDatosTest` (mover archivo con el PC cargado) y `HojaConduccionTest` «mantener pulsados los km» (tiempos reales); `test-hooks.sh` falla con `MSYS_NO_PATHCONV=1` exportado.
 
 ## Completado
 - 2026-12-11 · **v2.4.0**: ver ROADMAP § v2.4. Auditoría de Fable del Perfil, revisión independiente por frente y 8 gates.

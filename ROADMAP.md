@@ -1319,7 +1319,6 @@ publicada (2026-12-11)
 4. **Rutas entre comunidades**: Valhalla con varias regiones a la vez.
 5. **Avisos nuevos**: paso de peatones (voz, carrete, icono y chip) y obras programadas refrescadas a diario.
 6. **Ronda de limpieza**: los BAJA pendientes de los informes de revisión de la 2.4.
-7. Antes de empezar: reescritura del historial de git (autorizada, sin perder commits).
 ### Pendiente de antes (sin cambios)
 - **Repetición en vídeo funcionando**: unir la rama `spike/repeticion-render` (render GLES con terreno, faldones, mar, cielo, cinta por velocidad y corredor descargable), `GeneradorRepeticionGl` con rótulos, música y audio, y prueba en el Poco F3.
 - **Iconografía revisada y unificada en toda la app**: radares, todos los tipos de incidencia de la DGT (y SCT/Euskadi), avisos del mapa (los resaltos parecen una estrella), chips de «Qué canta» y los iconos de las interfaces; un solo sistema coherente ahora que se conocen todos los casos.
