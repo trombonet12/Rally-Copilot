@@ -53,7 +53,48 @@ class ProveedorMbtiles(
                 arrayOf(z.toString(), x.toString(), ((1 shl z) - 1 - y).toString()),
             ).use { c -> if (c.moveToFirst()) c.getBlob(0) else null }
 
+    /** Teselas XYZ (x, y) con datos del zoom [z], sin leer los blobs. */
+    fun teselasDeZoom(z: Int): List<Pair<Int, Int>> =
+        base
+            .rawQuery("SELECT tile_column, tile_row FROM tiles WHERE zoom_level = ?", arrayOf(z.toString()))
+            .use { c ->
+                val lista = ArrayList<Pair<Int, Int>>(c.count)
+                while (c.moveToNext()) lista += c.getInt(0) to ((1 shl z) - 1 - c.getInt(1))
+                lista
+            }
+
     override fun close() = base.close()
+}
+
+/**
+ * Qué teselas tienen detalle (zoom [ZOOM_DETALLE]) por debajo: el árbol de teselas lo usa para bajar a z18 cerca del
+ * corredor aunque la cámara esté a cientos de metros (el satélite de z16 se ve borroso a esa distancia).
+ */
+internal class IndiceDetalle(
+    private val ancestros: Set<Long>,
+) {
+    fun tieneDetalle(
+        z: Int,
+        x: Int,
+        y: Int,
+    ): Boolean = claveTesela(z, x, y) in ancestros
+
+    companion object {
+        const val ZOOM_DETALLE = 18
+        private const val ZOOM_MIN = 10
+        val VACIO = IndiceDetalle(emptySet())
+
+        fun de(teselas: List<Pair<Int, Int>>): IndiceDetalle {
+            val claves = HashSet<Long>()
+            for ((x, y) in teselas) {
+                for (z in ZOOM_MIN until ZOOM_DETALLE) {
+                    val k = ZOOM_DETALLE - z
+                    claves += claveTesela(z, x shr k, y shr k)
+                }
+            }
+            return IndiceDetalle(claves)
+        }
+    }
 }
 
 /** Varios orígenes de teselas en orden de preferencia: el primero que tenga la tesela gana. */
@@ -62,6 +103,12 @@ class ProveedorConjunto(
     private val cierres: List<Closeable> = emptyList(),
 ) : ProveedorTeselas,
     Closeable {
+    /** Índice de las teselas z18 de los MBTiles del conjunto. */
+    internal fun indiceDetalle(): IndiceDetalle {
+        val teselas = proveedores.filterIsInstance<ProveedorMbtiles>().flatMap { it.teselasDeZoom(IndiceDetalle.ZOOM_DETALLE) }
+        return if (teselas.isEmpty()) IndiceDetalle.VACIO else IndiceDetalle.de(teselas)
+    }
+
     override fun tesela(
         z: Int,
         x: Int,

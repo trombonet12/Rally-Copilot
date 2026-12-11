@@ -5,6 +5,7 @@ import android.opengl.GLES30
 import android.os.Debug
 import android.os.SystemClock
 import app.trombito.rallycopilot.motor.repeticion.GuionRepeticion
+import app.trombito.rallycopilot.motor.repeticion.TramoViaje
 import app.trombito.rallycopilot.motor.teselas.FuenteBytesArchivo
 import app.trombito.rallycopilot.motor.teselas.LectorPmtiles
 import java.io.File
@@ -43,6 +44,21 @@ data class MedidasRender(
 }
 
 /**
+ * Lo que personaliza un render: [exageracion] vertical (la del guion), [sol] del viaje, [perfilVia] para puentes y
+ * túneles, [tramos] cuyos arcos se pintan y, si se quieren fotogramas de referencia, [dirPng] cada [pngCada].
+ */
+class OpcionesRender(
+    val exageracion: Double,
+    val sol: SolViaje = SolViaje.MEDIODIA,
+    val perfilVia: PerfilRutaVia? = null,
+    val tramos: List<TramoViaje> = emptyList(),
+    val dirPng: File? = null,
+    val pngCada: Int = 30,
+    val escalaPng: Float = 0.5f,
+    val bitrate: Int = 14_000_000,
+)
+
+/**
  * Spike H48: de un [GuionRepeticion] a un MP4 H.264. EGL grabable → escena a un FBO multimuestra → resolución →
  * superficie del `MediaCodec`, con `eglPresentationTimeANDROID(n / fps)`. Todo en el hilo que lo llama.
  */
@@ -52,20 +68,26 @@ class RenderizadorVideo(
     private val msaa: Int = 4,
 ) {
     /**
-     * Renderiza [cuantos] fotogramas a partir de [desde]. Si [dirPng] no es nulo guarda un PNG (a [escalaPng]) cada
-     * [pngCada] fotogramas.
+     * Renderiza [cuantos] fotogramas de [guion] a partir de [desde] en [salida]. API reutilizable por una pantalla:
+     * [alProgreso] recibe (hechos, total) tras cada fotograma y [cancelado] se consulta antes de cada uno; si da
+     * `true` se lanza [java.util.concurrent.CancellationException] y se borra el archivo a medias. Ejecutar en un hilo
+     * propio (el contexto EGL y el codificador viven en él); no necesita ningún servicio.
      */
+    @Suppress("LongMethod", "CyclomaticComplexMethod")
     fun renderizar(
         guion: GuionRepeticion,
         salida: File,
         desde: Int,
         cuantos: Int,
-        exageracion: Double,
-        dirPng: File? = null,
-        pngCada: Int = 30,
-        escalaPng: Float = 0.5f,
-        bitrate: Int = BITRATE,
+        opciones: OpcionesRender,
+        alProgreso: (Int, Int) -> Unit = { _, _ -> },
+        cancelado: () -> Boolean = { false },
     ): MedidasRender {
+        val exageracion = opciones.exageracion
+        val dirPng = opciones.dirPng
+        val pngCada = opciones.pngCada
+        val escalaPng = opciones.escalaPng
+        val bitrate = opciones.bitrate
         val ancho = guion.formato.ancho
         val alto = guion.formato.alto
         val fuenteDem = FuenteBytesArchivo.abrir(File(carpetaMapa, "relieve-mallorca.pmtiles"))
@@ -76,6 +98,7 @@ class RenderizadorVideo(
         var escena: EscenaGl? = null
         var cacheDem: CacheDem? = null
         var cacheSat: CacheSatelite? = null
+        var cancelando = false
         val fbos = IntArray(2)
         val rbs = IntArray(2)
         val texResuelta = IntArray(1)
@@ -83,7 +106,18 @@ class RenderizadorVideo(
             egl.activar()
             cacheDem = CacheDem(lector, DecodificadorBitmap())
             cacheSat = CacheSatelite(satelite)
-            escena = EscenaGl(guion, AjustesEscena(ancho, alto, exageracion), cacheDem, cacheSat)
+            val visual = RutaVisual.de(guion, exageracion, opciones.perfilVia)
+            val hitos = HitosTramo.de(visual, guion, opciones.tramos)
+            escena =
+                EscenaGl(
+                    guion,
+                    AjustesEscena(ancho, alto, exageracion, sol = opciones.sol),
+                    cacheDem,
+                    cacheSat,
+                    satelite.indiceDetalle(),
+                    visual,
+                    hitos,
+                )
             escena.inicializar()
             crearFbos(ancho, alto, fbos, rbs, texResuelta)
             val msFot = DoubleArray(cuantos)
@@ -94,6 +128,7 @@ class RenderizadorVideo(
             val inicio = SystemClock.elapsedRealtime()
             dirPng?.mkdirs()
             for (i in 0 until cuantos) {
+                if (cancelado()) throw java.util.concurrent.CancellationException("Render cancelado")
                 val t0 = System.nanoTime()
                 val f = guion.fotogramas[(desde + i).coerceAtMost(guion.fotogramas.size - 1)]
                 GLES30.glBindFramebuffer(GLES30.GL_FRAMEBUFFER, fbos[0])
@@ -113,6 +148,7 @@ class RenderizadorVideo(
                 egl.intercambiar()
                 codificador.vaciar(esperarFin = false)
                 val t2 = System.nanoTime()
+                alProgreso(i + 1, cuantos)
                 msEscena[i] = (t1 - t0) / NS_POR_MS
                 msFot[i] = (t2 - t0) / NS_POR_MS
                 teselas += escena.estadisticas.teselas
@@ -143,6 +179,9 @@ class RenderizadorVideo(
                     bytesArchivo = 0,
                 )
             return m
+        } catch (e: java.util.concurrent.CancellationException) {
+            cancelando = true
+            throw e
         } finally {
             runCatching { escena?.liberar() }
             runCatching { cacheDem?.liberar() }
@@ -154,6 +193,7 @@ class RenderizadorVideo(
             runCatching { egl.liberar() }
             runCatching { fuenteDem.close() }
             runCatching { satelite.close() }
+            if (cancelando) salida.delete()
         }
     }
 
@@ -226,7 +266,6 @@ class RenderizadorVideo(
     }
 
     private companion object {
-        const val BITRATE = 14_000_000
         const val NANOS_POR_S = 1_000_000_000L
         const val NS_POR_MS = 1_000_000.0
         const val KB_POR_MB = 1024.0

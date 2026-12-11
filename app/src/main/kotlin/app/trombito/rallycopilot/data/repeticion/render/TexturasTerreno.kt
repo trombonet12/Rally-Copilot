@@ -1,6 +1,7 @@
 package app.trombito.rallycopilot.data.repeticion.render
 
 import android.graphics.Bitmap
+import android.util.Half
 import android.opengl.GLES30
 import android.opengl.GLUtils
 import app.trombito.rallycopilot.motor.teselas.DecodificadorImagen
@@ -17,18 +18,24 @@ internal fun claveTesela(
     y: Int,
 ): Long = (z.toLong() shl 50) or (x.toLong() shl 25) or y.toLong()
 
-/** Tesela DEM ya en la GPU: textura R32F con las alturas **decodificadas** (metros) y su rango. */
+/** Tesela DEM ya en la GPU: textura R32F de (lado + 4)² con las alturas **decodificadas** (metros) y su rango. */
 internal class DemGl(
     val textura: Int,
+    /** Lado de los datos de la tesela (512); la textura lleva además dos píxeles de borde copiados de las vecinas. */
     val lado: Int,
     val minM: Float,
     val maxM: Float,
+    /** Textura RG16F con el gradiente (m por píxel, diferencias centrales) de cada píxel: la normal sale de 1 lectura. */
+    val gradiente: Int,
 )
 
 /**
  * Teselas Terrarium del PMTiles de relieve como texturas R32F. La altura se decodifica en CPU (`R·256+G+B/256−32768`)
- * antes de subirla, de modo que el shader interpola metros y nunca bytes RGB. Las ausentes (mar) se cachean como `null`.
- * Caché LRU acotada por número de texturas (1 MB cada una a 512 px); las usadas en el fotograma en curso no se expulsan.
+ * antes de subirla, de modo que el shader interpola metros y nunca bytes RGB. Cada textura lleva **dos píxeles de borde
+ * copiado de las teselas vecinas** (o repetido si no existen): así la altura y la normal en el borde de dos teselas
+ * contiguas salen idénticas (sin grietas ni bandas). Las ausentes (mar) se cachean como `null`. Caché LRU acotada por
+ * número de texturas (1 MB cada una); las usadas en el fotograma en curso no se expulsan. Las alturas en CPU de las
+ * últimas [ALTURAS_CPU] teselas se guardan aparte para no decodificar un PNG varias veces como vecina.
  */
 internal class CacheDem(
     private val lector: LectorPmtiles,
@@ -41,6 +48,11 @@ internal class CacheDem(
     )
 
     private val mapa = LinkedHashMap<Long, Entrada>(CAPACIDAD, 0.75f, true)
+    private val alturasCpu =
+        object : LinkedHashMap<Long, FloatArray?>(ALTURAS_CPU, 0.75f, true) {
+            override fun removeEldestEntry(eldest: MutableMap.MutableEntry<Long, FloatArray?>?): Boolean =
+                size > ALTURAS_CPU
+        }
     var decodificadas = 0
         private set
 
@@ -60,44 +72,111 @@ internal class CacheDem(
         return dem
     }
 
+    /** Alturas (m) de la tesela, por filas desde el noroeste; `null` si no existe. */
+    private fun alturas(
+        z: Int,
+        x: Int,
+        y: Int,
+    ): FloatArray? {
+        val n = 1 shl z
+        if (y < 0 || y >= n) return null
+        val xx = Math.floorMod(x, n)
+        val clave = claveTesela(z, xx, y)
+        if (alturasCpu.containsKey(clave)) return alturasCpu[clave]
+        val bytes = lector.teselaDescomprimida(z, xx, y)
+        val imagen = bytes?.let(decodificador::decodificar)?.takeIf { it.ancho == it.alto }
+        val h =
+            imagen?.let { img ->
+                decodificadas++
+                FloatArray(img.argb.size) { MuestreadorTerrarium.decodificarTerrarium(img.argb[it]).toFloat() }
+            }
+        alturasCpu[clave] = h
+        return h
+    }
+
     private fun cargar(
         z: Int,
         x: Int,
         y: Int,
     ): DemGl? {
-        val bytes = lector.teselaDescomprimida(z, x, y) ?: return null
-        val imagen = decodificador.decodificar(bytes) ?: return null
-        if (imagen.ancho != imagen.alto) return null
-        decodificadas++
-        val buffer = ByteBuffer.allocateDirect(imagen.argb.size * 4).order(ByteOrder.nativeOrder())
+        val propia = alturas(z, x, y) ?: return null
+        val lado = kotlin.math.sqrt(propia.size.toDouble()).toInt()
+        val ancho = lado + 2 * BORDE
+        val vecinas = Array(9) { k -> if (k == CENTRO) propia else alturas(z, x + k % 3 - 1, y + k / 3 - 1) }
+        val buffer = ByteBuffer.allocateDirect(ancho * ancho * 4).order(ByteOrder.nativeOrder())
         val floats = buffer.asFloatBuffer()
+        val relleno = FloatArray(ancho * ancho)
         var min = Float.MAX_VALUE
         var max = -Float.MAX_VALUE
-        for (p in imagen.argb) {
-            val h = MuestreadorTerrarium.decodificarTerrarium(p).toFloat()
-            floats.put(h)
-            if (h < min) min = h
-            if (h > max) max = h
+        for (j in 0 until ancho) {
+            for (i in 0 until ancho) {
+                val h = alturaConBorde(vecinas, lado, i - BORDE, j - BORDE)
+                relleno[j * ancho + i] = h
+                floats.put(h)
+                if (i in BORDE until lado + BORDE && j in BORDE until lado + BORDE) {
+                    if (h < min) min = h
+                    if (h > max) max = h
+                }
+            }
         }
         floats.rewind()
         val id = IntArray(1)
         GLES30.glGenTextures(1, id, 0)
         GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, id[0])
         GLES30.glTexImage2D(
-            GLES30.GL_TEXTURE_2D,
-            0,
-            GLES30.GL_R32F,
-            imagen.ancho,
-            imagen.alto,
-            0,
-            GLES30.GL_RED,
-            GLES30.GL_FLOAT,
-            floats,
+            GLES30.GL_TEXTURE_2D, 0, GLES30.GL_R32F, ancho, ancho, 0, GLES30.GL_RED, GLES30.GL_FLOAT, floats,
         )
         // texelFetch no filtra; los parámetros solo evitan una textura «incompleta» en algunos controladores.
         GLES30.glTexParameteri(GLES30.GL_TEXTURE_2D, GLES30.GL_TEXTURE_MIN_FILTER, GLES30.GL_NEAREST)
         GLES30.glTexParameteri(GLES30.GL_TEXTURE_2D, GLES30.GL_TEXTURE_MAG_FILTER, GLES30.GL_NEAREST)
-        return DemGl(id[0], imagen.ancho, min, max)
+        return DemGl(id[0], lado, min, max, subirGradiente(relleno, ancho))
+    }
+
+    /** Gradiente por diferencias centrales de las alturas con borde, como RG16F con filtro lineal (normal suave). */
+    private fun subirGradiente(
+        h: FloatArray,
+        ancho: Int,
+    ): Int {
+        val buffer = ByteBuffer.allocateDirect(ancho * ancho * 2 * 2).order(ByteOrder.nativeOrder()).asShortBuffer()
+        for (j in 0 until ancho) {
+            for (i in 0 until ancho) {
+                val i0 = maxOf(i - 1, 0)
+                val i1 = minOf(i + 1, ancho - 1)
+                val j0 = maxOf(j - 1, 0)
+                val j1 = minOf(j + 1, ancho - 1)
+                buffer.put(Half.toHalf((h[j * ancho + i1] - h[j * ancho + i0]) / (i1 - i0)))
+                buffer.put(Half.toHalf((h[j1 * ancho + i] - h[j0 * ancho + i]) / (j1 - j0)))
+            }
+        }
+        buffer.rewind()
+        val id = IntArray(1)
+        GLES30.glGenTextures(1, id, 0)
+        GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, id[0])
+        GLES30.glTexImage2D(
+            GLES30.GL_TEXTURE_2D, 0, GLES30.GL_RG16F, ancho, ancho, 0, GLES30.GL_RG, GLES30.GL_HALF_FLOAT, buffer,
+        )
+        GLES30.glTexParameteri(GLES30.GL_TEXTURE_2D, GLES30.GL_TEXTURE_MIN_FILTER, GLES30.GL_LINEAR)
+        GLES30.glTexParameteri(GLES30.GL_TEXTURE_2D, GLES30.GL_TEXTURE_MAG_FILTER, GLES30.GL_LINEAR)
+        GLES30.glTexParameteri(GLES30.GL_TEXTURE_2D, GLES30.GL_TEXTURE_WRAP_S, GLES30.GL_CLAMP_TO_EDGE)
+        GLES30.glTexParameteri(GLES30.GL_TEXTURE_2D, GLES30.GL_TEXTURE_WRAP_T, GLES30.GL_CLAMP_TO_EDGE)
+        return id[0]
+    }
+
+    /** Altura del píxel (px, py) de la tesela central; fuera de ella, de la vecina que toque o del borde más cercano. */
+    private fun alturaConBorde(
+        vecinas: Array<FloatArray?>,
+        lado: Int,
+        px: Int,
+        py: Int,
+    ): Float {
+        val dx = if (px < 0) 0 else if (px >= lado) 2 else 1
+        val dy = if (py < 0) 0 else if (py >= lado) 2 else 1
+        val v = vecinas[dy * 3 + dx]
+        return if (v != null) {
+            v[Math.floorMod(py, lado) * lado + Math.floorMod(px, lado)]
+        } else {
+            vecinas[CENTRO]!![px.coerceIn(0, lado - 1) + py.coerceIn(0, lado - 1) * lado]
+        }
     }
 
     /** Libera las más antiguas que no se usaron en [fotograma]. */
@@ -107,7 +186,7 @@ internal class CacheDem(
         while (it.hasNext() && mapa.size > capacidad) {
             val e = it.next()
             if (e.value.fotograma < fotograma) {
-                e.value.dem?.let { d -> GLES30.glDeleteTextures(1, intArrayOf(d.textura), 0) }
+                e.value.dem?.let { d -> GLES30.glDeleteTextures(2, intArrayOf(d.textura, d.gradiente), 0) }
                 it.remove()
             }
         }
@@ -116,12 +195,18 @@ internal class CacheDem(
     val enCache: Int get() = mapa.values.count { it.dem != null }
 
     fun liberar() {
-        mapa.values.forEach { e -> e.dem?.let { GLES30.glDeleteTextures(1, intArrayOf(it.textura), 0) } }
+        mapa.values.forEach { e -> e.dem?.let { GLES30.glDeleteTextures(2, intArrayOf(it.textura, it.gradiente), 0) } }
         mapa.clear()
+        alturasCpu.clear()
     }
 
     companion object {
-        const val CAPACIDAD = 72
+        const val CAPACIDAD = 48
+        const val ALTURAS_CPU = 12
+
+        /** Píxeles de borde copiados de las vecinas (la normal necesita dos). */
+        private const val BORDE = 2
+        private const val CENTRO = 4
     }
 }
 
@@ -243,7 +328,7 @@ internal class CacheSatelite(
     }
 
     companion object {
-        const val CAPACIDAD = 320
+        const val CAPACIDAD = 256
         const val MAX_ANTEPASADOS = 6
         const val ZOOM_MIN = 7
     }

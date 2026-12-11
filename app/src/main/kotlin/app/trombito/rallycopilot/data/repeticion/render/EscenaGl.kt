@@ -31,6 +31,18 @@ internal data class AjustesEscena(
     val factorLod: Double = 1.3,
     val nieblaPorMetro: Float = 1f / 13_000f,
     val alcanceMaxM: Double = 90_000.0,
+    /** Una tesela con detalle (z18) debajo se subdivide hasta a `factorDetalle` lados de distancia. */
+    val factorDetalle: Double = 4.5,
+    val sol: SolViaje = SolViaje.MEDIODIA,
+)
+
+/** Arco de salida o de meta de un tramo, con su baliza de luz. [rumboGrados] es el de la calzada (0 = norte). */
+internal class Hito(
+    val x: Double,
+    val y: Double,
+    val z: Double,
+    val rumboGrados: Double,
+    val esMeta: Boolean,
 )
 
 /** Qué se dibujó en un fotograma (para medir). */
@@ -45,11 +57,15 @@ internal class EstadisticasEscena {
  * (decodificado antes de interpolar), satélite como textura, mar, cinta de la ruta y marcador del coche. Todo se
  * calcula en metros **relativos a la cámara** (la resta se hace en `double` en CPU) para no perder precisión en `float`.
  */
+@Suppress("LongParameterList") // la escena recibe sus colaboradores ya hechos
 internal class EscenaGl(
     private val guion: GuionRepeticion,
     private val ajustes: AjustesEscena,
     private val dem: CacheDem,
     private val satelite: CacheSatelite,
+    private val detalle: IndiceDetalle,
+    private val ruta: RutaVisual,
+    private val hitos: List<Hito>,
 ) {
     private val proy: ProyeccionPlana = guion.proyeccion
     private val stats = EstadisticasEscena()
@@ -61,17 +77,24 @@ internal class EscenaGl(
     private var pMar = 0
     private var pCinta = 0
     private var pPunto = 0
+    private var pCaja = 0
     private val u = HashMap<String, Int>()
 
     // Geometría
-    private var vboMalla = 0
-    private var iboMalla = 0
-    private var indicesMalla = 0
+    private class Malla(
+        val vao: Int,
+        val indices: Int,
+    )
+
+    private val mallas = HashMap<Int, Malla>()
+    private val buffersMalla = ArrayList<Int>()
+    private val vaosMalla = ArrayList<Int>()
+    private var vboCaja = 0
+    private var vaoCaja = 0
     private var vboCinta = 0
     private var verticesCinta = 0
     private var texVacia = 0
     private var vaoVacio = 0
-    private var vaoMalla = 0
     private var vaoCinta = 0
 
     // Cámara del fotograma
@@ -90,10 +113,12 @@ internal class EscenaGl(
         pMar = Shaders.programa(Shaders.MAR_VERT, Shaders.MAR_FRAG)
         pCinta = Shaders.programa(Shaders.CINTA_VERT, Shaders.CINTA_FRAG)
         pPunto = Shaders.programa(Shaders.PUNTO_VERT, Shaders.PUNTO_FRAG)
+        pCaja = Shaders.programa(Shaders.CAJA_VERT, Shaders.CAJA_FRAG)
         val id = IntArray(1)
         GLES30.glGenVertexArrays(1, id, 0)
         vaoVacio = id[0]
-        crearMalla()
+        listOf(MALLA_FINA, MALLA_MEDIA, MALLA_BASTA).forEach { mallas[it] = crearMalla(it) }
+        crearCaja()
         crearCinta()
         // Textura 1×1 para cuando una tesela no tiene satélite (el sampler no puede quedar sin textura).
         GLES30.glGenTextures(1, id, 0)
@@ -106,9 +131,11 @@ internal class EscenaGl(
     }
 
     fun liberar() {
-        listOf(pCielo, pTerreno, pMar, pCinta, pPunto).forEach { GLES30.glDeleteProgram(it) }
-        GLES30.glDeleteBuffers(3, intArrayOf(vboMalla, iboMalla, vboCinta), 0)
-        GLES30.glDeleteVertexArrays(3, intArrayOf(vaoVacio, vaoMalla, vaoCinta), 0)
+        listOf(pCielo, pTerreno, pMar, pCinta, pPunto, pCaja).forEach { GLES30.glDeleteProgram(it) }
+        GLES30.glDeleteBuffers(buffersMalla.size, buffersMalla.toIntArray(), 0)
+        GLES30.glDeleteBuffers(2, intArrayOf(vboCinta, vboCaja), 0)
+        GLES30.glDeleteVertexArrays(vaosMalla.size, vaosMalla.toIntArray(), 0)
+        GLES30.glDeleteVertexArrays(3, intArrayOf(vaoVacio, vaoCinta, vaoCaja), 0)
         GLES30.glDeleteTextures(1, intArrayOf(texVacia), 0)
     }
 
@@ -119,16 +146,20 @@ internal class EscenaGl(
 
     // ---------------------------------------------------------------- Mallas
 
-    /** Rejilla de 65 × 65 vértices más un anillo de faldón: 67 × 67 (los extremos repiten el borde, bajados). */
-    private fun crearMalla() {
-        val n = LADO_MALLA
+    /**
+     * Rejilla de [celdas] + 1 vértices por lado más un anillo de faldón: (celdas + 3)² (los extremos repiten el borde,
+     * bajado). Con 64 celdas son los 65 × 65 vértices del diseño; las teselas pequeñas, que ya cubren pocos píxeles del
+     * DEM, usan 32 o 16 celdas.
+     */
+    private fun crearMalla(celdas: Int): Malla {
+        val n = celdas + 3
         val v = FloatBuffer.allocate(n * n * 3)
         for (j in 0 until n) {
             for (i in 0 until n) {
-                val pi = (i - 1).coerceIn(0, CELDAS)
-                val pj = (j - 1).coerceIn(0, CELDAS)
+                val pi = (i - 1).coerceIn(0, celdas)
+                val pj = (j - 1).coerceIn(0, celdas)
                 val faldon = if (i == 0 || j == 0 || i == n - 1 || j == n - 1) 1f else 0f
-                v.put(pi.toFloat() / CELDAS).put(pj.toFloat() / CELDAS).put(faldon)
+                v.put(pi.toFloat() / celdas).put(pj.toFloat() / celdas).put(faldon)
             }
         }
         v.rewind()
@@ -143,45 +174,78 @@ internal class EscenaGl(
             }
         }
         idx.rewind()
-        indicesMalla = (n - 1) * (n - 1) * 6
-        val ids = IntArray(3)
+        val ids = IntArray(2)
         GLES30.glGenBuffers(2, ids, 0)
-        vboMalla = ids[0]
-        iboMalla = ids[1]
-        GLES30.glBindBuffer(GLES30.GL_ARRAY_BUFFER, vboMalla)
+        buffersMalla += ids[0]
+        buffersMalla += ids[1]
+        GLES30.glBindBuffer(GLES30.GL_ARRAY_BUFFER, ids[0])
         GLES30.glBufferData(GLES30.GL_ARRAY_BUFFER, v.capacity() * 4, v, GLES30.GL_STATIC_DRAW)
-        GLES30.glBindBuffer(GLES30.GL_ELEMENT_ARRAY_BUFFER, iboMalla)
-        GLES30.glBufferData(GLES30.GL_ELEMENT_ARRAY_BUFFER, idx.capacity() * 2, idx, GLES30.GL_STATIC_DRAW)
         val vao = IntArray(1)
         GLES30.glGenVertexArrays(1, vao, 0)
-        vaoMalla = vao[0]
-        GLES30.glBindVertexArray(vaoMalla)
-        GLES30.glBindBuffer(GLES30.GL_ARRAY_BUFFER, vboMalla)
+        vaosMalla += vao[0]
+        GLES30.glBindVertexArray(vao[0])
+        GLES30.glBindBuffer(GLES30.GL_ARRAY_BUFFER, ids[0])
         GLES30.glEnableVertexAttribArray(0)
         GLES30.glVertexAttribPointer(0, 3, GLES30.GL_FLOAT, false, 12, 0)
-        GLES30.glBindBuffer(GLES30.GL_ELEMENT_ARRAY_BUFFER, iboMalla)
+        GLES30.glBindBuffer(GLES30.GL_ELEMENT_ARRAY_BUFFER, ids[1])
+        GLES30.glBufferData(GLES30.GL_ELEMENT_ARRAY_BUFFER, idx.capacity() * 2, idx, GLES30.GL_STATIC_DRAW)
+        GLES30.glBindVertexArray(0)
+        return Malla(vao[0], (n - 1) * (n - 1) * 6)
+    }
+
+    /** Cubo unidad (x, y en −0,5..0,5 y z en 0..1) con normales, para arcos y balizas. */
+    private fun crearCaja() {
+        val caras =
+            arrayOf(
+                floatArrayOf(1f, 0f, 0f), floatArrayOf(-1f, 0f, 0f), floatArrayOf(0f, 1f, 0f),
+                floatArrayOf(0f, -1f, 0f), floatArrayOf(0f, 0f, 1f), floatArrayOf(0f, 0f, -1f),
+            )
+        val buf = FloatBuffer.allocate(caras.size * 6 * 6)
+        for (n in caras) {
+            // Dos vectores perpendiculares a la normal.
+            val u = if (n[2] != 0f) floatArrayOf(1f, 0f, 0f) else floatArrayOf(0f, 0f, 1f)
+            val w = floatArrayOf(n[1] * u[2] - n[2] * u[1], n[2] * u[0] - n[0] * u[2], n[0] * u[1] - n[1] * u[0])
+            val esquinas = arrayOf(floatArrayOf(-1f, -1f), floatArrayOf(1f, -1f), floatArrayOf(1f, 1f), floatArrayOf(-1f, 1f))
+            for (k in intArrayOf(0, 1, 2, 0, 2, 3)) {
+                val a = esquinas[k][0]
+                val b = esquinas[k][1]
+                val px = n[0] * 0.5f + a * 0.5f * u[0] + b * 0.5f * w[0]
+                val py = n[1] * 0.5f + a * 0.5f * u[1] + b * 0.5f * w[1]
+                val pz = n[2] * 0.5f + a * 0.5f * u[2] + b * 0.5f * w[2] + 0.5f
+                buf.put(px).put(py).put(pz).put(n[0]).put(n[1]).put(n[2])
+            }
+        }
+        buf.rewind()
+        val id = IntArray(1)
+        GLES30.glGenBuffers(1, id, 0)
+        vboCaja = id[0]
+        GLES30.glBindBuffer(GLES30.GL_ARRAY_BUFFER, vboCaja)
+        GLES30.glBufferData(GLES30.GL_ARRAY_BUFFER, buf.capacity() * 4, buf, GLES30.GL_STATIC_DRAW)
+        GLES30.glGenVertexArrays(1, id, 0)
+        vaoCaja = id[0]
+        GLES30.glBindVertexArray(vaoCaja)
+        GLES30.glEnableVertexAttribArray(0)
+        GLES30.glVertexAttribPointer(0, 3, GLES30.GL_FLOAT, false, 24, 0)
+        GLES30.glEnableVertexAttribArray(1)
+        GLES30.glVertexAttribPointer(1, 3, GLES30.GL_FLOAT, false, 24, 12)
         GLES30.glBindVertexArray(0)
     }
 
     /** Cinta: tira de triángulos con dos vértices por punto (lado −1 y +1); la anchura se resuelve en el shader. */
     private fun crearCinta() {
-        val ruta = guion.ruta
-        val n = ruta.size
+        val n = ruta.n
         verticesCinta = n * 2
         val buf = ByteBuffer.allocateDirect(verticesCinta * FLOATS_CINTA * 4).order(ByteOrder.nativeOrder()).asFloatBuffer()
         for (i in 0 until n) {
-            val a = ruta[max(i - 1, 0)]
-            val b = ruta[min(i + 1, n - 1)]
-            val tx = b.x - a.x
-            val ty = b.y - a.y
+            val tx = ruta.x[min(i + 1, n - 1)] - ruta.x[max(i - 1, 0)]
+            val ty = ruta.y[min(i + 1, n - 1)] - ruta.y[max(i - 1, 0)]
             val l = hypot(tx, ty).coerceAtLeast(1e-6)
             val nx = (-ty / l).toFloat()
             val ny = (tx / l).toFloat()
-            val p = ruta[i]
             for (lado in floatArrayOf(-1f, 1f)) {
-                buf.put(p.x.toFloat()).put(p.y.toFloat()).put(p.z.toFloat())
-                buf.put(nx).put(ny).put(lado).put(p.distanciaM.toFloat())
-                buf.put(p.velocidadMs.toFloat())
+                buf.put(ruta.x[i].toFloat()).put(ruta.y[i].toFloat()).put(ruta.z[i].toFloat())
+                buf.put(nx).put(ny).put(lado).put(ruta.s[i].toFloat())
+                buf.put(ruta.velocidadMs[i]).put(ruta.tipo[i])
             }
         }
         buf.rewind()
@@ -199,7 +263,7 @@ internal class EscenaGl(
         GLES30.glEnableVertexAttribArray(1)
         GLES30.glVertexAttribPointer(1, 4, GLES30.GL_FLOAT, false, paso, 12)
         GLES30.glEnableVertexAttribArray(2)
-        GLES30.glVertexAttribPointer(2, 1, GLES30.GL_FLOAT, false, paso, 28)
+        GLES30.glVertexAttribPointer(2, 2, GLES30.GL_FLOAT, false, paso, 28)
         GLES30.glBindVertexArray(0)
     }
 
@@ -228,6 +292,7 @@ internal class EscenaGl(
         dibujarTerreno(seleccion)
         dibujarMar()
         dibujarCinta(f)
+        dibujarHitos()
         dibujarCoche(f.coche)
         dem.recortar(indice)
         satelite.recortar(indice)
@@ -289,11 +354,19 @@ internal class EscenaGl(
             (b.tanMedio * ajustes.ancho / ajustes.alto).toFloat(),
             b.tanMedio.toFloat(),
         )
-        GLES30.glUniform3f(loc(pCielo, "uSol"), SOL_X, SOL_Y, SOL_Z)
+        ambiente(pCielo)
         GLES30.glBindVertexArray(vaoVacio)
         GLES30.glDrawArrays(GLES30.GL_TRIANGLES, 0, 3)
         GLES30.glDepthMask(true)
         GLES30.glEnable(GLES30.GL_DEPTH_TEST)
+    }
+
+    /** Sol, calidez y brillo del cielo para el programa activo [prog]. */
+    private fun ambiente(prog: Int) {
+        val sol = ajustes.sol
+        GLES30.glUniform3f(loc(prog, "uSol"), sol.direccion[0], sol.direccion[1], sol.direccion[2])
+        GLES30.glUniform1f(loc(prog, "uCalidez"), sol.calidez)
+        GLES30.glUniform1f(loc(prog, "uBrillo"), sol.brillo)
     }
 
     private fun v3(
@@ -367,7 +440,10 @@ internal class EscenaGl(
         val dist = distanciaCaja(lim, zMin, zMax)
         if (dist > ajustes.alcanceMaxM) return
         val ladoM = lim[1] - lim[0]
-        if (z < ajustes.zoomMax && dist < ajustes.factorLod * ladoM) {
+        val subdividir =
+            dist < ajustes.factorLod * ladoM ||
+                (dist < ajustes.factorDetalle * ladoM && detalle.tieneDetalle(z, x, y))
+        if (z < ajustes.zoomMax && subdividir) {
             for (dy in 0..1) for (dx in 0..1) visitar(z + 1, x * 2 + dx, y * 2 + dy, destino)
         } else {
             val k = 1f / (1 shl sh)
@@ -426,18 +502,20 @@ internal class EscenaGl(
 
     private fun dibujarTerreno(seleccion: List<Sel>) {
         GLES30.glUseProgram(pTerreno)
-        GLES30.glBindVertexArray(vaoMalla)
         GLES30.glUniformMatrix4fv(loc(pTerreno, "uVP"), 1, false, vp, 0)
         GLES30.glUniform1f(loc(pTerreno, "uZCam"), camZ.toFloat())
         GLES30.glUniform1f(loc(pTerreno, "uExag"), ajustes.exageracion.toFloat())
         GLES30.glUniform1f(loc(pTerreno, "uNiebla"), ajustes.nieblaPorMetro)
-        GLES30.glUniform3f(loc(pTerreno, "uSol"), SOL_X, SOL_Y, SOL_Z)
+        ambiente(pTerreno)
         GLES30.glUniform1i(loc(pTerreno, "uDem"), 0)
         GLES30.glUniform1i(loc(pTerreno, "uSat"), 1)
+        GLES30.glUniform1i(loc(pTerreno, "uGrad"), 2)
         for (s in seleccion) {
             val lim = s.lim
             val ancho = lim[1] - lim[0]
             val alto = lim[3] - lim[2]
+            val malla = mallas.getValue(if (ancho >= LADO_MALLA_FINA_M) MALLA_FINA else if (ancho >= LADO_MALLA_MEDIA_M) MALLA_MEDIA else MALLA_BASTA)
+            GLES30.glBindVertexArray(malla.vao)
             GLES30.glUniform2f(loc(pTerreno, "uEsquina"), (lim[0] - camX).toFloat(), (lim[3] - camY).toFloat())
             GLES30.glUniform2f(loc(pTerreno, "uTamano"), ancho.toFloat(), alto.toFloat())
             GLES30.glUniform1f(loc(pTerreno, "uFaldon"), max(FALDON_MIN_M, (ancho * FALDON_REL).toFloat()))
@@ -447,6 +525,8 @@ internal class EscenaGl(
             val sat = satelite.resolver(s.z, s.x, s.y, indiceFotograma)
             GLES30.glActiveTexture(GLES30.GL_TEXTURE0)
             GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, s.demGl.textura)
+            GLES30.glActiveTexture(GLES30.GL_TEXTURE2)
+            GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, s.demGl.gradiente)
             GLES30.glActiveTexture(GLES30.GL_TEXTURE1)
             if (sat != null) {
                 GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, sat.sat.textura)
@@ -464,9 +544,9 @@ internal class EscenaGl(
                 GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, texVacia)
                 GLES30.glUniform1f(loc(pTerreno, "uTieneSat"), 0f)
             }
-            GLES30.glDrawElements(GLES30.GL_TRIANGLES, indicesMalla, GLES30.GL_UNSIGNED_SHORT, 0)
+            GLES30.glDrawElements(GLES30.GL_TRIANGLES, malla.indices, GLES30.GL_UNSIGNED_SHORT, 0)
             stats.teselas++
-            stats.triangulos += indicesMalla / 3
+            stats.triangulos += malla.indices / 3
         }
         GLES30.glActiveTexture(GLES30.GL_TEXTURE0)
     }
@@ -477,7 +557,7 @@ internal class EscenaGl(
         GLES30.glUniform1f(loc(pMar, "uZMar"), (-0.6 - camZ).toFloat())
         GLES30.glUniform1f(loc(pMar, "uRadio"), ajustes.alcanceMaxM.toFloat() * 1.3f)
         GLES30.glUniform1f(loc(pMar, "uNiebla"), ajustes.nieblaPorMetro)
-        GLES30.glUniform3f(loc(pMar, "uSol"), SOL_X, SOL_Y, SOL_Z)
+        ambiente(pMar)
         GLES30.glBindVertexArray(vaoVacio)
         // El plano se centra en la cámara: el desplazamiento horizontal es cero porque vRel ya es relativo.
         GLES30.glDrawArrays(GLES30.GL_TRIANGLE_STRIP, 0, 4)
@@ -486,7 +566,7 @@ internal class EscenaGl(
     // ---------------------------------------------------------------- Cinta y coche
 
     private fun dibujarCinta(f: Fotograma) {
-        val s = (f.progreso * guion.ruta.last().distanciaM).toFloat()
+        val s = (f.progreso * ruta.s[ruta.n - 1]).toFloat()
         GLES30.glUseProgram(pCinta)
         GLES30.glBindVertexArray(vaoCinta)
         GLES30.glUniformMatrix4fv(loc(pCinta, "uVP"), 1, false, vp, 0)
@@ -497,24 +577,83 @@ internal class EscenaGl(
         GLES30.glUniform1f(loc(pCinta, "uPxMundo"), pxMundo)
         GLES30.glUniform1f(loc(pCinta, "uMinPx"), MIN_PX_CINTA * ajustes.alto / REF_ALTO)
         GLES30.glUniform1f(loc(pCinta, "uS"), s)
+        GLES30.glUniform1f(loc(pCinta, "uNiebla"), ajustes.nieblaPorMetro)
+        GLES30.glUniform2f(loc(pCinta, "uEscalaVel"), ruta.velMinMs, ruta.velMaxMs)
+        ambiente(pCinta)
         GLES30.glEnable(GLES30.GL_BLEND)
         GLES30.glBlendFunc(GLES30.GL_SRC_ALPHA, GLES30.GL_ONE_MINUS_SRC_ALPHA)
-        // Pasada visible.
+        // Pasada visible: brillante detrás del coche, atenuada por delante.
         GLES30.glDepthFunc(GLES30.GL_LESS)
         GLES30.glUniform1f(loc(pCinta, "uElevar"), 1f)
         GLES30.glUniform1f(loc(pCinta, "uAlfaDetras"), 0.97f)
         GLES30.glUniform1f(loc(pCinta, "uAlfaDelante"), 0.62f)
         GLES30.glUniform1f(loc(pCinta, "uFactor"), 1f)
         GLES30.glDrawArrays(GLES30.GL_TRIANGLE_STRIP, 0, verticesCinta)
-        // Pasada tapada por una montaña: fantasma tenue.
+        // Pasada tapada por una montaña (o un túnel): fantasma tenue.
         GLES30.glDepthFunc(GLES30.GL_GREATER)
         GLES30.glDepthMask(false)
         GLES30.glUniform1f(loc(pCinta, "uElevar"), 0f)
-        GLES30.glUniform1f(loc(pCinta, "uFactor"), 0.30f)
+        GLES30.glUniform1f(loc(pCinta, "uFactor"), 0.38f)
         GLES30.glDrawArrays(GLES30.GL_TRIANGLE_STRIP, 0, verticesCinta)
         GLES30.glDepthMask(true)
         GLES30.glDepthFunc(GLES30.GL_LESS)
         GLES30.glDisable(GLES30.GL_BLEND)
+    }
+
+    /** Arcos de salida (verde) y de meta (rojo con postes blancos), cada uno con su baliza de luz vertical. */
+    private fun dibujarHitos() {
+        if (hitos.isEmpty()) return
+        GLES30.glUseProgram(pCaja)
+        GLES30.glBindVertexArray(vaoCaja)
+        GLES30.glUniformMatrix4fv(loc(pCaja, "uVP"), 1, false, vp, 0)
+        GLES30.glUniform1f(loc(pCaja, "uNiebla"), ajustes.nieblaPorMetro)
+        ambiente(pCaja)
+        for (h in hitos) {
+            val rumbo = Math.toRadians(h.rumboGrados)
+            // Eje «derecha» de la calzada en x local: el rumbo 0 (norte) mira a +y, así que se gira rumbo desde +x.
+            val yaw = -rumbo
+            GLES30.glUniform2f(loc(pCaja, "uYaw"), cos(yaw).toFloat(), kotlin.math.sin(yaw).toFloat())
+            val rel = doubleArrayOf(h.x - camX, h.y - camY, h.z - camZ)
+            GLES30.glUniform3f(loc(pCaja, "uCentro"), rel[0].toFloat(), rel[1].toFloat(), rel[2].toFloat())
+            val d = sqrt(rel[0] * rel[0] + rel[1] * rel[1] + rel[2] * rel[2])
+            val k = (d / REF_ARCO_M).coerceIn(1.0, MAX_ESCALA_ARCO).toFloat()
+            val poste = if (h.esMeta) floatArrayOf(1f, 1f, 1f, 1f) else floatArrayOf(0.18f, 0.88f, 0.42f, 1f)
+            val viga = if (h.esMeta) floatArrayOf(0.88f, 0.16f, 0.20f, 1f) else floatArrayOf(0.18f, 0.88f, 0.42f, 1f)
+            GLES30.glUniform1f(loc(pCaja, "uBrilla"), 0f)
+            val medio = (MEDIO_ANCHO_CALZADA_M + 2.5f) * k
+            for (lado in floatArrayOf(-1f, 1f)) {
+                caja(0.8f * k, 0.8f * k, ALTO_ARCO_M * k, lado * medio, 0f, 0f, poste)
+            }
+            caja(2f * medio + 1.6f * k, 1.1f * k, 1.4f * k, 0f, 0f, (ALTO_ARCO_M - 1.0f) * k, viga)
+        }
+        // Balizas: columnas de luz translúcidas que se ven desde lejos.
+        GLES30.glEnable(GLES30.GL_BLEND)
+        GLES30.glBlendFunc(GLES30.GL_SRC_ALPHA, GLES30.GL_ONE)
+        GLES30.glDepthMask(false)
+        GLES30.glUniform1f(loc(pCaja, "uBrilla"), 1f)
+        GLES30.glUniform2f(loc(pCaja, "uYaw"), 1f, 0f)
+        for (h in hitos) {
+            GLES30.glUniform3f(loc(pCaja, "uCentro"), (h.x - camX).toFloat(), (h.y - camY).toFloat(), (h.z - camZ).toFloat())
+            val color = if (h.esMeta) floatArrayOf(0.9f, 0.2f, 0.22f, 0.32f) else floatArrayOf(0.2f, 0.9f, 0.45f, 0.32f)
+            caja(3f, 3f, ALTO_BALIZA_M, 0f, 0f, 0f, color)
+        }
+        GLES30.glDepthMask(true)
+        GLES30.glDisable(GLES30.GL_BLEND)
+    }
+
+    private fun caja(
+        ex: Float,
+        ey: Float,
+        ez: Float,
+        dx: Float,
+        dy: Float,
+        dz: Float,
+        color: FloatArray,
+    ) {
+        GLES30.glUniform3f(loc(pCaja, "uEscala"), ex, ey, ez)
+        GLES30.glUniform3f(loc(pCaja, "uDesplaza"), dx, dy, dz)
+        GLES30.glUniform4f(loc(pCaja, "uColor"), color[0], color[1], color[2], color[3])
+        GLES30.glDrawArrays(GLES30.GL_TRIANGLES, 0, CARAS_CAJA)
     }
 
     private fun dibujarCoche(coche: Vec3) {
@@ -533,14 +672,20 @@ internal class EscenaGl(
 
     private companion object {
         const val MATRIZ = 16
-        const val CELDAS = 64
-        const val LADO_MALLA = CELDAS + 3
-        const val FLOATS_CINTA = 8
+        const val MALLA_FINA = 64
+        const val MALLA_MEDIA = 32
+        const val MALLA_BASTA = 16
+        const val LADO_MALLA_FINA_M = 400.0
+        const val LADO_MALLA_MEDIA_M = 200.0
+        const val FLOATS_CINTA = 9
+        const val CARAS_CAJA = 36
+        const val REF_ARCO_M = 250.0
+        const val MAX_ESCALA_ARCO = 8.0
+        const val ALTO_ARCO_M = 7f
+        const val ALTO_BALIZA_M = 400f
+        const val MEDIO_ANCHO_CALZADA_M = 4f
         const val NEAR = 6f
         const val FAR = 150_000f
-        const val SOL_X = 0.45f
-        const val SOL_Y = -0.55f
-        const val SOL_Z = 0.70f
         const val ZOOM_DEM = 13
         const val Z_MIN_ISLA = -20.0
         const val Z_MAX_ISLA = 1_500.0
