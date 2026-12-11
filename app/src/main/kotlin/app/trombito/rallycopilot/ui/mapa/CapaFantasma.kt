@@ -2,13 +2,11 @@ package app.trombito.rallycopilot.ui.mapa
 
 import android.animation.ValueAnimator
 import android.content.Context
+import android.content.res.Resources
 import android.os.SystemClock
-import android.view.animation.AccelerateDecelerateInterpolator
 import android.view.animation.LinearInterpolator
 import app.trombito.rallycopilot.domain.tramos.FantasmaEnCurso
 import app.trombito.rallycopilot.domain.tramos.TipoFantasma
-import app.trombito.rallycopilot.motor.geo.PuntoGeo
-import app.trombito.rallycopilot.motor.tramos.PosicionFantasma
 import org.maplibre.android.maps.Style
 import org.maplibre.android.style.expressions.Expression
 import org.maplibre.android.style.layers.Property
@@ -20,20 +18,22 @@ import org.maplibre.geojson.FeatureCollection
 import org.maplibre.geojson.Point
 
 private const val ID_FUENTE = "fantasma-fuente"
-private const val ID_CAPA = "fantasma-capa"
+private const val ID_CAPA_ROTULO = "fantasma-rotulo-capa"
 private const val ID_CAPA_CHARLA = "fantasma-charla-capa"
+private const val ID_CAPA_CHARLA_AMIGO = "fantasma-charla-amigo-capa"
+private const val ID_CAPA_CHARLA_SUELTA = "fantasma-charla-suelta-capa"
 private const val ID_IMAGEN_RECORD = "fantasma-icono-record"
 private const val ID_IMAGEN_MEDIA = "fantasma-icono-media"
 private const val PREFIJO_IMAGEN_AMIGO = "fantasma-icono-amigo-"
-internal const val PROPIEDAD_RUMBO_FANTASMA = "rumbo"
+internal const val PROPIEDAD_RUMBO_FANTASMA = PROPIEDAD_RUMBO_MARCADOR
 
 /** Propiedad de cada punto con su tipo ([VALOR_TIPO_RECORD], [VALOR_TIPO_MEDIA] o [VALOR_TIPO_AMIGO]). */
 internal const val PROPIEDAD_TIPO_FANTASMA = "tipo"
 
 /** Propiedad de cada punto con el nombre de su imagen en el estilo: elige el icono de la capa. */
-internal const val PROPIEDAD_ICONO_FANTASMA = "icono"
+internal const val PROPIEDAD_ICONO_FANTASMA = PROPIEDAD_IMAGEN_MARCADOR
 
-/** Propiedad con el nombre corto del amigo, que se escribe bajo su mini Trombito (solo en los de tipo amigo). */
+/** Propiedad con el nombre corto del amigo (solo en los de tipo amigo); el rótulo lo escribe sobre la flecha. */
 internal const val PROPIEDAD_NOMBRE_FANTASMA = "nombre"
 
 /** Orden de dibujo de cada punto: el de mayor valor queda encima (el amigo sobre el récord y este sobre la media). */
@@ -48,134 +48,157 @@ internal const val VALOR_TIPO_AMIGO = "amigo"
 /** Opacidad de los fantasmas: algo translúcidos (se lee el mapa) pero visibles en mapa claro, oscuro y satélite. */
 internal const val OPACIDAD_FANTASMA = 0.75f
 
-/** Lo que sube el bocadillo sobre el punto del fantasma: media altura del mini Trombito (~28 dp) y un respiro. */
-private const val SUBIDA_CHARLA_DP = 16f
-
-/** Balanceo del mini Trombito: ± esta amplitud (grados) a 1 Hz, repintando como mucho cada [INTERVALO_BALANCEO_MS]. */
-internal const val AMPLITUD_BALANCEO_GRADOS = 4f
-private const val MEDIO_PERIODO_BALANCEO_MS = 500L
-internal const val INTERVALO_BALANCEO_MS = 66L
-
-/** Nombre del amigo bajo su mini Trombito: mismo estilo que el de los coches del grupo. */
-private const val COLOR_TEXTO_AMIGO = "#F2EDE0"
-private const val COLOR_HALO_AMIGO = "#0E0F12"
-private const val HALO_AMIGO_DP = 2.5f
-private const val TEXTO_AMIGO_SP = 12f
-private const val SEPARACION_TEXTO_AMIGO_EM = 1.5f
-private val FUENTE_TEXTO_AMIGO = arrayOf("Noto Sans Medium")
+/**
+ * Lo que sube el bocadillo sobre el punto del fantasma: por encima del rótulo (una línea el récord y la media, dos el
+ * amigo con su nombre). Un bocadillo sin fantasma (la meta) se queda cerca del ancla.
+ */
+private const val SUBIDA_CHARLA_DP = 46f
+private const val SUBIDA_CHARLA_AMIGO_DP = 62f
+private const val SUBIDA_CHARLA_SUELTA_DP = 8f
 
 /**
- * Fantasmas: dónde iban a este mismo instante del tramo el RÉCORD (mini Trombito dorado) y la MEDIA (mini Trombito
- * gris azulado) y, en la celda de la rejilla en curso, un AMIGO (mini Trombito del color de su miembro con su nombre
- * corto debajo). Un punto por fantasma en una `SymbolLayer` con la mascota (con contorno carbón y halo claro, al
- * 75 %), siempre de pie y con un leve balanceo; el icono se elige por la propiedad `icono` y el amigo se dibuja sobre
- * el récord y este sobre la media (`symbol-sort-key`). Cuando un fantasma «habla» (ver [CharlaEnMapa]) su punto lleva
- * además el nombre de la imagen de su bocadillo, que dibuja otra capa justo encima, anclada al punto: se desliza con
- * él. Se instala justo antes de activar la ubicación, así queda por debajo del coche real. Sin fantasmas (sin tramo
- * vivo o sin mejor pasada) la fuente queda vacía y no se ve nada. Una instancia por mapa: recuerda lo dibujado.
+ * Fantasmas: dónde iban a este mismo instante del tramo el RÉCORD (flecha dorada con una «R»), la MEDIA (flecha gris
+ * azulada con una «M») y, en la celda de la rejilla en curso, un AMIGO (flecha del color de su miembro con su
+ * inicial). Son la misma flecha que la de los coches del grupo (ver [flechaMarcador]), girada según su rumbo y al
+ * 75 %; el icono se elige por la propiedad `icono` y el amigo se dibuja sobre el récord y este sobre la media
+ * (`symbol-sort-key`). Un poco por encima de cada flecha, un rótulo con la velocidad (derivada de su pasada), la
+ * distancia al jugador y, solo en el amigo, su nombre. Cuando un fantasma «habla» (ver [CharlaEnMapa]) su punto lleva
+ * además el nombre de la imagen de su bocadillo, que dibuja otra capa encima del rótulo, anclada al punto: se desliza
+ * con él. Se instala justo antes de activar la ubicación, así queda por debajo del coche real. Sin fantasmas (sin
+ * tramo vivo o sin mejor pasada) la fuente queda vacía y no se ve nada. Una instancia por mapa: recuerda lo dibujado.
+ *
+ * El [reloj] (milisegundos monótonos) sirve para estimar la velocidad entre dos actualizaciones. Al tocar una flecha,
+ * ver [IDS_CAPAS_MARCADORES_TOCABLES] y [fichaDeFeature].
  */
-internal class CapaFantasma {
+internal class CapaFantasma(
+    private val reloj: () -> Long = SystemClock::elapsedRealtime,
+) {
     private var imagenesDibujadas = false
     private val imagenesAmigo = mutableSetOf<String>()
+    private val velocidades = VelocidadesFantasmas(reloj)
+    private var rotulos: Map<String, RotuloMarcador> = emptyMap()
+    private var vigentes: List<FantasmaEnCurso> = emptyList()
 
     /** Dónde están pintados ahora (a mitad de una animación, las posiciones intermedias). */
     private var mostrados: List<FantasmaEnCurso> = emptyList()
     private var charlaVigente: CharlaEnMapa? = null
     private var imagenCharla: String? = null
-    private var capaIconos: SymbolLayer? = null
     private var animador: ValueAnimator? = null
-    private var balanceo: ValueAnimator? = null
+
+    /** A dónde desliza el deslizamiento en marcha (null si no hay): un cambio solo de charla no lo reinicia. */
+    private var destinoAnimacion: List<FantasmaEnCurso>? = null
+    private val coro = ImagenesCoro()
 
     fun instalar(
         estilo: Style,
         contexto: Context,
         fantasmas: List<FantasmaEnCurso>,
         charla: CharlaEnMapa?,
+        jugador: ReferenciaJugador? = null,
     ) {
         detener()
         imagenesDibujadas = false
         imagenesAmigo.clear()
         imagenCharla = null
+        coro.reiniciar()
         mostrados = fantasmas
+        vigentes = fantasmas
         charlaVigente = charla
+        rotulos = rotulosDe(contexto, fantasmas, jugador)
         dibujarImagenes(estilo, contexto, fantasmas)
-        ponerImagenCharla(estilo, contexto, charla)
-        estilo.addSource(GeoJsonSource(ID_FUENTE, fantasmasGeoJson(fantasmas, charla)))
-        val iconos =
-            SymbolLayer(ID_CAPA, ID_FUENTE)
-                .withProperties(
-                    PropertyFactory.iconImage(Expression.get(PROPIEDAD_ICONO_FANTASMA)),
-                    PropertyFactory.symbolSortKey(Expression.get(PROPIEDAD_ORDEN_FANTASMA)),
-                    PropertyFactory.iconRotate(0f),
-                    // Siempre de pie respecto a la pantalla, aunque el mapa gire o se incline.
-                    PropertyFactory.iconRotationAlignment(Property.ICON_ROTATION_ALIGNMENT_VIEWPORT),
-                    PropertyFactory.iconOpacity(OPACIDAD_FANTASMA),
-                    PropertyFactory.iconAllowOverlap(true),
-                    PropertyFactory.iconIgnorePlacement(true),
-                    // El nombre corto del amigo bajo su mini Trombito; los demás no llevan la propiedad y no escriben.
-                    PropertyFactory.textField(Expression.get(PROPIEDAD_NOMBRE_FANTASMA)),
-                    PropertyFactory.textFont(FUENTE_TEXTO_AMIGO),
-                    PropertyFactory.textSize(TEXTO_AMIGO_SP),
-                    PropertyFactory.textColor(COLOR_TEXTO_AMIGO),
-                    PropertyFactory.textHaloColor(COLOR_HALO_AMIGO),
-                    PropertyFactory.textHaloWidth(HALO_AMIGO_DP),
-                    PropertyFactory.textAnchor(Property.TEXT_ANCHOR_TOP),
-                    PropertyFactory.textOffset(arrayOf(0f, SEPARACION_TEXTO_AMIGO_EM)),
-                    PropertyFactory.textAllowOverlap(true),
-                    PropertyFactory.textIgnorePlacement(true),
-                ).withFilter(Expression.has(PROPIEDAD_TIPO_FANTASMA))
-        capaIconos = iconos
-        estilo.addLayer(iconos)
-        estilo.addLayer(
-            SymbolLayer(ID_CAPA_CHARLA, ID_FUENTE)
-                .withProperties(
-                    PropertyFactory.iconImage(Expression.get(PROPIEDAD_CHARLA_FANTASMA)),
-                    PropertyFactory.iconAnchor(Property.ICON_ANCHOR_BOTTOM),
-                    PropertyFactory.iconOffset(arrayOf(0f, -SUBIDA_CHARLA_DP)),
-                    PropertyFactory.iconAllowOverlap(true),
-                    PropertyFactory.iconIgnorePlacement(true),
-                ).withFilter(Expression.has(PROPIEDAD_CHARLA_FANTASMA)),
-        )
-        gestionarBalanceo(fantasmas.isNotEmpty())
+        ponerImagenCharla(estilo, contexto, charla?.principal)
+        coro.poner(estilo, contexto, charla?.coro.orEmpty())
+        estilo.addSource(GeoJsonSource(ID_FUENTE, fantasmasGeoJson(fantasmas, charla, rotulos)))
+        val esMarcador = Expression.has(PROPIEDAD_TIPO_FANTASMA)
+        val esAmigo = Expression.eq(Expression.get(PROPIEDAD_TIPO_FANTASMA), Expression.literal(VALOR_TIPO_AMIGO))
+        val habla = Expression.has(PROPIEDAD_CHARLA_FANTASMA)
+        val flechas =
+            capaFlechas(
+                id = ID_CAPA_FANTASMA,
+                fuente = ID_FUENTE,
+                opacidad = Expression.literal(OPACIDAD_FANTASMA),
+                filtro = esMarcador,
+            ).withProperties(PropertyFactory.symbolSortKey(Expression.get(PROPIEDAD_ORDEN_FANTASMA)))
+        estilo.addLayer(flechas)
+        val conRotulo = Expression.has(PROPIEDAD_ROTULO)
+        estilo.addLayer(capaRotulos(ID_CAPA_ROTULO, ID_FUENTE, Expression.literal(1f), conRotulo))
+        val delRecordOMedia = Expression.all(habla, esMarcador, Expression.not(esAmigo))
+        estilo.addLayer(capaCharla(ID_CAPA_CHARLA, SUBIDA_CHARLA_DP, delRecordOMedia))
+        estilo.addLayer(capaCharla(ID_CAPA_CHARLA_AMIGO, SUBIDA_CHARLA_AMIGO_DP, Expression.all(habla, esAmigo)))
+        val suelta = Expression.all(habla, Expression.not(esMarcador))
+        estilo.addLayer(capaCharla(ID_CAPA_CHARLA_SUELTA, SUBIDA_CHARLA_SUELTA_DP, suelta))
     }
 
+    /**
+     * Pone los [fantasmas] y la [charla] vigentes. El [jugador] da la referencia para la distancia y la diferencia de
+     * cada rótulo (sin él, solo la velocidad); se lee en cada llamada, que el mapa hace con cada avance de los
+     * fantasmas (1 Hz).
+     */
     fun actualizar(
         estilo: Style,
         contexto: Context,
         fantasmas: List<FantasmaEnCurso>,
         charla: CharlaEnMapa?,
+        jugador: ReferenciaJugador? = null,
     ) {
         dibujarImagenes(estilo, contexto, fantasmas)
         val fuente = estilo.getSourceAs<GeoJsonSource>(ID_FUENTE) ?: return
         val origen = mostrados
         val imagenAnterior = imagenCharla
         val cambioCharla = charla != charlaVigente
-        detenerDeslizamiento()
-        ponerImagenCharla(estilo, contexto, charla)
+        // Los rótulos se rehacen con cada cambio de fantasmas o de jugador; la velocidad solo se vuelve a muestrear si
+        // cambian los fantasmas (ver [VelocidadesFantasmas]).
+        val nuevosRotulos = rotulosDe(contexto, fantasmas, jugador)
+        val cambioRotulos = nuevosRotulos != rotulos
+        rotulos = nuevosRotulos
+        vigentes = fantasmas
+        // Si los fantasmas son los mismos a los que ya se desliza, solo ha cambiado lo que dicen o su rótulo: el
+        // deslizamiento sigue (lee la charla y los rótulos vigentes en cada fotograma) en vez de empezar otro.
+        val sigueDeslizando = animador?.isRunning == true && destinoAnimacion == fantasmas
+        if (!sigueDeslizando) detenerDeslizamiento()
+        ponerImagenCharla(estilo, contexto, charla?.principal)
+        coro.poner(estilo, contexto, charla?.coro.orEmpty())
         charlaVigente = charla
-        if (!puedeAnimarFantasmas(origen, fantasmas)) {
-            // Primer punto, fin de un fantasma, cambio de tipos o salto grande: se colocan de golpe.
-            mostrados = fantasmas
-            fuente.setGeoJson(fantasmasGeoJson(fantasmas, charla))
-        } else if (origen != fantasmas) {
-            animarHacia(fuente, origen, fantasmas)
-        } else if (cambioCharla) {
-            fuente.setGeoJson(fantasmasGeoJson(fantasmas, charla))
+        // Con un deslizamiento hacia estos mismos fantasmas en marcha no hay nada que enviar: el siguiente fotograma
+        // ya lleva lo nuevo.
+        if (!sigueDeslizando) {
+            when {
+                !puedeAnimarFantasmas(origen, fantasmas) -> {
+                    // Primer punto, fin de un fantasma, cambio de tipos o salto grande: se colocan de golpe.
+                    mostrados = fantasmas
+                    fuente.setGeoJson(fantasmasGeoJson(fantasmas, charla, rotulos))
+                }
+
+                origen != fantasmas -> {
+                    animarHacia(fuente, origen, fantasmas)
+                }
+
+                cambioCharla || cambioRotulos -> {
+                    fuente.setGeoJson(fantasmasGeoJson(fantasmas, charla, rotulos))
+                }
+            }
         }
         if (imagenAnterior != null && imagenAnterior != imagenCharla) estilo.removeImage(imagenAnterior)
-        gestionarBalanceo(fantasmas.isNotEmpty())
     }
 
-    /** Corta las animaciones en marcha (al cambiar de estilo o cerrar el mapa) sin tocar la fuente. */
-    fun detener() {
-        detenerDeslizamiento()
-        balanceo?.cancel()
-        balanceo = null
+    /** La tarjeta vigente del fantasma con la [clave] (ver [claveFantasma]); null si ya no está en el mapa. */
+    fun fichaDe(
+        clave: String,
+        recursos: Resources,
+    ): FichaMarcador? {
+        val fantasma = vigentes.firstOrNull { claveFantasma(it) == clave }
+        val rotulo = rotulos[clave]
+        val color = fantasma?.let { colorDeFantasma(it.tipo, it.amigo?.color) }
+        return if (rotulo != null && color != null) fichaMarcador(recursos, rotulo, color, clave) else null
     }
+
+    /** Corta el deslizamiento en marcha (al cambiar de estilo, parar la vista o cerrar el mapa) sin tocar la fuente. */
+    fun detener() = detenerDeslizamiento()
 
     private fun detenerDeslizamiento() {
         animador?.cancel()
         animador = null
+        destinoAnimacion = null
     }
 
     /** Desliza los fantasmas de [origen] a [destino] en [DURACION_ANIMACION_MS] cambiando solo su fuente GeoJSON. */
@@ -185,6 +208,7 @@ internal class CapaFantasma {
         destino: List<FantasmaEnCurso>,
     ) {
         val limitador = LimitadorFotogramas(INTERVALO_MIN_FOTOGRAMA_MS)
+        destinoAnimacion = destino
         animador =
             ValueAnimator.ofFloat(0f, 1f).apply {
                 duration = DURACION_ANIMACION_MS
@@ -195,43 +219,15 @@ internal class CapaFantasma {
                     if (!limitador.admite(a.currentPlayTime, ultimo)) return@addUpdateListener
                     val actuales = interpolarFantasmas(origen, destino, a.animatedFraction.toDouble())
                     mostrados = actuales
-                    fuente.setGeoJson(fantasmasGeoJson(actuales, charlaVigente))
+                    fuente.setGeoJson(fantasmasGeoJson(actuales, charlaVigente, rotulos))
                 }
                 start()
             }
     }
 
     /**
-     * Mientras haya fantasmas, los mini Trombitos se balancean ± [AMPLITUD_BALANCEO_GRADOS] grados a 1 Hz. Solo cambia
-     * una propiedad de la capa (sin tocar la fuente): es barato. Sin fantasmas se para.
-     */
-    private fun gestionarBalanceo(hay: Boolean) {
-        val capa = capaIconos
-        if (!hay || capa == null) {
-            balanceo?.cancel()
-            balanceo = null
-            return
-        }
-        if (balanceo != null) return
-        val limitador = LimitadorFotogramas(INTERVALO_BALANCEO_MS)
-        balanceo =
-            ValueAnimator.ofFloat(-AMPLITUD_BALANCEO_GRADOS, AMPLITUD_BALANCEO_GRADOS).apply {
-                duration = MEDIO_PERIODO_BALANCEO_MS
-                repeatMode = ValueAnimator.REVERSE
-                repeatCount = ValueAnimator.INFINITE
-                interpolator = AccelerateDecelerateInterpolator()
-                addUpdateListener { a ->
-                    if (limitador.admite(SystemClock.uptimeMillis())) {
-                        capa.setProperties(PropertyFactory.iconRotate(a.animatedValue as Float))
-                    }
-                }
-                start()
-            }
-    }
-
-    /**
-     * Los mini Trombitos del récord y la media se dibujan una vez por estilo (y se vuelven a añadir si el estilo se
-     * recarga); el de cada amigo, la primera vez que aparece con su color.
+     * Las flechas del récord y la media se dibujan una vez por estilo (y se vuelven a añadir si el estilo se recarga);
+     * la de cada amigo, la primera vez que aparece con su color.
      */
     private fun dibujarImagenes(
         estilo: Style,
@@ -240,13 +236,14 @@ internal class CapaFantasma {
     ) {
         if (!imagenesDibujadas) {
             imagenesDibujadas = true
-            estilo.addImage(ID_IMAGEN_RECORD, trombitoFantasma(contexto, TipoFantasma.RECORD))
-            estilo.addImage(ID_IMAGEN_MEDIA, trombitoFantasma(contexto, TipoFantasma.MEDIA))
+            estilo.addImage(ID_IMAGEN_RECORD, flechaMarcador(contexto, COLOR_FANTASMA_RECORD))
+            estilo.addImage(ID_IMAGEN_MEDIA, flechaMarcador(contexto, COLOR_FANTASMA_MEDIA))
         }
         fantasmas.filter { it.tipo == TipoFantasma.AMIGO }.forEach { amigo ->
             val nombre = nombreImagenFantasma(amigo)
             if (imagenesAmigo.add(nombre)) {
-                estilo.addImage(nombre, trombitoFantasma(contexto, TipoFantasma.AMIGO, amigo.amigo?.color))
+                val color = colorDeFantasma(TipoFantasma.AMIGO, amigo.amigo?.color)
+                estilo.addImage(nombre, flechaMarcador(contexto, color))
             }
         }
     }
@@ -263,86 +260,76 @@ internal class CapaFantasma {
         }
         imagenCharla = nombre
     }
-}
 
-/** Separación mínima entre dos envíos a la fuente durante el deslizamiento: ~15 fps (66 ms). */
-internal const val INTERVALO_MIN_FOTOGRAMA_MS = 66L
-
-/**
- * Deja pasar un fotograma como mucho cada [intervaloMs] (por el reloj de la animación, no por el de pared). El primero
- * y el [ultimo] pasan siempre, para empezar y terminar exactos.
- */
-internal class LimitadorFotogramas(
-    private val intervaloMs: Long,
-) {
-    private var anteriorMs: Long? = null
-
-    fun admite(
-        ahoraMs: Long,
-        ultimo: Boolean = false,
-    ): Boolean {
-        val anterior = anteriorMs
-        if (!ultimo && anterior != null && ahoraMs - anterior < intervaloMs) return false
-        anteriorMs = ahoraMs
-        return true
+    /** El rótulo de cada fantasma (clave por [claveFantasma]), con la velocidad vigente de su pasada. */
+    private fun rotulosDe(
+        contexto: Context,
+        fantasmas: List<FantasmaEnCurso>,
+        jugador: ReferenciaJugador?,
+    ): Map<String, RotuloMarcador> {
+        val kmh = velocidades.de(fantasmas)
+        return fantasmas.associate { fantasma ->
+            val clave = claveFantasma(fantasma)
+            val caos = numeroCaos(fantasma)
+            clave to
+                if (caos != null) {
+                    rotuloDeCaos(contexto.resources, fantasma, caos, kmh[clave], jugador)
+                } else {
+                    rotuloDeFantasma(contexto.resources, fantasma, kmh[clave], jugador)
+                }
+        }
     }
 }
 
-/** Lo que dura el deslizamiento entre dos posiciones: el intervalo del cronómetro (1 Hz), para que sea continuo. */
-internal const val DURACION_ANIMACION_MS = 1_000L
-
-/** Más allá de esta distancia entre dos posiciones (un salto, no un avance) el fantasma se coloca sin animar. */
-internal const val SALTO_MAXIMO_ANIMADO_M = 200.0
-
-/** Si [hasta] se alcanza deslizando desde [desde]: un avance normal, no un salto de más de [SALTO_MAXIMO_ANIMADO_M]. */
-internal fun debeAnimarFantasma(
-    desde: PosicionFantasma,
-    hasta: PosicionFantasma,
-): Boolean = desde.punto.distanciaA(hasta.punto) <= SALTO_MAXIMO_ANIMADO_M
-
 /**
- * Si se puede deslizar de [desde] a [hasta]: hay los mismos fantasmas (mismo tipo y orden) y ninguno da un salto. Sin
- * fantasmas de partida o con otros tipos, se colocan de golpe.
+ * Las imágenes de los bocadillos del coro del caos que hay en el estilo. Las que ya no hacen falta no se quitan hasta
+ * la llamada siguiente: la fuente puede seguir llevándolas en el fotograma que se está deslizando.
  */
-internal fun puedeAnimarFantasmas(
-    desde: List<FantasmaEnCurso>,
-    hasta: List<FantasmaEnCurso>,
-): Boolean =
-    desde.isNotEmpty() &&
-        desde.size == hasta.size &&
-        desde.zip(hasta).all { (a, b) ->
-            a.tipo == b.tipo && a.amigo?.autor == b.amigo?.autor && debeAnimarFantasma(a.posicion, b.posicion)
+private class ImagenesCoro {
+    private val puestas = mutableSetOf<String>()
+    private val sobrantes = mutableSetOf<String>()
+
+    fun reiniciar() {
+        puestas.clear()
+        sobrantes.clear()
+    }
+
+    fun poner(
+        estilo: Style,
+        contexto: Context,
+        coro: List<ParlaCaos>,
+    ) {
+        val necesarias = coro.associateBy(::nombreImagenParla)
+        sobrantes.removeAll { it in necesarias }
+        sobrantes.forEach {
+            estilo.removeImage(it)
+            puestas.remove(it)
         }
-
-/** Cada fantasma de [desde] interpolado hacia el de [hasta] del mismo tipo y orden (ver [interpolarFantasma]). */
-internal fun interpolarFantasmas(
-    desde: List<FantasmaEnCurso>,
-    hasta: List<FantasmaEnCurso>,
-    fraccion: Double,
-): List<FantasmaEnCurso> =
-    desde.zip(hasta).map { (a, b) -> b.copy(posicion = interpolarFantasma(a.posicion, b.posicion, fraccion)) }
-
-/**
- * Posición a la [fraccion] (0 = [desde], 1 = [hasta]; se acota a 0..1) del deslizamiento: coordenadas y distancia en
- * línea recta (el tramo es de metros) y rumbo por el camino corto del círculo (350° → 10° pasa por 0°, no por 180°).
- */
-internal fun interpolarFantasma(
-    desde: PosicionFantasma,
-    hasta: PosicionFantasma,
-    fraccion: Double,
-): PosicionFantasma {
-    val f = fraccion.coerceIn(0.0, 1.0)
-    val giro = ((hasta.rumboGrados - desde.rumboGrados + 540.0) % 360.0) - 180.0
-    return PosicionFantasma(
-        punto =
-            PuntoGeo(
-                desde.punto.lat + (hasta.punto.lat - desde.punto.lat) * f,
-                desde.punto.lon + (hasta.punto.lon - desde.punto.lon) * f,
-            ),
-        rumboGrados = ((desde.rumboGrados + giro * f) % 360.0 + 360.0) % 360.0,
-        distanciaM = desde.distanciaM + (hasta.distanciaM - desde.distanciaM) * f,
-    )
+        sobrantes.clear()
+        necesarias.forEach { (nombre, parla) ->
+            if (puestas.add(nombre)) estilo.addImage(nombre, imagenCharla(contexto, parla.comoCharla()))
+        }
+        sobrantes += puestas.filter { it !in necesarias }
+    }
 }
+
+/** Capa del bocadillo de un fantasma, anclada a su punto y subida [subidaDp] (por encima de su rótulo). */
+private fun capaCharla(
+    id: String,
+    subidaDp: Float,
+    filtro: Expression,
+): SymbolLayer =
+    SymbolLayer(id, ID_FUENTE)
+        .withProperties(
+            PropertyFactory.iconImage(Expression.get(PROPIEDAD_CHARLA_FANTASMA)),
+            PropertyFactory.iconAnchor(Property.ICON_ANCHOR_BOTTOM),
+            PropertyFactory.iconOffset(arrayOf(0f, -subidaDp)),
+            PropertyFactory.iconAllowOverlap(true),
+            PropertyFactory.iconIgnorePlacement(true),
+        ).withFilter(filtro)
+
+/** Clave de un fantasma entre actualizaciones: su tipo y, en el amigo, su autor. */
+internal fun claveFantasma(fantasma: FantasmaEnCurso): String = fantasma.tipo.name + fantasma.amigo?.autor.orEmpty()
 
 /** Nombre de la imagen de un fantasma en el estilo: una por tipo y, en los amigos, una por color. */
 internal fun nombreImagenFantasma(fantasma: FantasmaEnCurso): String =
@@ -368,16 +355,19 @@ private fun ordenDeDibujo(tipo: TipoFantasma): Int =
 
 /**
  * Los fantasmas como puntos con su rumbo (grados desde el norte), su tipo, su imagen y su orden de dibujo (el amigo
- * encima del récord y este encima de la media); el amigo lleva además su nombre corto. Sin fantasmas, ninguno. Con una
- * [charla], el punto de ese fantasma lleva el nombre de la imagen de su bocadillo; si el fantasma no está (la meta, o
- * aún no salió) pero se conoce su ancla, un punto aparte lleva solo el bocadillo.
+ * encima del récord y este encima de la media); el amigo lleva además su nombre corto. Con su [rotulos] (por
+ * [claveFantasma]) el punto lleva también la inicial, el rótulo y los datos de su tarjeta (ver [conDatosMarcador]).
+ * Sin fantasmas, ninguno. Con una [charla], el punto de ese fantasma lleva el nombre de la imagen de su bocadillo; si
+ * el fantasma no está (la meta, o aún no salió) pero se conoce su ancla, un punto aparte lleva solo el bocadillo.
  */
 internal fun fantasmasGeoJson(
     fantasmas: List<FantasmaEnCurso>,
     charla: CharlaEnMapa? = null,
+    rotulos: Map<String, RotuloMarcador> = emptyMap(),
 ): FeatureCollection {
-    val nombreCharla = charla?.let(::nombreImagenCharla)
-    val tipoCharla = charla?.tipo
+    val principal = charla?.principal
+    val nombreCharla = principal?.let(::nombreImagenCharla)
+    val coro = charla?.coro.orEmpty().associateBy { it.numero }
     val puntos =
         fantasmas.map { fantasma ->
             val posicion = fantasma.posicion
@@ -387,13 +377,20 @@ internal fun fantasmasGeoJson(
                 f.addStringProperty(PROPIEDAD_ICONO_FANTASMA, nombreImagenFantasma(fantasma))
                 f.addNumberProperty(PROPIEDAD_ORDEN_FANTASMA, ordenDeDibujo(fantasma.tipo))
                 fantasma.amigo?.let { f.addStringProperty(PROPIEDAD_NOMBRE_FANTASMA, it.nombre) }
-                if (nombreCharla != null && tipoCharla == fantasma.tipo) {
+                rotulos[claveFantasma(fantasma)]?.let {
+                    val color = colorDeFantasma(fantasma.tipo, fantasma.amigo?.color)
+                    f.conDatosMarcador(claveFantasma(fantasma), color, it)
+                }
+                val parla = numeroCaos(fantasma)?.let(coro::get)
+                if (parla != null) {
+                    f.addStringProperty(PROPIEDAD_CHARLA_FANTASMA, nombreImagenParla(parla))
+                } else if (principal != null && nombreCharla != null && principal.esDe(fantasma)) {
                     f.addStringProperty(PROPIEDAD_CHARLA_FANTASMA, nombreCharla)
                 }
             }
         }
-    val ancla = charla?.ancla
-    val sinFantasma = charla != null && fantasmas.none { it.tipo == charla.tipo }
+    val ancla = principal?.ancla
+    val sinFantasma = principal != null && fantasmas.none { principal.esDe(it) }
     val suelto =
         if (nombreCharla != null && ancla != null && sinFantasma) {
             listOf(
@@ -406,3 +403,9 @@ internal fun fantasmasGeoJson(
         }
     return FeatureCollection.fromFeatures(puntos + suelto)
 }
+
+/** Nombre de la imagen del bocadillo del fantasma del caos: cambia con su número y su texto. */
+internal fun nombreImagenParla(parla: ParlaCaos): String = "fantasma-coro-${parla.numero}-${parla.texto.hashCode()}"
+
+/** El bocadillo del caos como un bocadillo normal (para dibujarlo): mini Trombito y borde del color del fantasma. */
+private fun ParlaCaos.comoCharla() = CharlaEnMapa(TipoFantasma.AMIGO, texto, color = colorCaos(numero))

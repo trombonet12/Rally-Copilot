@@ -12,9 +12,12 @@ import app.trombito.rallycopilot.data.alertas.RepositorioIncidenciasFuente
 import app.trombito.rallycopilot.data.datosmapa.ClienteHttp
 import app.trombito.rallycopilot.data.datosmapa.ConfigDatosMapa
 import app.trombito.rallycopilot.data.region.RegionActiva
+import app.trombito.rallycopilot.data.tramos.FuenteIndicesVias
 import app.trombito.rallycopilot.domain.alertas.ProveedorAlertas
 import app.trombito.rallycopilot.domain.alertas.ProveedorRadaresMapa
 import app.trombito.rallycopilot.domain.alertas.RepositorioIncidencias
+import app.trombito.rallycopilot.motor.region.Region
+import app.trombito.rallycopilot.motor.vias.LocalizadorPk
 import dagger.Binds
 import dagger.Module
 import dagger.Provides
@@ -49,6 +52,7 @@ abstract class AlertasModule {
             @ApplicationContext contexto: Context,
             config: ConfigDatosMapa,
             region: RegionActiva,
+            indices: FuenteIndicesVias,
             @DispatcherIo dispatcher: CoroutineDispatcher,
         ): RepositorioIncidencias {
             val http = ClienteHttp.paraDgt(config)
@@ -66,11 +70,27 @@ abstract class AlertasModule {
                             dispatcher,
                             zonas = { fuente.zonasPara(regiones()) },
                             fuente = fuente,
+                            localizador = localizadorDe(fuente, regiones, indices),
                         ),
                         activa = { fuente.activaPara(regiones()) },
                     )
                 },
             )
         }
+
+        /**
+         * Solo SCT y Trafikoa publican registros sin coordenadas (carretera y PK): se sitúan con los ejes y los hitos
+         * de la región de la fuente (`es-ct`, `es-pv`), no con los de la región activa. Sin esa región instalada,
+         * sin localizador (null).
+         */
+        internal fun localizadorDe(
+            fuente: FuenteIncidencias,
+            regiones: () -> List<Region>,
+            indices: FuenteIndicesVias,
+        ): suspend () -> LocalizadorPk? =
+            {
+                val propia = regiones().firstOrNull { it.id == fuente.idRegion }
+                propia?.let { indices.ejesDeRegion(it) }?.let(::LocalizadorPk)
+            }
     }
 }

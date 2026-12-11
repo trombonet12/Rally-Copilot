@@ -75,4 +75,31 @@ class FormatoGuiadoTest {
         )
         assertEquals("recto" to null, separarViaDeFrase("recto", listOf("Ma-10")))
     }
+
+    @Test
+    fun `los tipos de via se abrevian y el resto del texto queda igual`() {
+        assertEquals("cruce, izquierda, C/ de Sant Miquel", abreviarVias("cruce, izquierda, Carrer de Sant Miquel"))
+        assertEquals("recto, C/ Major", abreviarVias("recto, carrer Major"))
+        assertEquals("ligera derecha, Av. de Joan Miró", abreviarVias("ligera derecha, Avinguda de Joan Miró"))
+        assertEquals("recto, Av. Alexandre Rosselló", abreviarVias("recto, Avenida Alexandre Rosselló"))
+        assertEquals("recto, Ctra. de Sóller", abreviarVias("recto, Carretera de Sóller"))
+        assertEquals("recto, Cº de Son Vivot", abreviarVias("recto, Camí de Son Vivot"))
+        assertEquals("recto, C/ Mayor", abreviarVias("recto, Calle Mayor"))
+        assertEquals("recto, Cº Viejo", abreviarVias("recto, Camino Viejo"))
+        assertEquals("rotonda, segunda salida", abreviarVias("rotonda, segunda salida"))
+        assertEquals("cruce, derecha, Carrers Nous", abreviarVias("cruce, derecha, Carrers Nous"))
+    }
+
+    @Test
+    fun `la calle se separa del final de la frase y las referencias no cuentan como calle`() {
+        val frase = "cruce, izquierda, Carrer Major"
+        assertEquals("Carrer Major", calleDeFrase(frase, listOf("Carrer Major")))
+        assertEquals("cruce, izquierda", quitarCalle(frase, "Carrer Major"))
+        assertEquals(null, calleDeFrase("cruce, izquierda, Ma-10", listOf("Ma-10", "Carrer Major")))
+        assertEquals(null, calleDeFrase("recto", listOf("Carrer Major")))
+        assertEquals("en la rotonda, sal hacia", quitarCalle("en la rotonda, sal hacia Carrer Major", "Carrer Major"))
+        assertEquals("recto", quitarCalle("recto", null))
+        // Rotonda sin ordinal: la frase se queda en «en la rotonda, sal hacia» y la calle va aparte.
+        assertEquals("Carrer X", calleDeFrase("en la rotonda, sal hacia Carrer X", listOf("Carrer X")))
+    }
 }

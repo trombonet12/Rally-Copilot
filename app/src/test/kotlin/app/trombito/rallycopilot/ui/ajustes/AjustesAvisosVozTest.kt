@@ -9,6 +9,7 @@ import app.trombito.rallycopilot.domain.voz.VozCopiloto
 import app.trombito.rallycopilot.ui.comun.BancoCompose
 import app.trombito.rallycopilot.ui.comun.FalsoControlOrdenes
 import app.trombito.rallycopilot.ui.comun.FalsoLocutor
+import app.trombito.rallycopilot.ui.comun.FalsoPreferenciasRadio
 import app.trombito.rallycopilot.ui.comun.FalsoRepositorioAjustesConduccion
 import app.trombito.rallycopilot.ui.comun.FalsoRepositorioDatosMapa
 import app.trombito.rallycopilot.ui.comun.LimpiezaCompose
@@ -136,7 +137,7 @@ class AvisosVozViewModelsTest {
     }
 
     private fun TestScope.ajustes(): AjustesViewModel {
-        val vm = AjustesViewModel(repositorio, locutor, FalsoRepositorioDatosMapa())
+        val vm = AjustesViewModel(repositorio, locutor, FalsoRepositorioDatosMapa(), FalsoPreferenciasRadio())
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { vm.uiState.collect {} }
         return vm
     }

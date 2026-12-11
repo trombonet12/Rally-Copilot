@@ -1299,6 +1299,11 @@ completado (2026-12-06, v2.2.0, GitHub y Play interna/alpha) · ver docs/ESTADO.
 ### Estado
 en cierre (2026-12-09) · gate en verde y revisión de Joan en el emulador antes de publicar
 
+## v2.5 — Próxima versión (apuntado por Joan el 2026-12-11)
+- **Iconografía revisada y unificada en toda la app**: radares, todos los tipos de incidencia de la DGT (y SCT/Euskadi), avisos del mapa (los resaltos parecen una estrella), chips de «Qué canta» y los iconos de las interfaces; un solo sistema coherente ahora que se conocen todos los casos.
+- **Icono de posición por defecto: la flecha** (hoy es `FLECHA_WRC`).
+- **Descarga por comunidad completa**: hoy solo baja mapa y vías; el satélite no aparece y el relieve sale como opcional pero no se descarga. Que se puedan elegir y descargar satélite y relieve de cada comunidad.
+
 ## Más adelante
 - Retoques de H29b aplazados para no retrasar la v1.8.0: iconos por categoría en la búsqueda, Dibujar ruta con la plantilla «mapa con panel» y un solo snackbar en toda la app.
 - Pendientes de hitos anteriores: prueba en coche (H14), topónimos que Vosk no reconoce, condiciones del NAP de la DGT y del CNIG, «Abrir con» desde gestores de archivos reales, H11 (voz de Moya) y H12 (Play).

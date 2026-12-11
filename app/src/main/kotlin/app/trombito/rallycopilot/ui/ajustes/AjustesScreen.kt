@@ -73,6 +73,7 @@ data class AccionesAjustes(
     val onTema: (Tema) -> Unit = {},
     val onCapa: (CapaMapa) -> Unit = {},
     val onRelieve: (Boolean) -> Unit = {},
+    val onEfectoWalkie: (Boolean) -> Unit = {},
     val onCronometrar: (Boolean) -> Unit = {},
     val onNotasGrandes: (Boolean) -> Unit = {},
     val onAvisarCruces: (Boolean) -> Unit = {},
@@ -94,6 +95,8 @@ data class AccionesAjustes(
     val onAyudaVoz: () -> Unit = {},
     val onAcercaDe: () -> Unit = {},
     val onBorrarCasa: () -> Unit = {},
+    /** «Borrar» el trabajo guardado desde el mapa (Ajustes > Mapa). */
+    val onBorrarTrabajo: () -> Unit = {},
 )
 
 /**

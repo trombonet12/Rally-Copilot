@@ -50,6 +50,8 @@ data class MapaUiState(
     val temaOscuro: Boolean = true,
     /** Interruptor, modo y ficha de la capa de calor (lo pone la ruta desde [CalorViewModel]). */
     val calor: CalorUi = CalorUi(),
+    /** La tarjeta del fantasma o del coche del grupo tocado en el mapa; null = ninguna (lo pone la ruta). */
+    val marcador: FichaMarcador? = null,
 ) {
     val hayDatos: Boolean get() = estilos != null
 

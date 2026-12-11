@@ -80,6 +80,10 @@ interface ComunidadDao {
     )
     fun ligerasDeCelda(celdaId: String): Flow<List<PasadaGrupoEntity>>
 
+    /** Las pasadas de la celda en todos mis grupos CON su curva real (una sola celda: pocas filas). */
+    @Query("SELECT * FROM pasada_grupo WHERE celdaId = :celdaId AND firmaOk = 1")
+    fun deCelda(celdaId: String): Flow<List<PasadaGrupoEntity>>
+
     /** Todas las pasadas de un grupo, sin curva (ver [ligerasDeCelda]). */
     @Query(
         "SELECT grupoId, autor, celdaId, huella, dia, totalMs, '0:0;0:0' AS marcas, seudonimo, color, firmaOk, " +

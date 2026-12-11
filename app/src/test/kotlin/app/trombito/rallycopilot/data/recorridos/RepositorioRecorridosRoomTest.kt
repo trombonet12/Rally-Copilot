@@ -361,6 +361,25 @@ class RepositorioRecorridosRoomTest {
             assertTrue(repositorio.trazasHacia(PuntoGeo(39.6, 2.9), radioM = 300.0).isEmpty())
         }
 
+    @Test
+    fun `las trazas por zona son las de los recorridos terminados que pasan cerca de un punto`() =
+        runBlocking {
+            val pasa = repositorio.empezar()
+            repositorio.anadirPuntos(pasa, ruta(12)) // de 39,500 a 39,511
+            repositorio.terminar(pasa)
+            val enCurso = repositorio.empezar()
+            repositorio.anadirPuntos(enCurso, ruta(12))
+            val lejos = repositorio.empezar()
+            repositorio.anadirPuntos(lejos, ruta(12, desde = 100)) // de 39,600 a 39,611
+            repositorio.terminar(lejos)
+
+            val trazas = repositorio.trazasPorZona(PuntoGeo(39.505, 2.9), radioM = 500.0)
+
+            assertEquals(listOf(pasa), trazas.map { it.id })
+            assertEquals(7, trazas.single().puntos.size)
+            assertTrue(repositorio.trazasPorZona(PuntoGeo(39.55, 2.9), radioM = 500.0).isEmpty())
+        }
+
     private fun muestras(puntos: List<PuntoRecorrido>) =
         puntos.map { MuestraVelocidad(PuntoGeo(it.lat, it.lon), it.velocidadMs) }
 }
@@ -395,6 +414,14 @@ private class DaoContador(
         lonMax: Double,
         limite: Int,
     ) = real.idsTerminadosHacia(latMin, latMax, lonMin, lonMax, limite)
+
+    override suspend fun idsTerminadosPorZona(
+        latMin: Double,
+        latMax: Double,
+        lonMin: Double,
+        lonMax: Double,
+        limite: Int,
+    ) = real.idsTerminadosPorZona(latMin, latMax, lonMin, lonMax, limite)
 
     override suspend fun puntosMuestreados(
         id: Long,

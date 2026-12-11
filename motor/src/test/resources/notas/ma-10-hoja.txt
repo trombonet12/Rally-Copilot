@@ -185,7 +185,7 @@
 24700 m  izquierda tres larga y  [111° R121 m]
 24905 m  derecha cinco y  [40° R62 m]
 24975 m  izquierda cuatro cierra y  [61° R74 m]
-25060 m  derecha cuatro abre y  [82° R21 m]
+25060 m  cuidado, derecha escuadra y  [82° R21 m]
 25110 m  salto, izquierda seis y  [14° R142 m]
 25155 m  cuidado, derecha cuatro larga abre, ciento veinte  [65° R168 m]
 25455 m  izquierda seis, treinta  [17° R121 m]
@@ -247,9 +247,7 @@
 31920 m  izquierda seis y  [13° R297 m]
 31995 m  derecha cinco, ciento cincuenta  [35° R97 m]
 32050 m  cruce
-32260 m  izquierda tres abre, cuarenta  [107° R15 m]
-32282 m  cruce
-32293 m  stop
+32260 m  cruce, stop, izquierda escuadra, cuarenta  [107° R15 m]
 32355 m  izquierda seis y  [16° R144 m]
 32420 m  derecha cinco y  [45° R63 m]
 32505 m  izquierda seis y  [20° R140 m]

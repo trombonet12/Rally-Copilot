@@ -1,5 +1,7 @@
 package app.trombito.rallycopilot.ui.navegacion
 
+import app.trombito.rallycopilot.domain.diagnostico.NivelRegistro
+import app.trombito.rallycopilot.domain.diagnostico.RegistroDiagnostico
 import app.trombito.rallycopilot.domain.navegacion.Destino
 import app.trombito.rallycopilot.domain.ruta.Enrutador
 import app.trombito.rallycopilot.domain.ruta.PerfilRuta
@@ -86,6 +88,27 @@ class NavegacionViewModelHabitualTest {
         Dispatchers.resetMain()
     }
 
+    /** Las líneas que el ViewModel anota en el registro de diagnóstico. */
+    private class RegistroFalso : RegistroDiagnostico {
+        val lineas = mutableListOf<String>()
+
+        override fun registrar(
+            nivel: NivelRegistro,
+            etiqueta: String,
+            mensaje: String,
+        ) {
+            lineas += mensaje
+        }
+
+        override fun registrarSincrono(
+            nivel: NivelRegistro,
+            etiqueta: String,
+            mensaje: String,
+        ) = registrar(nivel, etiqueta, mensaje)
+    }
+
+    private val registro = RegistroFalso()
+
     private fun crear(proveedor: ProveedorCaminoHabitual) =
         NavegacionViewModel(
             FalsoBuscador(),
@@ -95,6 +118,7 @@ class NavegacionViewModelHabitualTest {
             FalsoGuiadoPendiente(),
             FalsoRepositorioAjustesConduccion(),
             caminoHabitual = proveedor,
+            registro = registro,
         )
 
     private fun TestScope.recoger(vm: NavegacionViewModel) =
@@ -119,6 +143,21 @@ class NavegacionViewModelHabitualTest {
             assertEquals(rapida, proveedor.rapidas.single())
             vm.empezar()
             assertEquals(rutaHabitual, control.empezadas.single().third)
+            // El guiado lleva los puntos de paso: un recálculo los conserva.
+            assertEquals(listOf(pasos), control.pasoPorAlEmpezar)
+        }
+
+    @Test
+    fun `si se empieza con otro chip el guiado no lleva puntos de paso`() =
+        runTest {
+            val vm = crear(FalsoCamino(habitual))
+            recoger(vm)
+            vm.onPosicion(PALMA)
+            vm.elegirDestino(destino)
+            vm.elegirPerfil(PerfilRuta.SINUOSA)
+            vm.empezar()
+            assertEquals(1, control.empezadas.size)
+            assertTrue(control.pasoPorAlEmpezar.isEmpty())
         }
 
     @Test
@@ -151,6 +190,40 @@ class NavegacionViewModelHabitualTest {
                 vm.uiState.value.vistaPrevia!!
                     .puedeEmpezar,
             )
+            assertEquals(listOf("habitual error=sin_ruta"), registro.lineas)
+        }
+
+    @Test
+    fun `si Valhalla no tiene datos para tu camino lo anota`() =
+        runTest {
+            enrutador.camino = ResultadoRuta.SinDatos
+            val vm = crear(FalsoCamino(habitual))
+            recoger(vm)
+            vm.onPosicion(PALMA)
+            vm.elegirDestino(destino)
+            assertEquals(listOf("habitual error=sin_datos"), registro.lineas)
+        }
+
+    @Test
+    fun `un fallo leyendo los recorridos no rompe la vista previa y se anota sin coordenadas`() =
+        runTest {
+            val roto =
+                object : ProveedorCaminoHabitual {
+                    override suspend fun camino(
+                        origen: PuntoGeo,
+                        destino: PuntoGeo,
+                        rapida: List<PuntoGeo>?,
+                    ): CaminoHabitual? = error("base de datos cerrada")
+                }
+            val vm = crear(roto)
+            recoger(vm)
+            vm.onPosicion(PALMA)
+            vm.elegirDestino(destino)
+            assertTrue(
+                vm.uiState.value.vistaPrevia!!
+                    .puedeEmpezar,
+            )
+            assertEquals(listOf("habitual error=IllegalStateException"), registro.lineas)
         }
 
     @Test

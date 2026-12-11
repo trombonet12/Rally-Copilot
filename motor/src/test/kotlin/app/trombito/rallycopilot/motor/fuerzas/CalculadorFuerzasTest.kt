@@ -145,4 +145,30 @@ class CalculadorFuerzasTest {
 
         assertNull(calculador.actualizar(1_000, 10.0, 90.0))
     }
+
+    @Test
+    fun `reiniciar olvida tambien el suavizado del viaje anterior`() {
+        val suave = CalculadorFuerzas(suavizado = 0.5)
+        suave.actualizar(0, 20.0, 90.0)
+        suave.actualizar(1_000, 15.0, 80.0) // deja residuo en las dos fuerzas: -0,51 g y +0,31 g
+        suave.reiniciar()
+
+        suave.actualizar(10_000, 20.0, 90.0)
+        val recto = checkNotNull(suave.actualizar(11_000, 20.0, 90.0)) // cruda 0 en ambos ejes
+
+        // Con el residuo arrastrado saldria la mitad del anterior; sin el, es la lectura limpia.
+        assertEquals(0.0, recto.longitudinalG.toDouble(), 1e-9)
+        assertEquals(0.0, recto.lateralG.toDouble(), 1e-9)
+    }
+
+    @Test
+    fun `sin reiniciar el suavizado si arrastra lo anterior`() {
+        val suave = CalculadorFuerzas(suavizado = 0.5)
+        suave.actualizar(0, 20.0, 90.0)
+        suave.actualizar(1_000, 15.0, 90.0)
+
+        val siguiente = checkNotNull(suave.actualizar(2_000, 15.0, 90.0))
+
+        assertEquals(-2.5 / 9.81, siguiente.longitudinalG.toDouble(), 1e-4)
+    }
 }

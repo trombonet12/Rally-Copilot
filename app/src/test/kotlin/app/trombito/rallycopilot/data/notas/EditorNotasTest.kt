@@ -160,4 +160,90 @@ class EditorNotasTest {
             val sinNotas = EdicionNotasEnVivoImpl(notas(null), crono(null), tramos, ediciones) { 7L }
             assertFalse(sinNotas.editar(1.0, AccionEdicion.Quitar))
         }
+
+    @Test
+    fun `deshacer quita las ediciones del tramo de la ultima a la primera y la hoja vuelve a como estaba`() =
+        runBlocking {
+            val ediciones = EdicionesFalsas()
+            var ahora = 0L
+            val editor = EditorTramoImpl(tramos, ediciones, Marcas(), { hojaCon(300.0 to 4, 700.0 to 5) }) { ++ahora }
+
+            suspend fun grado(indice: Int) =
+                editor
+                    .observar("t1")
+                    .first()
+                    ?.hoja
+                    ?.notas
+                    ?.get(indice)
+                    ?.grado
+
+            editor.editar("t1", 300.0, AccionEdicion.Sustituir(Nota(0.0, 0.0, Direccion.IZQUIERDA, 1)))
+            editor.editar("t1", 700.0, AccionEdicion.Sustituir(Nota(0.0, 0.0, Direccion.IZQUIERDA, 2)))
+            assertEquals(2, grado(1))
+
+            assertTrue(editor.deshacer("t1"))
+            assertEquals(5, grado(1))
+            assertEquals(1, grado(0))
+            assertTrue(editor.deshacer("t1"))
+            assertEquals(4, grado(0))
+            assertFalse(editor.deshacer("t1"))
+        }
+
+    @Test
+    fun `deshacer en un tramo no toca las ediciones de otro tramo`() =
+        runBlocking {
+            val ediciones = EdicionesFalsas()
+            var ahora = 0L
+            val editor = EditorTramoImpl(tramos, ediciones, Marcas(), { hojaCon(300.0 to 4) }) { ++ahora }
+            editor.editar("t2", 300.0, AccionEdicion.Quitar)
+            editor.editar("t1", 300.0, AccionEdicion.Cuidado)
+            editor.editar("t2", 700.0, AccionEdicion.Quitar)
+
+            assertTrue(editor.deshacer("t1"))
+            assertFalse(editor.deshacer("t1"))
+
+            assertEquals(listOf("t2", "t2"), ediciones.guardadas.map { it.tramoId })
+        }
+
+    @Test
+    fun `desde el mapa se deshace la ultima edicion, ligada o pendiente, de una en una`() =
+        runBlocking {
+            val ediciones = EdicionesFalsas()
+            val sinTramo = EdicionNotasEnVivoImpl(notas(enCurso()), crono(null), tramos, ediciones) { 7L }
+            val conTramo = EdicionNotasEnVivoImpl(notas(enCurso()), crono("t1"), tramos, ediciones) { 8L }
+
+            sinTramo.editar(300.0, AccionEdicion.Quitar)
+            assertEquals(1, sinTramo.deshacibles.value)
+            conTramo.editar(450.0, AccionEdicion.Cuidado)
+            conTramo.editar(450.0, AccionEdicion.Fusionar)
+            assertEquals(2, conTramo.deshacibles.value)
+
+            assertTrue(conTramo.deshacer())
+            assertTrue(conTramo.deshacer())
+            assertEquals(0, conTramo.deshacibles.value)
+            assertFalse(conTramo.deshacer())
+            assertTrue(ediciones.guardadas.isEmpty())
+            // La pendiente de la otra sesión sigue ahí hasta que esa la deshaga.
+            assertEquals(1, ediciones.sinTramo.size)
+            assertTrue(sinTramo.deshacer())
+            assertTrue(ediciones.sinTramo.isEmpty())
+        }
+
+    @Test
+    fun `desde el mapa lo ya anclado se descarta de la pila y una edicion sin hoja no la sube`() =
+        runBlocking {
+            val ediciones = EdicionesFalsas()
+            val enVivo = EdicionNotasEnVivoImpl(notas(enCurso()), crono(null), tramos, ediciones) { 7L }
+            enVivo.editar(300.0, AccionEdicion.Quitar)
+            enVivo.editar(310.0, AccionEdicion.Dividir)
+            ediciones.anclarPendientes(null) // al cerrar la conducción las pendientes ya no existen
+            ediciones.sinTramo.clear()
+
+            assertFalse(enVivo.deshacer())
+            assertEquals(0, enVivo.deshacibles.value)
+
+            val sinHoja = EdicionNotasEnVivoImpl(notas(null), crono(null), tramos, ediciones) { 7L }
+            assertFalse(sinHoja.editar(1.0, AccionEdicion.Quitar))
+            assertEquals(0, sinHoja.deshacibles.value)
+        }
 }

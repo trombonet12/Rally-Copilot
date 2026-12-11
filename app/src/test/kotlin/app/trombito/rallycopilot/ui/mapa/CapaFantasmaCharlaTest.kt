@@ -1,5 +1,6 @@
 package app.trombito.rallycopilot.ui.mapa
 
+import app.trombito.rallycopilot.domain.tramos.AmigoFantasma
 import app.trombito.rallycopilot.domain.tramos.FantasmaEnCurso
 import app.trombito.rallycopilot.domain.tramos.TipoFantasma
 import app.trombito.rallycopilot.motor.geo.PuntoGeo
@@ -67,8 +68,44 @@ class CapaFantasmaCharlaTest {
     }
 
     @Test
-    fun `el balanceo es leve y de unos 15 fotogramas por segundo`() {
-        assertTrue(AMPLITUD_BALANCEO_GRADOS in 1f..6f)
-        assertTrue(INTERVALO_BALANCEO_MS in 33L..100L)
+    fun `el bocadillo es de 16 sp con sitio para tres lineas y no se sale de la pantalla`() {
+        assertEquals(16f, TEXTO_GLOBO_SP, 0f)
+        assertEquals(3, LINEAS_GLOBO)
+        assertTrue(ANCHO_MAXIMO_GLOBO_DP in 200f..300f)
+    }
+
+    @Test
+    fun `con rotulos cada fantasma lleva su inicial, su rotulo y los datos de la tarjeta`() {
+        val rotuloRecord = RotuloMarcador("Récord", 62, 120.0, 4.3, "62 km/h · +120 m", "R")
+        val rotuloMedia = RotuloMarcador("Media", null, null, null, "", "M")
+        val rotulos = mapOf(claveFantasma(record) to rotuloRecord, claveFantasma(media) to rotuloMedia)
+        val (delRecord, delMedia) = fantasmasGeoJson(listOf(record, media), null, rotulos).features().orEmpty()
+        assertEquals("R", delRecord.getStringProperty(PROPIEDAD_INICIAL))
+        assertEquals("62 km/h · +120 m", delRecord.getStringProperty(PROPIEDAD_ROTULO))
+        assertEquals(62, delRecord.getNumberProperty(PROPIEDAD_KMH).toInt())
+        assertEquals(COLOR_FANTASMA_RECORD, delRecord.getNumberProperty(PROPIEDAD_COLOR_MARCADOR).toInt())
+        assertEquals("M", delMedia.getStringProperty(PROPIEDAD_INICIAL))
+        assertEquals(COLOR_FANTASMA_MEDIA, delMedia.getNumberProperty(PROPIEDAD_COLOR_MARCADOR).toInt())
+        // La media sin datos no escribe rótulo: la capa de rótulos la deja fuera.
+        assertFalse(delMedia.hasProperty(PROPIEDAD_ROTULO))
+    }
+
+    @Test
+    fun `un punto suelto de bocadillo no lleva datos de marcador`() {
+        val charla = CharlaEnMapa(TipoFantasma.RECORD, "Hasta luego.", PuntoGeo(39.75, 2.95))
+        val rotulos = mapOf(claveFantasma(record) to RotuloMarcador("Récord", 1, null, null, "1 km/h", "R"))
+        val suelto = fantasmasGeoJson(emptyList(), charla, rotulos).features().orEmpty().single()
+        assertFalse(suelto.hasProperty(PROPIEDAD_INICIAL))
+        assertFalse(suelto.hasProperty(PROPIEDAD_ROTULO))
+    }
+
+    @Test
+    fun `las claves distinguen el tipo y, en el amigo, quien es`() {
+        val amigo = { autor: String ->
+            FantasmaEnCurso(TipoFantasma.AMIGO, record.posicion, AmigoFantasma(autor, "X", 1))
+        }
+        assertNotEquals(claveFantasma(record), claveFantasma(media))
+        assertNotEquals(claveFantasma(amigo("a")), claveFantasma(amigo("b")))
+        assertEquals(claveFantasma(amigo("a")), claveFantasma(amigo("a")))
     }
 }

@@ -34,6 +34,7 @@ class FuentesDiagnostico(
  * Al empezar a navegar anota también los canales de voz activos (ver [AnotadorVoz]): sin eso no se distingue un
  * copiloto callado por ajuste de uno que falla.
  */
+@Suppress("TooManyFunctions") // una función por tipo de cambio que se anota en el registro
 class ObservadorDiagnostico(
     private val fuentes: FuentesDiagnostico,
     private val registro: RegistroDiagnostico,
@@ -98,7 +99,7 @@ class ObservadorDiagnostico(
             }
 
             is EstadoNavegacion.Error -> {
-                registro.error(ETIQUETA, "navegacion error motivo=${ahora.motivo}")
+                registro.error(ETIQUETA, "navegacion error motivo=${sinCoordenadas(ahora.motivo)}")
             }
         }
     }
@@ -122,8 +123,7 @@ class ObservadorDiagnostico(
         guiado: EstadoNavegacion.Guiando,
     ): String =
         "navegacion $titulo km=${decimal(guiado.ruta.longitudM / METROS_POR_KM)} " +
-            "previsto_s=${guiado.ruta.tiempoS.toLong()} maniobras=${guiado.ruta.maniobras.size} " +
-            "paradas=${guiado.paradas.size}"
+            "maniobras=${guiado.ruta.maniobras.size} paradas=${guiado.paradas.size}"
 
     private fun modo(estado: EstadoNavegacion): String =
         when (estado) {
@@ -155,11 +155,16 @@ class ObservadorDiagnostico(
             }
         }
 
+    /** El motivo lo escribe el motor de rutas: se le quita todo número con decimales (una posible coordenada). */
+    private fun sinCoordenadas(motivo: String): String = motivo.replace(COORDENADA, "#").take(MAX_MOTIVO)
+
     private fun decimal(valor: Double): String = String.format(Locale.ROOT, "%.2f", valor)
 
     private companion object {
         const val ETIQUETA = ETIQUETA_DIAGNOSTICO
         const val TICK_GPS_MS = 1_000L
         const val METROS_POR_KM = 1_000.0
+        const val MAX_MOTIVO = 80
+        val COORDENADA = Regex("""-?\d+[.,]\d{3,}""")
     }
 }

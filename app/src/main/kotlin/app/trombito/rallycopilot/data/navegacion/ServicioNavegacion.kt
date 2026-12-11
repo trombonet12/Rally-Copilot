@@ -22,12 +22,15 @@ import app.trombito.rallycopilot.data.escucha.NotaDicha
 import app.trombito.rallycopilot.data.notas.FabricaNotasSesion
 import app.trombito.rallycopilot.data.notas.NotasEnVivoImpl
 import app.trombito.rallycopilot.data.recorridos.RepositorioRecorridos
+import app.trombito.rallycopilot.data.ruta.ValoradorRuta
+import app.trombito.rallycopilot.data.ruta.ViaPorDelanteDeVias
 import app.trombito.rallycopilot.data.tramos.FabricaCronoSesion
 import app.trombito.rallycopilot.data.voz.LiberadorModelos
 import app.trombito.rallycopilot.di.ApplicationScope
 import app.trombito.rallycopilot.di.DispatcherDefault
 import app.trombito.rallycopilot.domain.ajustes.RepositorioAjustesConduccion
 import app.trombito.rallycopilot.domain.copia.CopiaAutomaticaDatos
+import app.trombito.rallycopilot.domain.diagnostico.RegistroDiagnostico
 import app.trombito.rallycopilot.domain.escucha.ControlOrdenes
 import app.trombito.rallycopilot.domain.escucha.RepositorioEdiciones
 import app.trombito.rallycopilot.domain.navegacion.EstadoNavegacion
@@ -104,6 +107,12 @@ class ServicioNavegacion : Service() {
     @Inject lateinit var perfilRitmo: ProveedorPerfilRitmo
 
     @Inject lateinit var paradasRuta: ProveedorParadasRuta
+
+    @Inject lateinit var viaPorDelante: ViaPorDelanteDeVias
+
+    @Inject lateinit var valorador: ValoradorRuta
+
+    @Inject lateinit var registroDiagnostico: RegistroDiagnostico
 
     @Inject @ApplicationScope
     lateinit var alcanceApp: CoroutineScope
@@ -352,6 +361,11 @@ internal fun ServicioNavegacion.crearSesion(id: Long) =
         // Sin el perfil aprendido la sesión estimaría siempre con el factor de partida (Valhalla × 1,12).
         perfilRitmo = perfilRitmo,
         paradasRuta = paradasRuta,
+        // El recálculo prueba también la ruta que sigue por la vía actual y anota en el registro cómo elige.
+        viaPorDelante = viaPorDelante,
+        registro = registroDiagnostico,
+        // El tiempo personal total (ritmo, paradas e incidencias): el mismo con que se eligió la ruta.
+        valorador = valorador,
     )
 
 /** Solo en un APK depurable: una línea por frase dicha para medir la anticipación (sin coordenadas). */

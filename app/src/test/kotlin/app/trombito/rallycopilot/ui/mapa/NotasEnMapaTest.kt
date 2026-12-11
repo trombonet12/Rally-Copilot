@@ -164,4 +164,11 @@ class NotasEnMapaTest {
         assertEquals("Estrecha", mapa.avisos.single().frase)
         assertEquals("Cuidado, resalto", fraseAviso(TipoAviso.BACHE))
     }
+
+    @Test
+    fun `la rotonda con su salida se escribe con ella y sin salida queda en rotonda`() {
+        assertEquals("Rotonda, tercera salida", fraseAviso(Aviso(0.0, TipoAviso.ROTONDA, salidaRotonda = 3)))
+        assertEquals("Rotonda", fraseAviso(Aviso(0.0, TipoAviso.ROTONDA)))
+        assertEquals("Stop", fraseAviso(Aviso(0.0, TipoAviso.STOP, salidaRotonda = 3)))
+    }
 }

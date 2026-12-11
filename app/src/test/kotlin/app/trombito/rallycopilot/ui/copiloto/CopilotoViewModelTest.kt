@@ -8,6 +8,7 @@ import app.trombito.rallycopilot.domain.escucha.DialogoVoz
 import app.trombito.rallycopilot.domain.voz.VozCopiloto
 import app.trombito.rallycopilot.motor.datos.Complemento
 import app.trombito.rallycopilot.motor.edicion.Orden
+import app.trombito.rallycopilot.motor.notas.TipoAviso
 import app.trombito.rallycopilot.motor.voz.ModoCopiloto
 import app.trombito.rallycopilot.ui.comun.FalsoControlOrdenes
 import app.trombito.rallycopilot.ui.comun.FalsoLocutor
@@ -224,5 +225,52 @@ class CopilotoViewModelTest {
             ordenes.ultimoDialogo.value = nuevo
 
             assertEquals(nuevo, vm.uiState.value.dialogo)
+        }
+
+    @Test
+    fun `el estado lleva los tipos ocultos las capas apagadas del mapa y la animacion de busqueda`() =
+        runTest {
+            repositorio.mutable.value =
+                AjustesConduccion(
+                    tiposAvisoOcultos = setOf(TipoAviso.TUNEL, TipoAviso.STOP),
+                    ocultarRadaresMapa = true,
+                    ocultarIncidenciasMapa = true,
+                    mostrarExploracion = false,
+                )
+            val vm = crear()
+
+            val estado = vm.uiState.value
+            assertEquals(setOf(TipoAviso.TUNEL, TipoAviso.STOP), estado.tiposAvisoOcultos)
+            assertTrue(estado.ocultarRadaresMapa)
+            assertTrue(estado.ocultarIncidenciasMapa)
+            assertFalse(estado.mostrarExploracion)
+        }
+
+    @Test
+    fun `los chips de Que canta guardan el tipo oculto las capas del mapa y la busqueda sin pisarse`() =
+        runTest {
+            val vm = crear()
+
+            vm.onAvisoVisible(TipoAviso.TUNEL, false)
+            vm.onAvisarRadares(false)
+            vm.onOcultarRadaresMapa(true)
+            vm.onOcultarIncidenciasMapa(true)
+            vm.onMostrarExploracion(false)
+
+            val guardados = repositorio.mutable.value
+            assertEquals(setOf(TipoAviso.TUNEL), guardados.tiposAvisoOcultos)
+            assertFalse(guardados.avisarRadares)
+            assertTrue(guardados.ocultarRadaresMapa)
+            assertTrue(guardados.ocultarIncidenciasMapa)
+            assertFalse(guardados.mostrarExploracion)
+
+            vm.onAvisoVisible(TipoAviso.TUNEL, true)
+            vm.onOcultarRadaresMapa(false)
+            assertTrue(
+                repositorio.mutable.value.tiposAvisoOcultos
+                    .isEmpty(),
+            )
+            assertFalse(repositorio.mutable.value.ocultarRadaresMapa)
+            assertTrue(repositorio.mutable.value.ocultarIncidenciasMapa)
         }
 }

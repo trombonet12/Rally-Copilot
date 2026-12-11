@@ -13,6 +13,7 @@ import app.trombito.rallycopilot.domain.voz.VelocidadHabla
 import app.trombito.rallycopilot.domain.voz.VozCopiloto
 import app.trombito.rallycopilot.motor.geo.PuntoGeo
 import app.trombito.rallycopilot.motor.notas.NivelAnticipacion
+import app.trombito.rallycopilot.motor.notas.TipoAviso
 import app.trombito.rallycopilot.motor.voz.ModoCopiloto
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -83,15 +84,35 @@ internal fun AjustesConduccionEntity.aDominio(): AjustesConduccion {
         avisarRasantes = avisarRasantes,
         audioCasco = audioCasco,
         escuchaCascoSiempre = escuchaCascoSiempre,
+        trabajo = puntoValido(trabajoLat, trabajoLon),
+        tiposAvisoOcultos = tiposDeAviso(tiposAvisoOcultos),
+        ocultarRadaresMapa = ocultarRadaresMapa,
+        ocultarIncidenciasMapa = ocultarIncidenciasMapa,
+        mostrarExploracion = mostrarExploracion,
     )
 }
 
 /** La casa guardada, o `null` si falta una de las dos coordenadas o están fuera de rango (copia dañada). */
-private fun AjustesConduccionEntity.casaValida(): PuntoGeo? {
-    val lat = casaLat?.takeIf { it in LAT_RANGO }
-    val lon = casaLon?.takeIf { it in LON_RANGO }
+private fun AjustesConduccionEntity.casaValida(): PuntoGeo? = puntoValido(casaLat, casaLon)
+
+private fun puntoValido(
+    latitud: Double?,
+    longitud: Double?,
+): PuntoGeo? {
+    val lat = latitud?.takeIf { it in LAT_RANGO }
+    val lon = longitud?.takeIf { it in LON_RANGO }
     return if (lat != null && lon != null) PuntoGeo(lat, lon) else null
 }
+
+/** Los tipos de aviso de un texto con códigos separados por comas; lo desconocido o vacío se ignora. */
+internal fun tiposDeAviso(texto: String): Set<TipoAviso> =
+    texto
+        .split(',')
+        .mapNotNull { enumOrNull<TipoAviso>(it.trim()) }
+        .toSet()
+
+/** Los tipos de aviso como texto estable: códigos en el orden del enum separados por comas (vacío: ninguno). */
+internal fun Set<TipoAviso>.codificar(): String = sortedBy { it.ordinal }.joinToString(",") { it.name }
 
 private val LAT_RANGO = -90.0..90.0
 private val LON_RANGO = -180.0..180.0
@@ -127,6 +148,12 @@ internal fun AjustesConduccion.aEntidad() =
         avisarRasantes = avisarRasantes,
         audioCasco = audioCasco,
         escuchaCascoSiempre = escuchaCascoSiempre,
+        trabajoLat = trabajo?.lat,
+        trabajoLon = trabajo?.lon,
+        tiposAvisoOcultos = tiposAvisoOcultos.codificar(),
+        ocultarRadaresMapa = ocultarRadaresMapa,
+        ocultarIncidenciasMapa = ocultarIncidenciasMapa,
+        mostrarExploracion = mostrarExploracion,
     )
 
 private inline fun <reified E : Enum<E>> enumOrNull(nombre: String): E? =

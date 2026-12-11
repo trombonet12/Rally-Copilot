@@ -51,6 +51,17 @@ data class AjustesConduccionEntity(
     // Canales de voz activos del copiloto (v29), separados por comas; vacío = silencio. Sustituye a [modoCopiloto],
     // que se queda en la tabla (legado, ya no se lee ni se escribe).
     @ColumnInfo(defaultValue = "'ALERTAS,NOTAS,RUTA'") val canalesVoz: String = "ALERTAS,NOTAS,RUTA",
+    // Trabajo («ir al trabajo», v30): como la casa, las dos columnas a la vez o ninguna (nulas).
+    val trabajoLat: Double? = null,
+    val trabajoLon: Double? = null,
+    // Tipos de aviso que Joan oculta (v30): códigos de `TipoAviso` separados por comas; vacío = ninguno. Se suma a los
+    // interruptores de arriba, que se conservan tal cual.
+    @ColumnInfo(defaultValue = "''") val tiposAvisoOcultos: String = "",
+    // Capas del mapa de radares e incidencias apagadas (v30); por defecto se ven.
+    @ColumnInfo(defaultValue = "0") val ocultarRadaresMapa: Boolean = false,
+    @ColumnInfo(defaultValue = "0") val ocultarIncidenciasMapa: Boolean = false,
+    // Animación «buscando camino» sobre el mapa (v30); por defecto se ve.
+    @ColumnInfo(defaultValue = "1") val mostrarExploracion: Boolean = true,
 )
 
 /**

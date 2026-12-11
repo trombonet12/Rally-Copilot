@@ -2,13 +2,19 @@ package app.trombito.rallycopilot.data.navegacion
 
 import app.trombito.rallycopilot.data.alertas.SesionAlertas
 import app.trombito.rallycopilot.data.comunidad.vivo.SeguidorDelLider
+import app.trombito.rallycopilot.data.diagnostico.ETIQUETA_DIAGNOSTICO
 import app.trombito.rallycopilot.data.notas.EdicionEnMapa
 import app.trombito.rallycopilot.data.notas.FabricaNotasSesion
 import app.trombito.rallycopilot.data.notas.NotasSesion
 import app.trombito.rallycopilot.data.recorridos.PuntoRecorrido
 import app.trombito.rallycopilot.data.recorridos.Recorrido
 import app.trombito.rallycopilot.data.recorridos.RepositorioRecorridos
+import app.trombito.rallycopilot.data.ruta.SinViaPorDelante
+import app.trombito.rallycopilot.data.ruta.TiempoRuta
+import app.trombito.rallycopilot.data.ruta.ValoradorRuta
+import app.trombito.rallycopilot.data.ruta.ViaPorDelante
 import app.trombito.rallycopilot.data.tramos.SesionCrono
+import app.trombito.rallycopilot.domain.diagnostico.RegistroDiagnostico
 import app.trombito.rallycopilot.domain.escucha.RepositorioEdiciones
 import app.trombito.rallycopilot.domain.navegacion.Destino
 import app.trombito.rallycopilot.domain.navegacion.EstadoNavegacion
@@ -32,23 +38,18 @@ import app.trombito.rallycopilot.motor.geo.AcumuladorRecorrido
 import app.trombito.rallycopilot.motor.geo.PuntoGeo
 import app.trombito.rallycopilot.motor.notas.FrasesNota
 import app.trombito.rallycopilot.motor.notas.RutaMedida
-import app.trombito.rallycopilot.motor.ruta.AjusteTiempo
-import app.trombito.rallycopilot.motor.ruta.DetectorSalidaRuta
 import app.trombito.rallycopilot.motor.ruta.EstadoRuta
 import app.trombito.rallycopilot.motor.ruta.EstimadorLlegada
 import app.trombito.rallycopilot.motor.ruta.FrasesParada
 import app.trombito.rallycopilot.motor.ruta.FrenoRecalculo
-import app.trombito.rallycopilot.motor.ruta.ParadaEnRuta
+import app.trombito.rallycopilot.motor.ruta.PenalizacionIncidencias
 import app.trombito.rallycopilot.motor.ruta.PenalizacionParadas
 import app.trombito.rallycopilot.motor.ruta.PerfilRitmo
 import app.trombito.rallycopilot.motor.ruta.RitmoViaje
 import app.trombito.rallycopilot.motor.ruta.Ruta
-import app.trombito.rallycopilot.motor.ruta.SeguidorRuta
 import app.trombito.rallycopilot.motor.tramos.Tramo
 import app.trombito.rallycopilot.motor.velocidad.Fijacion
-import app.trombito.rallycopilot.motor.velocidad.MS_POR_S
 import app.trombito.rallycopilot.motor.velocidad.PrecisionGps
-import app.trombito.rallycopilot.motor.voz.AvisosManiobra
 import app.trombito.rallycopilot.motor.voz.Frase
 import app.trombito.rallycopilot.motor.voz.TipoFrase
 import kotlinx.coroutines.CoroutineScope
@@ -67,7 +68,6 @@ import kotlinx.coroutines.flow.takeWhile
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
-import kotlin.math.roundToLong
 
 /**
  * Lo que el usuario pidió al pulsar «Empezar»: modo libre o guiado hacia un destino con la ruta ya calculada. En el
@@ -77,16 +77,27 @@ import kotlin.math.roundToLong
 sealed interface SolicitudNavegacion {
     data object Libre : SolicitudNavegacion
 
+    /**
+     * Modo libre desde la bandera verde de «Conducir»: como [Libre] pero con el cronómetro «listo» y la cuenta atrás de
+     * salida sola (como en un guiado).
+     */
+    data object LibreConBandera : SolicitudNavegacion
+
     /** Pasada de reconocimiento del tramo [tramoId]: lee sus notas fusionadas y no cuenta para tiempos. */
     data class Reconocimiento(
         val tramoId: String,
     ) : SolicitudNavegacion
 
+    /**
+     * [pasoPor] son los puntos de paso con que se calculó [ruta] si va por «Tu camino» o su aproximación al destino
+     * (vacío si no): un recálculo los conserva, los que queden por delante.
+     */
     data class Guiada(
         val destino: Destino,
         val perfil: PerfilRuta,
         val ruta: Ruta,
         val paradas: List<Destino> = emptyList(),
+        val pasoPor: List<PuntoGeo> = emptyList(),
     ) : SolicitudNavegacion
 }
 
@@ -107,6 +118,11 @@ sealed interface SolicitudNavegacion {
  * Si hay [crono] y [cronometrar] da verdadero al empezar, cronometra la conducción: detecta los tramos guardados,
  * publica el cronómetro, le pasa al copiloto el delta de sectores y meta y, al cerrar, guarda las pasadas y el tramo.
  *
+ * Recálculo ([EleccionRutaRecalculo]): conserva «Tu camino» (o su aproximación al destino) con los puntos de paso que
+ * queden por delante y, si el coche va en marcha, prueba también la ruta que sigue la vía actual ([viaPorDelante]);
+ * gana la de menor tiempo personal. La voz solo dice «recalculando» si hay un recálculo de verdad: no si el freno
+ * ([frenoRecalculo]) descarta el aviso de salida de ruta.
+ *
  * Paradas: al alcanzar la próxima (a ≤ 30 m o al pasarla) la siguiente pasa a ser el objetivo y el copiloto lo dice
  * («parada alcanzada, siguiente …»); un recálculo conserva solo las paradas pendientes. Las [ordenes] de edición
  * (añadir, quitar, mover) de la UI recalculan la ruta desde la posición actual.
@@ -125,6 +141,10 @@ sealed interface SolicitudNavegacion {
  * se quita. Llegan en segundo plano (hasta entonces el restante no las lleva) y se piden de nuevo en cada recálculo.
  * El tiempo previsto del recorrido pasa a ser Valhalla + esperas en cuanto se conocen: el factor personal se aprende
  * sobre ese previsto, así que no cuenta dos veces los semáforos.
+ *
+ * Incidencias de tráfico de la DGT ([valorador]): las que tiene la ruta por delante suman su tiempo al restante (sin
+ * multiplicarlo por el ritmo) y desaparecen de él al pasarlas; así la ETA en vivo es la misma cifra que la vista previa
+ * y que `previsto_s` del registro.
  */
 @Suppress("LongParameterList") // colaboradores de la sesión: fuente, enrutador, grabación, reloj, salidas y notas
 class SesionNavegacion(
@@ -149,7 +169,14 @@ class SesionNavegacion(
     private val paradasRuta: ProveedorParadasRuta = SinParadasRuta,
     /** Freno de los recálculos automáticos de un guiado (las pruebas de otros asuntos lo sueltan). */
     private val frenoRecalculo: () -> FrenoRecalculo = { FrenoRecalculo() },
+    /** La vía por la que va el coche, por delante: el recálculo prueba también la ruta que no la abandona. */
+    viaPorDelante: ViaPorDelante = SinViaPorDelante,
+    private val registro: RegistroDiagnostico = RegistroDiagnostico.Nulo,
+    /** El tiempo personal de cada candidata de un recálculo: ritmo, paradas e incidencias (por defecto, solo ritmo). */
+    private val valorador: ValoradorRuta = ValoradorRuta.SOLO_RITMO,
 ) {
+    private val eleccionRecalculo = EleccionRutaRecalculo(enrutador, viaPorDelante, registro, valorador)
+
     /** Cierra con la regla de siempre (descarta < 1 km) los recorridos que quedaron abiertos al cerrarse la app. */
     suspend fun cerrarHuerfanos() {
         for (id in recorridos.idsEnCurso()) recorridos.terminar(id)
@@ -266,12 +293,18 @@ class SesionNavegacion(
         private val acumulador = AcumuladorRecorrido()
         private val notas = fabricaNotas?.crear()
         private val reconocimiento = solicitud as? SolicitudNavegacion.Reconocimiento
+
+        /** Modo libre de la bandera de «Conducir»: su cronómetro pide la cuenta atrás de salida sola. */
+        private val conBandera = solicitud is SolicitudNavegacion.LibreConBandera
         private val rutaInicial = guia?.ruta
         private var alcanceEjecucion: CoroutineScope? = null
         private var perfilCargado: PerfilRitmo? = null
 
         /** Espera total (s) de las paradas de la ruta inicial, cuando se conoce y no es 0. */
         private var esperaInicialS: Double? = null
+
+        /** Tiempo extra (s) por las incidencias de la DGT en la ruta inicial, al salir. */
+        private var incidenciasInicialS = 0.0
 
         /** Tramo reconocido (cargado al empezar) o, conduciendo, el tramo actual: ahí se anclan las ediciones. */
         private val tramoActivo = MutableStateFlow<Tramo?>(null)
@@ -300,7 +333,8 @@ class SesionNavegacion(
                 val ajustesCopiloto = copiloto?.let { launch { it.seguirAjustes() } }
                 val pausaNotas = copiloto?.let { launch { it.notasEnPausa.collect { pausa -> alPausarNotas(pausa) } } }
                 val datosAlertas = alertas?.arrancar(this, guia?.ruta?.puntos)
-                val cargaTramos = cronometro?.arrancar(this, grabacion.id, cuentaAtrasAlEmpezar = guia != null)
+                val cuentaAtras = guia != null || conBandera
+                val cargaTramos = cronometro?.arrancar(this, grabacion.id, cuentaAtrasAlEmpezar = cuentaAtras)
                 if (guia != null) cronometro?.fijarRuta(guia.ruta.puntos)
                 val edicion =
                     if (guia != null && ordenes != null) {
@@ -381,7 +415,12 @@ class SesionNavegacion(
         private suspend fun guardarEstimacionInicial() {
             val ruta = rutaInicial ?: return
             val perfil = perfilCargado ?: return
-            grabacion.guardarLlegadaEstimada(ruta.tiempoEstimadoS(perfil, esperaInicialS ?: 0.0))
+            val factor = perfil.factorAcotado()
+            val paradasS = (esperaInicialS ?: 0.0) * factor
+            val previsto = TiempoRuta(ruta.tiempoEstimadoS(perfil), factor, paradasS, incidenciasInicialS)
+            grabacion.guardarLlegadaEstimada(previsto.totalS)
+            val total = previsto.totalS.toLong()
+            registro.info(ETIQUETA_DIAGNOSTICO, "navegacion previsto_s=$total ${previsto.enRegistro()}")
         }
 
         /**
@@ -397,14 +436,18 @@ class SesionNavegacion(
             guia.paradasJob =
                 alcance.launch {
                     val paradas = paradasRuta.paradas(ruta)
+                    val incidencias = valorador.incidenciasEnRuta(ruta)
                     if (guia.ruta !== ruta) return@launch
-                    guia.fijarParadas(paradas)
+                    guia.fijarEsperas(paradas, incidencias)
                     val espera = PenalizacionParadas.segundos(paradas, 0.0)
-                    if (ruta === rutaInicial && espera > 0.0) {
-                        esperaInicialS = espera
-                        // El previsto con que se aprende el factor personal lleva las esperas (ver la doc de la clase).
-                        grabacion.guardarTiempoPrevisto(ruta.tiempoS + espera)
-                        guardarEstimacionInicial()
+                    if (ruta === rutaInicial) {
+                        incidenciasInicialS = PenalizacionIncidencias.segundosDesde(incidencias, 0.0)
+                        if (espera > 0.0) esperaInicialS = espera
+                        // El previsto con que se aprende el factor personal lleva las esperas (ver la doc de la clase),
+                        // no las incidencias: son de ese día.
+                        if (espera > 0.0) grabacion.guardarTiempoPrevisto(ruta.tiempoS + espera)
+                        // Sin esperas ni incidencias la estimación ya se guardó al llegar el perfil: no se repite.
+                        if (espera > 0.0 || incidenciasInicialS > 0.0) guardarEstimacionInicial()
                     }
                 }
         }
@@ -441,6 +484,7 @@ class SesionNavegacion(
             }
             if (guia != null) {
                 val progreso = guia.situar(fijacion.punto, ahora, fijacion.tiempoMs)
+                guia.vias.alcanzada(fijacion.punto)
                 paradasAlcanzadas(guia, progreso, alcance)
                 // Siguiendo al coche del líder, llegar a su última posición no acaba la guía: queda esperando a que el
                 // seguidor recalcule hacia donde está ahora.
@@ -503,15 +547,17 @@ class SesionNavegacion(
                     fijacion.tiempoMs,
                     progreso.sentidoContrario,
                 )
-            // «Recalculando» por voz solo si la salida de la ruta dura más de 5 s (lo mide el copiloto).
-            copiloto?.alRecalcular(fuera, fijacion.tiempoMs)
             // Freno: 20 s entre recálculos y, en el arranque, solo con desvío claro (ver FrenoRecalculo).
             guia.freno.observar(fijacion.punto, progreso.distanciaALaRutaM, fijacion.tiempoMs)
-            if (fuera && puedeRecalcular(guia, fijacion.tiempoMs)) {
+            val lanzar = fuera && puedeRecalcular(guia, fijacion.tiempoMs)
+            if (lanzar) {
                 guia.freno.alRecalcular(fijacion.tiempoMs)
                 val rumbo = RumboDeSalida.de(fijacion.velocidadMs, fijacion.rumboGrados)
                 guia.recalculo = alcance.launch { recalcular(guia, fijacion.punto, rumbo) }
             }
+            // «Recalculando» por voz solo si se recalcula de verdad más de 5 s (lo mide el copiloto): si el freno
+            // descarta el aviso de salida de ruta no hay recálculo y no se dice.
+            copiloto?.alRecalcular(fuera && (lanzar || guia.recalculo?.isActive == true), fijacion.tiempoMs)
         }
 
         /** Sin recálculo en curso, pasado el reintento y con el freno abierto. */
@@ -521,8 +567,9 @@ class SesionNavegacion(
         ): Boolean = guia.recalculo?.isActive != true && tiempoMs >= guia.reintentoMs && guia.freno.permite(tiempoMs)
 
         /**
-         * Recalcula desde [origen] hacia el destino pasando por las paradas que [guia] tiene pendientes. Si se cancela
-         * (otra edición o una parada alcanzada mientras tanto) no toca el estado: quien cancela relanza.
+         * Recalcula desde [origen] hacia el destino pasando por las paradas que [guia] tiene pendientes y se queda con
+         * la ruta que elige [elegirRuta]. Si se cancela (otra edición o una parada alcanzada mientras tanto) no toca
+         * el estado: quien cancela relanza.
          */
         private suspend fun recalcular(
             guia: Guia,
@@ -533,15 +580,13 @@ class SesionNavegacion(
             publicar(estadoActual())
             val paradas = guia.paradas
             val destino = guia.destino
-            // Con el rumbo del coche la ruta nueva sale hacia delante en vez de mandar una media vuelta.
-            val resultado =
-                enrutador.rutaConParadas(origen, paradas.map { it.punto }, destino.punto, guia.perfil, rumbo)
-            if (resultado is ResultadoRuta.Ok && resultado.ruta.puntos.size >= 2) {
+            val elegida = elegirRuta(guia, origen, rumbo, paradas, destino)
+            if (elegida != null) {
                 // Se proyecta ya la última posición: sin progreso el banner enseñaría la salida de la ruta nueva (0 m).
-                guia.usar(resultado.ruta, paradas, destino, ultimaPosicion, reloj())
-                notas?.nuevaRuta(resultado.ruta.puntos)
-                alertas?.nuevaRuta(resultado.ruta.puntos)
-                cronometro?.fijarRuta(resultado.ruta.puntos)
+                guia.usar(elegida, paradas, destino, ultimaPosicion, reloj())
+                notas?.nuevaRuta(elegida.puntos)
+                alertas?.nuevaRuta(elegida.puntos)
+                cronometro?.fijarRuta(elegida.puntos)
                 alcanceEjecucion?.let { cargarParadas(guia, it) }
             } else {
                 guia.reintentoMs = ultimaFijacionMs + REINTENTO_MS
@@ -552,6 +597,23 @@ class SesionNavegacion(
             guia.recalculando = false
             guia.progreso?.let { paradasAlcanzadas(guia, it, null) }
             publicar(estadoActual())
+        }
+
+        /**
+         * La ruta del recálculo (ver [EleccionRutaRecalculo]): la de siempre, con «Tu camino» (los puntos de paso que
+         * queden por delante) si lo hay, o la que sigue la vía actual; gana la de menor tiempo personal.
+         */
+        private suspend fun elegirRuta(
+            guia: Guia,
+            origen: PuntoGeo,
+            rumbo: Double?,
+            paradas: List<Destino>,
+            destino: Destino,
+        ): Ruta? {
+            val vias = if (paradas.isEmpty()) guia.vias.porDelante(origen, rumbo) else emptyList()
+            val ritmo = perfilCargado ?: PerfilRitmo()
+            val peticion = PeticionRecalculo(origen, rumbo, destino, paradas, guia.perfil, vias, ritmo)
+            return eleccionRecalculo.elegir(peticion)
         }
 
         /** Aplica una orden de la UI sobre las paradas o el destino y recalcula desde la posición actual. */
@@ -569,6 +631,8 @@ class SesionNavegacion(
                 }
             if (cambio) {
                 editada = true
+                // Otro destino o paradas: «Tu camino» ya no vale.
+                guia.vias.puntos = emptyList()
                 relanzarRecalculo(guia, alcance)
             }
         }
@@ -668,157 +732,6 @@ class SesionNavegacion(
                     }
                 }.collect { notas.fijarEdiciones(it) }
         }
-    }
-
-    /** Dónde estaba el conductor en la fijación anterior: progreso, instante monótono y tiempo estimado que quedaba. */
-    private class ReferenciaRitmo(
-        val progresoM: Double,
-        val instanteMs: Long,
-        val restanteS: Double,
-    )
-
-    private class Guia(
-        solicitud: SolicitudNavegacion.Guiada,
-        /** Espaciado y arranque de los recálculos automáticos; vive lo que el guiado (no se reinicia con cada ruta). */
-        val freno: FrenoRecalculo,
-    ) {
-        /** Destino final que se quiere; con un cambio en marcha difiere del de la ruta hasta que se recalcula. */
-        var destino = solicitud.destino
-
-        /** Destino final al que lleva [ruta]. */
-        var destinoEnRuta = solicitud.destino
-        val perfil = solicitud.perfil
-        var ruta: Ruta = solicitud.ruta
-
-        /** Paradas pendientes que se quieren (las que enseña la UI); con una edición en marcha difieren de la ruta. */
-        var paradas: List<Destino> = solicitud.paradas.take(ruta.indicesParadas.size)
-
-        /** Paradas pendientes que [ruta] realmente incluye. */
-        var paradasEnRuta: List<Destino> = paradas
-        var paradasHechas = 0
-        var alcanzadasEnRuta = 0
-
-        /** Cómo se estima cada tramo: el perfil de ritmo (el de partida hasta que se carga el aprendido). */
-        private var ajuste: AjusteTiempo = EstimadorLlegada().comoAjuste()
-
-        /** Ritmo real del viaje frente al estimado, que corrige en vivo lo que queda ([conRitmo]). */
-        private val ritmo = RitmoViaje()
-        private var referencia: ReferenciaRitmo? = null
-        private val ajusteVigente = AjusteTiempo { maniobra, fraccion -> ajuste.tiempoS(maniobra, fraccion) }
-        var seguidor = SeguidorRuta(ruta, ajusteVigente)
-        var rutaVoz = rutaVoz(ruta, seguidor)
-        var detector = DetectorSalidaRuta()
-        var progreso: EstadoRuta? = null
-        var recalculando = false
-        var reintentoMs = 0L
-        var recalculo: Job? = null
-        var paradasJob: Job? = null
-
-        /** Semáforos, stops, cedas y rotondas de [ruta] (vacío hasta que llegan) y el factor con que se suman. */
-        private var esperas: List<ParadaEnRuta> = emptyList()
-        private var factorPersonal = PerfilRitmo().factorAcotado()
-
-        /** Mayor progreso alcanzado (m): una parada pasada no vuelve a contar por el jitter del GPS. */
-        private var pasadoM = 0.0
-
-        /** La próxima parada de la ruta se alcanzó: deja de estar pendiente. */
-        fun paradaAlcanzada() {
-            val llegada = paradasEnRuta.firstOrNull() ?: return
-            paradasEnRuta = paradasEnRuta.drop(1)
-            if (paradas.firstOrNull() == llegada) paradas = paradas.drop(1)
-            paradasHechas++
-        }
-
-        /** [nueva] se calculó con las [pendientes] (las paradas de entonces, todas aún por alcanzar). */
-        fun usar(
-            nueva: Ruta,
-            pendientes: List<Destino>,
-            destinoNuevo: Destino,
-            posicion: PuntoGeo?,
-            ahoraMs: Long,
-        ) {
-            paradasEnRuta = pendientes.take(nueva.indicesParadas.size)
-            destinoEnRuta = destinoNuevo
-            alcanzadasEnRuta = 0
-            ruta = nueva
-            seguidor = SeguidorRuta(nueva, ajusteVigente)
-            rutaVoz = rutaVoz(nueva, seguidor)
-            detector = DetectorSalidaRuta()
-            // El ritmo se conserva; solo se pierde el intervalo que cruza el cambio de ruta (otro eje de progreso).
-            referencia = null
-            esperas = emptyList()
-            pasadoM = 0.0
-            progreso = posicion?.let { situar(it, ahoraMs, null) }
-        }
-
-        /** Usa el perfil aprendido de ahora en adelante (el ritmo del viaje se conserva). */
-        fun fijarPerfil(perfil: PerfilRitmo) {
-            ajuste = EstimadorLlegada(perfil).comoAjuste()
-            factorPersonal = perfil.factorAcotado()
-            referencia = null
-        }
-
-        /** Paradas de la ruta vigente: su espera se suma al restante (el intervalo del cambio no cuenta). */
-        fun fijarParadas(paradas: List<ParadaEnRuta>) {
-            esperas = paradas
-            referencia = null
-        }
-
-        /** Espera (s) de las paradas por delante del progreso máximo alcanzado, hasta [hastaM] si se da. */
-        private fun esperaS(hastaM: Double = Double.POSITIVE_INFINITY): Double =
-            PenalizacionParadas.segundos(esperas, pasadoM, hastaM) * factorPersonal
-
-        /**
-         * Sitúa al conductor en [punto] y devuelve (y guarda) el estado con el tiempo corregido por el ritmo del viaje.
-         * Con [instanteMs] (reloj monótono de la fijación) alimenta el ritmo con lo avanzado desde la fijación
-         * anterior: metros, tiempo real y tiempo estimado sin corrección en vivo (para no contar dos veces el factor
-         * personal).
-         */
-        fun situar(
-            punto: PuntoGeo,
-            ahoraMs: Long,
-            instanteMs: Long?,
-        ): EstadoRuta {
-            val base = seguidor.actualizar(punto, ahoraMs)
-            pasadoM = maxOf(pasadoM, base.progresoM)
-            // Lo previsto incluye la espera de las paradas: el ritmo real/previsto ya recoge si se pasaron más rápido.
-            val restanteS = base.tiempoRestanteS + esperaS()
-            val previa = referencia
-            referencia = instanteMs?.let { ReferenciaRitmo(base.progresoM, it, restanteS) }
-            if (previa != null && instanteMs != null) {
-                ritmo.registrar(
-                    distanciaM = (base.progresoM - previa.progresoM).coerceAtLeast(0.0),
-                    tiempoS = (instanteMs - previa.instanteMs) / MS_POR_S,
-                    previstoS = (previa.restanteS - restanteS).coerceAtLeast(0.0),
-                )
-            }
-            return conRitmo(base, restanteS, ahoraMs).also { progreso = it }
-        }
-
-        /** El estado con el restante ([brutoS]: Valhalla ajustado más esperas) corregido por el ritmo del viaje. */
-        private fun conRitmo(
-            base: EstadoRuta,
-            brutoS: Double,
-            ahoraMs: Long,
-        ): EstadoRuta {
-            val factor = ritmo.factor
-            if (factor == 1.0 && brutoS == base.tiempoRestanteS) return base
-            val restanteS = brutoS * factor
-            val proximaM = seguidor.posicionesParadasM.getOrNull(base.paradasAlcanzadas)
-            val esperaProximaS = proximaM?.let { esperaS(hastaM = it) } ?: 0.0
-            return base.copy(
-                tiempoRestanteS = restanteS,
-                llegadaMs = ahoraMs + (restanteS * MS_POR_S).roundToLong(),
-                tiempoAProximaParadaS = base.tiempoAProximaParadaS?.let { (it + esperaProximaS) * factor },
-            )
-        }
-
-        fun estado() = EstadoNavegacion.Guiando(destino, perfil, ruta, progreso, recalculando, paradas, paradasHechas)
-
-        private fun rutaVoz(
-            ruta: Ruta,
-            seguidor: SeguidorRuta,
-        ) = RutaVoz(AvisosManiobra(ruta.maniobras, seguidor.posicionesManiobrasM), seguidor.posicionesManiobrasM)
     }
 
     companion object {

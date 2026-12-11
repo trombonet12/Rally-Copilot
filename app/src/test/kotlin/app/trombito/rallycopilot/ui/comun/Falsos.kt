@@ -2,6 +2,7 @@ package app.trombito.rallycopilot.ui.comun
 
 import app.trombito.rallycopilot.domain.ajustes.AjustesConduccion
 import app.trombito.rallycopilot.domain.ajustes.RepositorioAjustesConduccion
+import app.trombito.rallycopilot.domain.comunidad.PreferenciasRadio
 import app.trombito.rallycopilot.domain.datos.AjustesMapas
 import app.trombito.rallycopilot.domain.datos.EstadoDatosMapa
 import app.trombito.rallycopilot.domain.datos.EstilosMapa
@@ -19,6 +20,21 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+
+/** Preferencias de la radio en memoria: [guardados] recoge cada valor fijado, en orden. */
+class FalsoPreferenciasRadio(
+    inicial: Boolean = true,
+) : PreferenciasRadio {
+    private val estado = MutableStateFlow(inicial)
+    val guardados = mutableListOf<Boolean>()
+
+    override val efectoWalkie: StateFlow<Boolean> get() = estado
+
+    override fun fijarEfectoWalkie(activo: Boolean) {
+        guardados += activo
+        estado.value = activo
+    }
+}
 
 class FalsoRepositorioDatosMapa(
     estadoInicial: EstadoDatosMapa = EstadoDatosMapa(),

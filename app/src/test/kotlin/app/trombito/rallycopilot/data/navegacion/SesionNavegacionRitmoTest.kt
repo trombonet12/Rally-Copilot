@@ -3,15 +3,19 @@ package app.trombito.rallycopilot.data.navegacion
 import app.trombito.rallycopilot.data.recorridos.PuntoRecorrido
 import app.trombito.rallycopilot.data.recorridos.Recorrido
 import app.trombito.rallycopilot.data.recorridos.RepositorioRecorridos
+import app.trombito.rallycopilot.data.ruta.ValoradorRuta
 import app.trombito.rallycopilot.domain.navegacion.Destino
 import app.trombito.rallycopilot.domain.navegacion.EstadoNavegacion
 import app.trombito.rallycopilot.domain.ritmo.ProveedorPerfilRitmo
 import app.trombito.rallycopilot.domain.ruta.Enrutador
 import app.trombito.rallycopilot.domain.ruta.PerfilRuta
+import app.trombito.rallycopilot.domain.ruta.ProveedorIncidenciasRuta
 import app.trombito.rallycopilot.domain.ruta.ProveedorParadasRuta
 import app.trombito.rallycopilot.domain.ruta.ResultadoRuta
 import app.trombito.rallycopilot.domain.ruta.SinParadasRuta
 import app.trombito.rallycopilot.domain.ubicacion.FuenteUbicacion
+import app.trombito.rallycopilot.motor.alertas.Incidencia
+import app.trombito.rallycopilot.motor.alertas.TipoIncidencia
 import app.trombito.rallycopilot.motor.geo.PuntoGeo
 import app.trombito.rallycopilot.motor.ruta.FrenoRecalculo
 import app.trombito.rallycopilot.motor.ruta.IdVia
@@ -23,6 +27,7 @@ import app.trombito.rallycopilot.motor.ruta.Ruta
 import app.trombito.rallycopilot.motor.ruta.TipoManiobra
 import app.trombito.rallycopilot.motor.ruta.TipoParada
 import app.trombito.rallycopilot.motor.velocidad.Fijacion
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.delay
@@ -40,6 +45,7 @@ import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.time.Instant
 import kotlin.math.cos
 
 private const val M_POR_GRADO_LAT = 111_194.9
@@ -165,6 +171,7 @@ class SesionNavegacionRitmoTest {
         perfil: PerfilRitmo = PerfilRitmo(),
         enrutador: Enrutador = EnrutadorUnaVez(rutaRecta(30_000.0)),
         paradas: ProveedorParadasRuta = SinParadasRuta,
+        valorador: ValoradorRuta = ValoradorRuta.SOLO_RITMO,
     ): Escenario {
         val estados = mutableListOf<EstadoNavegacion>()
         val recorridos = RecorridosQueGuardan()
@@ -178,6 +185,7 @@ class SesionNavegacionRitmoTest {
                 motivoSinGps = "sin GPS",
                 perfilRitmo = PerfilFijo(perfil),
                 paradasRuta = paradas,
+                valorador = valorador,
                 frenoRecalculo = { FrenoRecalculo(minEntreMs = 0, arranqueMs = 0, arranqueM = 0.0) },
             )
         return Escenario(estados, recorridos, sesion)
@@ -269,6 +277,61 @@ class SesionNavegacionRitmoTest {
                 1.0,
             )
             trabajo.cancel()
+        }
+
+    @Test
+    fun `una retencion en la ruta se suma a la llegada estimada pero no al previsto con que se aprende el factor`() =
+        runTest {
+            val ruta = rutaRecta(30_000.0)
+            val retencion =
+                Incidencia("i", TipoIncidencia.RETENCION, listOf(punto(15_000.0)), "Ma-13", "x", null, null, null)
+            val valorador =
+                ValoradorRuta(SinParadasRuta, ProveedorIncidenciasRuta { listOf(retencion) }, Dispatchers.Unconfined) {
+                    Instant.parse("2026-12-10T10:00:00Z")
+                }
+            val e = escenario(listOf(fijacion(0.0, 0.0), fijacion(10.0, 1.0)), paradas = ciudad, valorador = valorador)
+            val trabajo = launch { e.sesion.correr(guiada(ruta)) }
+            advanceTimeBy(100)
+
+            // Ritmo de partida (3 360 s) más paradas (26 s por 1,12) más los 300 s de la retención.
+            val esperada = 3_360.0 + 26.0 * 1.12 + 300.0
+            assertEquals(
+                esperada,
+                checkNotNull(
+                    e.recorridos.llegadasEstimadas
+                        .last()
+                        .second,
+                ),
+                1.0,
+            )
+            assertEquals(RecorridosQueGuardan.ID to ruta.tiempoS + 26.0, e.recorridos.previstos.last())
+            trabajo.cancel()
+        }
+
+    @Test
+    fun `la eta en vivo lleva la retencion de la ruta y la quita al pasarla`() =
+        runTest {
+            val retencion =
+                Incidencia("i", TipoIncidencia.RETENCION, listOf(punto(15_000.0)), "Ma-13", "x", null, null, null)
+            val valorador =
+                ValoradorRuta(SinParadasRuta, ProveedorIncidenciasRuta { listOf(retencion) }, Dispatchers.Unconfined) {
+                    Instant.parse("2026-12-10T10:00:00Z")
+                }
+            // En la salida (segunda fijación, 10 m) la retención queda por delante; a 16 km ya se pasó.
+            val antes = escenario(listOf(fijacion(0.0, 0.0), fijacion(10.0, 1.0)), valorador = valorador)
+            val despues = escenario(listOf(fijacion(0.0, 0.0), fijacion(16_000.0, 1_800.0)), valorador = valorador)
+            val a = launch { antes.sesion.correr(guiada()) }
+            val b = launch { despues.sesion.correr(guiada()) }
+            advanceTimeBy(100)
+
+            // Ritmo de partida de 0,112 s/m sobre lo que falta, más los 300 s sin multiplicar por el ritmo.
+            assertEquals(29_990.0 * 0.112 + 300.0, antes.progreso().tiempoRestanteS, 2.0)
+            assertEquals(antes.progreso().tiempoRestanteS * 1_000.0, antes.progreso().llegadaMs.toDouble(), 3_000.0)
+            // Pasada la retención ya no cuenta: solo queda el ritmo de lo que falta (el del viaje lo corrige un poco).
+            val restante = despues.progreso().tiempoRestanteS
+            assertEquals(14_000.0 * 0.112, restante, 0.1 * restante)
+            a.cancel()
+            b.cancel()
         }
 
     @Test

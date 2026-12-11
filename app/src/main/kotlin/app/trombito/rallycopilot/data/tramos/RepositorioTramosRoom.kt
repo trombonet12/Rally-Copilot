@@ -2,6 +2,7 @@ package app.trombito.rallycopilot.data.tramos
 
 import app.trombito.rallycopilot.data.db.FilaResumenTramo
 import app.trombito.rallycopilot.data.db.PasadaEntity
+import app.trombito.rallycopilot.data.db.PasadaSeccionEntity
 import app.trombito.rallycopilot.data.db.SubtramoEntity
 import app.trombito.rallycopilot.data.db.SubtramosDao
 import app.trombito.rallycopilot.data.db.TIPO_VIA
@@ -14,6 +15,7 @@ import app.trombito.rallycopilot.domain.tramos.EstadisticasPerfil
 import app.trombito.rallycopilot.domain.tramos.FiltroTramos
 import app.trombito.rallycopilot.domain.tramos.NombreAutomatico
 import app.trombito.rallycopilot.domain.tramos.OrigenPasada
+import app.trombito.rallycopilot.domain.tramos.PasadaDeSeccion
 import app.trombito.rallycopilot.domain.tramos.PasadaDeSector
 import app.trombito.rallycopilot.domain.tramos.PasadaDetallada
 import app.trombito.rallycopilot.domain.tramos.PuntoPasada
@@ -104,6 +106,40 @@ class RepositorioTramosRoom
                     }
                 }
             }
+
+        override suspend fun pasadasDeSeccion(): Map<String, List<PasadaDeSeccion>> =
+            withContext(dispatcher) {
+                dao
+                    .pasadasSeccion()
+                    .mapNotNull { fila ->
+                        try {
+                            val marcas =
+                                CodecTramos.decodificarMarcas(fila.marcas, listOf(Tramo.metaDe(fila.longitudM)))
+                            PasadaDeSeccion(fila.clave, fila.longitudM, Pasada(fila.clave, marcas, fila.totalMs))
+                        } catch (_: IllegalArgumentException) {
+                            null
+                        }
+                    }.groupBy { it.clave }
+            }
+
+        override suspend fun guardarPasadaDeSeccion(
+            seccion: PasadaDeSeccion,
+            inicioMs: Long,
+        ) {
+            val pasada = seccion.pasada
+            val obligatorias = listOf(0.0, Tramo.metaDe(seccion.longitudM))
+            withContext(dispatcher) {
+                dao.anadirPasadaSeccion(
+                    PasadaSeccionEntity(
+                        clave = seccion.clave,
+                        longitudM = seccion.longitudM,
+                        inicio = inicioMs,
+                        totalMs = pasada.totalMs,
+                        marcas = CodecTramos.codificarMarcas(CodecTramos.compactar(pasada.tiempos, obligatorias)),
+                    ),
+                )
+            }
+        }
 
         override suspend fun pasadasParaSubtramos(): Map<String, List<Pasada>> =
             withContext(dispatcher) {
@@ -255,7 +291,7 @@ class RepositorioTramosRoom
         }
 
         override suspend fun borrar(tramoId: String) {
-            withContext(dispatcher) { dao.borrar(tramoId) }
+            withContext(dispatcher) { dao.borrarTramo(tramoId) }
         }
 
         private suspend fun leer(fila: PasadaEntity): Pasada? =

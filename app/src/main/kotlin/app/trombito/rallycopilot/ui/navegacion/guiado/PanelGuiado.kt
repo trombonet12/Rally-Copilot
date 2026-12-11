@@ -53,6 +53,9 @@ internal data class DatosBanner(
     /** Ordinal de salida y vía de la maniobra siguiente (para la línea «Luego» compacta de las rotondas). */
     val siguienteSalida: Int? = null,
     val siguienteVia: String? = null,
+    /** Nombre de la calle de la maniobra (y de la siguiente), si la frase acaba en uno: va aparte de la frase. */
+    val calle: String? = null,
+    val siguienteCalle: String? = null,
 )
 
 /**
@@ -79,7 +82,8 @@ internal fun datosBanner(estado: EstadoNavegacion.Guiando): DatosBanner? {
     }
     return when {
         actual != null -> {
-            val (frase, via) = separarViaDeFrase(FrasesManiobra.frase(actual), actual.vias)
+            val completa = FrasesManiobra.frase(actual)
+            val (frase, via) = separarViaDeFrase(completa, actual.vias)
             DatosBanner(
                 tipo = actual.tipo,
                 distanciaM = distanciaM,
@@ -93,6 +97,8 @@ internal fun datosBanner(estado: EstadoNavegacion.Guiando): DatosBanner? {
                         val frase = FrasesManiobra.frase(s)
                         s.vias.map { it.trim() }.firstOrNull { it.isNotEmpty() && frase.endsWith(", $it") }
                     },
+                calle = calleDeFrase(completa, actual.vias),
+                siguienteCalle = siguiente?.let { calleDeFrase(FrasesManiobra.frase(it), it.vias) },
             )
         }
 
@@ -206,14 +212,16 @@ private fun Banner(
         BannerManiobra(
             tipo = datos.tipo,
             distanciaM = datos.distanciaM,
-            frase = frase,
-            siguiente = datos.siguiente,
+            frase = quitarCalle(frase, datos.calle),
+            calle = datos.calle?.let(::abreviarVias),
+            // La ficha «Luego» enseña la frase sin el nombre de la calle (las placas de carretera sí se quedan).
+            siguiente = datos.siguiente?.let { it.first to quitarCalle(it.second, datos.siguienteCalle) },
             modifier = Modifier.fillMaxWidth(),
             salidaRotonda = datos.salidaRotonda,
             via = datos.via,
             compacto = compacto,
             siguienteSalida = datos.siguienteSalida,
-            siguienteVia = datos.siguienteVia,
+            siguienteVia = datos.siguienteVia?.takeIf(::esReferenciaPlaca),
         )
     }
 }

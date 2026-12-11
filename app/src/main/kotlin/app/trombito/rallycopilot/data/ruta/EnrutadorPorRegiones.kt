@@ -4,6 +4,8 @@ import app.trombito.rallycopilot.data.datosmapa.EsperaDatosSembrados
 import app.trombito.rallycopilot.data.region.RegionActiva
 import app.trombito.rallycopilot.data.vias.FuenteVias
 import app.trombito.rallycopilot.di.DispatcherIo
+import app.trombito.rallycopilot.domain.diagnostico.RegistroDiagnostico
+import app.trombito.rallycopilot.domain.ritmo.ProveedorPerfilRitmo
 import app.trombito.rallycopilot.domain.ruta.Enrutador
 import app.trombito.rallycopilot.domain.ruta.PerfilRuta
 import app.trombito.rallycopilot.domain.ruta.ResultadoRuta
@@ -81,9 +83,25 @@ class EnrutadorPorRegiones internal constructor(
         siembra: EsperaDatosSembrados,
         vias: FuenteVias,
         conocidas: ViasConocidas,
+        perfilRitmo: ProveedorPerfilRitmo,
+        valorador: ValoradorRuta,
+        registro: RegistroDiagnostico,
     ) : this(
         fuente,
-        { tar -> EnrutadorValhalla(tar, fabrica, dispatcher, System::nanoTime, siembra, vias, conocidas) },
+        { tar ->
+            EnrutadorValhalla(
+                tar,
+                fabrica,
+                dispatcher,
+                System::nanoTime,
+                siembra,
+                vias,
+                conocidas,
+                perfilRitmo,
+                valorador,
+                registro,
+            )
+        },
     )
 
     private val cerrojo = Mutex()

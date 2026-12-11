@@ -17,7 +17,6 @@ import app.trombito.rallycopilot.ui.comunidad.EjemploComunidad
 import app.trombito.rallycopilot.ui.comunidad.EjemploSesion
 import app.trombito.rallycopilot.ui.comunidad.GrupoElegible
 import app.trombito.rallycopilot.ui.comunidad.SalirJuntosUi
-import app.trombito.rallycopilot.ui.copiloto.ETIQUETA_MICROFONO_BOTON
 import app.trombito.rallycopilot.ui.navegacion.NavegacionEnMapa
 import app.trombito.rallycopilot.ui.navegacion.NavegacionUiState
 import app.trombito.rallycopilot.ui.theme.RallyCopilotTheme
@@ -64,7 +63,7 @@ class DesplegableConduccionTest {
 
     private val banco = BancoCompose()
     private val datos = EstadoDatosMapa(instalados = DatosInstalados("2026.10.1", 1_000_000, conSatelite = false))
-    private val acciones = listOf(ETIQUETA_MICROFONO_BOTON, ETIQUETA_NOTAS_GRANDES_BOTON)
+    private val acciones = listOf(ETIQUETA_NOTAS_GRANDES_BOTON)
 
     private fun poner(
         oscuro: Boolean,

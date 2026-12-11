@@ -12,6 +12,7 @@ import app.trombito.rallycopilot.motor.vias.Via
 import kotlin.math.abs
 import kotlin.math.floor
 import kotlin.math.hypot
+import kotlin.math.roundToInt
 
 /** Clave de celda: `cx` en los 32 bits altos y `cy` en los bajos. */
 private const val BITS_CELDA = 32
@@ -47,11 +48,30 @@ enum class TipoAviso(
     CUIDADO("cuidado", esCuidado = true, palabra = ""),
 }
 
-/** Aviso en [posicionM] metros desde el inicio de la ruta. */
+/**
+ * Aviso en [posicionM] metros desde el inicio de la ruta. [salidaRotonda] es, en el aviso de una rotonda, el número de
+ * la salida que toma la ruta (1 = primera), si se pudo calcular sobre las vías: «rotonda, tercera salida».
+ */
 data class Aviso(
     val posicionM: Double,
     val tipo: TipoAviso,
-)
+    val salidaRotonda: Int? = null,
+) {
+    /** Lo que se canta suelto: la frase del tipo y, en una rotonda, su salida. */
+    val frase: String get() = conSalida(tipo.frase)
+
+    /** Lo que se canta unido a una nota; vacío si es solo «cuidado». */
+    val palabra: String get() = if (tipo.palabra.isEmpty()) "" else conSalida(tipo.palabra)
+
+    private fun conSalida(texto: String): String {
+        val ordinal = if (tipo == TipoAviso.ROTONDA) salidaRotonda?.let { ORDINALES.getOrNull(it - 1) } else null
+        return if (ordinal == null) texto else "$texto, $ordinal salida"
+    }
+
+    private companion object {
+        val ORDINALES = "primera segunda tercera cuarta quinta sexta séptima octava novena décima".split(' ')
+    }
+}
 
 /**
  * Datos de las vías que enriquecen la hoja: el índice espacial, el grafo y los datos de `vias-notas`; [umbrales]
@@ -71,7 +91,65 @@ class ContextoVias(
 class AvisosRuta(
     val avisos: List<Aviso>,
     val curvasPeligrosasM: List<Double>,
+    /** Tramos de la ruta (metros desde el inicio) que van por una rotonda (`junction=roundabout` o `circular`). */
+    val rotondasM: List<ClosedFloatingPointRange<Double>> = emptyList(),
 )
+
+/**
+ * Rotondas de la ruta que no salen de las etiquetas de la vía: las de un solo nodo, y la salida de las de anillo.
+ * Aparte de [ExtractorAvisos] para no inflarlo.
+ */
+private class RotondasDeRuta(
+    private val contexto: ContextoVias,
+) {
+    /**
+     * Rotondas de un solo nodo (`highway=mini_roundabout`, nodo `mini_roundabout` de los datos): el tramo de la ruta a
+     * [RADIO_MINI_M] a cada lado de donde pasa por el nodo. Como los demás nodos, solo cuenta si es de una vía de la
+     * ruta ([viasRuta]) y no de una paralela. No tiene anillo en los datos, así que no se calcula su salida.
+     */
+    fun minis(
+        ruta: List<PuntoGeo>,
+        viasRuta: Set<Long>,
+    ): List<ClosedFloatingPointRange<Double>> {
+        val plana = RutaPlana(ruta)
+        return contexto.datosNotas.nodos
+            .filter { it.tipo == NODO_MINI_ROTONDA && deLaRuta(it.punto, viasRuta) }
+            .mapNotNull { plana.proyectar(it.punto, RADIO_NODO_M) }
+            .map { maxOf(0.0, it - RADIO_MINI_M)..(it + RADIO_MINI_M) }
+    }
+
+    private fun deLaRuta(
+        punto: PuntoGeo,
+        viasRuta: Set<Long>,
+    ): Boolean {
+        val aristas = contexto.grafo.aristas(punto)
+        return aristas.isEmpty() || aristas.any { it.via.id in viasRuta }
+    }
+
+    /**
+     * El aviso de rotonda con la salida que toma la ruta: el anillo se recorre desde el punto de entrada hasta el
+     * de salida de la ruta ([GrafoVias.ordinalSalidaRotonda], el mismo cálculo que usa la navegación). Sin anillo en
+     * los datos o si no llega de uno al otro se queda sin salida («rotonda»).
+     */
+    fun conSalida(
+        aviso: Aviso,
+        rotondas: List<ClosedFloatingPointRange<Double>>,
+        muestras: List<AlturasRuta.Muestra>,
+    ): Aviso {
+        val tramo = rotondas.firstOrNull { it.start == aviso.posicionM }
+        if (aviso.tipo != TipoAviso.ROTONDA || tramo == null) return aviso
+
+        fun punto(s: Double) = muestras[(s / AlturasRuta.PASO_M).roundToInt().coerceIn(0, muestras.lastIndex)].punto
+        val salida = contexto.grafo.ordinalSalidaRotonda(punto(tramo.start), punto(tramo.endInclusive))
+        return aviso.copy(salidaRotonda = salida)
+    }
+
+    private companion object {
+        const val RADIO_NODO_M = 12.0
+        const val RADIO_MINI_M = 15.0
+        const val NODO_MINI_ROTONDA = "mini_roundabout"
+    }
+}
 
 /** Ordena por posición (y tipo) y descarta los del mismo tipo a menos de [SEPARACION_MIN_M] de uno ya elegido. */
 internal fun List<Aviso>.sinDuplicados(): List<Aviso> {
@@ -98,10 +176,18 @@ class ExtractorAvisos(
         if (muestras.isEmpty()) return AvisosRuta(emptyList(), emptyList())
         val tramos = LectorTramos(contexto).leer(muestras)
         val nodos = avisosDeNodos(ruta, tramos.viasRuta)
-        val cruces = crucesFueraDeRotondas(ruta, tramos.rotondas, tramos.viasRuta)
+        val enRotonda = RotondasDeRuta(contexto)
+        val minis = enRotonda.minis(ruta, tramos.viasRuta)
+        val rotondas = tramos.rotondas + minis
+        val cruces = crucesFueraDeRotondas(ruta, rotondas, tramos.viasRuta)
         val rasantes = rasantes(ruta).filterNot { enJunta(it.posicionM, tramos.extremosEstructuraM) }
-        val avisos = tramos.avisos + nodos.avisos + cruces + rasantes
-        return AvisosRuta(avisos.sinDuplicados(), (tramos.curvasPeligrosasM + nodos.curvasPeligrosasM).sorted())
+        val deTramos = tramos.avisos.map { enRotonda.conSalida(it, tramos.rotondas, muestras) }
+        val avisos = deTramos + minis.map { Aviso(it.start, TipoAviso.ROTONDA) } + nodos.avisos + cruces + rasantes
+        return AvisosRuta(
+            avisos.sinDuplicados(),
+            (tramos.curvasPeligrosasM + nodos.curvasPeligrosasM).sorted(),
+            rotondas,
+        )
     }
 
     private fun avisosDeNodos(
@@ -370,7 +456,7 @@ private class LectorTramos(
         booleanArrayOf(
             e?.bridge.let { it != null && it != "no" },
             e?.tunnel.let { it != null && it != "no" && it != "culvert" },
-            e?.junction == "roundabout",
+            via.esRotonda || e?.junction in JUNCTIONS_ROTONDA,
             e != null && estrecha(via, e),
         )
 
@@ -386,6 +472,7 @@ private class LectorTramos(
         val POS_ROTONDA = TIPOS.indexOf(TipoAviso.ROTONDA)
         val ESTRUCTURAS = setOf(TIPOS.indexOf(TipoAviso.PUENTE), TIPOS.indexOf(TipoAviso.TUNEL))
         const val ANCHO_ESTRECHA_M = 5.0
+        val JUNCTIONS_ROTONDA = setOf("roundabout", "circular")
     }
 }
 

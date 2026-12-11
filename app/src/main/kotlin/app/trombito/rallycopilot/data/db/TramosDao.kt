@@ -11,6 +11,12 @@ import kotlinx.coroutines.flow.Flow
 /** Lo que devuelve un `@Insert(IGNORE)` cuando la fila ya estaba (índice único). */
 private const val SIN_INSERTAR = -1L
 
+/** Pasadas de una misma sección (y longitud) que se conservan: las más rápidas. */
+const val PASADAS_SECCION_MAX = 10
+
+/** Diferencia (m) de longitud bajo la cual dos pasadas de sección con la misma clave son de la misma sección. */
+const val SECCION_LONGITUD_TOL_M = 50.0
+
 /** Resultados de los subtramos cronometrados durante las conducciones. */
 @Dao
 interface SubtramosDao {
@@ -216,6 +222,54 @@ abstract class TramosDao {
     @Query("SELECT COUNT(*) FROM pasada_sector")
     abstract suspend fun contarPasadasSector(): Int
 
+    /** Devuelve -1 sin insertar si ya hay una pasada de sección idéntica (misma clave, salida y tiempo). */
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    abstract suspend fun insertarPasadaSeccion(pasada: PasadaSeccionEntity): Long
+
+    /** Todas las pasadas de sección, por clave y de menor a mayor tiempo. */
+    @Query("SELECT * FROM pasada_seccion ORDER BY clave, totalMs, id")
+    abstract suspend fun pasadasSeccion(): List<PasadaSeccionEntity>
+
+    /**
+     * Borra las pasadas de la sección [clave] de longitud [longitudM] (± [toleranciaM]) que no están entre las
+     * [conservar] más rápidas: las de otra longitud, aunque tengan la misma clave, son de otra sección y no cuentan.
+     */
+    @Query(
+        "DELETE FROM pasada_seccion WHERE clave = :clave AND ABS(longitudM - :longitudM) <= :toleranciaM " +
+            "AND id NOT IN (SELECT id FROM pasada_seccion WHERE clave = :clave " +
+            "AND ABS(longitudM - :longitudM) <= :toleranciaM ORDER BY totalMs, id LIMIT :conservar)",
+    )
+    abstract suspend fun podarPasadasSeccion(
+        clave: String,
+        longitudM: Double,
+        toleranciaM: Double,
+        conservar: Int,
+    ): Int
+
+    /**
+     * Borra las pasadas de sección cuya clave (ids de tramos de vía unidos con «+») nombra al tramo [tramoId]: ya no
+     * existe (borrado o absorbido por una fusión) y la clave no volverá a salir. Los ids no llevan «+».
+     */
+    @Query("DELETE FROM pasada_seccion WHERE instr('+' || clave || '+', '+' || :tramoId || '+') > 0")
+    abstract suspend fun borrarPasadasSeccionDe(tramoId: String): Int
+
+    /**
+     * Guarda la pasada de sección y deja solo las [PASADAS_SECCION_MAX] más rápidas de su clave y longitud (las lentas
+     * no sirven de nada y cada una pesa lo que sus marcas; las de otra longitud no se tocan).
+     */
+    @Transaction
+    open suspend fun anadirPasadaSeccion(pasada: PasadaSeccionEntity) {
+        insertarPasadaSeccion(pasada)
+        podarPasadasSeccion(pasada.clave, pasada.longitudM, SECCION_LONGITUD_TOL_M, PASADAS_SECCION_MAX)
+    }
+
+    /** Borra el tramo (y, en cascada, sus pasadas) y las pasadas de sección que lo nombran en su clave. */
+    @Transaction
+    open suspend fun borrarTramo(id: String) {
+        borrarPasadasSeccionDe(id)
+        borrar(id)
+    }
+
     @Update
     abstract suspend fun actualizarTramo(tramo: TramoEntity): Int
 
@@ -299,7 +353,7 @@ abstract class TramosDao {
                 )
             }
             borrarPasadas(t.tramoId)
-            if (t.tramoId != superviviente.id) borrar(t.tramoId)
+            if (t.tramoId != superviviente.id) borrarTramo(t.tramoId)
         }
     }
 

@@ -3,7 +3,7 @@
 > Propósito: fijar qué frases genera el motor de notas, cuándo salen y con qué umbral · Audiencia: agente principal, Joan y quien calibre o revise las notas (H3, H11) · Actualizado: 2026-12-06 · Relacionado: docs/DECISIONES.md § Notas de rally, § H33–H47, § v2.0, § v2.2, docs/investigacion/notas-de-rally.md (histórica), docs/arquitectura.md
 
 ## Resumen
-Este glosario describe lo que **de verdad** produce `motor/` (paquete `notas`) en v1.2.0, no un borrador: cada frase, su condición y un ejemplo real de los goldens `motor/src/test/resources/notas/ma-2141-hoja.txt` y `ma-10-hoja.txt`. Una nota tiene la forma `[cuidado,] [avisos unidos,] dirección grado [modificadores] [sobre puente] [, distancia]`, con dirección siempre primero. Desde H13 el grado sale **solo del giro total de la curva** (ángulo), y desde H14a las curvas se detectan **por rumbo**; el radio solo sirve para «cierra», «abre», la escuadra y el encadenado. Las decisiones y su motivo están en `docs/DECISIONES.md § Notas de rally` (2026-11-03 y 2026-11-06): aquí no se copian. Los umbrales son calibrables y los números de este documento son los valores por defecto del código; si cambian, manda el código.
+Este glosario describe lo que **de verdad** produce `motor/` (paquete `notas`) en v1.2.0, no un borrador: cada frase, su condición y un ejemplo real de los goldens `motor/src/test/resources/notas/ma-2141-hoja.txt` y `ma-10-hoja.txt`. Una nota tiene la forma `[cuidado,] [avisos unidos,] dirección grado [modificadores] [sobre puente] [, distancia]`, con dirección siempre primero. Desde H13 el grado sale **solo del giro total de la curva** (ángulo), y desde H14a las curvas se detectan **por rumbo**; el radio solo sirve para «cierra», «abre», la escuadra, la horquilla cerrada y el encadenado. Las decisiones y su motivo están en `docs/DECISIONES.md § Notas de rally` (2026-11-03 y 2026-11-06): aquí no se copian. Los umbrales son calibrables y los números de este documento son los valores por defecto del código; si cambian, manda el código.
 
 Al final hay un apartado con los términos de la 2.x (tramos, grupos, sesión en vivo, regiones y cuaderno), que no son frases del motor de notas pero se usan en la app y en los documentos.
 
@@ -49,7 +49,8 @@ Horquilla: «horquilla izquierda» o «horquilla derecha», con `larga` o `muy l
 | `1830 m  izquierda tres muy larga y  [119° R135 m]` | «muy larga» por arco (≥ 200 m), no por ángulo | ma-2141 |
 | `290 m  izquierda cuatro larga abre, cuarenta  [65° R247 m]` | «larga» y «abre» juntos, con distancia | ma-2141 |
 | `140 m  cuidado, derecha uno larga cierra sobre puente y  [163° R51 m]` | Precaución por «uno» que cierra, «larga», «sobre puente», unida | ma-2141 |
-| `1385 m  cuidado, izquierda uno cierra y  [177° R11 m]` | 177° es grado 1 (el más cerrado antes de la horquilla) | ma-2141 |
+| `1385 m  cuidado, horquilla izquierda y  [177° R11 m]` | 177° con arco corto y radio pequeño: horquilla cerrada (§ Horquilla), sin «cierra» | ma-2141 |
+| `32260 m  cruce, stop, izquierda escuadra, cuarenta  [107° R15 m]` | Esquina de ~90° corta y cerrada: escuadra, sin grado ni «abre»; el cruce y el stop del arco se cantan delante (§ Escuadra) | ma-10 |
 | `1560 m  cuidado, horquilla derecha, cincuenta  [195° R13 m]` | Más de 180°: horquilla, sin grado, con distancia | ma-2141 |
 | `3185 m  cuidado, puente, horquilla derecha larga y  [265° R19 m]` | La corbata: puente unido antes de la horquilla, «larga», unida | ma-2141 |
 | `4865 m  horquilla derecha muy larga y  [192° R148 m]` | Horquilla «muy larga» (arco ≥ 200 m), sin «cuidado» | ma-2141 |
@@ -60,7 +61,7 @@ Horquilla: «horquilla izquierda» o «horquilla derecha», con `larga` o `muy l
 | `990 m  ceda el paso, izquierda cinco, cien  [46° R33 m]` | Aviso «ceda el paso» unido, con distancia | ma-10 |
 | `7955 m  cuidado, resalto, izquierda seis y  [22° R137 m]` | «Resalto» unido tras «cuidado» | ma-10 |
 
-Los goldens vigentes no contienen ninguna «escuadra»: su frase y su regla se cubren con los tests de `GeneradorNotas`.
+Los goldens vigentes contienen cuatro «escuadras» (ma-2141: 3760 y 9170 m; ma-10: 25060 y 32260 m) y cinco horquillas cerradas de menos de 180° (ma-2141: 1385, 3875, 4720, 5155 y 6180 m); su regla se cubre además con `EscuadrasTest` y los tests de `GeneradorNotas`.
 
 ## Grados por ángulo
 
@@ -74,22 +75,28 @@ Desde H13 (v1.1.0, 2026-11-03) el grado depende **solo del giro total** de la cu
 | 60° a 90° | 4 |
 | 90° a 120° | 3 |
 | 120° a 150° | 2 |
-| 150° a 180° | 1 (la más cerrada) |
+| 150° a 180° | 1 (la más cerrada), salvo la horquilla cerrada (§ Horquilla) |
 | más de 180° | Horquilla (sin grado) |
+| 165° a 180°, arco ≤ 75 m y radio mínimo ≤ 12 m | Horquilla (sin grado) |
 
-En el límite exacto gana el número mayor: 30° es 6, 60° es 5, 180° es 1 y 181° es horquilla. El radio ya no cambia el grado: una curva de 40° sale «cinco» aunque su radio sea de 20 m.
+En el límite exacto gana el número mayor: 30° es 6, 60° es 5, 180° es 1 y 181° es horquilla (salvo la horquilla cerrada de arriba). El radio ya no cambia el grado: una curva de 40° sale «cinco» aunque su radio sea de 20 m.
 
 ### Escuadra
 
-Una curva de **70° a 110°** con arco de **30 m o menos** y radio mínimo de **15 m o menos** (un ángulo recto cerrado y lento) se canta «derecha escuadra» o «izquierda escuadra» (`Modificador.ESCUADRA`). Cuenta como grado 3 para las comparaciones internas (precaución por salto de grado) y como «muy cerrada» en las notas simplificadas; no lleva «larga» ni «cierra»/«abre». Una curva de unos 90° más abierta (arco largo o radio mayor de 15 m) sigue siendo un 3 o un 4 normal. Se reconoce también por voz (`InterpreteOrdenes`; H14a la da por resuelta, VERIFICAR con la prueba en coche).
+Cualquier giro de unos 90° con un **radio real de unos 15 m o menos** es una escuadra: una curva de **75° a 110°** con arco de **65 m o menos**, radio mínimo de **20 m o menos** y radio central de **27 m o menos** (arco y radios son los de la traza ya suavizada, ver abajo) se canta «derecha escuadra» o «izquierda escuadra» (`Modificador.ESCUADRA`). Cuenta como grado 3 para las notas y como **grado 1** para la precaución (salto de grado, rasante antes, cambio de rasante en el arco) y para pasar delante un stop o cruce (§ Dentro del arco de una curva); en las notas simplificadas es «muy cerrada»; no lleva «larga» ni «cierra»/«abre». Una curva de unos 90° más abierta (R real de unos 20 m o más, es decir, radio mínimo medido de más de 20 m, o arco de más de 65 m) sigue siendo un 3 o un 4 normal. Los valores salen de medir sobre la traza suavizada (sigma 10 m), que reparte el giro: una esquina de 90° perfecta mide 50 m de arco y 13 m de radio mínimo, una curva redondeada de R 15 m, 60 m y 19 m (escuadra), y una de R 20 m, 70 m y 22 m (no); con los umbrales primeros (30 m y 15 m) la escuadra era inalcanzable. Nunca se canta dentro de una rotonda (§ Rotondas y picos del GPS). Se reconoce también por voz (`InterpreteOrdenes`; H14a la da por resuelta, VERIFICAR con la prueba en coche).
 
 ### Horquilla
 
-Más de 180° de giro: «horquilla izquierda» o «horquilla derecha», sin grado. Puede llevar «larga» o «muy larga» (por arco) pero nunca «cierra» ni «abre». Desde H13 no hay umbral de radio: lo único que decide es el ángulo. Ejemplo: `3185 m  cuidado, puente, horquilla derecha larga y  [265° R19 m]`.
+Más de 180° de giro, **o bien 165° a 180° con arco de 75 m o menos y radio mínimo de 12 m o menos** (la horquilla cerrada: una de verdad sale de la traza suavizada con 170–180°, 40–70 m de arco y radio mínimo de 4–9 m, y un 180° perfecto mide 179,7°, justo bajo el corte antiguo): «horquilla izquierda» o «horquilla derecha», sin grado. Una curva de 165–180° más abierta (arco largo o radio mayor de 12 m, p. ej. las uno largas de la Ma-10) sigue siendo un uno. Puede llevar «larga» o «muy larga» (por arco) pero nunca «cierra» ni «abre». Nunca se canta dentro de una rotonda (§ Rotondas y picos del GPS). Ejemplo: `3185 m  cuidado, puente, horquilla derecha larga y  [265° R19 m]`.
 
 ### Cómo se detectan las curvas (H14a)
 
 Desde H14a (v1.2.0) `DetectorCurvas` segmenta la traza **por rumbo**, no por radio: ya no exige un radio menor de 400 m para abrir una curva. El zigzag se filtra con una inversión de 4°, las rachas casi rectas separan y recortan curvas, el mínimo es 5° en el detector y 10° en el generador, y el radio tiene tope de 10 km. Los parámetros y los resultados medidos en la traza real de Joan están en `docs/DECISIONES.md § Notas de rally` (2026-11-06). Consecuencia: cualquier giro de 10° o más acaba cantándose, y en rectas no salen notas.
+
+### Rotondas y picos del GPS
+
+- **Rotondas:** `ExtractorAvisos` sabe qué tramos de la ruta van por una vía con `junction=roundabout` o `circular` (también la etiqueta de `vias-notas`) o pasan a 15 m o menos de un nodo `mini_roundabout` de una vía de la ruta (si los datos lo traen; no se confirma que `rally-copilot-data` lo emita, y sin anillo no tiene salida: solo «rotonda»), y los expone en `AvisosRuta.rotondasM`. `GeneradorHoja` descarta **cualquier curva cuyo arco se solape, aunque sea en parte, con una rotonda**: dentro nunca se canta horquilla, escuadra ni grado, y se canta el aviso «rotonda» con su salida, como un copiloto: «rotonda, tercera salida» (`Aviso.salidaRotonda`, calculada con `GrafoVias.ordinalSalidaRotonda`, el mismo recuento que la navegación; sin anillo en los datos, solo «rotonda»). Sin datos de vías (sin contexto) no se conocen las rotondas y no se aplica.
+- **Picos del GPS:** `Remuestreo` descarta antes de remuestrear un punto aislado que se aparta 10 m o más del eje de sus vecinos, cuando estos están a 40 m o menos entre sí y, sin ese punto, la traza sigue recta (giros en los vecinos de 25° o menos). Una esquina o una horquilla de verdad, aunque tenga pocos puntos, no cumple lo último. Las distancias de la traza siguen siendo las de la polilínea original. Antes un punto a 25 m del eje daba una escuadra falsa de 102° entre dos curvas de unos 50°.
 
 ### Qué sigue dependiendo del radio
 
@@ -104,7 +111,7 @@ El radio y la **velocidad de referencia** (vRef: el límite de la vía o, sin é
 
 | Modificador | Condición (código) | Frase |
 |---|---|---|
-| Escuadra | Ángulo 70–110°, arco ≤ 30 m y radio mínimo ≤ 15 m. Excluye a los demás | «escuadra» (sustituye al grado) |
+| Escuadra | Ángulo 75–110°, arco ≤ 65 m, radio mínimo ≤ 20 m y radio central ≤ 27 m; no en una rotonda. Excluye a los demás | «escuadra» (sustituye al grado) |
 | Larga | Longitud de arco (fin − inicio) ≥ 100 m | «larga» |
 | Muy larga | Arco ≥ 200 m. Sustituye a «larga» | «muy larga» |
 | Cierra | Grado ≤ 4; arco ≥ 40 m; grado de salida < grado de entrada; R entrada / R salida ≥ 1,4 | «cierra» |
@@ -147,7 +154,7 @@ Avisos de `ExtractorAvisos` (`TipoAviso`). Se cantan solos o unidos a una nota. 
 - **Rasantes:** prioridad salto > rasante > cambio de rasante = compresión (a igual prioridad gana la primera). Dos rasantes a menos de 60 m (`separacionM`) se quedan con la de mayor prioridad. Las rasantes a 30 m o menos de un extremo de puente o túnel se descartan (artefacto del MDT, `JUNTA_M`).
 - **Stop y ceda de un cruce:** no se avisan si la ruta llega por la vía principal del cruce (de mayor rango, o de igual rango con la misma `ref`). En un nodo que no es cruce, siempre se avisan. Un nodo sin aristas (no está en el grafo) también sale.
 - **Unión:** los avisos a menos de 20 m antes de una nota se cantan con ella: «salto, izquierda seis y» (ma-10 `25110 m`). Dentro de una cadena «y», un cambio de rasante se descarta; los demás avisos (también la compresión: «compresión, derecha cuatro») se unen igual.
-- **Dentro del arco de una curva:** un puente se canta «sobre puente» y un rasante «sobre rasante» al final de la nota; un cambio de rasante que cae en el arco de una nota de grado 2 o menos o de una horquilla se descarta (artefacto del MDT en una curva cerrada; en una de grado 3 o más sigue sus reglas normales).
+- **Dentro del arco de una curva:** un puente se canta «sobre puente» y un rasante «sobre rasante» al final de la nota; un cambio de rasante que cae en el arco de una nota de grado 2 o menos, de una escuadra o de una horquilla se descarta (artefacto del MDT en una curva cerrada; en una de grado 3 o más sigue sus reglas normales). Un **stop, ceda el paso o cruce** que cae en los primeros 40 m del arco de una horquilla, una escuadra o una nota de grado 1–2 se canta **delante** de ella: `32260 m  cruce, stop, izquierda escuadra, cuarenta  [107° R15 m]` (ma-10; antes sonaba la escuadra y después el cruce y el stop).
 - Los avisos que no se unen salen sueltos, en su posición.
 
 ## Precaución («cuidado,»)
@@ -156,9 +163,9 @@ Marcas generosas a propósito (docs/DECISIONES.md § Respuestas de Joan a QUESTI
 
 | Motivo | Umbral |
 |---|---|
-| Cierra fuerte | Grado 1–2 y «cierra» |
-| Rasante antes | Grado 1–3 u horquilla, con rasante, salto o cambio de rasante en los 60 m anteriores |
-| Salto de grado | Dos o más grados más cerrada que la nota anterior, a menos de 150 m de ella, y sin horquilla a menos de 400 m antes de la nota |
+| Cierra fuerte | Grado 1–2 y «cierra» (la escuadra cuenta como grado 1, aunque nunca cierra) |
+| Rasante antes | Grado 1–3, escuadra u horquilla, con rasante, salto o cambio de rasante en los 60 m anteriores |
+| Salto de grado | Dos o más grados más cerrada que la nota anterior (la horquilla vale 0 y la escuadra 1), a menos de 150 m de ella, y sin horquilla a menos de 400 m antes de la nota |
 | Horquilla tras recta | Horquilla tras más de 300 m sin curva |
 | Peligro en la curva | `hazard:curve` a 30 m o menos de la curva |
 

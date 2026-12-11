@@ -1,52 +1,13 @@
 package app.trombito.rallycopilot.ui.mapa
 
-import androidx.compose.foundation.layout.BoxScope
-import androidx.compose.foundation.layout.navigationBarsPadding
-import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.SnackbarHost
-import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.MutableIntState
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.unit.dp
-import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import app.trombito.rallycopilot.R
-import app.trombito.rallycopilot.domain.navegacion.EstadoNavegacion
-import app.trombito.rallycopilot.motor.geo.PuntoGeo
-import app.trombito.rallycopilot.ui.ajustes.EstadoVozDescarga
-import app.trombito.rallycopilot.ui.alertas.AlertasUiState
 import app.trombito.rallycopilot.ui.alertas.AlertasViewModel
 import app.trombito.rallycopilot.ui.copiloto.AccionesCopiloto
-import app.trombito.rallycopilot.ui.copiloto.CopilotoEnMapa
 import app.trombito.rallycopilot.ui.copiloto.CopilotoViewModel
-import app.trombito.rallycopilot.ui.edicion.AccionesEdicionMapa
-import app.trombito.rallycopilot.ui.edicion.EdicionEnMapa
-import app.trombito.rallycopilot.ui.edicion.EdicionMapaUiState
-import app.trombito.rallycopilot.ui.edicion.EdicionMapaViewModel
 import app.trombito.rallycopilot.ui.navegacion.AccionesNavegacion
-import app.trombito.rallycopilot.ui.navegacion.NavegacionEnMapa
-import app.trombito.rallycopilot.ui.navegacion.NavegacionUiState
 import app.trombito.rallycopilot.ui.navegacion.NavegacionViewModel
-import app.trombito.rallycopilot.ui.navegacion.PanelGuiado
-import app.trombito.rallycopilot.ui.navegacion.notas.NotasViewModel
-import app.trombito.rallycopilot.ui.navegacion.panelGuiadoMapa
-import app.trombito.rallycopilot.ui.theme.LocalTemaOscuro
-import app.trombito.rallycopilot.ui.tramos.AccionesSalidaCrono
-import app.trombito.rallycopilot.ui.tramos.CronoViewModel
-import app.trombito.rallycopilot.ui.tramos.CuentaAtrasPorVoz
-import app.trombito.rallycopilot.ui.tramos.LocalAbrirAnalisis
-import app.trombito.rallycopilot.ui.tramos.LocalAccionesSalidaCrono
-import kotlin.math.floor
 
 internal fun accionesCopiloto(vm: CopilotoViewModel) =
     AccionesCopiloto(
@@ -71,6 +32,10 @@ internal fun accionesCopiloto(vm: CopilotoViewModel) =
         onAvisarIncidencias = vm::onAvisarIncidencias,
         onAvisarVelocidad = vm::onAvisarVelocidad,
         onVelocidadHabla = vm::onVelocidadHabla,
+        onAvisoVisible = vm::onAvisoVisible,
+        onOcultarRadaresMapa = vm::onOcultarRadaresMapa,
+        onOcultarIncidenciasMapa = vm::onOcultarIncidenciasMapa,
+        onMostrarExploracion = vm::onMostrarExploracion,
     )
 
 internal fun accionesMapa(
@@ -104,6 +69,8 @@ internal fun accionesNavegacion(vm: NavegacionViewModel) =
         onIrAqui = vm::irAqui,
         onAnadirParadaDelPunto = vm::anadirParadaDelPunto,
         onFijarCasa = vm::fijarCasaDelPunto,
+        onFijarTrabajo = vm::fijarTrabajoDelPunto,
+        onEmpezarLibre = vm::empezarLibreConBandera,
         onAbrirBusqueda = vm::abrirBusquedaGuiando,
         onTripACero = vm::reiniciarTrip,
         onCerrarBusqueda = vm::cerrarBusquedaGuiando,
@@ -125,6 +92,7 @@ internal fun rememberAccionesDelMapa(
     onAbrirMapasOffline: () -> Unit,
     onSalir: () -> Unit,
     calor: CalorViewModel,
+    onCerrarMarcador: () -> Unit,
 ): AccionesMapa =
     remember(
         viewModel,
@@ -134,6 +102,7 @@ internal fun rememberAccionesDelMapa(
         onAbrirMapasOffline,
         onSalir,
         calor,
+        onCerrarMarcador,
     ) {
         accionesMapa(viewModel, permiso, alertas, reservaPuntoPx)
             .copy(
@@ -142,5 +111,6 @@ internal fun rememberAccionesDelMapa(
                 onCalor = calor::onActivo,
                 onModoCalor = calor::onModo,
                 onCerrarCalor = calor::onCerrarFicha,
+                onCerrarMarcador = onCerrarMarcador,
             )
     }

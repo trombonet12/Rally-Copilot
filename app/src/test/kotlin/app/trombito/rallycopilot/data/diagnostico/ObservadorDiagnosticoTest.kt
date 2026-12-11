@@ -64,13 +64,25 @@ class ObservadorDiagnosticoTest {
         estado.value = EstadoNavegacion.Inactiva
         val texto = registro.lineas.joinToString("\n")
         assertTrue(texto, "navegacion inicio modo=guiado perfil=SINUOSA" in texto)
-        assertTrue(texto, "ruta calculada km=12.34 previsto_s=900" in texto)
+        assertTrue(texto, "ruta calculada km=12.34 maniobras=" in texto)
         assertTrue(texto, "recalculo iniciado" in texto)
         assertTrue(texto, "ruta recalculada km=9.00" in texto)
         assertTrue(texto, "navegacion llegada" in texto)
         assertTrue("el nombre del destino no se registra: $texto", "Sóller" !in texto)
         assertTrue(texto, "navegacion fin modo=llegada" in texto)
         assertTrue(registro.lineas.none { FiltroRegistro.sospechosa(it) })
+        alcance.cancel()
+    }
+
+    @Test
+    fun `el motivo de un error de ruta se anota sin coordenadas`() {
+        val alcance = TestScope(UnconfinedTestDispatcher())
+        val estado = MutableStateFlow<EstadoNavegacion>(EstadoNavegacion.Inactiva)
+        observador(estado, MutableStateFlow(null), alcance).iniciar()
+        estado.value = EstadoNavegacion.Error("No hay ruta desde 39.571234,2.650987 hasta -3.703790,40.416775")
+        val texto = registro.lineas.joinToString("\n")
+        assertTrue(texto, "navegacion error motivo=" in texto)
+        assertTrue(texto, "39.571234" !in texto && "2.650987" !in texto && "40.416775" !in texto)
         alcance.cancel()
     }
 

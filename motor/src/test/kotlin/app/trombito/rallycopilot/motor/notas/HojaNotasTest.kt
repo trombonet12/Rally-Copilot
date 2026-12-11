@@ -54,6 +54,49 @@ class HojaNotasTest {
         )
     }
 
+    private val escuadra = setOf(Modificador.ESCUADRA)
+
+    @Test
+    fun `un stop o un cruce en los primeros 40 m del arco de una escuadra se canta delante de ella`() {
+        val notas = listOf(nota(100.0, 3, escuadra, finM = 160.0, direccion = Direccion.IZQUIERDA))
+        val avisos = listOf(aviso(122.0, TipoAviso.CRUCE), aviso(133.0, TipoAviso.STOP), aviso(140.0, TipoAviso.CEDA))
+        val elementos = Ensamblado.unir(notas, avisos)
+        assertEquals(listOf("cruce, stop, ceda el paso, izquierda escuadra"), elementos.map { it.frase })
+        assertEquals(100.0, elementos.single().posicionM, 0.0)
+    }
+
+    @Test
+    fun `lo mismo vale para una horquilla y para un uno o un dos`() {
+        listOf(null, 1, 2).forEach { grado ->
+            val notas = listOf(nota(100.0, grado = grado, finM = 160.0))
+            val elementos = Ensamblado.unir(notas, listOf(aviso(130.0, TipoAviso.STOP)))
+            assertTrue("grado $grado: ${elementos.map { it.frase }}", elementos.single().frase.startsWith("stop, "))
+        }
+    }
+
+    @Test
+    fun `un stop pasados 40 m del arco, o en una curva de grado 3 o mas, no se mueve`() {
+        val escuadra3 = listOf(nota(100.0, 3, escuadra, finM = 160.0))
+        val tarde = Ensamblado.unir(escuadra3, listOf(aviso(141.0, TipoAviso.STOP)))
+        assertEquals(listOf("derecha escuadra", "stop"), tarde.map { it.frase })
+        val media = Ensamblado.unir(listOf(nota(100.0, 3, finM = 160.0)), listOf(aviso(120.0, TipoAviso.STOP)))
+        assertEquals(listOf("derecha tres", "stop"), media.map { it.frase })
+    }
+
+    @Test
+    fun `un semaforo o un puente dentro de la escuadra no cambian de sitio por esta regla`() {
+        val notas = listOf(nota(100.0, 3, escuadra, finM = 160.0))
+        val elementos = Ensamblado.unir(notas, listOf(aviso(120.0, TipoAviso.SEMAFORO)))
+        assertEquals(listOf("derecha escuadra", "semáforo"), elementos.map { it.frase })
+    }
+
+    @Test
+    fun `un cambio de rasante dentro del arco de una escuadra se descarta`() {
+        val notas = listOf(nota(100.0, 3, escuadra, finM = 160.0))
+        val elementos = Ensamblado.unir(notas, listOf(aviso(120.0, TipoAviso.CAMBIO_RASANTE)))
+        assertEquals(listOf("derecha escuadra"), elementos.map { it.frase })
+    }
+
     @Test
     fun `un aviso a 20 m o mas antes de la nota va suelto`() {
         val elementos = Ensamblado.unir(listOf(nota(100.0)), listOf(aviso(80.0, TipoAviso.RASANTE)))
@@ -294,6 +337,16 @@ class HojaNotasTest {
     fun `el salto de grado marca si la horquilla anterior queda a 400 m o mas`() {
         val notas = listOf(nota(100.0, null, finM = 140.0), nota(600.0, 5, finM = 640.0), nota(700.0, 3))
         assertTrue(marcar(notas)[2])
+    }
+
+    @Test
+    fun `una escuadra cuenta como un grado 1 para el salto de grado y la rasante`() {
+        val salto = marcar(listOf(nota(100.0, 4, finM = 140.0), nota(200.0, 3, escuadra, finM = 240.0)))
+        assertEquals(listOf(false, true), salto)
+        // Tras un 2 no es un salto de dos grados (2 - 1).
+        assertEquals(listOf(false, false), marcar(listOf(nota(100.0, 2, finM = 140.0), nota(200.0, 3, escuadra))))
+        val rasante = marcar(listOf(nota(200.0, 3, escuadra)), listOf(aviso(180.0, TipoAviso.RASANTE)))
+        assertEquals(listOf(true), rasante)
     }
 
     @Test

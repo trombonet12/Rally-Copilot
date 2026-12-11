@@ -8,6 +8,13 @@ import app.trombito.rallycopilot.domain.alertas.ErrorIncidencias
 import app.trombito.rallycopilot.motor.alertas.CajaGeo
 import app.trombito.rallycopilot.motor.alertas.LectorDatex
 import app.trombito.rallycopilot.motor.alertas.TipoIncidencia
+import app.trombito.rallycopilot.motor.geo.PuntoGeo
+import app.trombito.rallycopilot.motor.vias.EjesCarreteras
+import app.trombito.rallycopilot.motor.vias.HitoKm
+import app.trombito.rallycopilot.motor.vias.IndicePuntosKm
+import app.trombito.rallycopilot.motor.vias.LocalizadorPk
+import app.trombito.rallycopilot.motor.vias.SentidoUnico
+import app.trombito.rallycopilot.motor.vias.Via
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runTest
@@ -100,6 +107,7 @@ class RepositorioIncidenciasFuenteTest {
         config: ConfigDatosMapa = entorno.config,
         fuente: FuenteIncidencias = FuenteIncidencias.DGT,
         zonas: () -> List<CajaGeo> = { listOf(LectorDatex.MALLORCA) },
+        localizador: suspend () -> LocalizadorPk? = { null },
     ) = RepositorioIncidenciasFuente(
         ClienteHttp.paraDgt(config),
         fuente.url,
@@ -109,6 +117,7 @@ class RepositorioIncidenciasFuenteTest {
         topeBytes,
         zonas,
         fuente,
+        localizador,
     )
 
     private fun servir(
@@ -379,6 +388,96 @@ class RepositorioIncidenciasFuenteTest {
             assertEquals(TipoIncidencia.RETENCION, incidencias.single().tipo)
             assertTrue(File(directorio, "incidencias-sct.xml.gz").isFile)
             assertFalse(File(directorio, "incidencias-dgt.xml.gz").exists())
+        }
+
+    /** La situación GUID-2 sin coordenadas, ahora con carretera y PK como las del SCT (C-352, km 17,3). */
+    private val datexSctConPk =
+        datexSct.replace(
+            "<_0:referencePointLinear/>",
+            """<_0:referencePointLinear><_0:referencePointPrimaryLocation><_0:referencePoint>
+              <_0:roadNumber>C-352</_0:roadNumber><_0:referencePointDistance>17300.0</_0:referencePointDistance>
+            </_0:referencePoint></_0:referencePointPrimaryLocation></_0:referencePointLinear>""",
+        )
+
+    /** C-352 recta al este desde (41,80; 2,00), con un hito por km desde el km 10. */
+    private fun localizadorC352(): LocalizadorPk {
+        fun punto(esteM: Double): PuntoGeo {
+            val dLon = Math.toDegrees(esteM / (PuntoGeo.RADIO_TIERRA_M * Math.cos(Math.toRadians(41.80))))
+            return PuntoGeo(41.80, 2.00 + dLon)
+        }
+        val puntos = (0..30_000 step 500).map { punto(it.toDouble()) }
+        val via = Via(1, "secondary", null, null, null, SentidoUnico.NO, "C-352", null, puntos)
+        val hitos = (0..30_000 step 1_000).map { HitoKm("C-352", 10.0 + it / 1_000.0, punto(it.toDouble())) }
+        return LocalizadorPk(EjesCarreteras(listOf(via), IndicePuntosKm(hitos)))
+    }
+
+    private fun servirSct(xml: String) =
+        entorno.servidor.servir(URL(FuenteIncidencias.SCT.url).path, ServidorFalso.Recurso(xml.toByteArray()))
+
+    @Test
+    fun `con localizador una situacion sin coordenadas con carretera y PK sale en su posicion`() =
+        runTest {
+            servirSct(datexSctConPk)
+            val repo =
+                repositorio(
+                    fuente = FuenteIncidencias.SCT,
+                    zonas = { listOf(cataluna) },
+                    localizador = { localizadorC352() },
+                )
+
+            repo.refrescar()
+
+            val incidencias =
+                repo.incidencias.value.incidencias
+                    .associateBy { it.id }
+            assertEquals(setOf("sct:GUID-1", "sct:GUID-2"), incidencias.keys)
+            val situada = incidencias.getValue("sct:GUID-2")
+            assertEquals(1, situada.puntos.size)
+            assertEquals(41.80, situada.puntos.single().lat, 1e-4)
+            assertEquals(17.3, situada.pkDesde!!, 1e-9)
+        }
+
+    @Test
+    fun `si el localizador falla las incidencias con coordenadas siguen saliendo y el feed no se pierde`() =
+        runTest {
+            servirSct(datexSctConPk)
+            val repo =
+                repositorio(
+                    fuente = FuenteIncidencias.SCT,
+                    zonas = { listOf(cataluna) },
+                    localizador = { throw OutOfMemoryError("ejes") },
+                )
+
+            repo.refrescar()
+
+            assertEquals(
+                listOf("sct:GUID-1"),
+                repo.incidencias.value.incidencias
+                    .map { it.id },
+            )
+            assertNull(repo.incidencias.value.errorUltimo)
+            assertTrue(File(directorio, "incidencias-sct.xml.gz").isFile)
+        }
+
+    @Test
+    fun `si el localizador falla al leer la copia de disco la app no se cae y las que tienen coordenadas salen`() =
+        runTest {
+            servirSct(datexSctConPk)
+            repositorio(
+                fuente = FuenteIncidencias.SCT,
+                zonas = { listOf(cataluna) },
+                localizador = { localizadorC352() },
+            ).refrescar()
+
+            val reabierto =
+                repositorio(
+                    fuente = FuenteIncidencias.SCT,
+                    zonas = { listOf(cataluna) },
+                    localizador = { throw IOException("ilegible") },
+                )
+            reabierto.refrescar()
+
+            assertTrue(ids(reabierto).contains("sct:GUID-1"))
         }
 
     @Test

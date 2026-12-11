@@ -41,7 +41,7 @@ class GeneradorNotasTest {
     fun `el grado depende solo del angulo y no del radio`() {
         listOf(20.0, 100.0, 300.0).forEach { radio ->
             assertEquals(6, una(curva(radio = radio, angulo = 20.0)).grado)
-            assertEquals(4, una(curva(radio = radio, angulo = 75.0)).grado)
+            assertEquals(4, una(curva(radio = radio, angulo = 74.0)).grado)
             assertEquals(2, una(curva(radio = radio, angulo = 140.0)).grado)
         }
     }
@@ -91,6 +91,30 @@ class GeneradorNotasTest {
     }
 
     @Test
+    fun `una curva de 165 a 180 grados corta y cerrada es horquilla y los limites son 165 grados, 75 m y 12 m`() {
+        fun horquilla(
+            angulo: Double = 175.0,
+            arco: Double = 75.0,
+            radioMin: Double = 12.0,
+        ) = una(Curva(0.0, arco, Direccion.IZQUIERDA, angulo, 15.0, 15.0, 15.0, radioMin)).grado == null
+        assertTrue(horquilla())
+        assertTrue(horquilla(angulo = 165.0))
+        assertTrue(horquilla(angulo = 180.0))
+        assertFalse(horquilla(angulo = 164.9))
+        assertFalse(horquilla(arco = 75.1))
+        assertFalse(horquilla(radioMin = 12.1))
+        assertEquals(1, una(Curva(0.0, 120.0, Direccion.IZQUIERDA, 175.0, 25.0, 25.0, 25.0, 22.0)).grado)
+    }
+
+    @Test
+    fun `la horquilla cerrada de menos de 180 grados no lleva cierra ni escuadra`() {
+        val nota = una(Curva(0.0, 55.0, Direccion.DERECHA, 177.0, 10.0, 40.0, 8.0, 6.0))
+        assertNull(nota.grado)
+        assertTrue(nota.modificadores.isEmpty())
+        assertEquals("horquilla derecha", FrasesNota.frase(nota))
+    }
+
+    @Test
     fun `la horquilla es larga desde 100 m de arco y muy larga desde 200`() {
         fun mods(arco: Double) = una(curva(radio = 10.0, angulo = 200.0, arco = arco)).modificadores
         assertTrue(mods(99.9).isEmpty())
@@ -136,31 +160,48 @@ class GeneradorNotasTest {
     }
 
     @Test
-    fun `los limites de la escuadra son 70 a 110 grados, 30 m de arco y 15 m de radio`() {
+    fun `los limites de la escuadra son 75 a 110 grados, 65 m de arco, 20 m de radio minimo y 27 m de central`() {
         fun escuadra(
             angulo: Double = 90.0,
-            arco: Double = 30.0,
-            radio: Double = 15.0,
-        ) = Modificador.ESCUADRA in una(curva(angulo = angulo, arco = arco, radio = radio)).modificadores
+            arco: Double = 65.0,
+            radioMin: Double = 20.0,
+            radioCentral: Double = 27.0,
+        ): Boolean {
+            val curva = Curva(0.0, arco, Direccion.DERECHA, angulo, radioCentral, radioCentral, radioCentral, radioMin)
+            return Modificador.ESCUADRA in una(curva).modificadores
+        }
         assertTrue(escuadra())
-        assertTrue(escuadra(angulo = 70.0))
+        assertTrue(escuadra(angulo = 75.0))
         assertTrue(escuadra(angulo = 110.0))
-        assertFalse(escuadra(angulo = 69.9))
+        assertFalse(escuadra(angulo = 74.9))
         assertFalse(escuadra(angulo = 110.1))
-        assertFalse(escuadra(arco = 30.1))
-        assertFalse(escuadra(radio = 15.1))
+        assertFalse(escuadra(arco = 65.1))
+        assertFalse(escuadra(radioMin = 20.1))
+        assertFalse(escuadra(radioCentral = 27.1))
     }
 
     @Test
-    fun `una curva de 90 grados con 60 m de arco es un cuatro y no una escuadra`() {
-        val nota = una(curva(angulo = 90.0, arco = 60.0, radio = 12.0))
+    fun `una esquina de 90 grados tal como la mide el detector (50 m de arco, radio minimo 13 m) es escuadra`() {
+        val curva = Curva(180.0, 230.0, Direccion.IZQUIERDA, 90.0, 23.0, 23.0, 23.0, 13.0)
+        assertEquals(setOf(Modificador.ESCUADRA), una(curva).modificadores)
+    }
+
+    @Test
+    fun `una curva de 90 grados con 66 m de arco es un cuatro y no una escuadra`() {
+        val nota = una(curva(angulo = 90.0, arco = 66.0, radio = 12.0))
         assertEquals(4, nota.grado)
         assertTrue(nota.modificadores.isEmpty())
     }
 
     @Test
+    fun `una curva de 90 grados abierta con un solo punto cerrado no es una escuadra`() {
+        val curva = Curva(0.0, 55.0, Direccion.DERECHA, 95.0, 39.0, 39.0, 39.0, 14.3)
+        assertFalse(Modificador.ESCUADRA in una(curva).modificadores)
+    }
+
+    @Test
     fun `la escuadra no lleva larga ni cierra`() {
-        val nota = una(curva(angulo = 100.0, arco = 30.0, radio = 10.0, entrada = 100.0, salida = 10.0))
+        val nota = una(curva(angulo = 100.0, arco = 50.0, radio = 10.0, entrada = 100.0, salida = 10.0))
         assertEquals(setOf(Modificador.ESCUADRA), nota.modificadores)
     }
 

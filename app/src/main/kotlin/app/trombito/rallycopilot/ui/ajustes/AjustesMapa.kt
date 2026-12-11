@@ -56,8 +56,9 @@ private fun IconoPosicion.etiqueta(): Int =
     }
 
 /**
- * Mapa: orientación, icono de posición, mapa por defecto, relieve, el enlace a Mapas offline y regiones, zoom y Casa;
- * el mapa de ejemplo de arriba los refleja. [mapas] es el resumen de lo descargado, para el detalle del enlace.
+ * Mapa: orientación, icono de posición, mapa por defecto, relieve, el enlace a Mapas offline y regiones, zoom, Casa y
+ * Trabajo; el mapa de ejemplo de arriba los refleja. [mapas] es el resumen de lo descargado, para el detalle del
+ * enlace.
  */
 @Composable
 internal fun ControlesMapa(
@@ -94,6 +95,7 @@ internal fun ControlesMapa(
         OpcionesZoom(ajustes.nivelZoom, acciones.onNivelZoom)
     }
     FilaCasa(ajustes.casa, acciones.onBorrarCasa)
+    FilaTrabajo(ajustes.trabajo, acciones.onBorrarTrabajo)
 }
 
 @Composable

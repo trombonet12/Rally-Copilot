@@ -10,11 +10,15 @@ import app.trombito.rallycopilot.domain.ajustes.EstiloManiobras
 import app.trombito.rallycopilot.domain.ajustes.IconoPosicion
 import app.trombito.rallycopilot.domain.ajustes.Orientacion
 import app.trombito.rallycopilot.domain.ajustes.Tema
+import app.trombito.rallycopilot.domain.ajustes.fijarMostrarExploracion
+import app.trombito.rallycopilot.domain.ajustes.fijarOcultarIncidenciasMapa
+import app.trombito.rallycopilot.domain.ajustes.fijarOcultarRadaresMapa
 import app.trombito.rallycopilot.domain.datos.CapaMapa
 import app.trombito.rallycopilot.domain.voz.VelocidadHabla
 import app.trombito.rallycopilot.domain.voz.VozCopiloto
 import app.trombito.rallycopilot.motor.geo.PuntoGeo
 import app.trombito.rallycopilot.motor.notas.NivelAnticipacion
+import app.trombito.rallycopilot.motor.notas.TipoAviso
 import app.trombito.rallycopilot.motor.voz.ModoCopiloto
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
@@ -437,4 +441,109 @@ class RepositorioAjustesConduccionImplTest {
             assertEquals(VelocidadHabla.NORMAL, ajustes.velocidadHabla)
             assertEquals(false, ajustes.avisarRadares)
         }
+
+    @Test
+    fun `el trabajo no esta fijado por defecto, se fija y se borra sin tocar la casa`() =
+        runBlocking {
+            assertEquals(null, repositorio.ajustes.first().trabajo)
+
+            repositorio.fijarCasa(PuntoGeo(39.6, 2.9))
+            repositorio.fijarTrabajo(PuntoGeo(39.7, 3.0))
+            val ajustes = repositorio.ajustes.first()
+            assertEquals(PuntoGeo(39.7, 3.0), ajustes.trabajo)
+            assertEquals(PuntoGeo(39.6, 2.9), ajustes.casa)
+
+            repositorio.fijarTrabajo(null)
+            assertEquals(null, repositorio.ajustes.first().trabajo)
+            assertEquals(PuntoGeo(39.6, 2.9), repositorio.ajustes.first().casa)
+        }
+
+    @Test
+    fun `un trabajo a medias o fuera de rango en disco se lee como sin trabajo`() =
+        runBlocking {
+            val dao = base.ajustesConduccionDao()
+            val fila = AjustesConduccionEntity(1, 0, "FLECHA", "RUMBO", "VECTORIAL", false)
+
+            dao.guardar(fila.copy(trabajoLat = 39.7))
+            assertEquals(null, repositorio.ajustes.first().trabajo)
+
+            dao.guardar(fila.copy(trabajoLat = 39.7, trabajoLon = 300.0))
+            assertEquals(null, repositorio.ajustes.first().trabajo)
+        }
+
+    @Test
+    fun `ocultar y mostrar un aviso se guarda y se lee, sin tocar lo demas`() =
+        runBlocking {
+            assertEquals(emptySet<TipoAviso>(), repositorio.ajustes.first().tiposAvisoOcultos)
+
+            repositorio.elegirVoz(VozCopiloto.DAVEFX)
+            repositorio.fijarAvisoVisible(TipoAviso.STOP, false)
+            repositorio.fijarAvisoVisible(TipoAviso.SEMAFORO, false)
+            val ocultos = repositorio.ajustes.first()
+            assertEquals(setOf(TipoAviso.STOP, TipoAviso.SEMAFORO), ocultos.tiposAvisoOcultos)
+            assertEquals(false, ocultos.avisoVisible(TipoAviso.STOP))
+            assertEquals(true, ocultos.avisoVisible(TipoAviso.CEDA))
+            assertEquals(VozCopiloto.DAVEFX, ocultos.voz)
+
+            repositorio.fijarAvisoVisible(TipoAviso.STOP, true)
+            assertEquals(setOf(TipoAviso.SEMAFORO), repositorio.ajustes.first().tiposAvisoOcultos)
+        }
+
+    @Test
+    fun `los tipos ocultos desconocidos en disco se ignoran`() =
+        runBlocking {
+            val fila = AjustesConduccionEntity(1, 0, "FLECHA", "RUMBO", "VECTORIAL", false)
+            base.ajustesConduccionDao().guardar(fila.copy(tiposAvisoOcultos = "TUNEL,NAVE_ESPACIAL,,STOP"))
+            assertEquals(setOf(TipoAviso.TUNEL, TipoAviso.STOP), repositorio.ajustes.first().tiposAvisoOcultos)
+        }
+
+    @Test
+    fun `las capas de radares e incidencias del mapa se apagan y se leen`() =
+        runBlocking {
+            val ajustes = repositorio.ajustes.first()
+            assertEquals(false, ajustes.ocultarRadaresMapa)
+            assertEquals(false, ajustes.ocultarIncidenciasMapa)
+
+            repositorio.guardar(ajustes.copy(ocultarRadaresMapa = true, ocultarIncidenciasMapa = true))
+            assertEquals(true, repositorio.ajustes.first().ocultarRadaresMapa)
+            assertEquals(true, repositorio.ajustes.first().ocultarIncidenciasMapa)
+        }
+
+    @Test
+    fun `los setters de capas y de la busqueda cambian solo lo suyo`() =
+        runBlocking {
+            assertEquals(true, repositorio.ajustes.first().mostrarExploracion)
+
+            repositorio.fijarOcultarRadaresMapa(true)
+            repositorio.fijarMostrarExploracion(false)
+            val ajustes = repositorio.ajustes.first()
+            assertEquals(true, ajustes.ocultarRadaresMapa)
+            assertEquals(false, ajustes.ocultarIncidenciasMapa)
+            assertEquals(false, ajustes.mostrarExploracion)
+
+            repositorio.fijarOcultarIncidenciasMapa(true)
+            repositorio.fijarMostrarExploracion(true)
+            val despues = repositorio.ajustes.first()
+            assertEquals(true, despues.ocultarRadaresMapa)
+            assertEquals(true, despues.ocultarIncidenciasMapa)
+            assertEquals(true, despues.mostrarExploracion)
+        }
+
+    @Test
+    fun `mostrar un aviso con interruptor lo enciende y los hermanos de rasante siguen ocultos`() {
+        val apagado = AjustesConduccion(avisarRasantes = false, avisarCruces = false)
+
+        val cruce = apagado.conAvisoVisible(TipoAviso.CRUCE, true)
+        assertEquals(true, cruce.avisarCruces)
+        assertEquals(true, cruce.avisoVisible(TipoAviso.CRUCE))
+
+        val salto = apagado.conAvisoVisible(TipoAviso.SALTO, true)
+        assertEquals(true, salto.avisarRasantes)
+        assertEquals(true, salto.avisoVisible(TipoAviso.SALTO))
+        assertEquals(false, salto.avisoVisible(TipoAviso.RASANTE))
+        assertEquals(false, salto.avisoVisible(TipoAviso.CAMBIO_RASANTE))
+
+        val oculto = AjustesConduccion().conAvisoVisible(TipoAviso.PUENTE, false)
+        assertEquals(false, oculto.avisoVisible(TipoAviso.PUENTE))
+    }
 }

@@ -1,6 +1,7 @@
 package app.trombito.rallycopilot.motor.alertas
 
 import app.trombito.rallycopilot.motor.geo.PuntoGeo
+import app.trombito.rallycopilot.motor.vias.LocalizadorPk
 import java.io.CharConversionException
 import java.io.IOException
 
@@ -9,8 +10,9 @@ import java.io.IOException
  * Entiende los dos dialectos que publica el NAP: el v3.7 de la DGT (`locationReference`, `kilometerPoint`,
  * `municipality`...) y el v1.0 del SCT y de Trafikoa (`groupOfLocations`, `referencePoint`, `roadNumber`, nombres
  * TPEG de población...). Recibe un [LectorXml] sobre el flujo ya descomprimido; no toca disco ni red y no carga el
- * documento entero en memoria (≈ 6 MB sin comprimir). Los registros del dialecto v1 sin coordenadas (solo carretera
- * y PK) no se pueden situar en el mapa y se descartan.
+ * documento entero en memoria (≈ 6 MB sin comprimir). Los registros sin coordenadas (solo carretera y PK, típico del
+ * dialecto v1) se sitúan con el [LocalizadorPk] si se da (ejes y hitos de la región); si no se pueden situar, la
+ * situación se descarta y queda en [ResultadoDatex.Ok.sinUbicar] con el motivo.
  *
  * - Una [Incidencia] por `situation`; sus registros se fusionan: el tipo es el más grave, los puntos son la unión
  *   (desde, puntuales, hasta), la gravedad la mayor y el fin solo existe si todos los registros lo traen.
@@ -36,20 +38,23 @@ object LectorDatex {
     fun leer(
         xml: LectorXml,
         zona: CajaGeo = MALLORCA,
-    ): ResultadoDatex = leer(xml, zona::contiene)
+        localizador: LocalizadorPk? = null,
+    ): ResultadoDatex = leer(xml, localizador, zona::contiene)
 
     /** Como [leer] pero con varias zonas: se queda lo que caiga en cualquiera de ellas. */
     fun leer(
         xml: LectorXml,
         zonas: List<CajaGeo>,
-    ): ResultadoDatex = leer(xml) { punto -> zonas.any { it.contiene(punto) } }
+        localizador: LocalizadorPk? = null,
+    ): ResultadoDatex = leer(xml, localizador) { punto -> zonas.any { it.contiene(punto) } }
 
     private fun leer(
         xml: LectorXml,
+        localizador: LocalizadorPk?,
         zona: (PuntoGeo) -> Boolean,
     ): ResultadoDatex =
         try {
-            xml.use { Lectura(it, zona).ejecutar() }
+            xml.use { Lectura(it, zona, UbicadorSinCoordenadas(localizador)).ejecutar() }
         } catch (e: XmlMalFormadoException) {
             ResultadoDatex.Error(MotivoErrorDatex.XML_MAL_FORMADO, e.message)
         } catch (e: CharConversionException) {
@@ -63,8 +68,10 @@ object LectorDatex {
     private class Lectura(
         private val xml: LectorXml,
         private val zona: (PuntoGeo) -> Boolean,
+        private val ubicador: UbicadorSinCoordenadas,
     ) {
         private val incidencias = ArrayList<Incidencia>()
+        private val sinUbicar = ArrayList<SituacionSinUbicar>()
         private var leidas = 0
         private var esDatex = false
         private var situacion: SituacionDatex? = null
@@ -111,7 +118,7 @@ object LectorDatex {
                 }
             }
             return if (esDatex) {
-                ResultadoDatex.Ok(incidencias, leidas)
+                ResultadoDatex.Ok(incidencias, leidas, sinUbicar)
             } else {
                 ResultadoDatex.Error(MotivoErrorDatex.NO_ES_DATEX, "No hay publicationTime ni situation")
             }
@@ -123,7 +130,7 @@ object LectorDatex {
                 "situation" -> {
                     esDatex = true
                     leidas++
-                    situacion = SituacionDatex(xml.atributo("id"), zona)
+                    situacion = SituacionDatex(xml.atributo("id"), zona, ubicador, sinUbicar)
                 }
 
                 "situationRecord" -> {
@@ -229,21 +236,41 @@ object LectorDatex {
     private class SituacionDatex(
         val id: String?,
         private val zona: (PuntoGeo) -> Boolean,
+        private val ubicador: UbicadorSinCoordenadas,
+        private val sinUbicar: MutableList<SituacionSinUbicar>,
     ) {
         var prueba = false
         var gravedad: String? = null
         val registros = ArrayList<RegistroDatex>()
 
-        private fun sirve(
+        /**
+         * Los puntos del feed o, si ningún registro trae coordenadas, los situados por carretera y PK (todos los de la
+         * situación; si un solo PK falla se descarta entera y queda en [sinUbicar]). Si algunos registros traen
+         * coordenadas y otros solo PK, valen las coordenadas y los demás se ignoran.
+         */
+        private fun puntosDe(
+            id: String,
             vigentes: List<RegistroDatex>,
-            puntos: List<PuntoGeo>,
-        ): Boolean = !prueba && vigentes.isNotEmpty() && puntos.any(zona)
+        ): List<PuntoGeo>? {
+            val propios = vigentes.flatMap { it.puntos }.distinct()
+            if (propios.isNotEmpty()) return propios
+            return when (val r = ubicador.ubicar(vigentes)) {
+                is UbicadorSinCoordenadas.Resultado.Situados -> {
+                    r.puntos
+                }
 
-        /** `null` si no sirve: de prueba, sin registros vigentes, sin id o sin ningún punto en Mallorca. */
+                is UbicadorSinCoordenadas.Resultado.Fallo -> {
+                    sinUbicar.add(SituacionSinUbicar(id, r.carretera, r.pkKm, r.motivo))
+                    null
+                }
+            }
+        }
+
+        /** `null` si no sirve: de prueba, sin registros vigentes, sin id, sin puntos o sin ninguno en la zona. */
         fun aIncidencia(): Incidencia? {
             val vigentes = registros.filter { it.vigente }
-            val puntos = vigentes.flatMap { it.puntos }.distinct()
-            if (id == null || !sirve(vigentes, puntos)) return null
+            val puntos = if (id == null || prueba || vigentes.isEmpty()) null else puntosDe(id, vigentes)
+            if (id == null || puntos == null || !puntos.any(zona)) return null
             val tipos = vigentes.map(ClasificadorDatex::tipo)
             val tipo = ClasificadorDatex.masGrave(tipos)
             val principal = vigentes[tipos.indexOf(tipo)]

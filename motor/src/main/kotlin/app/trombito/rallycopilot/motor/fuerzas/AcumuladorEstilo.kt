@@ -1,5 +1,6 @@
 package app.trombito.rallycopilot.motor.fuerzas
 
+import app.trombito.rallycopilot.motor.geo.PuntoGeo
 import kotlin.math.abs
 import kotlin.math.ceil
 import kotlin.math.hypot
@@ -23,7 +24,9 @@ object UmbralesEstilo {
 
 /**
  * Resumen del estilo de conducción de un viaje (o de varios, con [combinar]). [maxFrenadaG] es la magnitud (positiva)
- * de la mayor frenada. Los tiempos con límite alimentan la fracción y el exceso medio y permiten sumar viajes.
+ * de la mayor frenada. Los tiempos con límite alimentan la fracción y el exceso medio y permiten sumar viajes. [rosa]
+ * es el tiempo por dirección e intensidad de fuerza G y [picos] los mayores picos (del mayor al menor; con posición,
+ * solo se rellenan si se pasa la posición de cada fijación).
  */
 data class ResumenEstilo(
     val segundos: Double,
@@ -41,6 +44,8 @@ data class ResumenEstilo(
     /** Suma de (exceso sobre el límite en km/h × segundos) en los segundos sobre el límite. */
     val excesoKmhSegundos: Double,
     val suavidad: Int,
+    val rosa: RosaG = RosaG.VACIA,
+    val picos: List<PicoG> = emptyList(),
 ) {
     /** Fracción (0–1) del tiempo con límite conocido que se fue sobre el límite + margen. */
     val fraccionSobreLimite: Float
@@ -54,7 +59,7 @@ data class ResumenEstilo(
         /**
          * Suma varios viajes: tiempos, distancias, eventos y tiempos de exceso se suman; los máximos son el máximo de
          * todos; la suavidad es la media ponderada por distancia (el percentil no se puede fusionar). Null si no hay
-         * ninguno.
+         * ninguno. Las rosas se suman y de los picos de todos se quedan los [MAXIMO_PICOS_G] mayores.
          */
         fun combinar(resumenes: Collection<ResumenEstilo>): ResumenEstilo? {
             if (resumenes.isEmpty()) return null
@@ -72,6 +77,8 @@ data class ResumenEstilo(
                 segundosSobreLimite = resumenes.sumOf { it.segundosSobreLimite },
                 excesoKmhSegundos = resumenes.sumOf { it.excesoKmhSegundos },
                 suavidad = (resumenes.sumOf { it.suavidad * max(it.distanciaM, 1.0) } / pesoTotal).roundToInt(),
+                rosa = resumenes.map { it.rosa }.reduce(RosaG::plus),
+                picos = resumenes.flatMap { it.picos }.sortedByDescending { it.g }.take(MAXIMO_PICOS_G),
             )
         }
     }
@@ -135,21 +142,52 @@ class AcumuladorEstilo {
     private var excesoKmhSegundos = 0.0
     private val histograma = IntArray(BINS)
     private var muestras = 0
+    private var primeroMs: Long? = null
+    private var ultimaMuestraMs: Long? = null
+    private val rosa = AcumuladorRosa()
+    private val picos = AcumuladorPicos()
 
     /**
      * Una fijación en [tiempoMs] (reloj monótono) con la [velocidadMs] (m/s) del coche, la [muestra] de fuerza si ya
-     * se pudo calcular y el [limiteKmh] de la vía (null si no se conoce).
+     * se pudo calcular y el [limiteKmh] de la vía (null si no se conoce). La [posicion] de la fijación sitúa los
+     * picos de fuerza; sin ella la rosa se acumula igual pero no se guardan picos.
      */
     fun anadir(
         tiempoMs: Long,
         velocidadMs: Double?,
         muestra: MuestraG?,
         limiteKmh: Int?,
+        posicion: PuntoGeo? = null,
     ) {
         val anterior = ultimoMs
         ultimoMs = tiempoMs
+        val primero = primeroMs ?: tiempoMs.also { primeroMs = it }
         if (anterior != null) sumarIntervalo((tiempoMs - anterior) / MS_POR_S, velocidadMs, limiteKmh)
-        if (muestra != null) sumarFuerza(muestra)
+        if (muestra != null) {
+            sumarFuerza(muestra)
+            sumarRosaYPicos(muestra, (tiempoMs - primero) / MS_POR_S, posicion, anterior)
+        } else if (ultimaMuestraMs?.let { tiempoMs - it >= CalculadorFuerzas.DT_MIN_MS } == true) {
+            // Sin muestra y no por ser un intervalo demasiado corto: el calculador se reinició o volvió a anclarse
+            // (hueco, salto, velocidad ausente), así que la rosa no cuenta desde la muestra de antes.
+            ultimaMuestraMs = null
+        }
+    }
+
+    /**
+     * La rosa cuenta el tiempo desde la muestra anterior (o, la primera, desde la fijación anterior) si no hubo hueco;
+     * los picos, con su segundo del viaje.
+     */
+    private fun sumarRosaYPicos(
+        muestra: MuestraG,
+        segundoViaje: Double,
+        posicion: PuntoGeo?,
+        fijacionAnteriorMs: Long?,
+    ) {
+        val desdeMs = ultimaMuestraMs ?: fijacionAnteriorMs
+        ultimaMuestraMs = muestra.tiempoMs
+        val dtMs = if (desdeMs == null) 0L else muestra.tiempoMs - desdeMs
+        if (dtMs in 1..CalculadorFuerzas.DT_MAX_MS) rosa.sumar(muestra, dtMs / MS_POR_S)
+        if (posicion != null) picos.registrar(muestra, segundoViaje, posicion)
     }
 
     private fun sumarIntervalo(
@@ -233,6 +271,8 @@ class AcumuladorEstilo {
                 } else {
                     Suavidad.calcular(frenadas + aceleraciones + curvas, distanciaM, percentil95G())
                 },
+            rosa = rosa.rosa(),
+            picos = picos.picos(),
         )
 
     companion object {

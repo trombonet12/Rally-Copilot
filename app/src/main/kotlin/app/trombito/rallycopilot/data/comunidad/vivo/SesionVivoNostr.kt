@@ -185,6 +185,9 @@ class SesionVivoNostr(
 
     @Volatile private var ultimaPropia: PuntoGeo? = null
 
+    /** Rumbo propio (desde el norte) mientras el coche va en marcha; null parado o sin rumbo, para la ruta al líder. */
+    @Volatile private var rumboPropio: Double? = null
+
     /** Autores bloqueados en este móvil: ni se ven sus coches ni cuentan en la fila ni pueden ser líder. */
     @Volatile private var bloqueados: Set<String> = emptySet()
     private val enviados = AtomicInteger()
@@ -207,7 +210,7 @@ class SesionVivoNostr(
     /** La navegación del seguidor hacia el coche del líder; null si no se inyectó (sin enrutador o sin control). */
     private val seguidor: SeguidorDelLider? =
         if (enrutador != null && control != null) {
-            SeguidorDelLider(enrutador, control, { ultimaPropia }, ahoraMs)
+            SeguidorDelLider(enrutador, control, { ultimaPropia }, ahoraMs, miRumbo = { rumboPropio })
         } else {
             null
         }
@@ -403,6 +406,7 @@ class SesionVivoNostr(
         val ahora = ahoraMs()
         val fijacion = posicion.cruda
         ultimaPropia = fijacion.punto
+        rumboPropio = posicion.rumboGrados?.takeIf { (posicion.velocidadMs ?: 0.0) >= VELOCIDAD_CON_RUMBO_MS }
         val instanteFijacion = ahora - (monotonicoMs() - fijacion.tiempoMs).coerceAtLeast(0L)
         val rumboBruto = posicion.rumboGrados ?: actual.ultimoRumbo
         actual.ultimoRumbo = rumboBruto
@@ -798,6 +802,9 @@ class SesionVivoNostr(
         const val ID_BYTES = 8
         const val MS_POR_S = 1_000L
         const val VUELTA = 360.0
+
+        /** Por debajo de esta velocidad (m/s) el rumbo del GPS no es fiable para salir en una dirección. */
+        const val VELOCIDAD_CON_RUMBO_MS = 1.5
         const val MAX_VISTOS = 512
 
         /**

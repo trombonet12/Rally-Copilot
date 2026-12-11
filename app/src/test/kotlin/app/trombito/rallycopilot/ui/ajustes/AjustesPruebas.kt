@@ -26,9 +26,12 @@ internal fun BancoCompose.ponerAjustes(
     vozSharvard: EstadoVozDescarga = EstadoVozDescarga(),
     mapas: ResumenMapas? = null,
     previa: String? = null,
+    efectoWalkie: Boolean = true,
+    oscuro: Boolean = true,
 ) {
     poner {
         var ajustes by remember { mutableStateOf(inicial) }
+        var walkie by remember { mutableStateOf(efectoWalkie) }
         var actual by remember { mutableStateOf(seccion) }
         val aplicadas =
             acciones.copy(
@@ -135,8 +138,12 @@ internal fun BancoCompose.ponerAjustes(
                     ajustes = ajustes.copy(velocidadHabla = it)
                     acciones.onVelocidadHabla(it)
                 },
+                onEfectoWalkie = {
+                    walkie = it
+                    acciones.onEfectoWalkie(it)
+                },
             )
-        RallyCopilotTheme {
+        RallyCopilotTheme(darkTheme = oscuro) {
             val abierta = actual
             if (abierta == null) {
                 AjustesScreen(ajustes, aplicadas)
@@ -149,6 +156,7 @@ internal fun BancoCompose.ponerAjustes(
                     vozSharvard = vozSharvard,
                     mapas = mapas,
                     previaInicial = previa,
+                    efectoWalkie = walkie,
                 )
             }
         }

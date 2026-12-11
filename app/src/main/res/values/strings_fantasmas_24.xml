@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Marcadores de fantasmas y coches del grupo: inicial dentro de la flecha, rótulo sobre ella y tarjeta al tocar. -->
+    <string name="fantasma_inicial_record">R</string>
+    <string name="fantasma_inicial_media">M</string>
+    <string name="fantasma_nombre_record">Récord</string>
+    <string name="fantasma_nombre_media">Media</string>
+
+    <string name="fantasma_velocidad">%1$d km/h</string>
+    <string name="fantasma_distancia_cero">0 m</string>
+    <string name="fantasma_distancia_m">%1$d m</string>
+    <string name="fantasma_distancia_km">%1$s km</string>
+    <string name="fantasma_distancia_signo_delante">+%1$s</string>
+    <string name="fantasma_distancia_signo_detras">−%1$s</string>
+    <string name="fantasma_rotulo_datos">%1$s · %2$s</string>
+    <string name="fantasma_rotulo_nombre_datos">%1$s\n%2$s</string>
+
+    <string name="fantasma_ficha_distancia">Distancia</string>
+    <string name="fantasma_ficha_diferencia">Diferencia</string>
+    <string name="fantasma_ficha_velocidad">Velocidad</string>
+    <string name="fantasma_ficha_delante">%1$s por delante</string>
+    <string name="fantasma_ficha_detras">%1$s por detrás</string>
+    <string name="fantasma_ficha_junto">A tu altura</string>
+    <string name="fantasma_ficha_segundos_cero">%1$s s</string>
+    <string name="fantasma_ficha_segundos_mas">+%1$s s</string>
+    <string name="fantasma_ficha_segundos_menos">−%1$s s</string>
+    <string name="fantasma_ficha_descripcion">%1$s. %2$s</string>
+    <string name="fantasma_ficha_fila_descripcion">%1$s: %2$s</string>
+    <string name="fantasma_ficha_cerrar">Cerrar la tarjeta</string>
+</resources>

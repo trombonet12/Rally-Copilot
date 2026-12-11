@@ -1,7 +1,9 @@
 package app.trombito.rallycopilot.data.tramos
 
+import app.trombito.rallycopilot.data.db.SECCION_LONGITUD_TOL_M
 import app.trombito.rallycopilot.domain.tramos.ClaseCrono
 import app.trombito.rallycopilot.domain.tramos.ParcialCrono
+import app.trombito.rallycopilot.domain.tramos.PasadaDeSeccion
 import app.trombito.rallycopilot.domain.tramos.PasadaDeSector
 import app.trombito.rallycopilot.domain.tramos.ResultadoCrono
 import app.trombito.rallycopilot.domain.tramos.TipoCorte
@@ -20,6 +22,8 @@ import app.trombito.rallycopilot.motor.tramos.TramoEnCamino
 import app.trombito.rallycopilot.motor.tramos.TramosEnCamino
 import app.trombito.rallycopilot.motor.tramos.TrozoIdeal
 import app.trombito.rallycopilot.motor.tramos.trozosIdeales
+import java.util.Locale
+import kotlin.math.abs
 
 /** Margen (m) que se resta a lo que cubre una pasada para que `tiempoEn` no falle por redondeo. */
 private const val EPS_COBERTURA_M = 1e-6
@@ -99,18 +103,23 @@ internal object ReferenciaIdealSectores {
 
 /**
  * El tramo «ruta» de la conducción guiada (la sección): lo conocido de la ruta de principio a fin, con su pasada
- * [record] y su [media] (en la distancia del tramo; ver `ReferenciaDeRuta`). [seccion] es un único tramo virtual
- * ([tramoVirtual], la traza de ese trozo de ruta) que se detecta y cronometra como cualquier tramo, sin guardarse.
+ * [record] y su [media] (en la distancia del tramo; ver `ReferenciaDeRuta`). [record] es la pasada real más rápida
+ * de la sección si se completó entera alguna vez (`PasadasDeRuta.realDe`) y, si no, el fantasma ideal. [seccion] es
+ * un único tramo virtual ([tramoVirtual], la traza de ese trozo de ruta) que se detecta y cronometra como cualquier
+ * tramo; su pasada real se guarda aparte (`pasada_seccion`) bajo la [clave] estable de la sección ([claveDeSeccion]).
  * [cortesVia] son los tramos de vía de la ruta y los metros de la sección donde se cierra cada uno (null: sin parcial).
  */
 internal class PlanSeccion(
+    val clave: String,
     val seccion: SeccionEnCamino,
-    val traza: List<PuntoGeo>,
     val tramoVirtual: Tramo,
     val record: Pasada,
     val media: Pasada?,
     val cortesVia: Map<String, Double?>,
 ) {
+    /** La traza del trozo de ruta de la sección (la de su tramo virtual). */
+    val traza: List<PuntoGeo> get() = tramoVirtual.traza
+
     /** Si [tramoId] es un tramo de vía de la ruta (su pasada se cierra dentro de la sección). */
     fun incluyeVia(tramoId: String): Boolean = tramoId in cortesVia
 }
@@ -123,7 +132,51 @@ internal class PasadasDeRuta(
     val mejorViaje: (Tramo) -> Pasada?,
     /** La pasada media de un tramo (null con menos de dos pasadas completas o si es igual al récord). */
     val media: (Tramo) -> Pasada?,
-)
+    /**
+     * Las pasadas reales de la sección de clave dada (de menor a mayor tiempo); vacío si nunca se completó entera. Se
+     * filtran aquí por longitud: ver [PasadasDeRuta.realDe].
+     */
+    val reales: (String) -> List<PasadaDeSeccion> = { emptyList() },
+) {
+    /**
+     * La pasada real más rápida de la sección [clave] que mide lo mismo que la de ahora ([longitudM] con una
+     * tolerancia de [LONGITUD_SECCION_TOL_M]): la misma clave con otra longitud es otro trozo de ruta (se entró por
+     * mitad de un tramo, la ruta cambió) y su pasada no casa con la traza de esta. Null si no hay.
+     */
+    fun realDe(
+        clave: String,
+        longitudM: Double,
+    ): Pasada? =
+        reales(clave)
+            .filter { abs(it.longitudM - longitudM) <= LONGITUD_SECCION_TOL_M && it.pasada.tiempos.size >= 2 }
+            .minByOrNull { it.pasada.totalMs }
+            ?.pasada
+}
+
+/** Diferencia (m) de longitud bajo la cual dos secciones con la misma clave son la misma (la poda usa la misma). */
+internal const val LONGITUD_SECCION_TOL_M = SECCION_LONGITUD_TOL_M
+
+private const val CLAVE_SECCION_MAX = 120
+
+/**
+ * La clave con que se guarda la pasada real de una sección: debe ser la misma de una conducción a otra aunque cambie
+ * quién da el fantasma (el id de la sección, `ReferenciaRuta.id`, lleva los viajes que son fuente y cambia justo al
+ * batir el ideal, cuando el viaje nuevo pasa a ser fuente). Son los ids de los tramos de vía de la ruta, en su orden
+ * (los viajes no cuentan); sin ninguno, la geometría: salida y meta de la sección a ~100 m. Si es muy larga, un
+ * resumen estable. La longitud ([PasadaDeSeccion.longitudM]) distingue después trozos distintos con la misma clave.
+ */
+internal fun claveDeSeccion(
+    idsVia: Collection<String>,
+    traza: List<PuntoGeo>,
+): String {
+    val clave = if (idsVia.isEmpty()) claveGeometrica(traza) else idsVia.joinToString("+")
+    return if (clave.length <= CLAVE_SECCION_MAX) clave else "ruta:" + Integer.toHexString(clave.hashCode())
+}
+
+private fun claveGeometrica(traza: List<PuntoGeo>): String {
+    fun punto(p: PuntoGeo) = String.format(Locale.ROOT, "%.3f,%.3f", p.lat, p.lon)
+    return "g:" + punto(traza.first()) + ">" + punto(traza.last())
+}
 
 /**
  * El plan de [ruta] con lo guardado: el viaje anterior que cubre más ruta y los tramos de vía conocidos dan un único
@@ -137,7 +190,7 @@ internal fun planDeRuta(
 ): PlanSeccion? {
     if (ruta.size < 2 || (vias.isEmpty() && viajes.isEmpty())) return null
     val referencia = ReferenciaDeRuta.construir(fuentesDeRuta(vias, viajes, ruta, pasadas))
-    return referencia?.let { planSobreRuta(ruta, it) }
+    return referencia?.let { planSobreRuta(ruta, it, pasadas) }
 }
 
 /** Lo conocido de la ruta: los trozos del mejor viaje anterior y los de los tramos de vía, cada uno con su pasada. */
@@ -156,10 +209,15 @@ private fun fuentesDeRuta(
         enVias.mapNotNull { fuenteVia(it, viasPorId, pasadas) }
 }
 
-/** El tramo virtual de la [referencia] sobre [ruta] y su plan; null si la traza recortada no llega a dos puntos. */
+/**
+ * El tramo virtual de la [referencia] sobre [ruta] y su plan; null si la traza recortada no llega a dos puntos. El
+ * récord de la sección es su pasada real más rápida si se completó entera alguna vez ([PasadasDeRuta.realDe]) y, si
+ * no, el fantasma ideal de la [referencia] (lo mejor de cada trozo).
+ */
 private fun planSobreRuta(
     ruta: List<PuntoGeo>,
     referencia: ReferenciaRuta,
+    pasadas: PasadasDeRuta,
 ): PlanSeccion? {
     val traza = recortarTraza(ruta, referencia.desdeM, referencia.hastaM)
     if (traza.size < 2) return null
@@ -177,11 +235,12 @@ private fun planSobreRuta(
             tramoDesdeM = 0.0,
             tramoHastaM = virtual.metaM,
         )
+    val clave = claveDeSeccion(referencia.cortesVia.keys, traza)
     return PlanSeccion(
+        clave,
         SeccionEnCamino(listOf(enCamino)),
-        traza,
         virtual,
-        referencia.record,
+        pasadas.realDe(clave, referencia.longitudM) ?: referencia.record,
         referencia.media,
         referencia.cortesVia,
     )
@@ -217,10 +276,11 @@ private fun fuenteVia(
 
 /**
  * La sección en marcha (el tramo «ruta» de la conducción guiada): un solo cronómetro, un panel y un delta contra su
- * fantasma récord (lo mejor conocido de cada trozo de la ruta) y su fantasma medio, desde que se cruza la salida de lo
- * conocido hasta que se cruza su meta. La sección es un tramo virtual que cronometra [SesionCrono] y no se guarda;
- * los tramos de vía que contiene siguen cronometrándose y guardando su pasada por su cuenta (récords sueltos) y al
- * cerrarse anotan un parcial de la sección ([cerrarCorte]).
+ * fantasma récord (su pasada real más rápida si la hay y, si no, lo mejor conocido de cada trozo de la ruta) y su
+ * fantasma medio, desde que se cruza la salida de lo conocido hasta que se cruza su meta. La sección es un tramo
+ * virtual que cronometra [SesionCrono], que guarda su pasada real aparte (`pasada_seccion`); los tramos de vía que
+ * contiene siguen cronometrándose y guardando su pasada por su cuenta (récords sueltos) y al cerrarse anotan un
+ * parcial de la sección ([cerrarCorte]).
  *
  * El cronómetro es el del reloj de las fijaciones desde [inicioFijacionMs] (instante en que se cruzó la salida). No es
  * concurrente: se usa bajo el cerrojo de la sesión.
@@ -412,7 +472,10 @@ internal class SeccionViva(
         return parcial
     }
 
-    /** El resultado de la sección al cerrar su último tramo (con [final] el último parcial). Sin pasada guardada. */
+    /**
+     * El resultado de la sección al cerrar su último tramo (con [final] el último parcial). Sin `tramoId` ni
+     * `pasadaId`: no abre análisis.
+     */
     fun resultado(final: ParcialCrono): ResultadoCrono {
         val delta = final.deltaAcumuladoMs
         val referenciaMs = relativo(longitudM)?.let { Math.round(it) }

@@ -64,4 +64,18 @@ interface EdicionesDao {
 
     @Query("DELETE FROM edicion_nota WHERE tramoId = :tramoId")
     suspend fun borrarDeTramo(tramoId: String)
+
+    /** Borra la edición más reciente del tramo (por [EdicionNotaEntity.marcaTiempo] y, a igualdad, por `id`). */
+    @Query(
+        "DELETE FROM edicion_nota WHERE id = " +
+            "(SELECT id FROM edicion_nota WHERE tramoId = :tramoId ORDER BY marcaTiempo DESC, id DESC LIMIT 1)",
+    )
+    suspend fun borrarUltimaDeTramo(tramoId: String): Int
+
+    /** Borra la edición pendiente (sin tramo) más reciente, con el mismo orden que [borrarUltimaDeTramo]. */
+    @Query(
+        "DELETE FROM edicion_nota WHERE id = " +
+            "(SELECT id FROM edicion_nota WHERE tramoId IS NULL ORDER BY marcaTiempo DESC, id DESC LIMIT 1)",
+    )
+    suspend fun borrarUltimaSinTramo(): Int
 }

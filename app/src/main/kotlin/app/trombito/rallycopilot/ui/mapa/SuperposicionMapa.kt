@@ -104,6 +104,9 @@ internal fun BoxScope.SuperposicionDelMapa(
             AccionesEdicionMapa(
                 onAplicar = edicionViewModel::onAplicar,
                 onQuitar = edicionViewModel::onQuitar,
+                onFusionar = edicionViewModel::onFusionar,
+                onDividir = edicionViewModel::onDividir,
+                onDeshacer = edicionViewModel::onDeshacer,
                 onCerrar = edicionViewModel::onCerrar,
             ),
         reconocimiento = ui.control is EstadoNavegacion.Libre && ui.control.reconocimientoTramoId != null,

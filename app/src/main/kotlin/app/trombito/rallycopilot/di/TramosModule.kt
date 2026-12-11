@@ -9,11 +9,13 @@ import app.trombito.rallycopilot.data.tramos.FuenteIndicesViasOsm
 import app.trombito.rallycopilot.data.tramos.GuardadorTramoArchivo
 import app.trombito.rallycopilot.data.tramos.GuardadorTramos
 import app.trombito.rallycopilot.data.tramos.NombradorTramos
+import app.trombito.rallycopilot.data.tramos.PasadasDelTramo
 import app.trombito.rallycopilot.data.tramos.RepositorioTramosRoom
 import app.trombito.rallycopilot.data.tramos.TramosPorDelanteEnVivo
 import app.trombito.rallycopilot.domain.datos.PrecargaDetalle
 import app.trombito.rallycopilot.domain.tramos.ControlSalidaCrono
 import app.trombito.rallycopilot.domain.tramos.ExportaTramo
+import app.trombito.rallycopilot.domain.tramos.FuentePasadasCaos
 import app.trombito.rallycopilot.domain.tramos.GuardaTramoArchivo
 import app.trombito.rallycopilot.domain.tramos.GuardaTraza
 import app.trombito.rallycopilot.domain.tramos.NombraTraza
@@ -53,6 +55,9 @@ abstract class TramosModule {
 
     @Binds
     abstract fun proveedorTramosPorDelante(implementacion: TramosPorDelanteEnVivo): ProveedorTramosPorDelante
+
+    @Binds
+    abstract fun fuentePasadasCaos(implementacion: PasadasDelTramo): FuentePasadasCaos
 
     @Binds
     abstract fun repositorioTramos(implementacion: RepositorioTramosRoom): RepositorioTramos

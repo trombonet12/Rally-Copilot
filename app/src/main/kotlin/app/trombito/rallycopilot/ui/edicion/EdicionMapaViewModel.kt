@@ -33,6 +33,9 @@ private const val TOLERANCIA_POSICION_M = 1.0
 data class AccionesEdicionMapa(
     val onAplicar: (Nota) -> Unit = {},
     val onQuitar: () -> Unit = {},
+    val onFusionar: () -> Unit = {},
+    val onDividir: () -> Unit = {},
+    val onDeshacer: () -> Unit = {},
     val onCerrar: () -> Unit = {},
 )
 
@@ -41,11 +44,17 @@ data class EditorEnMapa(
     val posicionM: Double,
     val nota: Nota,
     val simplificadas: Boolean,
+    /** Hay otra nota después en la hoja: se puede fusionar con ella. */
+    val puedeFusionar: Boolean = false,
 )
 
 data class EdicionMapaUiState(
     val marcadores: List<MarcadorNota> = emptyList(),
     val editor: EditorEnMapa? = null,
+    /** El coche está parado: solo entonces se edita y se deshace desde el mapa. */
+    val parado: Boolean = false,
+    /** Ediciones hechas desde el mapa que se pueden deshacer. */
+    val deshacibles: Int = 0,
 )
 
 /** El coche está parado: la velocidad del GPS es conocida y menor de [VELOCIDAD_PARADO_KMH]. */
@@ -84,7 +93,7 @@ class EdicionMapaViewModel
         private val seleccion = MutableStateFlow<Double?>(null)
 
         val uiState: StateFlow<EdicionMapaUiState> =
-            combine(proveedor.notas, ajustes.ajustes, seleccion) { notas, preferencias, elegida ->
+            combine(proveedor.notas, ajustes.ajustes, seleccion, edicion.deshacibles) { notas, ajuste, elegida, n ->
                 val nota =
                     elegida?.let { p ->
                         notas?.hoja?.notas?.firstOrNull {
@@ -94,7 +103,13 @@ class EdicionMapaViewModel
                     }
                 EdicionMapaUiState(
                     marcadores = marcadoresDeNotas(notas),
-                    editor = nota?.let { EditorEnMapa(it.posicionM, it, preferencias.notasSimplificadas) },
+                    editor =
+                        nota?.let { actual ->
+                            val hayOtraDespues = notas?.hoja?.notas?.any { it.posicionM > actual.posicionM } == true
+                            EditorEnMapa(actual.posicionM, actual, ajuste.notasSimplificadas, hayOtraDespues)
+                        },
+                    parado = estaParado(notas),
+                    deshacibles = n,
                 )
             }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(PARADA_MS), EdicionMapaUiState())
 
@@ -105,6 +120,19 @@ class EdicionMapaViewModel
         fun onAplicar(nota: Nota) = aplicar(AccionEdicion.Sustituir(nota))
 
         fun onQuitar() = aplicar(AccionEdicion.Quitar)
+
+        /** Une la nota abierta con la siguiente de la hoja. */
+        fun onFusionar() = aplicar(AccionEdicion.Fusionar)
+
+        /** Parte la nota abierta en dos, por la mitad. */
+        fun onDividir() = aplicar(AccionEdicion.Dividir)
+
+        /** Deshace la última edición hecha desde el mapa (varias veces); solo con el coche parado. */
+        fun onDeshacer() {
+            if (!estaParado(proveedor.notas.value)) return
+            seleccion.value = null
+            viewModelScope.launch { edicion.deshacer() }
+        }
 
         fun onCerrar() {
             seleccion.value = null

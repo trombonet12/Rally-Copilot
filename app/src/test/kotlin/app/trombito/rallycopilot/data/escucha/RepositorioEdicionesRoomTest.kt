@@ -16,6 +16,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -99,5 +100,63 @@ class RepositorioEdicionesRoomTest {
 
             repositorio.borrarDeTramo("t1")
             assertTrue(repositorio.observarDeTramo("t1").first().isEmpty())
+        }
+
+    @Test
+    fun `borrar la ultima quita solo la edicion mas reciente del tramo, de una en una`() =
+        runBlocking {
+            repositorio.guardar(NotasEditadas("t1", 100.0, AccionEdicion.Cuidado, 10L))
+            repositorio.guardar(NotasEditadas("t1", 200.0, AccionEdicion.Quitar, 30L))
+            repositorio.guardar(NotasEditadas("t1", 300.0, AccionEdicion.Fusionar, 20L))
+
+            assertTrue(repositorio.borrarUltimaDeTramo("t1"))
+            assertEquals(listOf(100.0, 300.0), repositorio.observarDeTramo("t1").first().map { it.posicionM })
+            assertTrue(repositorio.borrarUltimaDeTramo("t1"))
+            assertTrue(repositorio.borrarUltimaDeTramo("t1"))
+            assertFalse(repositorio.borrarUltimaDeTramo("t1"))
+            assertTrue(repositorio.observarDeTramo("t1").first().isEmpty())
+        }
+
+    @Test
+    fun `deshacer en un tramo no toca los de otros tramos ni las pendientes`() =
+        runBlocking {
+            base.tramosDao().insertarTramo(TramoEntity("t2", null, "y", tramo.longitudM, "", "", 2L))
+            repositorio.guardar(NotasEditadas("t1", 100.0, AccionEdicion.Cuidado, 10L))
+            repositorio.guardar(NotasEditadas("t2", 200.0, AccionEdicion.Quitar, 99L)) // la más reciente de todas
+            repositorio.publicar(EdicionPendiente(Orden.Quitar, 50.0, null, PuntoGeo(39.6, 2.9), 98L))
+
+            assertTrue(repositorio.borrarUltimaDeTramo("t1"))
+
+            assertTrue(repositorio.observarDeTramo("t1").first().isEmpty())
+            assertEquals(1, repositorio.observarDeTramo("t2").first().size)
+            assertEquals(1, repositorio.observarPendientes().first().size)
+            assertFalse(repositorio.borrarUltimaDeTramo("t1"))
+            assertFalse(repositorio.borrarUltimaDeTramo("no-existe"))
+        }
+
+    @Test
+    fun `deshacer una pendiente solo borra la mas reciente de las pendientes`() =
+        runBlocking {
+            repositorio.guardar(NotasEditadas("t1", 100.0, AccionEdicion.Cuidado, 500L)) // con tramo: no se toca
+            repositorio.publicar(EdicionPendiente(Orden.Quitar, 50.0, null, PuntoGeo(39.6, 2.9), 10L))
+            repositorio.publicar(EdicionPendiente(Orden.Cuidado, 60.0, null, PuntoGeo(39.6, 2.9), 20L))
+
+            assertTrue(repositorio.borrarUltimaSinTramo())
+
+            assertEquals(listOf(50.0), repositorio.observarPendientes().first().map { it.posicionM })
+            assertEquals(1, repositorio.observarDeTramo("t1").first().size)
+            assertTrue(repositorio.borrarUltimaSinTramo())
+            assertFalse(repositorio.borrarUltimaSinTramo())
+        }
+
+    @Test
+    fun `con la misma marca de tiempo se deshace la ultima guardada`() =
+        runBlocking {
+            repositorio.guardar(NotasEditadas("t1", 100.0, AccionEdicion.Cuidado, 7L))
+            repositorio.guardar(NotasEditadas("t1", 200.0, AccionEdicion.Quitar, 7L))
+
+            assertTrue(repositorio.borrarUltimaDeTramo("t1"))
+
+            assertEquals(listOf(100.0), repositorio.observarDeTramo("t1").first().map { it.posicionM })
         }
 }

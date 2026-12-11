@@ -167,6 +167,22 @@ class AyudaAjustesTest {
     }
 
     @Test
+    fun `Ajustes Mapa ensena el trabajo con Borrar y sin trabajo explica como fijarlo`() {
+        var borradas = 0
+        banco.ponerAjustes(
+            inicial = AjustesConduccion(trabajo = PuntoGeo(39.5696, 2.6502)),
+            seccion = SeccionAjustes.MAPA,
+            acciones = AccionesAjustes(onBorrarTrabajo = { borradas++ }),
+        )
+        assertTrue("39.5696, 2.6502" in banco.textos(banco.conEtiqueta(ETIQUETA_AJUSTES_TRABAJO)))
+        banco.pulsar(banco.conEtiqueta(ETIQUETA_AJUSTES_TRABAJO_BORRAR))
+        assertEquals(1, borradas)
+        banco.ponerAjustes(seccion = SeccionAjustes.MAPA)
+        assertTrue(banco.textos(banco.conEtiqueta(ETIQUETA_AJUSTES_TRABAJO)).any { it.startsWith("Sin fijar") })
+        assertFalse(banco.hay(ETIQUETA_AJUSTES_TRABAJO_BORRAR))
+    }
+
+    @Test
     fun `las pantallas de ayuda se pueden desplazar y volver`() {
         var volver = 0
         banco.poner { RallyCopilotTheme { AyudaVozScreen(onVolver = { volver++ }) } }

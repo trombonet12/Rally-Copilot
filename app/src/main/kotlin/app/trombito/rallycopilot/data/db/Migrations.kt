@@ -534,6 +534,43 @@ val MIGRATION_28_29: Migration =
     }
 
 /**
+ * v29 -> v30 (trabajo, avisos ocultos y análisis G): `ajustes_conduccion` gana `trabajoLat` y `trabajoLon` (nulas),
+ * `tiposAvisoOcultos` (texto, vacío: ninguno), `ocultarRadaresMapa` y `ocultarIncidenciasMapa` (0) y
+ * `mostrarExploracion` (1); `estilo_recorrido` gana `rosaG` y `picosG` (texto nulo: los viajes anteriores no tienen
+ * rosa ni picos). Los interruptores de indicaciones y todas las filas existentes se conservan tal cual. Tabla nueva
+ * `pasada_seccion` (vacía): la pasada real de cada sección completa de la ruta guiada. El SQL es el `createSql` de
+ * `schemas/.../30.json`.
+ */
+val MIGRATION_29_30: Migration =
+    object : Migration(29, 30) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            db.execSQL("ALTER TABLE `ajustes_conduccion` ADD COLUMN `trabajoLat` REAL")
+            db.execSQL("ALTER TABLE `ajustes_conduccion` ADD COLUMN `trabajoLon` REAL")
+            db.execSQL("ALTER TABLE `ajustes_conduccion` ADD COLUMN `tiposAvisoOcultos` TEXT NOT NULL DEFAULT ''")
+            db.execSQL("ALTER TABLE `ajustes_conduccion` ADD COLUMN `ocultarRadaresMapa` INTEGER NOT NULL DEFAULT 0")
+            db.execSQL(
+                "ALTER TABLE `ajustes_conduccion` ADD COLUMN `ocultarIncidenciasMapa` INTEGER NOT NULL DEFAULT 0",
+            )
+            db.execSQL("ALTER TABLE `ajustes_conduccion` ADD COLUMN `mostrarExploracion` INTEGER NOT NULL DEFAULT 1")
+            db.execSQL("ALTER TABLE `estilo_recorrido` ADD COLUMN `rosaG` TEXT")
+            db.execSQL("ALTER TABLE `estilo_recorrido` ADD COLUMN `picosG` TEXT")
+            db.execSQL(
+                "CREATE TABLE IF NOT EXISTS `pasada_seccion` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, " +
+                    "`clave` TEXT NOT NULL, `longitudM` REAL NOT NULL, `inicio` INTEGER NOT NULL, " +
+                    "`totalMs` INTEGER NOT NULL, `marcas` TEXT NOT NULL)",
+            )
+            db.execSQL(
+                "CREATE INDEX IF NOT EXISTS `index_pasada_seccion_clave_totalMs` ON `pasada_seccion` " +
+                    "(`clave`, `totalMs`)",
+            )
+            db.execSQL(
+                "CREATE UNIQUE INDEX IF NOT EXISTS `index_pasada_seccion_clave_inicio_totalMs` ON `pasada_seccion` " +
+                    "(`clave`, `inicio`, `totalMs`)",
+            )
+        }
+    }
+
+/**
  * Todas las migraciones, en orden, de la v1 a la versión actual de [RallyDatabase]. Es la única lista: la usan la base
  * de producción y los tests; una migración nueva se añade aquí y `MigracionRoomTest` vigila que la cadena no tenga
  * huecos hasta `RallyDatabase.version`.
@@ -568,4 +605,5 @@ val TODAS_LAS_MIGRACIONES: Array<Migration> =
         MIGRATION_26_27,
         MIGRATION_27_28,
         MIGRATION_28_29,
+        MIGRATION_29_30,
     )

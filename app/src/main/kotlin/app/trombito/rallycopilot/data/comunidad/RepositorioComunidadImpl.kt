@@ -228,7 +228,16 @@ class RepositorioComunidadImpl internal constructor(
     }
 
     override fun clasificacion(celdaId: String): Flow<Map<Grupo, ClasificacionCelda>> =
-        combine(grupos, dao.ligerasDeCelda(celdaId), bloqueadosActuales) { grupos, filas, bloqueados ->
+        clasificar(celdaId, dao.ligerasDeCelda(celdaId))
+
+    override fun clasificacionConCurvas(celdaId: String): Flow<Map<Grupo, ClasificacionCelda>> =
+        clasificar(celdaId, dao.deCelda(celdaId))
+
+    private fun clasificar(
+        celdaId: String,
+        pasadas: Flow<List<PasadaGrupoEntity>>,
+    ): Flow<Map<Grupo, ClasificacionCelda>> =
+        combine(grupos, pasadas, bloqueadosActuales) { grupos, filas, bloqueados ->
             val celda = celdasPorId()[celdaId]
             val visibles = filas.filter { it.autor !in bloqueados }
             grupos.associateWith { g -> clasificarCelda(g, celdaId, celda, visibles.filter { it.grupoId == g.id }) }

@@ -147,6 +147,27 @@ class RepositorioRecorridosRoom(
             }
         }
 
+    override suspend fun trazasPorZona(
+        centro: PuntoGeo,
+        radioM: Double,
+        limite: Int,
+    ): List<TrazaViaje> =
+        withContext(dispatcher) {
+            val dLat = Math.toDegrees(radioM / PuntoGeo.RADIO_TIERRA_M)
+            val dLon = dLat / cos(Math.toRadians(centro.lat)).coerceAtLeast(MIN_COS_LAT)
+            val ids =
+                dao.idsTerminadosPorZona(
+                    latMin = centro.lat - dLat,
+                    latMax = centro.lat + dLat,
+                    lonMin = centro.lon - dLon,
+                    lonMax = centro.lon + dLon,
+                    limite = limite,
+                )
+            ids.map { id ->
+                TrazaViaje(id, dao.puntosMuestreados(id, CADA_N_PUNTOS).map { PuntoGeo(it.lat, it.lon) })
+            }
+        }
+
     override suspend fun borrar(id: Long) {
         withContext(dispatcher) {
             synchronized(abiertos) { abiertos.remove(id) }

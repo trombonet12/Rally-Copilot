@@ -44,15 +44,19 @@ private const val ALFA_PULSO_MIN = 0.35f
 /**
  * Botón del micrófono del panel de conducción: pulsarlo hace que el copiloto escuche una orden. Mientras escucha
  * ([escuchando]) se resalta y el icono late. La primera vez (sin permiso) explica para qué se usa el micrófono y
- * lo pide. Con [grande] (reconocimiento, donde se dicta todo el rato) el botón mide 88 dp, fácil de acertar.
+ * lo pide. Con [grande] (reconocimiento, donde se dicta todo el rato) el botón mide 88 dp, fácil de acertar. Con
+ * [enFila] (la fila de la hoja de conducción) es un botón de icono de 48 dp que sigue el tema de la hoja,
+ * como la ✕ de su izquierda, en vez del botón redondo sobre el mapa.
  */
 @Composable
+@Suppress("LongParameterList") // estado, acción y las tres variantes visuales del botón
 fun BotonMicrofono(
     escuchando: Boolean,
     onEscuchar: () -> Unit,
     modifier: Modifier = Modifier,
     grande: Boolean = false,
     etiqueta: String? = null,
+    enFila: Boolean = false,
 ) {
     val solicitar = rememberSolicitudMicrofono(alConcedido = onEscuchar)
     val alfa =
@@ -75,11 +79,11 @@ fun BotonMicrofono(
             modifier = Modifier.size(if (grande) LADO_ICONO_GRANDE else LADO_ICONO).alpha(alfa),
         )
     }
-    if (grande) {
+    if (grande || enFila) {
         BotonIcono(
             descripcion = descripcion,
             onClick = { if (!escuchando) solicitar() },
-            modifier = modifier.size(LADO_GRANDE).testTag(ETIQUETA_MICROFONO_BOTON),
+            modifier = (if (grande) modifier.size(LADO_GRANDE) else modifier).testTag(ETIQUETA_MICROFONO_BOTON),
             estado = EstadoBotonIcono(seleccionado = escuchando),
             contenido = icono,
         )

@@ -11,7 +11,7 @@ import kotlinx.coroutines.flow.Flow
 /**
  * Resumen del estilo de conducción de un recorrido (desde la v28), una fila por recorrido terminado. Se borra en
  * cascada con él. Guarda los acumulados (tiempos con límite y suma exceso × tiempo) y no las fracciones, para poder
- * sumar varios viajes sin perder exactitud.
+ * sumar varios viajes sin perder exactitud. Desde la v30 guarda también la rosa G y los picos con su posición.
  */
 @Entity(
     tableName = "estilo_recorrido",
@@ -38,6 +38,10 @@ data class EstiloRecorridoEntity(
     val segundosSobreLimite: Double,
     val excesoKmhSegundos: Double,
     val suavidad: Int,
+    /** Rosa G del viaje (v30): 32 celdas en segundos codificadas por el motor (`RosaG.codificar`); null: sin rosa. */
+    val rosaG: String? = null,
+    /** Picos G del viaje con posición (v30, solo en local): lista codificada por el motor; null: sin picos. */
+    val picosG: String? = null,
 )
 
 @Dao

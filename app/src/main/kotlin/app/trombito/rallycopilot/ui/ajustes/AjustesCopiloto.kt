@@ -64,6 +64,7 @@ const val ETIQUETA_VOZ_PROBAR_PRIMERO = "ajustes-voz-probar-primero"
 const val ETIQUETA_AJUSTES_ACTIVAR_COPILOTO = "ajustes-activar-con-copiloto"
 const val ETIQUETA_AJUSTES_AUDIO_CASCO = "ajustes-audio-casco"
 const val ETIQUETA_AJUSTES_ESCUCHA_CASCO = "ajustes-escucha-casco"
+const val ETIQUETA_AJUSTES_EFECTO_WALKIE = "ajustes-efecto-walkie"
 
 /**
  * Copiloto: un interruptor por canal (Alertas, Notas, Ruta) con su icono y lo que dice, y dos atajos: Completo los
@@ -113,6 +114,7 @@ internal fun ControlesVoz(
     ajustes: AjustesConduccion,
     acciones: AccionesAjustes,
     vozSharvard: EstadoVozDescarga = EstadoVozDescarga(),
+    efectoWalkie: Boolean = true,
 ) {
     Opcion(R.string.copiloto_voz_titulo, R.string.ajustes_voz_detalle) {
         Column(verticalArrangement = Arrangement.spacedBy(Espacio.s)) {
@@ -139,6 +141,15 @@ internal fun ControlesVoz(
     }
     ControlIntercom()
     ControlesCasco(ajustes, acciones)
+    FilaInterruptor(
+        titulo = stringResource(R.string.ajustes_efecto_walkie_titulo),
+        marcado = efectoWalkie,
+        onCambio = acciones.onEfectoWalkie,
+        etiqueta = ETIQUETA_AJUSTES_EFECTO_WALKIE,
+        detalle = stringResource(R.string.ajustes_efecto_walkie_corto),
+        info = stringResource(R.string.ajustes_efecto_walkie_info),
+        icono = Iconos.Radio,
+    )
     Opcion(R.string.habla_titulo, R.string.habla_detalle) {
         SelectorVelocidadHabla(ajustes.velocidadHabla, acciones.onVelocidadHabla)
     }

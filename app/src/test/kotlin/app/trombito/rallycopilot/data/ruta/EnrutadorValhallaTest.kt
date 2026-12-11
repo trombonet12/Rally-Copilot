@@ -2,12 +2,23 @@ package app.trombito.rallycopilot.data.ruta
 
 import app.trombito.rallycopilot.data.vias.DatosVias
 import app.trombito.rallycopilot.data.vias.FuenteVias
+import app.trombito.rallycopilot.domain.diagnostico.NivelRegistro
+import app.trombito.rallycopilot.domain.diagnostico.RegistroDiagnostico
+import app.trombito.rallycopilot.domain.ritmo.ProveedorPerfilRitmo
+import app.trombito.rallycopilot.domain.ritmo.SinPerfilRitmo
 import app.trombito.rallycopilot.domain.ruta.PerfilRuta
+import app.trombito.rallycopilot.domain.ruta.ProveedorIncidenciasRuta
 import app.trombito.rallycopilot.domain.ruta.ResultadoRuta
+import app.trombito.rallycopilot.domain.ruta.SinParadasRuta
 import app.trombito.rallycopilot.domain.ruta.ViasConocidas
+import app.trombito.rallycopilot.motor.alertas.Incidencia
+import app.trombito.rallycopilot.motor.alertas.TipoIncidencia
 import app.trombito.rallycopilot.motor.geo.PuntoGeo
 import app.trombito.rallycopilot.motor.ruta.FrasesManiobra
+import app.trombito.rallycopilot.motor.ruta.IdVia
+import app.trombito.rallycopilot.motor.ruta.PerfilRitmo
 import app.trombito.rallycopilot.motor.ruta.Polyline6
+import app.trombito.rallycopilot.motor.ruta.RitmoVia
 import app.trombito.rallycopilot.motor.vias.IndiceVias
 import app.trombito.rallycopilot.motor.vias.SentidoUnico
 import app.trombito.rallycopilot.motor.vias.Via
@@ -24,6 +35,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
 import java.io.File
+import java.time.Instant
 import kotlin.math.cos
 import kotlin.math.sin
 
@@ -322,6 +334,147 @@ class EnrutadorValhallaTest {
             val equilibrada = e.rutaMedida(a, emptyList(), b, PerfilRuta.EQUILIBRADA) as ResultadoRuta.Ok
             assertEquals(800.0, curvas.ruta.tiempoS, 0.0)
             assertEquals(650.0, equilibrada.ruta.tiempoS, 0.0)
+        }
+
+    /** Ruta de [puntos] que dura [tiempoS] y va entera por la vía [via] (el ritmo de Joan se aprende por vía). */
+    private fun respuestaPorVia(
+        puntos: List<PuntoGeo>,
+        tiempoS: Double,
+        via: String,
+    ): String {
+        val shape = Polyline6.codificar(puntos).replace("\\", "\\\\")
+        val ultimo = puntos.lastIndex
+        val km = (puntos.size - 1) * 5.0 / 1000.0
+        return """{"trip":{"units":"kilometers","legs":[{"shape":"$shape","maneuvers":[
+            {"type":1,"instruction":"Sal","street_names":["$via"],"length":$km,"time":$tiempoS,
+             "begin_shape_index":0,"end_shape_index":$ultimo},
+            {"type":4,"instruction":"Llegas","length":0.0,"time":0.0,
+             "begin_shape_index":$ultimo,"end_shape_index":$ultimo}]}]}}"""
+    }
+
+    /** Valhalla da por más rápida la Ma-11 (600 s) que la Ma-13 (650 s, la variante de pocas autovías). */
+    private fun fabricaMa11Ma13() =
+        FabricaFalsa { peticion ->
+            if ("\"use_highways\":0.3" in peticion) {
+                respuestaPorVia(forma(serpentinaM = 700.0), tiempoS = 650.0, via = "Ma-13")
+            } else {
+                respuestaPorVia(forma(serpentinaM = 0.0), tiempoS = 600.0, via = "Ma-11")
+            }
+        }
+
+    private fun enrutadorConRitmo(perfil: PerfilRitmo?) =
+        EnrutadorValhalla(
+            tarExistente(),
+            fabricaMa11Ma13(),
+            UnconfinedTestDispatcher(),
+            System::nanoTime,
+            conocidas =
+                object : ViasConocidas {
+                    override suspend fun metrosConocidos(puntos: List<PuntoGeo>): Double = 0.0
+                },
+            perfilRitmo =
+                perfil?.let { aprendido ->
+                    object : ProveedorPerfilRitmo {
+                        override suspend fun perfil(): PerfilRitmo = aprendido
+                    }
+                } ?: SinPerfilRitmo,
+        )
+
+    @Test
+    fun `rapida elige por el tiempo personal de Joan y no por el de Valhalla`() =
+        runTest {
+            // Joan rueda la Ma-13 a 30 km/h de media (Valhalla da unos 22): 650 s de Valhalla son para él unos 480 s,
+            // y la Ma-11, sin histórico, 600 × 1,12 = 672 s.
+            val perfil = PerfilRitmo(vias = mapOf(IdVia("Ma-13") to RitmoVia(30.0, pasadas = 5, km = 20.0)))
+            val e = enrutadorConRitmo(perfil)
+            val suya = e.rutaMedida(a, emptyList(), b, PerfilRuta.MAS_RAPIDA) as ResultadoRuta.Ok
+            assertEquals(650.0, suya.ruta.tiempoS, 0.0)
+            assertEquals(
+                "Ma-13",
+                suya.ruta.maniobras
+                    .first()
+                    .vias
+                    .first(),
+            )
+        }
+
+    @Test
+    fun `sin ritmo aprendido rapida sigue siendo la de Valhalla`() =
+        runTest {
+            val rapida =
+                enrutadorConRitmo(null).rutaMedida(a, emptyList(), b, PerfilRuta.MAS_RAPIDA) as ResultadoRuta.Ok
+            assertEquals(600.0, rapida.ruta.tiempoS, 0.0)
+        }
+
+    /** Una incidencia de [tipo] sobre la Ma-11 (la recta de 4 km), a 3 km de la salida; la Ma-13 pasa a unos 67 m. */
+    private fun enrutadorConIncidenciaEnMa11(
+        tipo: TipoIncidencia,
+        registro: RegistroDiagnostico = RegistroDiagnostico.Nulo,
+    ): EnrutadorValhalla {
+        val grado = 1.0 / 111_194.9
+        val incidente =
+            Incidencia("i", tipo, listOf(PuntoGeo(a.lat + 3_000.0 * grado, a.lon)), "Ma-11", "x", null, null, null)
+        val valorador =
+            ValoradorRuta(SinParadasRuta, ProveedorIncidenciasRuta { listOf(incidente) }) {
+                Instant.parse("2026-12-10T10:00:00Z")
+            }
+        return EnrutadorValhalla(
+            tarExistente(),
+            fabricaMa11Ma13(),
+            UnconfinedTestDispatcher(),
+            System::nanoTime,
+            valorador = valorador,
+            registro = registro,
+        )
+    }
+
+    @Test
+    fun `una retencion en la ruta mas rapida hace que rapida elija la alternativa sin historial`() =
+        runTest {
+            // Sin incidencia gana la Ma-11 (600 s); con 5 min de retención, la Ma-13 (650 s) sale mejor.
+            val e = enrutadorConIncidenciaEnMa11(TipoIncidencia.RETENCION)
+            val elegida = e.rutaMedida(a, emptyList(), b, PerfilRuta.MAS_RAPIDA) as ResultadoRuta.Ok
+            assertEquals(
+                "Ma-13",
+                elegida.ruta.maniobras
+                    .first()
+                    .vias
+                    .first(),
+            )
+        }
+
+    @Test
+    fun `una carretera cortada en la ruta mas rapida se descarta y queda en el registro`() =
+        runTest {
+            val lineas = mutableListOf<String>()
+            val registro =
+                object : RegistroDiagnostico {
+                    override fun registrar(
+                        nivel: NivelRegistro,
+                        etiqueta: String,
+                        mensaje: String,
+                    ) {
+                        lineas += mensaje
+                    }
+
+                    override fun registrarSincrono(
+                        nivel: NivelRegistro,
+                        etiqueta: String,
+                        mensaje: String,
+                    ) = registrar(nivel, etiqueta, mensaje)
+                }
+            val e = enrutadorConIncidenciaEnMa11(TipoIncidencia.CORTE, registro)
+            val elegida = e.rutaMedida(a, emptyList(), b, PerfilRuta.MAS_RAPIDA) as ResultadoRuta.Ok
+            assertEquals(
+                "Ma-13",
+                elegida.ruta.maniobras
+                    .first()
+                    .vias
+                    .first(),
+            )
+            val linea = lineas.single { it.startsWith("eleccion ") }
+            assertTrue(linea, linea.startsWith("eleccion candidatas=2 elegida=1 perfil=MAS_RAPIDA personal_s=728"))
+            assertTrue(linea, linea.endsWith("incidencias_s=0"))
         }
 
     @Test

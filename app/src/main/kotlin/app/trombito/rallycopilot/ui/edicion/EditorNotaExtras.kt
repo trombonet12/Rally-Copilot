@@ -2,25 +2,23 @@ package app.trombito.rallycopilot.ui.edicion
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedIconButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -32,6 +30,7 @@ import androidx.compose.ui.unit.dp
 import app.trombito.rallycopilot.R
 import app.trombito.rallycopilot.motor.notas.LONGITUD_MAX_TEXTO_LIBRE
 import app.trombito.rallycopilot.motor.notas.TipoAviso
+import app.trombito.rallycopilot.ui.comun.Iconos
 import app.trombito.rallycopilot.ui.navegacion.notas.iconoAviso
 import app.trombito.rallycopilot.ui.theme.Espacio
 import app.trombito.rallycopilot.ui.theme.LocalColoresRally
@@ -159,26 +158,49 @@ internal fun CampoTexto(
     )
 }
 
-/** Fusionar con la siguiente y dividir en dos, para la nota que se corrige o la curva bajo el punto tocado. */
-@OptIn(ExperimentalLayoutApi::class)
+/**
+ * Fusionar con la siguiente y dividir en dos, para la nota que se corrige o la curva bajo el punto tocado: dos iconos
+ * (con su descripción para TalkBack) en vez de rótulos.
+ */
 @Composable
 internal fun AccionesEstructura(
     extras: AccionesExtraEditor,
     nueva: Boolean,
 ) {
-    FlowRow(horizontalArrangement = Arrangement.spacedBy(Espacio.s)) {
+    Row(horizontalArrangement = Arrangement.spacedBy(Espacio.s), verticalAlignment = Alignment.CenterVertically) {
         extras.onFusionar?.let {
-            OutlinedButton(
+            BotonEstructura(
+                icono = Iconos.Fusionar,
+                descripcion = stringResource(R.string.edicion_fusionar),
                 onClick = it,
-                modifier = Modifier.heightIn(min = ALTO_BOTON).testTag(ETIQUETA_EDITOR_FUSIONAR),
-            ) { Text(stringResource(R.string.edicion_fusionar)) }
+                etiqueta = ETIQUETA_EDITOR_FUSIONAR,
+            )
         }
         extras.onDividir?.let {
             val enElPunto = nueva || extras.dividirEnElPunto
-            OutlinedButton(
+            val texto = if (enElPunto) R.string.edicion_dividir_aqui else R.string.edicion_dividir
+            BotonEstructura(
+                icono = Iconos.Dividir,
+                descripcion = stringResource(texto),
                 onClick = it,
-                modifier = Modifier.heightIn(min = ALTO_BOTON).testTag(ETIQUETA_EDITOR_DIVIDIR),
-            ) { Text(stringResource(if (enElPunto) R.string.edicion_dividir_aqui else R.string.edicion_dividir)) }
+                etiqueta = ETIQUETA_EDITOR_DIVIDIR,
+            )
         }
+    }
+}
+
+@Composable
+private fun BotonEstructura(
+    icono: ImageVector,
+    descripcion: String,
+    onClick: () -> Unit,
+    etiqueta: String,
+) {
+    OutlinedIconButton(
+        onClick = onClick,
+        // La descripción va en el propio botón: TalkBack y las pruebas la leen en el nodo etiquetado.
+        modifier = Modifier.size(ALTO_BOTON).testTag(etiqueta).semantics { contentDescription = descripcion },
+    ) {
+        Icon(icono, contentDescription = null, tint = MaterialTheme.colorScheme.onSurface)
     }
 }

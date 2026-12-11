@@ -3,6 +3,7 @@ package app.trombito.rallycopilot.ui.copiloto
 import app.trombito.rallycopilot.domain.voz.VelocidadHabla
 import app.trombito.rallycopilot.domain.voz.VozCopiloto
 import app.trombito.rallycopilot.motor.notas.NivelAnticipacion
+import app.trombito.rallycopilot.motor.notas.TipoAviso
 import app.trombito.rallycopilot.motor.voz.ModoCopiloto
 import app.trombito.rallycopilot.ui.ajustes.EstadoVozDescarga
 
@@ -28,6 +29,14 @@ data class AccionesCopiloto(
     val onAvisarRadares: (Boolean) -> Unit = {},
     val onAvisarIncidencias: (Boolean) -> Unit = {},
     val onAvisarVelocidad: (Boolean) -> Unit = {},
+    /** «Qué canta»: un tipo de aviso (de los 16) se canta y se ve (true) o se silencia (false). */
+    val onAvisoVisible: (TipoAviso, Boolean) -> Unit = { _, _ -> },
+    /** «Qué canta»: oculta o enseña los radares en el mapa (y en la voz). */
+    val onOcultarRadaresMapa: (Boolean) -> Unit = {},
+    /** «Qué canta»: oculta o enseña las incidencias en el mapa (y en la voz). */
+    val onOcultarIncidenciasMapa: (Boolean) -> Unit = {},
+    /** «Qué canta»: enseña (true) o apaga (false) la animación «buscando camino» del mapa. */
+    val onMostrarExploracion: (Boolean) -> Unit = {},
     val onVelocidadHabla: (VelocidadHabla) -> Unit = {},
 )
 

@@ -6,6 +6,7 @@ import app.trombito.rallycopilot.domain.ruta.Enrutador
 import app.trombito.rallycopilot.domain.ruta.PerfilRuta
 import app.trombito.rallycopilot.domain.ruta.ProveedorParadasRuta
 import app.trombito.rallycopilot.domain.ruta.ResultadoRuta
+import app.trombito.rallycopilot.domain.ruta.ValoracionRuta
 import app.trombito.rallycopilot.motor.geo.PuntoGeo
 import app.trombito.rallycopilot.motor.ruta.ParadaEnRuta
 import app.trombito.rallycopilot.motor.ruta.PerfilRitmo
@@ -110,6 +111,65 @@ class IniciarRutaATest {
             val iniciada = resultado as ResultadoInicioRuta.Iniciada
             assertEquals((1_500.0 + 26.0) * 1.12, iniciada.tiempoS, 1e-6)
             assertEquals(18_000.0, iniciada.distanciaM, 0.0)
+        }
+
+    @Test
+    fun `con valoracion el tiempo es el de la valoracion, no el de ritmo mas paradas`() =
+        runBlocking {
+            val perfil =
+                object : ProveedorPerfilRitmo {
+                    override suspend fun perfil() = PerfilRitmo(factorPersonal = 1.3)
+                }
+            val paradas =
+                object : ProveedorParadasRuta {
+                    override suspend fun paradas(ruta: Ruta) = listOf(ParadaEnRuta(500.0, TipoParada.SEMAFORO))
+                }
+            val recibidos = mutableListOf<Pair<Ruta, PerfilRitmo>>()
+            val valoracion =
+                ValoracionRuta { ruta, ritmo ->
+                    recibidos += ruta to ritmo
+                    2_222.0
+                }
+            val respuesta = ok()
+            enrutador.respuestas[PerfilRuta.MAS_RAPIDA] = respuesta
+
+            val resultado =
+                IniciarRutaA(control, enrutador, ubicacion, perfil, paradas, valoracion)(destino)
+
+            assertEquals(ResultadoInicioRuta.Iniciada(2_222.0, 18_000.0), resultado)
+            // Recibe la ruta calculada y el perfil de ritmo de Joan: la misma cifra que la vista previa.
+            assertEquals(listOf(respuesta.ruta to PerfilRitmo(factorPersonal = 1.3)), recibidos)
+        }
+
+    @Test
+    fun `con valoracion y guiando tambien se usa su cifra al cambiar el destino`() =
+        runBlocking {
+            control.publicar(
+                EstadoNavegacion.Guiando(
+                    Destino("Palma", PALMA),
+                    PerfilRuta.MAS_RAPIDA,
+                    rutaDePrueba(),
+                    progreso = null,
+                    recalculando = false,
+                ),
+            )
+            enrutador.respuestas[PerfilRuta.MAS_RAPIDA] = ok()
+
+            val resultado =
+                IniciarRutaA(control, enrutador, ubicacion, valoracion = ValoracionRuta { _, _ -> 1_800.0 })(destino)
+
+            assertEquals(ResultadoInicioRuta.Iniciada(1_800.0, 18_000.0), resultado)
+            assertEquals(listOf(OrdenParadas.CambiarDestino(destino)), control.ordenes)
+        }
+
+    @Test
+    fun `sin valoracion se mantiene el calculo de ritmo mas paradas`() =
+        runBlocking {
+            enrutador.respuestas[PerfilRuta.MAS_RAPIDA] = ok()
+
+            val resultado = IniciarRutaA(control, enrutador, ubicacion, valoracion = null)(destino)
+
+            assertEquals(ResultadoInicioRuta.Iniciada(1_500.0 * 1.12, 18_000.0), resultado)
         }
 
     @Test

@@ -134,16 +134,8 @@
 
     <!-- Hoja de conducción, columna de botones y banda de GPS -->
     <string name="mapa_sin_gps">Sin señal GPS</string>
-    <string name="mapa_buscar_destino">Buscar un destino</string>
     <string name="hoja_km_recorridos">Trip: %1$s</string>
     <string name="hoja_trip_a_cero">Trip a cero</string>
     <string name="hoja_trip_accion">Poner el trip a cero</string>
     <string name="hoja_crono_en_pausa">Cronómetro en pausa: sin señal GPS</string>
-    <!-- Indicaciones de la carretera (interruptores de «Qué canta» en la hoja de conducción) -->
-    <string name="rapidos_indicacion_cruces">Cruces</string>
-    <string name="rapidos_indicacion_puentes">Puentes</string>
-    <string name="rapidos_indicacion_resaltos">Resaltos</string>
-    <string name="rapidos_indicacion_rasantes">Rasantes</string>
-    <string name="rapidos_indicacion_autopista">Autopista</string>
-    <string name="rapidos_indicacion_rotondas">Rotondas</string>
 </resources>

@@ -25,16 +25,26 @@ data class SituacionCharla(
     val deltaAmigoMs: Long? = null,
 )
 
-/** Lo que dice un fantasma: [quien], [motivo], el [texto] y lo que dura el bocadillo. */
+/** Lo que dice un fantasma: [quien], [motivo], el [texto] y lo que dura el bocadillo (según lo largo que sea). */
 data class Charla(
     val quien: QuienHabla,
     val motivo: MotivoCharla,
     val texto: String,
-    val duracionMs: Long = DURACION_CHARLA_MS,
+    val duracionMs: Long = duracionCharlaMs(texto),
 )
 
-/** Cuánto se ve un bocadillo en el mapa. */
-const val DURACION_CHARLA_MS = 2_800L
+/** Lo que se ve como mínimo un bocadillo en el mapa. */
+const val BASE_CHARLA_MS = 4_500L
+
+/** Tiempo de lectura que se añade por cada carácter del bocadillo. */
+const val POR_CARACTER_CHARLA_MS = 60L
+
+/** Tope de lo que se ve un bocadillo, por largo que sea el texto. */
+const val TOPE_CHARLA_MS = 8_000L
+
+/** Cuánto se ve el bocadillo de un [texto]: [BASE_CHARLA_MS] más [POR_CARACTER_CHARLA_MS] por carácter, con tope. */
+fun duracionCharlaMs(texto: String): Long =
+    (BASE_CHARLA_MS + POR_CARACTER_CHARLA_MS * texto.length).coerceAtMost(TOPE_CHARLA_MS)
 
 /**
  * Decide si un fantasma «habla» y qué dice, para los bocadillos del mapa. Se alimenta con la [SituacionCharla] de cada
@@ -224,3 +234,136 @@ private fun SituacionCharla.delta(quien: QuienHabla) =
         QuienHabla.MEDIA -> deltaMediaMs
         QuienHabla.AMIGO -> deltaAmigoMs
     }
+
+/** Lo que se ve como mínimo un bocadillo del modo caos: cortos y seguidos, no hay tiempo para leer más. */
+const val BASE_CAOS_MS = 1_800L
+
+/** Tiempo de lectura que se añade por cada carácter del bocadillo del modo caos. */
+const val POR_CARACTER_CAOS_MS = 45L
+
+/** Tope de lo que se ve un bocadillo del modo caos. */
+const val TOPE_CAOS_MS = 3_200L
+
+/** Cuánto se ve el bocadillo de caos de un [texto]: [BASE_CAOS_MS] más [POR_CARACTER_CAOS_MS] por carácter. */
+fun duracionCaosMs(texto: String): Long =
+    (BASE_CAOS_MS + POR_CARACTER_CAOS_MS * texto.length).coerceAtMost(TOPE_CAOS_MS)
+
+/**
+ * Las frases de los fantasmas en el modo caos (easter egg): revoltosos, gamberros y de risa, sin insultos ni nada
+ * ofensivo. Muy cortas, para que se lean de un vistazo aunque se solapen unas con otras.
+ */
+object FrasesCaos {
+    val todas: List<String> =
+        listOf(
+            "¡Hey!",
+            "¡Hola, qué tal!",
+            "¡Que te pillo!",
+            "¡Pita, pita!",
+            "¡Yo voy primero!",
+            "¡Aparta, que paso!",
+            "¡Gas, gas, gas!",
+            "¡Mira, mamá, sin manos!",
+            "¡Eh, tú, el lento!",
+            "¡Cuidado con la curva!",
+            "¡A ver quién llega antes!",
+            "¡Me adelanto!",
+            "¡Hasta luego, Lucas!",
+            "¡Vamos, vamos, vamos!",
+            "¡Que no llego a la cena!",
+            "¿Eso es todo lo que tienes?",
+            "¡Chincha, rabiña!",
+            "¡Eres un figura!",
+            "¡Pisa, pisa!",
+            "¡Yo ya pasé por aquí ayer!",
+            "¡Me he dejado el freno en casa!",
+            "¡Qué bonito el paisaje!",
+            "¡Cuidado, ovejas!",
+            "¿Y mi bocata?",
+            "¡Un selfi, rápido!",
+            "¡Chócala!",
+            "¡Todos a la vez!",
+            "¡Esta es mi carretera!",
+            "¡Más rápido, tortuga!",
+            "¡Pon el intermitente!",
+            "¡Yuhuuu!",
+            "¡Corre, corre!",
+            "¡Sigue mis luces!",
+            "¡Qué mareo llevo!",
+            "¿Paramos a por un café?",
+            "¡Vaya ritmo, chavales!",
+            "¡Soy el mejor de todos!",
+            "¡No me empujes!",
+            "¡Sitio, que voy lanzado!",
+            "¡Esto es un caos!",
+            "¡Eh, que me quedo sin gasolina!",
+            "¡Pasadme la tortilla!",
+            "¡Brum, brum!",
+            "¡Qué pasada de curva!",
+            "¡Adiós, adiós!",
+            "¡Prrrrr!",
+        )
+}
+
+/** Lo que dice el fantasma número [indice] (desde 0) en el modo caos, hasta el instante [hastaMs]. */
+data class DichoCaos(
+    val indice: Int,
+    val texto: String,
+    val hastaMs: Long,
+)
+
+/**
+ * La charla del modo caos (easter egg): todos los fantasmas hablan a la vez y sin parar, solapándose. En cada
+ * [turno] cada fantasma callado se anima a hablar con una [probabilidad]; nunca se queda el mapa en silencio (si nadie
+ * habla, uno lo hace) y un fantasma no repite su última frase ni la de otro bocadillo a la vista. El [azar] se
+ * inyecta para que las pruebas sean deterministas.
+ */
+class CharlaCaos(
+    private val azar: Random = Random.Default,
+    private val probabilidad: Double = PROBABILIDAD_CAOS,
+    private val frases: List<String> = FrasesCaos.todas,
+) {
+    private val vigentes = HashMap<Int, DichoCaos>()
+    private val ultimas = HashMap<Int, String>()
+
+    init {
+        require(frases.size >= 2) { "Hacen falta al menos dos frases" }
+    }
+
+    /** Empieza de cero (se activa el modo o cambia el tramo). */
+    fun reiniciar() {
+        vigentes.clear()
+        ultimas.clear()
+    }
+
+    /**
+     * Quién está hablando en el instante [ahoraMs] entre [fantasmas] fantasmas (índices de 0 a `fantasmas - 1`): los
+     * bocadillos que siguen a la vista más los nuevos de este turno, ordenados por fantasma.
+     */
+    fun turno(
+        ahoraMs: Long,
+        fantasmas: Int,
+    ): List<DichoCaos> {
+        vigentes.values.removeAll { it.hastaMs <= ahoraMs || it.indice >= fantasmas }
+        for (i in 0 until fantasmas) {
+            if (i !in vigentes && azar.nextDouble() < probabilidad) hablar(i, ahoraMs)
+        }
+        if (vigentes.isEmpty() && fantasmas > 0) hablar(azar.nextInt(fantasmas), ahoraMs)
+        return vigentes.values.sortedBy { it.indice }
+    }
+
+    private fun hablar(
+        indice: Int,
+        ahoraMs: Long,
+    ) {
+        val enPantalla = vigentes.values.mapTo(HashSet()) { it.texto }
+        val elegibles = frases.filter { it != ultimas[indice] && it !in enPantalla }.ifEmpty { frases }
+        val texto = elegibles[azar.nextInt(elegibles.size)]
+        ultimas[indice] = texto
+        vigentes[indice] = DichoCaos(indice, texto, ahoraMs + duracionCaosMs(texto))
+    }
+
+    companion object {
+        /** Probabilidad de que un fantasma callado hable en cada turno (unos 0,6 s): charlan casi sin respirar. */
+        const val PROBABILIDAD_CAOS = 0.35
+    }
+}

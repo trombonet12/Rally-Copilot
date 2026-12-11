@@ -267,13 +267,18 @@ private const val ID_AVISOS = "zona-avisos"
 private const val ID_PILDORA = "zona-pildora"
 private const val ID_COLUMNA = "zona-columna"
 private const val ID_HOJA = "zona-hoja"
+private const val ID_MEDIDOR = "zona-medidor"
 
-/** Lo que se pinta en la zona de abajo del mapa. */
+/**
+ * Lo que se pinta en la zona de abajo del mapa. [medidor] es el medidor G ampliado (mide 0 mientras no lo está): crece
+ * sobre la hoja, centrado, y le sube el alto a la zona si hace falta para que se pueda tocar.
+ */
 internal class PiezasZonaInferior(
     val avisos: @Composable () -> Unit,
     val pildora: @Composable () -> Unit,
     val columna: (@Composable () -> Unit)?,
     val hoja: @Composable () -> Unit,
+    val medidor: (@Composable () -> Unit)? = null,
 )
 
 /**
@@ -281,6 +286,7 @@ internal class PiezasZonaInferior(
  * ella la píldora de velocidad (a la izquierda) y, si hay, la columna de botones (a la derecha), y encima los avisos.
  * La hoja puede llegar hasta debajo de la píldora, que siempre queda a la vista; la columna y los avisos se esconden
  * cuando no caben. [pildoraModifier] va en el contenedor de la píldora (la pantalla mide con él el alto de la zona).
+ * El medidor G ampliado, si lo hay, se coloca centrado justo sobre la hoja.
  */
 @Composable
 internal fun ZonaInferiorElastica(
@@ -296,6 +302,7 @@ internal fun ZonaInferiorElastica(
             Box(Modifier.layoutId(ID_PILDORA).then(pildoraModifier)) { piezas.pildora() }
             piezas.columna?.let { columna -> Box(Modifier.layoutId(ID_COLUMNA)) { columna() } }
             Box(Modifier.layoutId(ID_HOJA)) { piezas.hoja() }
+            piezas.medidor?.let { medidor -> Box(Modifier.layoutId(ID_MEDIDOR)) { medidor() } }
         },
         modifier = modifier,
     ) { medibles, restricciones ->
@@ -314,7 +321,10 @@ internal fun ZonaInferiorElastica(
             medibles
                 .first { it.layoutId == ID_HOJA }
                 .measure(Constraints(minWidth = ancho, maxWidth = ancho, maxHeight = topeHoja))
-        val alto = minOf(altoMax, avisos.height + huecoAvisos + bloque + s + hoja.height)
+        val medidor = medibles.firstOrNull { it.layoutId == ID_MEDIDOR }?.measure(Constraints(maxWidth = ancho))
+        val altoMedidor = medidor?.height?.takeIf { it > 0 }?.let { it + s } ?: 0
+        val apilado = avisos.height + huecoAvisos + bloque + s + hoja.height
+        val alto = minOf(altoMax, maxOf(apilado, hoja.height + altoMedidor))
         layout(ancho, alto) {
             val yHoja = alto - hoja.height
             hoja.placeRelative(0, yHoja)
@@ -322,6 +332,8 @@ internal fun ZonaInferiorElastica(
             pildora.placeRelative(s, base - pildora.height)
             columna?.placeRelative(ancho - s - columna.width, base - columna.height)
             avisos.placeRelative(s, base - bloque - huecoAvisos - avisos.height)
+            // Lo último que se coloca va encima: el medidor ampliado tapa lo que haya bajo él, no al revés.
+            medidor?.let { it.placeRelative((ancho - it.width) / 2, (yHoja - s - it.height).coerceAtLeast(0)) }
         }
     }
 }

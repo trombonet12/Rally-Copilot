@@ -50,7 +50,7 @@ class PuestoProvisionalEnVivo
                     } else {
                         combine(
                             celdas.celda.filterNotNull().filter { it.celdaId == id },
-                            comunidad.clasificacion(id),
+                            comunidad.clasificacionConCurvas(id),
                             comunidad.estado.map { it.yo },
                         ) { celda, clasificaciones, yo -> puestoProvisional(celda, clasificaciones, yo) }
                     }

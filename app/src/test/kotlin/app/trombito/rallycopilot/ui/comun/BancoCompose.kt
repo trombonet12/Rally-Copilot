@@ -50,6 +50,9 @@ class BancoCompose {
         reposo()
     }
 
+    /** Si algún `BackHandler` está activo (si no, el «atrás» sigue a la navegación o cierra la actividad). */
+    fun hayAtrasCapturado(): Boolean = controlador.get().onBackPressedDispatcher.hasEnabledCallbacks()
+
     /** Deja correr composición, medida y dibujo pendientes. */
     fun reposo() {
         dejarCorrer()

@@ -118,6 +118,17 @@ data class PasadaDeSector(
 )
 
 /**
+ * Pasada real de una sección completa de la ruta guiada (tabla `pasada_seccion`). [clave] es la clave estable de la
+ * sección (ids de sus tramos de vía unidos con «+», o su geometría si no tiene) y [longitudM] lo que mide su tramo; las
+ * marcas de [pasada] van en la distancia de la sección (0 en su salida). No es la pasada de ningún tramo guardado.
+ */
+data class PasadaDeSeccion(
+    val clave: String,
+    val longitudM: Double,
+    val pasada: Pasada,
+)
+
+/**
  * Tramos cronometrables y sus pasadas. El [Tramo.id] es estable y lo da quien lo crea; las pasadas se identifican por
  * un número que da el almacén. La mejor pasada de un tramo es la de menor tiempo total (a igualdad, la primera).
  */
@@ -152,6 +163,21 @@ interface RepositorioTramos {
      * completa. Vacío si el tramo no ha crecido.
      */
     suspend fun pasadasDeSector(tramoId: String): List<PasadaDeSector> = emptyList()
+
+    /**
+     * Las pasadas reales de las secciones completas de la ruta guiada, por clave de sección y de menor a mayor tiempo
+     * (una pasada dañada se ignora). La primera de cada clave es el récord real de la sección.
+     */
+    suspend fun pasadasDeSeccion(): Map<String, List<PasadaDeSeccion>> = emptyMap()
+
+    /**
+     * Guarda la pasada real de una sección completa, que salió en el instante epoch [inicioMs]. Una repetida (misma
+     * sección, salida y tiempo) no se duplica. Por defecto no hace nada (almacenes que no guardan secciones).
+     */
+    suspend fun guardarPasadaDeSeccion(
+        seccion: PasadaDeSeccion,
+        inicioMs: Long,
+    ) = Unit
 
     /**
      * Todas las pasadas guardadas por tramo (la de menor tiempo primero), en una sola lectura, para comparar los

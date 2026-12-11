@@ -217,7 +217,7 @@ internal fun FilaAccion(
  * Toda la fila (menos el ⓘ) conmuta.
  */
 @Composable
-@Suppress("LongParameterList") // título, estado, cambio, etiqueta de pruebas y los dos textos opcionales
+@Suppress("LongParameterList") // título, estado, cambio, etiqueta de pruebas, los dos textos y el icono opcionales
 internal fun FilaInterruptor(
     titulo: String,
     marcado: Boolean,
@@ -225,6 +225,7 @@ internal fun FilaInterruptor(
     etiqueta: String,
     detalle: String? = null,
     info: String? = null,
+    icono: ImageVector? = null,
 ) {
     var verInfo by rememberSaveable { mutableStateOf(false) }
     Surface(
@@ -246,6 +247,14 @@ internal fun FilaInterruptor(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(Espacio.m),
                 ) {
+                    if (icono != null) {
+                        Icon(
+                            imageVector = icono,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.size(Medidas.iconoCabecera),
+                        )
+                    }
                     Column(Modifier.weight(1f)) {
                         Text(titulo, style = TituloOpcion, color = MaterialTheme.colorScheme.onSurface)
                         if (detalle != null) {

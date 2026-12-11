@@ -296,4 +296,25 @@ class CharlaFantasmaTest {
             }
         }
     }
+
+    @Test
+    fun `el bocadillo dura 4500 ms mas 60 ms por caracter con tope de 8000`() {
+        assertEquals(4_500L, duracionCharlaMs(""))
+        assertEquals(4_500L + 60L * 10, duracionCharlaMs("0123456789"))
+        assertEquals(4_500L + 60L * 40, duracionCharlaMs("x".repeat(40)))
+        // 58 caracteres llegan justo a 7980 ms; 59 ya rozan el tope y 100 se quedan en 8000 ms.
+        assertEquals(7_980L, duracionCharlaMs("x".repeat(58)))
+        assertEquals(TOPE_CHARLA_MS, duracionCharlaMs("x".repeat(59)))
+        assertEquals(TOPE_CHARLA_MS, duracionCharlaMs("x".repeat(100)))
+    }
+
+    @Test
+    fun `la charla que decide el motor trae la duracion de su texto`() {
+        val c = charla()
+        val lista = situacion(tiempoMs = 0L, recorridoM = 0.0, enMarcha = false)
+        c.decidir(null, lista)
+        val dicha = c.decidir(lista, lista.copy(enMarcha = true))
+        assertEquals(duracionCharlaMs(dicha!!.texto), dicha.duracionMs)
+        assertTrue(dicha.duracionMs in BASE_CHARLA_MS..TOPE_CHARLA_MS)
+    }
 }

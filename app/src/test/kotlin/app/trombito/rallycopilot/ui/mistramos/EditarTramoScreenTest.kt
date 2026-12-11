@@ -76,6 +76,7 @@ class EditarTramoScreenTest {
             onMoverCorte = { i, m -> pedidas += "corte:$i:${m.toInt()}" },
             onSoltarCorte = { pedidas += "soltar" },
             onRestaurar = { pedidas += "restaurar" },
+            onDeshacer = { pedidas += "deshacer" },
             onFusionar = { pedidas += "fusionar" },
             onDividir = { pedidas += "dividir" },
             onAnadirAviso = { pedidas += "aviso:${it.name}" },
@@ -258,7 +259,7 @@ class EditarTramoScreenTest {
         poner(estado(editor = EditorDeTramo(320.0, null)))
         assertTrue(banco.hay(ETIQUETA_EDITOR_DIVIDIR))
         assertTrue(banco.hay(ETIQUETA_EDITOR_MODO_AVISO))
-        assertTrue("Dividir aquí" in banco.todosLosTextos())
+        assertEquals("Dividir aquí", banco.descripcion(banco.conEtiqueta(ETIQUETA_EDITOR_DIVIDIR)))
         assertFalse(banco.hay(ETIQUETA_EDITOR_FUSIONAR))
     }
 
@@ -293,12 +294,50 @@ class EditarTramoScreenTest {
     }
 
     @Test
+    fun `deshacer esta apagado sin ediciones de la sesion y pulsarlo con alguna llama al callback`() {
+        poner(estado())
+        val apagado = banco.conEtiqueta(ETIQUETA_EDITAR_DESHACER)
+        assertEquals("Deshacer la última edición", banco.descripcion(apagado))
+        assertFalse(banco.estaHabilitado(apagado))
+
+        poner(estado().copy(deshacibles = 2))
+        val encendido = banco.conEtiqueta(ETIQUETA_EDITAR_DESHACER)
+        assertTrue(banco.estaHabilitado(encendido))
+        banco.pulsar(encendido)
+        assertEquals(listOf("deshacer"), pedidas)
+    }
+
+    @Test
     fun `restaurar, volver y los microsectores siguen ahi`() {
         poner(estado())
-        banco.pulsar(banco.conEtiqueta(ETIQUETA_EDITAR_RESTAURAR))
+        assertTrue(banco.hay(ETIQUETA_EDITAR_RESTAURAR))
         banco.pulsar(banco.conEtiqueta(ETIQUETA_VOLVER))
-        assertEquals(listOf("restaurar", "volver"), pedidas)
+        assertEquals(listOf("volver"), pedidas)
         assertTrue(banco.hay(ETIQUETA_EDITAR_MICRO_MAS))
+    }
+
+    @Test
+    fun `restaurar pide confirmacion con el numero de ediciones y cancelar no borra nada`() {
+        poner(estado(tramoEditable = datos.copy(editadas = 3)))
+        banco.pulsar(banco.conEtiqueta(ETIQUETA_EDITAR_RESTAURAR))
+        assertTrue(pedidas.isEmpty())
+        assertTrue("¿Volver a las notas originales?" in banco.todosLosTextos())
+        assertTrue("Se pierden 3 ediciones." in banco.todosLosTextos())
+
+        banco.pulsar(banco.conEtiqueta(ETIQUETA_EDITAR_RESTAURAR_CANCELAR))
+        assertTrue(pedidas.isEmpty())
+        assertFalse(banco.hay(ETIQUETA_EDITAR_RESTAURAR_CONFIRMAR))
+    }
+
+    @Test
+    fun `confirmar la restauracion la pide una sola vez y con una edicion el texto va en singular`() {
+        poner(estado())
+        banco.pulsar(banco.conEtiqueta(ETIQUETA_EDITAR_RESTAURAR))
+        assertTrue("Se pierde 1 edición." in banco.todosLosTextos())
+
+        banco.pulsar(banco.conEtiqueta(ETIQUETA_EDITAR_RESTAURAR_CONFIRMAR))
+        assertEquals(listOf("restaurar"), pedidas)
+        assertFalse(banco.hay(ETIQUETA_EDITAR_RESTAURAR_CONFIRMAR))
     }
 
     @Test
@@ -323,6 +362,7 @@ class EditarTramoScreenTest {
         listOf(
             ETIQUETA_VOLVER,
             ETIQUETA_EDITAR_AYUDA,
+            ETIQUETA_EDITAR_DESHACER,
             ETIQUETA_EDITAR_NOTA_EDITAR + idMarcadorNota(primera),
         ).forEach {
             val caja = banco.conEtiqueta(it).boundsInRoot

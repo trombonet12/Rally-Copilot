@@ -100,6 +100,11 @@ data class VistaPrevia(
     val paradas: List<Destino> = emptyList(),
     /** La ruta por el camino habitual de Joan; null si no hay (o aún no se ha calculado). */
     val habitual: OpcionRuta.Lista? = null,
+    /**
+     * Los puntos de paso con que se calculó [habitual] (el camino habitual o su aproximación): al empezar a guiar se
+     * guardan para que un recálculo los conserve, con los que queden por delante.
+     */
+    val habitualPasoPor: List<PuntoGeo> = emptyList(),
     /** La ruta elegida es [habitual], no la de [perfil]. */
     val habitualElegida: Boolean = false,
     /** Joan ha tocado un chip: la ruta habitual, si llega después, no le cambia la elección. */
@@ -166,8 +171,11 @@ data class VistaPrevia(
      * Guarda el camino habitual calculado. Es la elegida si Joan aún no ha tocado nada o si la que tenía elegida es
      * la misma ruta (su chip desaparece detrás de «Tu camino»).
      */
-    fun conHabitual(ruta: OpcionRuta.Lista): VistaPrevia {
-        val nueva = copy(habitual = ruta)
+    fun conHabitual(
+        ruta: OpcionRuta.Lista,
+        pasoPor: List<PuntoGeo> = emptyList(),
+    ): VistaPrevia {
+        val nueva = copy(habitual = ruta, habitualPasoPor = pasoPor)
         val laMismaQueLaElegida = perfil in nueva.comoElHabitual
         return nueva.copy(habitualElegida = !elegidaAMano || laMismaQueLaElegida)
     }
@@ -233,6 +241,8 @@ data class NavegacionUiState(
     val resumenLlegada: ResumenTrayecto? = null,
     /** La casa fijada en los ajustes (null sin fijar): «Ir a casa» bajo la barra «¿A dónde?». */
     val casa: PuntoGeo? = null,
+    /** El trabajo fijado en los ajustes (null sin fijar): «Ir al trabajo» junto a «Ir a casa». */
+    val trabajo: PuntoGeo? = null,
     /** Últimos destinos con los que se empezó una ruta (el más reciente primero, sin la casa): chips bajo la barra. */
     val recientes: List<Destino> = emptyList(),
 ) {

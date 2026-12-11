@@ -41,6 +41,15 @@ object Iconos {
         icono("Casa", "M10 20v-6h4v6h5v-8h3L12 3 2 12h3v8z")
     }
 
+    /** Maletín (Material «work»): el trabajo, como la casa. */
+    val Trabajo: ImageVector by lazy {
+        icono(
+            "Trabajo",
+            "M20 6h-4V4c0-1.11-.89-2-2-2h-4c-1.11 0-2 .89-2 2v2H4c-1.11 0-1.99.89-1.99 2L2 19c0 1.11.89 2 2 2h16" +
+                "c1.11 0 2-.89 2-2V8c0-1.11-.89-2-2-2zm-6 0h-4V4h4v2z",
+        )
+    }
+
     val Atras: ImageVector by lazy {
         icono("Atras", "M20 11H7.83l5.59-5.59L12 4l-8 8 8 8 1.41-1.41L7.83 13H20v-2z")
     }
@@ -191,6 +200,16 @@ object Iconos {
             "Auricular",
             "M12 1c-4.97 0-9 4.03-9 9v7c0 1.66 1.34 3 3 3h3v-8H5v-2c0-3.87 3.13-7 7-7s7 3.13 7 7v2h-4v8h3" +
                 "c1.66 0 3-1.34 3-3v-7c0-4.97-4.03-9-9-9z",
+        )
+    }
+
+    /** Radio (Material «radio»): la radio del grupo y su efecto walkie. */
+    val Radio: ImageVector by lazy {
+        icono(
+            "Radio",
+            "M3.24 6.15C2.51 6.43 2 7.17 2 8v12c0 1.1.89 2 2 2h16c1.11 0 2-.9 2-2V8c0-1.11-.89-2-2-2H8.3l8.26-3.34" +
+                "L15.88 1 3.24 6.15zM7 20c-1.66 0-3-1.34-3-3s1.34-3 3-3 3 1.34 3 3-1.34 3-3 3z" +
+                "m13-8h-2v-2h-2v2H4V8h16v4z",
         )
     }
 

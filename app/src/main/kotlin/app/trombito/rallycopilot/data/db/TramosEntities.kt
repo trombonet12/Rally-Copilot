@@ -134,6 +134,33 @@ data class PasadaSectorEntity(
 )
 
 /**
+ * Pasada real de una sección completa de la ruta guiada (v30): lo que se tardó de la salida a la meta de la sección,
+ * que une tramos de vía y viajes conocidos. Una sección no es un tramo (no está en `tramo`, no sale en «Mis tramos» ni
+ * cuenta como pasada de nadie), así que vive en su propia tabla y sin clave foránea. [clave] es el id de la sección
+ * (ids de sus tramos de vía unidos con «+», `g:` y su salida y meta si no tiene ninguno, o `ruta:` y un resumen si es
+ * muy larga; no depende de los viajes que den el fantasma), [longitudM] lo que mide su tramo virtual
+ * (dos secciones con la misma clave pero distinta longitud no son la misma), [inicio] la salida (epoch) y [marcas] la
+ * curva distancia-tiempo codificada, 0 en la salida de la sección, como las de [PasadaEntity].
+ */
+@Entity(
+    tableName = "pasada_seccion",
+    indices =
+        [
+            Index(value = ["clave", "totalMs"]),
+            // La misma pasada (sección, salida y tiempo) no se guarda dos veces.
+            Index(value = ["clave", "inicio", "totalMs"], unique = true),
+        ],
+)
+data class PasadaSeccionEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val clave: String,
+    val longitudM: Double,
+    val inicio: Long,
+    val totalMs: Long,
+    val marcas: String,
+)
+
+/**
  * Dónde cae sobre la traza unida un tramo que se funde en otro: [desplazamientoM] es dónde empieza y [hastaM] dónde
  * acaba (lo que da `FusionTramosVia`). Lo que está en su distancia propia (pasadas, subtramos, marcas, ediciones) se
  * reubica sumando [desplazamientoM].

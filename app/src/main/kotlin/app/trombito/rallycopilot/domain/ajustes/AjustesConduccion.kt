@@ -5,6 +5,7 @@ import app.trombito.rallycopilot.domain.voz.VelocidadHabla
 import app.trombito.rallycopilot.domain.voz.VozCopiloto
 import app.trombito.rallycopilot.motor.geo.PuntoGeo
 import app.trombito.rallycopilot.motor.notas.NivelAnticipacion
+import app.trombito.rallycopilot.motor.notas.TipoAviso
 import app.trombito.rallycopilot.motor.voz.FiltroAvisos
 import app.trombito.rallycopilot.motor.voz.FiltroIndicaciones
 import app.trombito.rallycopilot.motor.voz.ModoCopiloto
@@ -40,7 +41,13 @@ enum class Orientacion { RUMBO, NORTE }
  * micrófono (por defecto). [casa] es el punto al que lleva «volver a casa» (`null` = aún no se ha fijado; se fija con
  * `fijarCasa`). [avisarRadares], [avisarIncidencias] y [avisarVelocidad] (exceso y
  * media del tramo) dicen qué familias de avisos se dicen por voz (todas por defecto; el banner y la píldora no
- * cambian; ver `FiltroAvisos` del motor) y [velocidadHabla] es lo deprisa que habla el copiloto.
+ * cambian; ver `FiltroAvisos` del motor) y [velocidadHabla] es lo deprisa que habla el copiloto. [trabajo] es el punto
+ * de «ir al trabajo» (como [casa]; se fija con `fijarTrabajo`). [tiposAvisoOcultos] son los tipos de aviso que Joan
+ * apaga (voz, hoja y mapa) además de los interruptores de arriba, que siguen valiendo; se cambia con
+ * `fijarAvisoVisible` y se consulta con [avisoVisible]. [ocultarRadaresMapa] y [ocultarIncidenciasMapa] apagan esas dos
+ * capas del mapa (que no son un [TipoAviso]); la voz de radares e incidencias sigue en [avisarRadares] y
+ * [avisarIncidencias]. [mostrarExploracion] enseña la animación «buscando camino» (líneas que exploran las vías al
+ * calcular una ruta y el camino probable en libre); activada por defecto.
  */
 data class AjustesConduccion(
     val nivelZoom: Int = 0,
@@ -71,6 +78,11 @@ data class AjustesConduccion(
     val avisarRasantes: Boolean = true,
     val audioCasco: Boolean = true,
     val escuchaCascoSiempre: Boolean = false,
+    val trabajo: PuntoGeo? = null,
+    val tiposAvisoOcultos: Set<TipoAviso> = emptySet(),
+    val ocultarRadaresMapa: Boolean = false,
+    val ocultarIncidenciasMapa: Boolean = false,
+    val mostrarExploracion: Boolean = true,
 ) {
     init {
         require(nivelZoom in NIVEL_MIN..NIVEL_MAX) { "nivelZoom fuera de rango: $nivelZoom" }
@@ -87,7 +99,54 @@ data class AjustesConduccion(
                 avisarPuentes,
                 avisarResaltos,
                 avisarRasantes,
+                tiposAvisoOcultos,
             )
+
+    /** `true` si los avisos de [tipo] se dicen y se ven: ni su interruptor ni [tiposAvisoOcultos] lo apagan. */
+    fun avisoVisible(tipo: TipoAviso): Boolean = filtroIndicaciones.permite(tipo)
+
+    /**
+     * Estos ajustes con los avisos de [tipo] visibles u ocultos. Para los tipos que tienen interruptor propio (cruce,
+     * rotonda, puente, resalto y los tres de rasante) mostrarlos enciende también el interruptor; si el interruptor
+     * cubre varios tipos (rasantes) y estaba apagado, los hermanos que seguían ocultos por él pasan a
+     * [tiposAvisoOcultos] para que no aparezcan sin pedirlo.
+     */
+    fun conAvisoVisible(
+        tipo: TipoAviso,
+        visible: Boolean,
+    ): AjustesConduccion {
+        if (!visible) return copy(tiposAvisoOcultos = tiposAvisoOcultos + tipo)
+        val conjunto = tiposAvisoOcultos - tipo
+        return when (tipo) {
+            TipoAviso.CRUCE -> {
+                copy(tiposAvisoOcultos = conjunto, avisarCruces = true)
+            }
+
+            TipoAviso.ROTONDA -> {
+                copy(tiposAvisoOcultos = conjunto, avisarRotondas = true)
+            }
+
+            TipoAviso.PUENTE -> {
+                copy(tiposAvisoOcultos = conjunto, avisarPuentes = true)
+            }
+
+            TipoAviso.BACHE -> {
+                copy(tiposAvisoOcultos = conjunto, avisarResaltos = true)
+            }
+
+            TipoAviso.RASANTE, TipoAviso.CAMBIO_RASANTE, TipoAviso.SALTO -> {
+                val hermanos = TIPOS_RASANTE - tipo
+                copy(
+                    tiposAvisoOcultos = if (avisarRasantes) conjunto else conjunto + hermanos,
+                    avisarRasantes = true,
+                )
+            }
+
+            else -> {
+                copy(tiposAvisoOcultos = conjunto)
+            }
+        }
+    }
 
     /** Las familias de avisos que se dicen, como filtro del motor. */
     val filtroAvisos: FiltroAvisos
@@ -99,6 +158,9 @@ data class AjustesConduccion(
         const val VOLUMEN_VOZ_MIN = 50
         const val VOLUMEN_VOZ_NORMAL = 100
         const val VOLUMEN_VOZ_MAX = 150
+
+        /** Los tipos de aviso que cubre el interruptor `avisarRasantes`. */
+        private val TIPOS_RASANTE = setOf(TipoAviso.RASANTE, TipoAviso.CAMBIO_RASANTE, TipoAviso.SALTO)
     }
 }
 
@@ -122,8 +184,36 @@ interface RepositorioAjustesConduccion {
         guardar(ajustes.first().copy(casa = punto))
     }
 
+    /** Fija (o, con `null`, borra) el trabajo al que lleva «ir al trabajo»; el resto de ajustes no cambia. */
+    suspend fun fijarTrabajo(punto: PuntoGeo?) {
+        guardar(ajustes.first().copy(trabajo = punto))
+    }
+
+    /** Muestra u oculta los avisos de [tipo] (voz, hoja y mapa); el resto de ajustes no cambia. */
+    suspend fun fijarAvisoVisible(
+        tipo: TipoAviso,
+        visible: Boolean,
+    ) {
+        guardar(ajustes.first().conAvisoVisible(tipo, visible))
+    }
+
     /** Cambia solo la voz del copiloto. */
     suspend fun elegirVoz(voz: VozCopiloto) {
         guardar(ajustes.first().copy(voz = voz))
     }
+}
+
+/** Oculta o muestra la capa de radares del mapa; el resto de ajustes no cambia. */
+suspend fun RepositorioAjustesConduccion.fijarOcultarRadaresMapa(ocultar: Boolean) {
+    guardar(ajustes.first().copy(ocultarRadaresMapa = ocultar))
+}
+
+/** Oculta o muestra la capa de incidencias del mapa; el resto de ajustes no cambia. */
+suspend fun RepositorioAjustesConduccion.fijarOcultarIncidenciasMapa(ocultar: Boolean) {
+    guardar(ajustes.first().copy(ocultarIncidenciasMapa = ocultar))
+}
+
+/** Activa o apaga la animación «buscando camino» del mapa; el resto de ajustes no cambia. */
+suspend fun RepositorioAjustesConduccion.fijarMostrarExploracion(mostrar: Boolean) {
+    guardar(ajustes.first().copy(mostrarExploracion = mostrar))
 }

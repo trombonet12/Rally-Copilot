@@ -52,6 +52,9 @@ data class AvisoEnMapa(
 /** El nombre de un aviso con la primera en mayúscula: «Estrecha», «Cuidado, resalto». */
 internal fun fraseAviso(tipo: TipoAviso): String = tipo.frase.replaceFirstChar { it.uppercase() }
 
+/** La frase de un aviso concreto, con su salida de rotonda si la tiene («Rotonda, tercera salida»). */
+internal fun fraseAviso(aviso: Aviso): String = aviso.frase.replaceFirstChar { it.uppercase() }
+
 /**
  * La frase de una curva para su bocadillo: el giro con el grado en cifra («Izquierda 3 larga») y, tras « · », lo que
  * lleva: «cuidado», los avisos unidos («rasante») y «sobre puente» / «sobre rasante». Con texto libre de Joan, ese
@@ -64,7 +67,7 @@ internal fun fraseCurva(elemento: ElementoHoja.DeNota): String {
     val cuidado = (nota.cuidado && propio == null) || elemento.avisosUnidos.any { it.tipo.esCuidado }
     val extras =
         listOfNotNull(if (cuidado) "cuidado" else null) +
-            elemento.avisosUnidos.map { it.tipo.palabra }.filter { it.isNotEmpty() } +
+            elemento.avisosUnidos.map { it.palabra }.filter { it.isNotEmpty() } +
             listOfNotNull(
                 if (elemento.sobrePuente != null) "sobre puente" else null,
                 if (elemento.sobreRasante != null) "sobre rasante" else null,
@@ -107,7 +110,7 @@ internal fun notasEnMapa(
     fun anadir(aviso: Aviso) {
         if (aviso.posicionM !in rango) return
         val punto = puntoEn(aviso.posicionM)
-        avisos += AvisoEnMapa(aviso.posicionM, punto.lat, punto.lon, aviso.tipo)
+        avisos += AvisoEnMapa(aviso.posicionM, punto.lat, punto.lon, aviso.tipo, fraseAviso(aviso))
     }
     for (elemento in notas.hoja.elementos) {
         if (elemento.posicionM > rango.endInclusive + MARGEN_CORTE_M) break

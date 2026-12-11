@@ -1,3 +1,5 @@
+@file:Suppress("TooManyFunctions") // la línea de la ruta y sus GeoJSON de destino, paradas y encuadre
+
 package app.trombito.rallycopilot.ui.mapa
 
 import android.content.Context
@@ -5,6 +7,7 @@ import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
+import android.graphics.RectF
 import androidx.compose.ui.graphics.toArgb
 import app.trombito.rallycopilot.domain.navegacion.EdicionParadas
 import app.trombito.rallycopilot.motor.geo.PuntoGeo
@@ -21,6 +24,7 @@ import org.maplibre.android.style.layers.LineLayer
 import org.maplibre.android.style.layers.Property
 import org.maplibre.android.style.layers.PropertyFactory
 import org.maplibre.android.style.layers.SymbolLayer
+import org.maplibre.android.style.sources.GeoJsonOptions
 import org.maplibre.android.style.sources.GeoJsonSource
 import org.maplibre.geojson.Feature
 import org.maplibre.geojson.FeatureCollection
@@ -41,9 +45,11 @@ data class RutaEnMapa(
     val recorridoM: Double = 0.0,
 )
 
-private const val ID_FUENTE = "ruta-fuente"
+internal const val ID_FUENTE_RUTA = "ruta-fuente"
+internal const val ID_LINEA_RUTA = "ruta-linea"
+private const val ID_FUENTE = ID_FUENTE_RUTA
 private const val ID_BORDE = "ruta-borde"
-private const val ID_LINEA = "ruta-linea"
+private const val ID_LINEA = ID_LINEA_RUTA
 private const val ID_FUENTE_DESTINO = "ruta-destino-fuente"
 private const val ID_DESTINO_HALO = "ruta-destino-halo"
 private const val ID_DESTINO = "ruta-destino"
@@ -94,7 +100,9 @@ internal object CapaRuta {
         contexto: Context,
         ruta: RutaEnMapa?,
     ) {
-        estilo.addSource(GeoJsonSource(ID_FUENTE, lineaGeoJson(puntosPorDelanteDe(ruta))))
+        // Con métricas de línea (`line-progress`): la senda arcoíris pinta un degradado con ella.
+        val opciones = GeoJsonOptions().withLineMetrics(true)
+        estilo.addSource(GeoJsonSource(ID_FUENTE, lineaGeoJson(puntosPorDelanteDe(ruta)), opciones))
         estilo.addSource(GeoJsonSource(ID_FUENTE_DESTINO, puntoGeoJson(ruta?.destino)))
         estilo.addSource(GeoJsonSource(ID_FUENTE_PARADAS, paradasGeoJson(ruta?.paradas.orEmpty())))
         estilo.addSource(GeoJsonSource(ID_FUENTE_ELEGIDO, puntoGeoJson(ruta?.elegido)))
@@ -168,17 +176,37 @@ internal object CapaRuta {
             PropertyFactory.lineColor(color),
             PropertyFactory.lineCap(Property.LINE_CAP_ROUND),
             PropertyFactory.lineJoin(Property.LINE_JOIN_ROUND),
-            PropertyFactory.lineWidth(
-                Expression.interpolate(
-                    Expression.exponential(EXPONENTE_ANCHO),
-                    Expression.zoom(),
-                    Expression.stop(ZOOM_ANCHO_MINIMO, ANCHO_LINEA_MINIMO + extra),
-                    Expression.stop(ZOOM_ANCHO_MEDIO, ANCHO_LINEA_MEDIO + extra),
-                    Expression.stop(ZOOM_ANCHO_MAXIMO, ANCHO_LINEA_MAXIMO + extra),
-                ),
-            ),
+            PropertyFactory.lineWidth(anchoLinea(extra)),
+        )
+
+    /**
+     * ¿Hay línea de la ruta pintada bajo el dedo en ([x], [y]) píxeles? Es la pregunta de la pulsación larga: sobre
+     * la ruta alterna la senda arcoíris; fuera de ella sigue la tarjeta del punto (margen [MARGEN_TOQUE_RUTA_DP]).
+     */
+    fun estaSobre(
+        mapa: MapLibreMap,
+        x: Float,
+        y: Float,
+        densidad: Float,
+    ): Boolean {
+        val margen = MARGEN_TOQUE_RUTA_DP * densidad
+        val zona = RectF(x - margen, y - margen, x + margen, y + margen)
+        return mapa.queryRenderedFeatures(zona, ID_LINEA).isNotEmpty()
+    }
+
+    /** Ancho de la línea de la ruta según el zoom, con [extra] más (el borde). Lo comparten el rojo y el arcoíris. */
+    fun anchoLinea(extra: Float): Expression =
+        Expression.interpolate(
+            Expression.exponential(EXPONENTE_ANCHO),
+            Expression.zoom(),
+            Expression.stop(ZOOM_ANCHO_MINIMO, ANCHO_LINEA_MINIMO + extra),
+            Expression.stop(ZOOM_ANCHO_MEDIO, ANCHO_LINEA_MEDIO + extra),
+            Expression.stop(ZOOM_ANCHO_MAXIMO, ANCHO_LINEA_MAXIMO + extra),
         )
 }
+
+/** Margen (dp) alrededor del dedo en el que se toca la línea de la ruta (más fino que el de los marcadores). */
+internal const val MARGEN_TOQUE_RUTA_DP = 16f
 
 /** Rojo de la marca de la línea de la ruta (distinto del latón de la flecha de posición). */
 internal val COLOR_RUTA: Int = RojoRuta.toArgb()

@@ -17,34 +17,61 @@ data class CaminoHabitual(
     val viajes: Int,
     val traza: List<PuntoGeo>,
     val pasoPor: List<PuntoGeo>,
+    /** Metros del tramo final común si solo es la aproximación ([AproximacionHabitual]); null si es el camino. */
+    val aproximacionM: Double? = null,
+)
+
+/**
+ * Lo que vio [RutaHabitual.analizar], para el registro de diagnóstico: las [trazas] recibidas, las [validas] (acaban
+ * en el destino y se enganchan al origen), el [grupo] mayor que sigue un mismo camino y el [camino], si lo hay.
+ */
+data class AnalisisHabitual(
+    val trazas: Int,
+    val validas: Int,
+    val grupo: Int,
+    val camino: CaminoHabitual?,
 )
 
 /**
  * «Tu camino»: si hay al menos [MIN_VIAJES] viajes al mismo destino por un mismo camino, ese camino es el habitual.
  *
  * - Mismo destino: el final del viaje queda a como mucho [RADIO_DESTINO_M] del destino pedido.
- * - Solo valen los viajes cuya traza pasa a menos de [RADIO_ORIGEN_M] del origen actual; se recortan desde el punto más
- *   cercano a él (el camino se engancha ahí).
+ * - Origen: vale el viaje cuya traza pasa a menos de [RADIO_ORIGEN_M] del origen actual (se recorta desde el punto más
+ *   cercano a él: el camino se engancha ahí) o, si no, el que empieza a como mucho [RADIO_SALIDA_M] de él (se toma
+ *   entera y su primer punto es de paso: Valhalla une el hueco).
  * - Mismo camino: se muestrea cada traza cada [PASO_MUESTREO_M] y se cuentan los puntos de la más corta que quedan a
- *   [TOLERANCIA_M] o menos de la otra; con [FRACCION_COINCIDENCIA] o más, es el mismo camino.
+ *   [TOLERANCIA_M] o menos de la otra; con [FRACCION_COINCIDENCIA] o más, es el mismo camino. El grupo mayor no es el
+ *   del primero que llega (voraz): se prueba cada traza como pivote y gana el pivote con más parecidas.
  * - Los puntos de paso ([PuntosDePaso]) van donde el camino se aparta de la ruta más rápida (si se da) o
  *   equiespaciados.
+ * - Si ningún camino entero llega a [MIN_VIAJES], se prueba [AproximacionHabitual]: el tramo final común de al menos
+ *   [AproximacionHabitual.MIN_M] metros, venga cada viaje de donde venga.
  */
 object RutaHabitual {
     const val MIN_VIAJES = 3
     const val RADIO_DESTINO_M = 300.0
     const val RADIO_ORIGEN_M = 1_000.0
+
+    /** Un viaje que no pasa cerca del origen vale si empieza a menos de esto (m) de él. */
+    const val RADIO_SALIDA_M = 5_000.0
     const val PASO_MUESTREO_M = 200.0
     const val TOLERANCIA_M = 60.0
     const val FRACCION_COINCIDENCIA = 0.85
     const val MIN_PASO = 3
     const val MAX_PASO = 6
 
-    /** Un viaje recortado desde el origen: su línea original (para medir) y los puntos muestreados. */
+    /** Los viajes más recientes que se analizan (acota el coste: las comparaciones son cuadráticas). */
+    const val MAX_VIAJES = 30
+
+    /**
+     * Un viaje recortado desde el origen: su línea original (para medir) y los puntos muestreados. [forzarInicio]: el
+     * viaje empezaba lejos del origen y su primer punto debe ser de paso.
+     */
     private class Tramo(
         val viaje: TrazaViaje,
         val linea: List<PuntoGeo>,
         val muestras: List<PuntoGeo>,
+        val forzarInicio: Boolean = false,
     )
 
     /**
@@ -56,12 +83,28 @@ object RutaHabitual {
         origen: PuntoGeo,
         destino: PuntoGeo,
         rapida: List<PuntoGeo>? = null,
-    ): CaminoHabitual? {
+    ): CaminoHabitual? = analizar(viajes, origen, destino, rapida).camino
+
+    /** Como [buscar], pero con las cifras que sirven para el registro de diagnóstico (sin coordenadas). */
+    fun analizar(
+        viajes: List<TrazaViaje>,
+        origen: PuntoGeo,
+        destino: PuntoGeo,
+        rapida: List<PuntoGeo>? = null,
+    ): AnalisisHabitual {
+        val recientes = viajes.take(MAX_VIAJES)
         val plano = ProyeccionPlana(origen)
-        val tramos = viajes.mapNotNull { recortar(it, origen, destino, plano) }
-        val mayor = agrupar(tramos, plano).maxByOrNull { it.size }?.takeIf { it.size >= MIN_VIAJES } ?: return null
-        val central = representante(mayor, plano)
-        return CaminoHabitual(mayor.size, central.linea, PuntosDePaso.de(central.muestras, rapida, plano))
+        val tramos = recientes.mapNotNull { recortar(it, origen, destino, plano) }
+        val mayor = mayorGrupo(tramos, plano)
+        val camino =
+            if (mayor.size >= MIN_VIAJES) {
+                val central = representante(mayor, plano)
+                val inicio = if (central.forzarInicio) listOf(central.muestras.first()) else emptyList()
+                CaminoHabitual(mayor.size, central.linea, inicio + PuntosDePaso.de(central.muestras, rapida, plano))
+            } else {
+                AproximacionHabitual.buscar(recientes, origen, destino, rapida)
+            }
+        return AnalisisHabitual(recientes.size, tramos.size, mayor.size, camino)
     }
 
     /** Los puntos de [linea] a [paso] metros uno de otro (con el primero y el último), interpolados. */
@@ -95,27 +138,42 @@ object RutaHabitual {
         plano: ProyeccionPlana,
     ): Tramo? {
         val puntos = viaje.puntos
+        val cercaDelOrigen = plano.distanciaAPolilinea(origen, puntos) <= RADIO_ORIGEN_M
         val valido =
             puntos.size >= 2 &&
                 puntos.last().distanciaA(destino) <= RADIO_DESTINO_M &&
-                plano.distanciaAPolilinea(origen, puntos) <= RADIO_ORIGEN_M
+                (cercaDelOrigen || plano.distancia(origen, puntos.first()) <= RADIO_SALIDA_M)
         if (!valido) return null
-        val desde = puntos.indices.minBy { plano.distancia(origen, puntos[it]) }
+        // Pasa cerca del origen: se engancha en su punto más cercano; si no, empezó cerca y se toma entero.
+        val desde = if (cercaDelOrigen) puntos.indices.minBy { plano.distancia(origen, puntos[it]) } else 0
         val linea = puntos.subList(desde, puntos.size)
-        return if (linea.size < 2) null else Tramo(viaje, linea, muestrear(linea))
+        return if (linea.size < 2) null else Tramo(viaje, linea, muestrear(linea), forzarInicio = !cercaDelOrigen)
     }
 
-    /** Agrupa los tramos que siguen el mismo camino que el primero de cada grupo (el orden de entrada se respeta). */
-    private fun agrupar(
+    /**
+     * El mayor grupo de tramos parecidos: cada tramo es pivote y gana el de más parecidos (el primero si empatan).
+     * «Parecidos» es simétrico, así que cada par se compara una sola vez, y un pivote se deja en cuanto ya no puede
+     * superar al mejor (la comparación recorre muestras por puntos de la línea: es lo caro).
+     */
+    private fun mayorGrupo(
         tramos: List<Tramo>,
         plano: ProyeccionPlana,
-    ): List<List<Tramo>> {
-        val grupos = ArrayList<MutableList<Tramo>>()
-        for (tramo in tramos) {
-            val grupo = grupos.firstOrNull { mismoCamino(it.first(), tramo, plano) }
-            if (grupo != null) grupo += tramo else grupos += mutableListOf(tramo)
+    ): List<Tramo> {
+        val n = tramos.size
+        val comparados = HashMap<Int, Boolean>()
+        val parecidos = { i: Int, j: Int ->
+            i == j || comparados.getOrPut(minOf(i, j) * n + maxOf(i, j)) { mismoCamino(tramos[i], tramos[j], plano) }
         }
-        return grupos
+        var mejor = emptyList<Tramo>()
+        for (i in tramos.indices) {
+            val grupo = ArrayList<Tramo>()
+            for (j in tramos.indices) {
+                if (grupo.size + (n - j) <= mejor.size) break
+                if (parecidos(i, j)) grupo += tramos[j]
+            }
+            if (grupo.size > mejor.size) mejor = grupo
+        }
+        return mejor
     }
 
     private fun mismoCamino(

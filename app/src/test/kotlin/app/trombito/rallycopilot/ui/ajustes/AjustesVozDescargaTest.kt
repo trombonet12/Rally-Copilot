@@ -9,6 +9,7 @@ import app.trombito.rallycopilot.domain.voz.VozCopiloto
 import app.trombito.rallycopilot.motor.datos.Complemento
 import app.trombito.rallycopilot.ui.comun.BancoCompose
 import app.trombito.rallycopilot.ui.comun.FalsoLocutor
+import app.trombito.rallycopilot.ui.comun.FalsoPreferenciasRadio
 import app.trombito.rallycopilot.ui.comun.FalsoRepositorioAjustesConduccion
 import app.trombito.rallycopilot.ui.comun.FalsoRepositorioDatosMapa
 import app.trombito.rallycopilot.ui.comun.LimpiezaCompose
@@ -51,7 +52,7 @@ class AjustesVozDescargaTest {
         Dispatchers.resetMain()
     }
 
-    private fun crear() = AjustesViewModel(repositorio, FalsoLocutor(), datos)
+    private fun crear() = AjustesViewModel(repositorio, FalsoLocutor(), datos, FalsoPreferenciasRadio())
 
     private fun poner(
         estado: EstadoVozDescarga,

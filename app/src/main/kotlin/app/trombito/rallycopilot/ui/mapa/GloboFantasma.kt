@@ -27,7 +27,7 @@ private const val COLOR_CONTORNO_FANTASMA = 0xFF1A1B1F.toInt()
 /** Halo claro exterior, fino: separa el contorno carbón del mapa oscuro. */
 private const val COLOR_HALO_FANTASMA = 0xFFF1F3F6.toInt()
 
-/** Dorado del RÉCORD y gris azulado de la MEDIA: el tinte de la mascota y el borde de su bocadillo. */
+/** Dorado del RÉCORD y gris azulado de la MEDIA: el color de su flecha y el borde de su bocadillo. */
 internal const val COLOR_FANTASMA_RECORD = 0xFFE8B730.toInt()
 internal const val COLOR_FANTASMA_MEDIA = 0xFF8FA6C4.toInt()
 
@@ -37,7 +37,7 @@ internal const val COLOR_FANTASMA_AMIGO_SUPLENTE = 0xFFF1F3F6.toInt()
 private const val FONDO_GLOBO = 0xF2101114.toInt()
 private const val COLOR_TEXTO_GLOBO = 0xFFFFFFFF.toInt()
 
-/** Ancho en pantalla del mini Trombito (la parte con dibujo de la mascota, sin el margen del vector). */
+/** Ancho en pantalla del mini Trombito al dibujarlo (la parte con dibujo de la mascota, sin el margen del vector). */
 internal const val ANCHO_TROMBITO_DP = 32f
 
 /** Lo que mide la parte con dibujo de `mascota_rally` dentro de su viewBox de 108: desde (22, 18), 74 × 66. */
@@ -51,14 +51,23 @@ private const val GROSOR_CONTORNO_DP = 1.5f
 private const val GROSOR_HALO_DP = 1f
 private const val DIRECCIONES_CONTORNO = 16
 
-private const val TEXTO_GLOBO_SP = 13f
-private const val ANCHO_MAXIMO_GLOBO_DP = 150f
-private const val RELLENO_X_DP = 9f
-private const val RELLENO_Y_DP = 5f
+/** Texto del bocadillo: 16 sp, para leerlo de un vistazo conduciendo (antes 13). */
+internal const val TEXTO_GLOBO_SP = 16f
+
+/** Ancho máximo del bocadillo entero (con el avatar): cabe en un móvil de ~390 dp con holgura a los lados. */
+internal const val ANCHO_MAXIMO_GLOBO_DP = 250f
+private const val RELLENO_X_DP = 10f
+private const val RELLENO_Y_DP = 6f
 private const val BORDE_GLOBO_DP = 2f
-private const val RADIO_GLOBO_DP = 9f
-private const val PICO_GLOBO_DP = 7f
-private const val LINEAS_GLOBO = 2
+private const val RADIO_GLOBO_DP = 10f
+private const val PICO_GLOBO_DP = 8f
+
+/** Las frases más largas (~60 caracteres con la firma del amigo) caben en tres líneas a 16 sp. */
+internal const val LINEAS_GLOBO = 3
+
+/** El mini Trombito del bocadillo, como avatar de quien habla: escala sobre su tamaño de marcador de antes. */
+private const val ESCALA_AVATAR = 0.8f
+private const val SEPARACION_AVATAR_DP = 8f
 
 /** Pesos de luminancia (Rec. 601): la mascota se pasa a grises y se tiñe del color del fantasma. */
 private const val LUM_R = 0.299f
@@ -81,8 +90,9 @@ internal fun colorDeFantasma(
     }
 
 /**
- * Bocadillo de un fantasma: cuerpo carbón con borde del color del fantasma, texto blanco en negrita (hasta
- * [LINEAS_GLOBO] líneas) y un piquito centrado abajo, hacia la cabeza del mini Trombito.
+ * Bocadillo de un fantasma: cuerpo carbón con borde del color del fantasma, a la izquierda el mini Trombito de quien
+ * habla como avatar, el texto blanco en negrita a [TEXTO_GLOBO_SP] (hasta [LINEAS_GLOBO] líneas) y un piquito centrado
+ * abajo, hacia el fantasma.
  */
 internal fun imagenCharla(
     contexto: Context,
@@ -96,7 +106,11 @@ internal fun imagenCharla(
             typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
             textSize = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, TEXTO_GLOBO_SP, metricas)
         }
-    val anchoMaximo = ((ANCHO_MAXIMO_GLOBO_DP - 2 * RELLENO_X_DP) * dp).toInt()
+    val avatar = trombitoFantasma(contexto, charla.tipo, charla.color)
+    val anchoAvatar = avatar.width * ESCALA_AVATAR
+    val altoAvatar = avatar.height * ESCALA_AVATAR
+    val separacion = SEPARACION_AVATAR_DP * dp
+    val anchoMaximo = ((ANCHO_MAXIMO_GLOBO_DP - 2 * RELLENO_X_DP) * dp - anchoAvatar - separacion).toInt()
     val texto =
         StaticLayout.Builder
             .obtain(charla.texto, 0, charla.texto.length, pincel, anchoMaximo)
@@ -104,8 +118,9 @@ internal fun imagenCharla(
             .setEllipsize(TextUtils.TruncateAt.END)
             .build()
     val anchoTexto = (0 until texto.lineCount).maxOfOrNull { texto.getLineWidth(it) } ?: 0f
-    val ancho = anchoTexto + 2 * RELLENO_X_DP * dp
-    val alto = texto.height + 2 * RELLENO_Y_DP * dp
+    val ancho = anchoAvatar + separacion + anchoTexto + 2 * RELLENO_X_DP * dp
+    val contenido = maxOf(texto.height.toFloat(), altoAvatar)
+    val alto = contenido + 2 * RELLENO_Y_DP * dp
     val pico = PICO_GLOBO_DP * dp
     val bitmap = Bitmap.createBitmap(ancho.toInt() + 1, (alto + pico).toInt() + 1, Bitmap.Config.ARGB_8888)
     val lienzo = Canvas(bitmap)
@@ -128,18 +143,24 @@ internal fun imagenCharla(
     trazo.strokeJoin = Paint.Join.ROUND
     trazo.color = colorDeFantasma(charla.tipo, charla.color)
     lienzo.drawPath(forma, trazo)
+    val izquierda = RELLENO_X_DP * dp
     lienzo.save()
-    lienzo.translate(RELLENO_X_DP * dp, RELLENO_Y_DP * dp)
+    lienzo.translate(izquierda, RELLENO_Y_DP * dp + (contenido - altoAvatar) / 2)
+    lienzo.scale(ESCALA_AVATAR, ESCALA_AVATAR)
+    lienzo.drawBitmap(avatar, 0f, 0f, Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG))
+    lienzo.restore()
+    lienzo.save()
+    lienzo.translate(izquierda + anchoAvatar + separacion, RELLENO_Y_DP * dp + (contenido - texto.height) / 2)
     texto.draw(lienzo)
     lienzo.restore()
     return bitmap
 }
 
 /**
- * El mini Trombito de un fantasma: la mascota con casco (`mascota_rally`) pasada a grises y teñida del dorado del
- * RÉCORD, del gris azulado de la MEDIA o del color del miembro ([colorAmigo]) del AMIGO, con contorno carbón y un halo
- * claro fino fuera (se lee sobre mapa claro, oscuro y satélite). Solo se recorta a la parte con dibujo; mide
- * [ANCHO_TROMBITO_DP] dp de ancho.
+ * El mini Trombito de un fantasma, avatar de su bocadillo (ya no es el marcador del mapa): la mascota con casco
+ * (`mascota_rally`) pasada a grises y teñida del dorado del RÉCORD, del gris azulado de la MEDIA o del color del
+ * miembro ([colorAmigo]) del AMIGO, con contorno carbón y un halo claro fino fuera. Solo se recorta a la parte con
+ * dibujo; mide [ANCHO_TROMBITO_DP] dp de ancho.
  */
 internal fun trombitoFantasma(
     contexto: Context,

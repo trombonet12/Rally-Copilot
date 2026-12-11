@@ -35,7 +35,9 @@ class SeguidorFuerzas(
     private val fuerza = MutableStateFlow<FuerzaG?>(null)
     override val actual: StateFlow<FuerzaG?> = fuerza.asStateFlow()
 
+    /** Protege el calculador, el viaje y el acumulador: los tocan el colector y quien abre o cierra el viaje. */
     private val candado = Any()
+    private val calculador = CalculadorFuerzas()
     private var viajeId: Long? = null
     private var acumulador: AcumuladorEstilo? = null
 
@@ -43,9 +45,13 @@ class SeguidorFuerzas(
         alcance.launch { vigilar(estado) }
     }
 
-    /** Empieza a acumular el estilo del recorrido [idRecorrido] (descarta lo de un viaje anterior sin cerrar). */
+    /**
+     * Empieza a acumular el estilo del recorrido [idRecorrido] (descarta lo de un viaje anterior sin cerrar) y el
+     * cálculo de fuerzas parte de cero: la primera fijación del viaje solo da referencia.
+     */
     fun abrirViaje(idRecorrido: Long) {
         synchronized(candado) {
+            calculador.reiniciar()
             viajeId = idRecorrido
             acumulador = AcumuladorEstilo()
         }
@@ -70,24 +76,26 @@ class SeguidorFuerzas(
     }
 
     private suspend fun conducir() {
-        val calculador = CalculadorFuerzas()
+        synchronized(candado) { calculador.reiniciar() }
         try {
             posiciones().collect { posicion ->
-                if (posicion.precisa) alFijar(calculador, posicion)
+                if (posicion.precisa) alFijar(posicion)
             }
         } finally {
             fuerza.value = null
         }
     }
 
-    private fun alFijar(
-        calculador: CalculadorFuerzas,
-        posicion: PosicionEstimada,
-    ) {
+    private fun alFijar(posicion: PosicionEstimada) {
         val tiempoMs = posicion.cruda.tiempoMs
-        val muestra = calculador.actualizar(tiempoMs, posicion.velocidadMs, posicion.rumboGrados)
-        if (muestra != null) fuerza.value = FuerzaG(muestra.longitudinalG, muestra.lateralG, muestra.tiempoMs)
         val limite = limiteKmh()
-        synchronized(candado) { acumulador?.anadir(tiempoMs, posicion.velocidadMs, muestra, limite) }
+        val punto = posicion.cruda.punto
+        val muestra =
+            synchronized(candado) {
+                calculador.actualizar(tiempoMs, posicion.velocidadMs, posicion.rumboGrados).also {
+                    acumulador?.anadir(tiempoMs, posicion.velocidadMs, it, limite, punto)
+                }
+            }
+        if (muestra != null) fuerza.value = FuerzaG(muestra.longitudinalG, muestra.lateralG, muestra.tiempoMs)
     }
 }

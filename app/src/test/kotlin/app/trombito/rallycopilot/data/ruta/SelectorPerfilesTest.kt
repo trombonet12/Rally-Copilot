@@ -17,6 +17,7 @@ class SelectorPerfilesTest {
         curvasKm: Double,
         marca: Double = tiempoMin,
         conocidosKm: Double = 0.0,
+        personalMin: Double = tiempoMin,
     ) = Candidata(
         Ruta(
             puntos = listOf(PuntoGeo(39.5 + marca * 0.001, 2.6), PuntoGeo(39.6 + marca * 0.001, 2.7)),
@@ -26,7 +27,12 @@ class SelectorPerfilesTest {
         ),
         curvasKm * 1_000.0,
         conocidosKm * 1_000.0,
+        personalMin * 60.0,
     )
+
+    /** [c] con una carretera cortada en la ruta. */
+    private fun cortada(c: Candidata) =
+        c.copy(valoracion = TiempoRuta(c.tiempoPersonalS, 1.0, 0.0, 0.0, cortada = true))
 
     private val rapida = cand(tiempoMin = 20.0, curvasKm = 2.0)
 
@@ -181,6 +187,103 @@ class SelectorPerfilesTest {
         val fuera = cand(22.5, 5.0, marca = 2.0, conocidosKm = 9.0) // +12,5 %
         assertSame(dentro, elegir(PerfilRuta.MAS_RAPIDA, dentro, fuera))
         assertSame(rapida, elegir(PerfilRuta.MAS_RAPIDA, fuera))
+    }
+
+    // --- Elección por tiempo personal (v2.4) ---
+
+    @Test
+    fun `rapida elige la que Joan hace en menos tiempo aunque Valhalla la de por mas lenta`() {
+        // Valhalla: 20 vs 22 min; Joan, que conoce esa carretera y la rueda más deprisa: 24 vs 19 min.
+        val mia = cand(22.0, 5.0, marca = 1.0, personalMin = 19.0)
+        val miRapida = cand(20.0, 2.0, personalMin = 24.0)
+        assertSame(mia, SelectorPerfiles.elegir(PerfilRuta.MAS_RAPIDA, miRapida, listOf(mia)))
+    }
+
+    @Test
+    fun `rapida entre varias coge la de menor tiempo personal`() {
+        val a = cand(21.0, 5.0, marca = 1.0, personalMin = 22.0)
+        val b = cand(23.0, 5.0, marca = 2.0, personalMin = 18.0)
+        val c = cand(24.0, 5.0, marca = 3.0, personalMin = 19.0)
+        assertSame(b, elegir(PerfilRuta.MAS_RAPIDA, a, b, c))
+    }
+
+    @Test
+    fun `rapida no se aparta de la de referencia por menos de un 2 por ciento de tiempo personal`() {
+        val casiIgual = cand(21.0, 5.0, marca = 1.0, personalMin = 19.7) // 1,5 % menos que 20 min
+        val mejor = cand(21.0, 5.0, marca = 2.0, personalMin = 19.5) // 2,5 % menos
+        assertSame(rapida, elegir(PerfilRuta.MAS_RAPIDA, casiIgual))
+        assertSame(mejor, elegir(PerfilRuta.MAS_RAPIDA, casiIgual, mejor))
+    }
+
+    @Test
+    fun `rapida no coge una de mas de 1,6 veces la duracion de Valhalla por buena que sea para Joan`() {
+        val lejana = cand(32.1, 9.0, marca = 1.0, personalMin = 10.0)
+        assertSame(rapida, elegir(PerfilRuta.MAS_RAPIDA, lejana))
+        val limite = cand(32.0, 9.0, marca = 2.0, personalMin = 10.0)
+        assertSame(limite, elegir(PerfilRuta.MAS_RAPIDA, lejana, limite))
+    }
+
+    @Test
+    fun `rapida ya no se limita a 1,25 veces Valhalla si para Joan es claramente mejor`() {
+        val lenta = cand(28.0, 9.0, marca = 1.0, personalMin = 15.0) // 1,4 veces la de Valhalla
+        assertSame(lenta, elegir(PerfilRuta.MAS_RAPIDA, lenta))
+    }
+
+    @Test
+    fun `una ruta con carretera cortada se descarta aunque sea la mas rapida`() {
+        val cortadaRapida = cortada(cand(10.0, 2.0, marca = 1.0, personalMin = 10.0))
+        val libre = cand(22.0, 3.0, marca = 2.0, personalMin = 22.0)
+        // La de referencia es la de 20 min; la cortada, de 10, no puede ganarle.
+        assertSame(rapida, elegir(PerfilRuta.MAS_RAPIDA, cortadaRapida, libre))
+    }
+
+    @Test
+    fun `si la de referencia esta cortada gana la mejor libre en tiempo personal`() {
+        val cortadaRapida = cortada(cand(tiempoMin = 20.0, curvasKm = 2.0, personalMin = 20.0))
+        val a = cand(22.0, 3.0, marca = 1.0, personalMin = 24.0)
+        val b = cand(23.0, 3.0, marca = 2.0, personalMin = 21.0)
+        assertSame(b, SelectorPerfiles.elegir(PerfilRuta.MAS_RAPIDA, cortadaRapida, listOf(a, b)))
+    }
+
+    @Test
+    fun `si todas estan cortadas sale la de siempre`() {
+        val cortadaRapida = cortada(cand(tiempoMin = 20.0, curvasKm = 2.0, personalMin = 20.0))
+        val otra = cortada(cand(22.0, 3.0, marca = 1.0, personalMin = 15.0))
+        assertSame(otra, SelectorPerfiles.elegir(PerfilRuta.MAS_RAPIDA, cortadaRapida, listOf(otra)))
+    }
+
+    @Test
+    fun `curvas y equilibrada tampoco enseñan una ruta cortada`() {
+        val sinuosaCortada = cortada(cand(30.0, 15.0, marca = 1.0))
+        val libre = cand(25.0, 6.0, marca = 2.0)
+        assertSame(libre, elegir(PerfilRuta.SINUOSA, sinuosaCortada, libre))
+    }
+
+    @Test
+    fun `el tiempo extra por incidencias hace perder a la de siempre`() {
+        // Con 5 min de retención la de referencia (20 + 5) pierde contra la alternativa de 22 min.
+        val retenida = cand(20.0, 2.0, personalMin = 25.0)
+        val alternativa = cand(22.0, 3.0, marca = 1.0, personalMin = 22.0)
+        assertSame(alternativa, SelectorPerfiles.elegir(PerfilRuta.MAS_RAPIDA, retenida, listOf(alternativa)))
+    }
+
+    @Test
+    fun `rapida conocida compite por tiempo personal dentro del 10 por ciento`() {
+        // Con su ritmo, la de Joan es de 18 min; la conocida tarda 19,6 (+8,9 %) y gana por conocer sus vías.
+        val mia = cand(21.0, 5.0, marca = 1.0, personalMin = 18.0)
+        val conocida = cand(21.5, 5.0, marca = 2.0, conocidosKm = 4.0, personalMin = 19.6)
+        val lejos = cand(22.0, 5.0, marca = 3.0, conocidosKm = 9.0, personalMin = 20.0) // +11 % sobre 18
+        assertSame(conocida, elegir(PerfilRuta.MAS_RAPIDA, mia, conocida, lejos))
+        assertSame(mia, elegir(PerfilRuta.MAS_RAPIDA, mia, lejos))
+    }
+
+    @Test
+    fun `equilibrada no repite la ruta que ya enseña la rapida personal`() {
+        // La mejor relación de curvas es `mia`, pero esa ya es la Rápida de Joan: Equilibrada enseña la otra.
+        val mia = cand(22.0, 8.0, marca = 1.0, personalMin = 18.0)
+        val otra = cand(23.0, 4.0, marca = 2.0)
+        assertSame(mia, elegir(PerfilRuta.MAS_RAPIDA, mia, otra))
+        assertSame(otra, elegir(PerfilRuta.EQUILIBRADA, mia, otra))
     }
 
     @Test

@@ -1,5 +1,7 @@
 package app.trombito.rallycopilot.domain.fuerzas
 
+import app.trombito.rallycopilot.motor.fuerzas.PicoG
+import app.trombito.rallycopilot.motor.fuerzas.RosaG
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.StateFlow
 
@@ -15,7 +17,9 @@ data class FuerzaG(
 
 /**
  * Estilo de conducción de un viaje o de todos: picos de fuerza, maniobras bruscas por umbral, respeto del límite de
- * velocidad y una nota de suavidad de 0 (muy brusco) a 100 (muy suave).
+ * velocidad y una nota de suavidad de 0 (muy brusco) a 100 (muy suave). [rosa] es el tiempo por dirección e intensidad
+ * de la fuerza G (`null`: viajes anteriores a la v30) y [picos] los mayores picos con su posición, de mayor a menor
+ * (vacío: sin picos guardados; en el total, los mejores de todos los viajes).
  */
 data class EstiloConduccion(
     val segundos: Long,
@@ -31,6 +35,8 @@ data class EstiloConduccion(
     /** Exceso medio (km/h) sobre el límite mientras se iba por encima. */
     val excesoMedioKmh: Float,
     val suavidad: Int,
+    val rosa: RosaG? = null,
+    val picos: List<PicoG> = emptyList(),
 )
 
 /** La fuerza G de ahora mientras se conduce (`null` sin conducción o sin datos suficientes). */

@@ -15,9 +15,9 @@ import app.trombito.rallycopilot.domain.vias.ViaActual
 import app.trombito.rallycopilot.motor.ruta.EstadoRuta
 import app.trombito.rallycopilot.ui.comun.BancoCompose
 import app.trombito.rallycopilot.ui.comun.LimpiezaCompose
+import app.trombito.rallycopilot.ui.copiloto.ETIQUETA_MICROFONO_BOTON
 import app.trombito.rallycopilot.ui.fuerzas.ETIQUETA_MEDIDOR_G
 import app.trombito.rallycopilot.ui.fuerzas.LocalFuerzaG
-import app.trombito.rallycopilot.ui.navegacion.ETIQUETA_BUSCAR_GUIANDO
 import app.trombito.rallycopilot.ui.navegacion.ETIQUETA_SALIR_MAPA
 import app.trombito.rallycopilot.ui.navegacion.ETIQUETA_TERMINAR
 import app.trombito.rallycopilot.ui.navegacion.SOLLER
@@ -46,7 +46,7 @@ class HojaMedidorGTest {
     @get:Rule val limpieza = LimpiezaCompose()
 
     private val banco = BancoCompose()
-    private val acciones = AccionesHoja({}, {}, {}, {})
+    private val acciones = AccionesHoja({}, {}, {})
     private val via = ViaActual("Carretera de Valldemossa", "Ma-1110", 50)
 
     private fun progreso() =
@@ -143,7 +143,7 @@ class HojaMedidorGTest {
             val medidor = caja(ETIQUETA_MEDIDOR_G)
             assertTrue("oscuro=$oscuro: $medidor fuera de $hoja", dentroDeLaHoja(medidor, hoja))
             assertFalse("oscuro=$oscuro: pisa terminar", medidor.overlaps(caja(ETIQUETA_TERMINAR)))
-            assertFalse("oscuro=$oscuro: pisa la lupa", medidor.overlaps(caja(ETIQUETA_BUSCAR_GUIANDO)))
+            assertFalse("oscuro=$oscuro: pisa el microfono", medidor.overlaps(caja(ETIQUETA_MICROFONO_BOTON)))
             assertTrue("oscuro=$oscuro: cortados ${textosCortados()}", textosCortados().isEmpty())
         }
     }

@@ -3,6 +3,7 @@ package app.trombito.rallycopilot.ui.navegacion
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.ViewModelStore
+import app.trombito.rallycopilot.data.ruta.ValoradorRuta
 import app.trombito.rallycopilot.domain.busqueda.ResultadoBusqueda
 import app.trombito.rallycopilot.domain.enlaces.ResultadoResolucion
 import app.trombito.rallycopilot.domain.navegacion.Destino
@@ -11,6 +12,7 @@ import app.trombito.rallycopilot.domain.ritmo.ProveedorPerfilRitmo
 import app.trombito.rallycopilot.domain.ruta.PerfilRuta
 import app.trombito.rallycopilot.domain.ruta.ProveedorParadasRuta
 import app.trombito.rallycopilot.domain.ruta.ResultadoRuta
+import app.trombito.rallycopilot.domain.ruta.SinIncidenciasRuta
 import app.trombito.rallycopilot.motor.ruta.ParadaEnRuta
 import app.trombito.rallycopilot.motor.ruta.PerfilRitmo
 import app.trombito.rallycopilot.motor.ruta.Ruta
@@ -301,7 +303,7 @@ class NavegacionViewModelTest {
                     pendiente,
                     ajustes,
                     PerfilFijo(PerfilRitmo(factorPersonal = 1.25)),
-                    paradasRuta = paradas,
+                    valorador = ValoradorRuta(paradas, SinIncidenciasRuta),
                 )
             recoger(vm)
             vm.onPosicion(PALMA)
@@ -511,53 +513,74 @@ class NavegacionViewModelTest {
         }
 
     @Test
-    fun `al abrir el mapa con permiso empieza el modo libre`() =
+    fun `al abrir el mapa con permiso no arranca ninguna sesion hasta la bandera`() =
         runTest {
             val vm = crear()
             recoger(vm)
             vm.onPermisoUbicacion(true)
-            assertEquals(1, control.libres)
-            assertTrue(vm.uiState.value.control is EstadoNavegacion.Libre)
-            // En libre no hay bandera de terminar y sigue la búsqueda de destino.
-            assertFalse(vm.uiState.value.conduciendo)
+            // «Nada hasta la bandera» (Joan, 2026-12-11): sin copiloto, avisos ni cronómetro.
+            assertEquals(0, control.libres)
+            assertEquals(0, control.banderas)
+            assertEquals(EstadoNavegacion.Inactiva, vm.uiState.value.control)
             assertTrue(vm.uiState.value.enReposo)
             assertNull(vm.uiState.value.rutaEnMapa)
         }
 
     @Test
-    fun `sin permiso no hace nada y al concederlo empieza el modo libre`() =
+    fun `la bandera empieza el modo libre con cuenta atras`() =
         runTest {
             val vm = crear()
             recoger(vm)
-            vm.onPermisoUbicacion(false)
-            assertEquals(0, control.libres)
-            assertEquals(EstadoNavegacion.Inactiva, vm.uiState.value.control)
             vm.onPermisoUbicacion(true)
-            assertEquals(1, control.libres)
+            vm.empezarLibreConBandera()
+            assertEquals(1, control.banderas)
+            assertEquals(0, control.libres)
             assertTrue(vm.uiState.value.control is EstadoNavegacion.Libre)
+            // Un segundo toque, con la sesión ya en marcha, no la reinicia.
+            vm.empezarLibreConBandera()
+            assertEquals(1, control.banderas)
         }
 
     @Test
-    fun `tras un error al abrir el mapa se reintenta el modo libre`() =
+    fun `la bandera sin permiso de ubicacion no hace nada y con el permiso concedido despues si`() =
+        runTest {
+            val vm = crear()
+            recoger(vm)
+            vm.empezarLibreConBandera()
+            vm.onPermisoUbicacion(false)
+            vm.empezarLibreConBandera()
+            assertEquals(0, control.banderas)
+            assertEquals(EstadoNavegacion.Inactiva, vm.uiState.value.control)
+            vm.onPermisoUbicacion(true)
+            assertEquals(0, control.banderas)
+            vm.empezarLibreConBandera()
+            assertEquals(1, control.banderas)
+        }
+
+    @Test
+    fun `tras un error la bandera vuelve a intentarlo`() =
         runTest {
             control.publicar(EstadoNavegacion.Error("viejo"))
             val vm = crear()
             recoger(vm)
             vm.onPermisoUbicacion(true)
-            assertEquals(1, control.libres)
+            assertEquals(0, control.banderas)
+            vm.empezarLibreConBandera()
+            assertEquals(1, control.banderas)
             assertTrue(vm.uiState.value.control is EstadoNavegacion.Libre)
         }
 
     @Test
-    fun `girar la pantalla no reinicia ni para el modo libre`() =
+    fun `girar la pantalla no reinicia ni para la sesion de la bandera`() =
         runTest {
             val vm = crear()
             recoger(vm)
             vm.onPermisoUbicacion(true)
+            vm.empezarLibreConBandera()
             // La actividad se recrea: la composición nueva repite el aviso de permiso y el ViewModel sigue vivo.
             recoger(vm)
             vm.onPermisoUbicacion(true)
-            assertEquals(1, control.libres)
+            assertEquals(1, control.banderas)
             assertEquals(0, control.terminadas)
             assertTrue(vm.uiState.value.control is EstadoNavegacion.Libre)
         }
@@ -570,7 +593,7 @@ class NavegacionViewModelTest {
             vm.onPermisoUbicacion(true)
             control.publicar(EstadoNavegacion.Error("Se ha perdido la señal GPS."))
             vm.onPermisoUbicacion(true)
-            assertEquals(1, control.libres)
+            assertEquals(0, control.libres)
             assertEquals(EstadoNavegacion.Error("Se ha perdido la señal GPS."), vm.uiState.value.control)
         }
 
@@ -595,7 +618,7 @@ class NavegacionViewModelTest {
         }
 
     @Test
-    fun `terminar el guiado vuelve al modo libre sin parar el servicio`() =
+    fun `terminar el guiado deja el mapa en reposo y no arranca el modo libre`() =
         runTest {
             rutasOk()
             val vm = crear()
@@ -605,21 +628,22 @@ class NavegacionViewModelTest {
             vm.elegirDestino(destino)
             vm.empezar()
             vm.terminar()
-            assertEquals(2, control.libres)
-            assertEquals(0, control.terminadas)
-            assertTrue(vm.uiState.value.control is EstadoNavegacion.Libre)
+            assertEquals(0, control.libres)
+            assertEquals(1, control.terminadas)
+            assertEquals(EstadoNavegacion.Inactiva, vm.uiState.value.control)
             assertFalse(vm.uiState.value.conduciendo)
         }
 
     @Test
-    fun `cerrar la llegada vuelve al modo libre`() =
+    fun `cerrar la llegada deja el mapa en reposo`() =
         runTest {
             val vm = crear()
             recoger(vm)
             vm.onPermisoUbicacion(true)
             control.publicar(EstadoNavegacion.Llegada(destino))
             vm.terminar()
-            assertTrue(vm.uiState.value.control is EstadoNavegacion.Libre)
+            assertEquals(EstadoNavegacion.Inactiva, vm.uiState.value.control)
+            assertEquals(0, control.libres)
         }
 
     @Test
@@ -636,6 +660,17 @@ class NavegacionViewModelTest {
             val resumen = checkNotNull(vm.uiState.value.resumenLlegada)
             assertEquals(90.0, resumen.tiempoS, 1e-9)
             assertEquals(18_400.0, resumen.distanciaM, 1e-9)
+        }
+
+    @Test
+    fun `terminar en reposo no arranca el modo libre aunque haya permiso`() =
+        runTest {
+            val vm = crear()
+            recoger(vm)
+            vm.onPermisoUbicacion(true)
+            vm.terminar()
+            assertEquals(0, control.libres)
+            assertEquals(0, control.banderas)
         }
 
     @Test
@@ -657,6 +692,8 @@ class NavegacionViewModelTest {
             val vm = ViewModelProvider(almacen, fabrica()).get(NavegacionViewModel::class.java)
             recoger(vm)
             vm.onPermisoUbicacion(true)
+            // El modo libre ya no arranca solo al abrir el mapa: hace falta la bandera de «Conducir».
+            vm.empezarLibreConBandera()
             almacen.clear()
             assertEquals(1, control.terminadas)
             assertEquals(EstadoNavegacion.Inactiva, control.estado.value)
@@ -730,5 +767,30 @@ class NavegacionViewModelTest {
             recoger(vm)
             vm.fijarCasaDelPunto()
             assertEquals(null, ajustes.mutable.value.casa)
+        }
+
+    @Test
+    fun `Trabajo en la tarjeta del punto guarda el trabajo y cierra la tarjeta sin tocar la casa`() =
+        runTest {
+            val vm = crear()
+            recoger(vm)
+            vm.onMantenerPulsado(SOLLER, "Port de Sóller")
+            assertEquals(null, vm.uiState.value.trabajo)
+
+            vm.fijarTrabajoDelPunto()
+
+            assertEquals(SOLLER, ajustes.mutable.value.trabajo)
+            assertEquals(SOLLER, vm.uiState.value.trabajo)
+            assertEquals(null, vm.uiState.value.casa)
+            assertEquals(null, vm.uiState.value.puntoElegido)
+        }
+
+    @Test
+    fun `sin punto elegido Trabajo no hace nada y el trabajo no sale entre los recientes`() =
+        runTest {
+            val vm = crear()
+            recoger(vm)
+            vm.fijarTrabajoDelPunto()
+            assertEquals(null, ajustes.mutable.value.trabajo)
         }
 }

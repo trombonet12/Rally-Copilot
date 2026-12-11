@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Editor de notas: deshacer la última edición (varias veces) y restaurar con confirmación -->
+    <string name="edicion_deshacer">Deshacer la última edición</string>
+    <string name="edicion_restaurar_titulo">¿Volver a las notas originales?</string>
+    <plurals name="edicion_restaurar_texto">
+        <item quantity="one">Se pierde %1$d edición.</item>
+        <item quantity="other">Se pierden %1$d ediciones.</item>
+    </plurals>
+    <string name="edicion_restaurar_confirmar">Restaurar</string>
+    <string name="edicion_cancelar">Cancelar</string>
+</resources>

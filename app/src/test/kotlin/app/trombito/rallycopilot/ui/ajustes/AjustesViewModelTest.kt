@@ -6,9 +6,11 @@ import app.trombito.rallycopilot.domain.ajustes.Orientacion
 import app.trombito.rallycopilot.domain.ajustes.Tema
 import app.trombito.rallycopilot.domain.datos.CapaMapa
 import app.trombito.rallycopilot.domain.voz.VozCopiloto
+import app.trombito.rallycopilot.motor.geo.PuntoGeo
 import app.trombito.rallycopilot.motor.notas.NivelAnticipacion
 import app.trombito.rallycopilot.motor.voz.ModoCopiloto
 import app.trombito.rallycopilot.ui.comun.FalsoLocutor
+import app.trombito.rallycopilot.ui.comun.FalsoPreferenciasRadio
 import app.trombito.rallycopilot.ui.comun.FalsoRepositorioAjustesConduccion
 import app.trombito.rallycopilot.ui.comun.FalsoRepositorioDatosMapa
 import kotlinx.coroutines.Dispatchers
@@ -31,6 +33,7 @@ import org.junit.Test
 class AjustesViewModelTest {
     private val repositorio = FalsoRepositorioAjustesConduccion()
     private val locutor = FalsoLocutor()
+    private val radio = FalsoPreferenciasRadio()
 
     @Before
     fun preparar() {
@@ -43,7 +46,7 @@ class AjustesViewModelTest {
     }
 
     private fun TestScope.crear(): AjustesViewModel {
-        val vm = AjustesViewModel(repositorio, locutor, FalsoRepositorioDatosMapa())
+        val vm = AjustesViewModel(repositorio, locutor, FalsoRepositorioDatosMapa(), radio)
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { vm.uiState.collect {} }
         return vm
     }
@@ -55,6 +58,33 @@ class AjustesViewModelTest {
             val vm = crear()
             assertEquals(-1, vm.uiState.value.nivelZoom)
             assertEquals(IconoPosicion.CASCO, vm.uiState.value.icono)
+        }
+
+    @Test
+    fun `el efecto walkie arranca como esta guardado, se alterna y se persiste`() =
+        runTest {
+            val vm = crear()
+            assertTrue(vm.efectoWalkie.value)
+
+            vm.onEfectoWalkie(false)
+            assertFalse(vm.efectoWalkie.value)
+            vm.onEfectoWalkie(true)
+            assertTrue(vm.efectoWalkie.value)
+
+            assertEquals(listOf(false, true), radio.guardados)
+        }
+
+    @Test
+    fun `el efecto walkie apagado de antes se respeta y no toca los ajustes de conduccion`() =
+        runTest {
+            val apagado = FalsoPreferenciasRadio(inicial = false)
+            val vm = AjustesViewModel(repositorio, locutor, FalsoRepositorioDatosMapa(), apagado)
+            assertFalse(vm.efectoWalkie.value)
+
+            vm.onEfectoWalkie(true)
+
+            assertTrue(vm.efectoWalkie.value)
+            assertTrue(repositorio.guardados.isEmpty())
         }
 
     @Test
@@ -203,6 +233,17 @@ class AjustesViewModelTest {
             assertFalse(guardado.cronometrar)
             assertTrue(guardado.notasGrandes)
             assertEquals(1, guardado.nivelZoom)
+        }
+
+    @Test
+    fun `borrar el trabajo lo quita y conserva la casa`() =
+        runTest {
+            repositorio.mutable.value =
+                AjustesConduccion(casa = PuntoGeo(39.6, 2.9), trabajo = PuntoGeo(39.7, 3.0))
+            val vm = crear()
+            vm.onBorrarTrabajo()
+            assertNull(repositorio.mutable.value.trabajo)
+            assertEquals(PuntoGeo(39.6, 2.9), repositorio.mutable.value.casa)
         }
 
     @Test

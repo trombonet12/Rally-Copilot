@@ -118,10 +118,13 @@ class QueCantaEnLaHojaTest : QueCantaEnLaHojaBase() {
     private fun comprobarSeccion(oscuro: Boolean) {
         poner(oscuro)
         assertFalse("plegada no hay sección", banco.hay(ETIQUETA_QUE_CANTA))
+        assertTrue("el micrófono va en la fila de la hoja plegada", banco.hay(ETIQUETA_MICROFONO_BOTON))
         abrirHoja()
         assertFalse("el silencio ya no es un botón de la hoja", banco.hay(ETIQUETA_SILENCIO_ANTIGUA))
-        assertTrue("sí están el micrófono y las notas grandes", banco.hay(ETIQUETA_MICROFONO_BOTON))
-        assertTrue(banco.hay(ETIQUETA_NOTAS_GRANDES_BOTON))
+        assertTrue("sí están las notas grandes", banco.hay(ETIQUETA_NOTAS_GRANDES_BOTON))
+        val microfono = bounds(ETIQUETA_MICROFONO_BOTON).center
+        val zonaAcciones = bounds(ETIQUETA_DESPLEGABLE_ACCIONES)
+        assertFalse("el micrófono ya no está en las acciones", zonaAcciones.contains(microfono))
         assertTrue(banco.hay(ETIQUETA_QUE_CANTA))
         assertTrue("el rótulo", "Qué canta" in banco.textos(banco.conEtiqueta(ETIQUETA_QUE_CANTA)))
         val raiz = banco.raiz().boundsInRoot
@@ -129,13 +132,21 @@ class QueCantaEnLaHojaTest : QueCantaEnLaHojaBase() {
         val rejilla = bounds(ETIQUETA_DESPLEGABLE_ACCIONES)
         val seccion = bounds(ETIQUETA_QUE_CANTA)
         assertTrue("bajo las acciones: $seccion vs $rejilla", seccion.top >= rejilla.bottom - 1f)
-        assertTrue("dentro de la hoja: $seccion vs $hoja", hoja.contains(seccion.center))
-        (interruptores.keys + ETIQUETA_NOTAS_SIMPLIFICADAS).forEach { etiqueta ->
-            assertTrue("falta $etiqueta", banco.hay(etiqueta))
-            val b = bounds(etiqueta)
-            assertTrue("$etiqueta sale de la pantalla: $b vs $raiz", b.left >= raiz.left && b.right <= raiz.right)
-            assertTrue("$etiqueta fuera de la hoja: $b vs $hoja", hoja.contains(b.center))
+        assertTrue("empieza dentro de la hoja: $seccion vs $hoja", seccion.top < hoja.bottom)
+        // El desplegable se desplaza dentro de la hoja: lo que no se ve de entrada se comprueba tras bajar.
+        var pendientes = (interruptores.keys + ETIQUETA_NOTAS_SIMPLIFICADAS).toList()
+        repeat(2) {
+            pendientes =
+                pendientes.filter { etiqueta ->
+                    assertTrue("falta $etiqueta", banco.hay(etiqueta))
+                    val b = bounds(etiqueta)
+                    val enAncho = b.left >= raiz.left && b.right <= raiz.right
+                    assertTrue("$etiqueta sale de la pantalla: $b vs $raiz", enAncho)
+                    !hoja.contains(b.center)
+                }
+            if (pendientes.isNotEmpty()) banco.desplazarAlFinal()
         }
+        assertTrue("fuera de la hoja incluso desplazando: $pendientes", pendientes.isEmpty())
         interruptores.keys.forEach { etiqueta ->
             val nodo = banco.conEtiqueta(etiqueta)
             val minimo = LADO_MINIMO_DP * DENSIDAD_440

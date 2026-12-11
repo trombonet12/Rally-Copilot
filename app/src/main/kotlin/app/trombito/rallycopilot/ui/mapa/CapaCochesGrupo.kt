@@ -3,54 +3,29 @@ package app.trombito.rallycopilot.ui.mapa
 import android.animation.ValueAnimator
 import android.content.Context
 import android.content.res.Resources
-import android.graphics.Bitmap
-import android.graphics.Canvas
-import android.graphics.Color
-import android.graphics.Paint
-import android.graphics.Path
 import android.view.animation.LinearInterpolator
 import androidx.compose.runtime.Immutable
-import androidx.core.graphics.ColorUtils
 import app.trombito.rallycopilot.R
 import app.trombito.rallycopilot.domain.comunidad.CocheVivo
 import app.trombito.rallycopilot.domain.comunidad.EstadoSesion
 import app.trombito.rallycopilot.motor.geo.PuntoGeo
 import org.maplibre.android.maps.Style
 import org.maplibre.android.style.expressions.Expression
-import org.maplibre.android.style.layers.Property
-import org.maplibre.android.style.layers.PropertyFactory
-import org.maplibre.android.style.layers.SymbolLayer
 import org.maplibre.android.style.sources.GeoJsonSource
 import org.maplibre.geojson.Feature
 import org.maplibre.geojson.FeatureCollection
 import org.maplibre.geojson.Point
 
 private const val ID_FUENTE = "coches-grupo-fuente"
-private const val ID_CAPA = "coches-grupo-capa"
+private const val ID_CAPA_ROTULO = "coches-grupo-rotulo-capa"
 private const val PREFIJO_IMAGEN = "coche-grupo-"
-internal const val PROPIEDAD_RUMBO_COCHE = "rumbo"
-internal const val PROPIEDAD_IMAGEN_COCHE = "imagen"
+internal const val PROPIEDAD_RUMBO_COCHE = PROPIEDAD_RUMBO_MARCADOR
+internal const val PROPIEDAD_IMAGEN_COCHE = PROPIEDAD_IMAGEN_MARCADOR
 internal const val PROPIEDAD_ETIQUETA_COCHE = "etiqueta"
 internal const val PROPIEDAD_ESTIMADA_COCHE = "estimada"
 
 /** Opacidad de un coche cuya posición es estimada (sin datos recientes): se ve que no es exacta. */
 internal const val OPACIDAD_COCHE_ESTIMADO = 0.5f
-
-/** Lado de la flecha de coche en dp: algo menor que la propia, para distinguirla de un vistazo. */
-private const val LADO_FLECHA_DP = 38f
-private const val LADO_VIEWPORT = 48f
-private const val DESPLAZAMIENTO_SEGUNDA_PUNTA = 17f
-private const val GROSOR_CONTORNO = 5f
-private const val COLOR_CONTORNO = 0xFF14161A.toInt()
-private const val ACLARADO_PUNTA_DELANTERA = 0.35f
-
-private const val COLOR_TEXTO = "#F2EDE0"
-private const val COLOR_HALO = "#0E0F12"
-private const val HALO_DP = 2.5f
-private const val TEXTO_SP = 12f
-private const val SEPARACION_TEXTO_EM = 1.7f
-private const val ANCHO_MAX_TEXTO_EM = 9f
-private val FUENTE_TEXTO = arrayOf("Noto Sans Medium")
 
 /** Lo que dura el deslizamiento entre dos posiciones: los datos llegan cada 2–3 s, así que el coche no se para. */
 internal const val DURACION_ANIMACION_COCHES_MS = 2_000L
@@ -61,7 +36,11 @@ internal const val SALTO_MAXIMO_COCHES_M = 200.0
 private const val SEGUNDOS_MINUTO = 60
 private const val MS_SEGUNDO = 1_000L
 
-/** Otro coche del grupo listo para pintar: [etiqueta] ya trae su nombre (y «hace N s» si está congelado). */
+/**
+ * Otro coche del grupo listo para pintar: [etiqueta] ya trae su nombre (y «hace N s» si está congelado) y [rotulo] lo
+ * que se escribe sobre su flecha (nombre, velocidad y distancia al jugador) con su inicial y los datos de su tarjeta.
+ * Sin [rotulo] (pruebas) la flecha lleva solo la etiqueta.
+ */
 @Immutable
 data class CocheGrupoMapa(
     val autor: String,
@@ -70,12 +49,17 @@ data class CocheGrupoMapa(
     val posicion: PuntoGeo,
     val rumboGrados: Float,
     val estimada: Boolean,
+    val rotulo: RotuloMarcador? = null,
 )
 
-/** Los otros coches de la sesión activa para el mapa; sin sesión, ninguno. */
+/**
+ * Los otros coches de la sesión activa para el mapa; sin sesión, ninguno. Con la posición y el rumbo del [jugador] el
+ * rótulo de cada coche lleva su distancia con signo (delante o detrás); sin él, solo su velocidad.
+ */
 internal fun cochesParaMapa(
     estado: EstadoSesion.Activa?,
     recursos: Resources,
+    jugador: ReferenciaJugador? = null,
 ): List<CocheGrupoMapa> =
     estado?.coches.orEmpty().map { coche ->
         CocheGrupoMapa(
@@ -85,8 +69,33 @@ internal fun cochesParaMapa(
             posicion = coche.posicion,
             rumboGrados = coche.rumboGrados,
             estimada = coche.estimada,
+            rotulo = rotuloDeCoche(recursos, coche, jugador),
         )
     }
+
+/**
+ * El rótulo de un coche del grupo: su nombre (con «hace N s» si está congelado), su velocidad (no la de uno congelado,
+ * que ya no es suya) y la distancia real al [jugador] con signo. La diferencia en segundos es lo que tardaría en cubrir
+ * esa distancia a su velocidad.
+ */
+internal fun rotuloDeCoche(
+    recursos: Resources,
+    coche: CocheVivo,
+    jugador: ReferenciaJugador?,
+): RotuloMarcador {
+    val kmh = coche.kmh.toDouble().takeUnless { coche.congelada }
+    val distancia = metrosConSigno(jugador?.punto, jugador?.rumboGrados, coche.posicion)
+    val datos =
+        DatosMarcador(
+            titulo = coche.miembro.seudonimo,
+            nombreVisible = etiquetaCoche(recursos, coche),
+            kmh = kmh,
+            distanciaM = distancia,
+            deltaS = segundosConFantasma(null, distancia, kmh),
+            inicial = inicialDe(coche.miembro.seudonimo),
+        )
+    return rotuloMarcador(recursos, datos)
+}
 
 /** El nombre del coche y, si lleva más de ~60 s sin datos, «hace N s» (o minutos) debajo. */
 internal fun etiquetaCoche(
@@ -105,19 +114,29 @@ internal fun etiquetaCoche(
     return recursos.getString(R.string.sesion_coche_etiqueta, nombre, hace)
 }
 
+/** Clave de un coche del grupo para su tarjeta (ver [PROPIEDAD_CLAVE]): no choca con la de ningún fantasma. */
+internal fun claveCoche(autor: String): String = "coche-$autor"
+
 /** Nombre de la imagen del coche del [color] (ARGB) registrada en el estilo. */
 internal fun nombreImagenCoche(color: Int): String = PREFIJO_IMAGEN + Integer.toHexString(color)
 
 /**
- * Los otros coches de la sesión: una flecha de coche (la doble punta de la flecha WRC propia, con su contorno carbón)
- * del color de cada miembro, girada según su rumbo en el mapa, con su nombre debajo y atenuada al 50 % si la posición
- * es estimada. Se desliza suavemente de una posición a la siguiente. Una `SymbolLayer` por mapa, instalada justo antes
- * de la ubicación (por debajo del coche propio y del bocadillo). Sin sesión la fuente queda vacía. Una instancia por
- * mapa: recuerda lo dibujado.
+ * Los otros coches de la sesión: la flecha común de los marcadores ([flechaMarcador]) del color de cada miembro con su
+ * inicial dentro, girada según su rumbo en el mapa y atenuada al 50 % si la posición es estimada. Un poco por encima,
+ * su rótulo con el nombre, la velocidad y la distancia al jugador. Se desliza suavemente de una posición a la
+ * siguiente. Dos `SymbolLayer` por mapa (flechas y rótulos), instaladas justo antes de la ubicación (por debajo del
+ * coche propio y del bocadillo). Sin sesión la fuente queda vacía. Una instancia por mapa: recuerda lo dibujado. Al
+ * tocar una flecha, ver [IDS_CAPAS_MARCADORES_TOCABLES] y [fichaDeFeature].
  */
 internal class CapaCochesGrupo {
     private val imagenes = mutableSetOf<String>()
     private var mostrados: List<CocheGrupoMapa> = emptyList()
+
+    /** Los coches vigentes por autor (sus rótulos y etiquetas): los fotogramas de un deslizamiento los leen. */
+    private var vigentes: Map<String, CocheGrupoMapa> = emptyMap()
+
+    /** A dónde desliza el deslizamiento en marcha (null si no hay). */
+    private var destinoAnimacion: List<CocheGrupoMapa>? = null
     private var animador: ValueAnimator? = null
 
     fun instalar(
@@ -128,33 +147,25 @@ internal class CapaCochesGrupo {
         detener()
         imagenes.clear()
         mostrados = coches
+        vigentes = coches.associateBy { it.autor }
         dibujarImagenes(estilo, contexto, coches)
         estilo.addSource(GeoJsonSource(ID_FUENTE, cochesGeoJson(coches)))
         estilo.addLayer(
-            SymbolLayer(ID_CAPA, ID_FUENTE).withProperties(
-                PropertyFactory.iconImage(Expression.get(PROPIEDAD_IMAGEN_COCHE)),
-                PropertyFactory.iconRotate(Expression.get(PROPIEDAD_RUMBO_COCHE)),
-                // El rumbo es sobre el mapa: la flecha gira con él.
-                PropertyFactory.iconRotationAlignment(Property.ICON_ROTATION_ALIGNMENT_MAP),
-                PropertyFactory.iconOpacity(opacidadPorEstimada()),
-                PropertyFactory.iconAllowOverlap(true),
-                PropertyFactory.iconIgnorePlacement(true),
-                PropertyFactory.textField(Expression.get(PROPIEDAD_ETIQUETA_COCHE)),
-                PropertyFactory.textFont(FUENTE_TEXTO),
-                PropertyFactory.textSize(TEXTO_SP),
-                PropertyFactory.textColor(COLOR_TEXTO),
-                PropertyFactory.textHaloColor(COLOR_HALO),
-                PropertyFactory.textHaloWidth(HALO_DP),
-                PropertyFactory.textAnchor(Property.TEXT_ANCHOR_TOP),
-                PropertyFactory.textOffset(arrayOf(0f, SEPARACION_TEXTO_EM)),
-                PropertyFactory.textMaxWidth(ANCHO_MAX_TEXTO_EM),
-                PropertyFactory.textOpacity(opacidadPorEstimada()),
-                PropertyFactory.textAllowOverlap(true),
-                PropertyFactory.textIgnorePlacement(true),
+            capaFlechas(
+                id = ID_CAPA_COCHES_GRUPO,
+                fuente = ID_FUENTE,
+                opacidad = opacidadPorEstimada(),
             ),
         )
+        val conRotulo = Expression.has(PROPIEDAD_ROTULO)
+        estilo.addLayer(capaRotulos(ID_CAPA_ROTULO, ID_FUENTE, opacidadPorEstimada(), conRotulo))
     }
 
+    /**
+     * Pone los [coches] vigentes. Si solo cambian sus rótulos (la distancia al jugador cambia con cada fijación) las
+     * posiciones no se vuelven a animar: sin deslizamiento en marcha se envía la fuente tal cual y, con uno en marcha
+     * hacia las mismas posiciones, este sigue (en vez de empezar otro de 2 s) y recoge los rótulos nuevos.
+     */
     fun actualizar(
         estilo: Style,
         contexto: Context,
@@ -163,21 +174,42 @@ internal class CapaCochesGrupo {
         dibujarImagenes(estilo, contexto, coches)
         val fuente = estilo.getSourceAs<GeoJsonSource>(ID_FUENTE) ?: return
         val origen = mostrados
-        detenerDeslizamiento()
-        if (origen.isEmpty() || origen == coches) {
-            mostrados = coches
-            fuente.setGeoJson(cochesGeoJson(coches))
-        } else {
-            animarHacia(fuente, origen, coches)
+        val destino = destinoAnimacion
+        vigentes = coches.associateBy { it.autor }
+        when {
+            animador?.isRunning == true && destino != null && mismoMovimiento(destino, coches) -> {
+                destinoAnimacion = coches
+            }
+
+            coches.isEmpty() || origen.isEmpty() || mismoMovimiento(origen, coches) -> {
+                detenerDeslizamiento()
+                mostrados = coches
+                fuente.setGeoJson(cochesGeoJson(coches))
+            }
+
+            else -> {
+                detenerDeslizamiento()
+                animarHacia(fuente, origen, coches)
+            }
         }
     }
 
-    /** Corta el deslizamiento en marcha (al cambiar de estilo o cerrar el mapa) sin tocar la fuente. */
+    /** La tarjeta vigente del coche con la [clave] (ver [claveCoche]); null si ya no está en el mapa. */
+    fun fichaDe(
+        clave: String,
+        recursos: Resources,
+    ): FichaMarcador? =
+        vigentes.values
+            .firstOrNull { claveCoche(it.autor) == clave }
+            ?.let { coche -> coche.rotulo?.let { fichaMarcador(recursos, it, coche.color, clave) } }
+
+    /** Corta el deslizamiento en marcha (al cambiar de estilo, parar la vista o cerrar el mapa) sin tocar la fuente. */
     fun detener() = detenerDeslizamiento()
 
     private fun detenerDeslizamiento() {
         animador?.cancel()
         animador = null
+        destinoAnimacion = null
     }
 
     private fun animarHacia(
@@ -186,6 +218,7 @@ internal class CapaCochesGrupo {
         destino: List<CocheGrupoMapa>,
     ) {
         val limitador = LimitadorFotogramas(INTERVALO_MIN_FOTOGRAMA_MS)
+        destinoAnimacion = destino
         animador =
             ValueAnimator.ofFloat(0f, 1f).apply {
                 duration = DURACION_ANIMACION_COCHES_MS
@@ -193,7 +226,11 @@ internal class CapaCochesGrupo {
                 addUpdateListener { a ->
                     val ultimo = a.animatedFraction >= 1f
                     if (!limitador.admite(a.currentPlayTime, ultimo)) return@addUpdateListener
-                    val actuales = interpolarCoches(origen, destino, a.animatedFraction.toDouble())
+                    val actuales =
+                        interpolarCoches(origen, destino, a.animatedFraction.toDouble()).map { coche ->
+                            val actual = vigentes[coche.autor]
+                            actual?.copy(posicion = coche.posicion, rumboGrados = coche.rumboGrados) ?: coche
+                        }
                     mostrados = actuales
                     fuente.setGeoJson(cochesGeoJson(actuales))
                 }
@@ -209,7 +246,7 @@ internal class CapaCochesGrupo {
     ) {
         coches.map { it.color }.distinct().forEach { color ->
             val nombre = nombreImagenCoche(color)
-            if (imagenes.add(nombre)) estilo.addImage(nombre, flechaDeCoche(contexto, color))
+            if (imagenes.add(nombre)) estilo.addImage(nombre, flechaMarcador(contexto, color))
         }
     }
 
@@ -222,8 +259,8 @@ internal class CapaCochesGrupo {
 }
 
 /**
- * Los coches como puntos con su imagen (la de su color), rumbo, etiqueta y si es estimado; sin coches, ninguno. Los
- * puntos van en el orden recibido.
+ * Los coches como puntos con su imagen (la de su color), rumbo, etiqueta, si es estimado y los datos del marcador
+ * (inicial, rótulo y tarjeta, ver [conDatosMarcador]); sin coches, ninguno. Los puntos van en el orden recibido.
  */
 internal fun cochesGeoJson(coches: List<CocheGrupoMapa>): FeatureCollection =
     FeatureCollection.fromFeatures(
@@ -233,9 +270,20 @@ internal fun cochesGeoJson(coches: List<CocheGrupoMapa>): FeatureCollection =
                 f.addNumberProperty(PROPIEDAD_RUMBO_COCHE, coche.rumboGrados)
                 f.addStringProperty(PROPIEDAD_ETIQUETA_COCHE, coche.etiqueta)
                 f.addBooleanProperty(PROPIEDAD_ESTIMADA_COCHE, coche.estimada)
+                val inicial = inicialDe(coche.etiqueta)
+                val sinDatos = RotuloMarcador(coche.etiqueta, null, null, null, coche.etiqueta, inicial)
+                f.conDatosMarcador(claveCoche(coche.autor), coche.color, coche.rotulo ?: sinDatos)
             }
         },
     )
+
+/** Si los coches de [b] están en los mismos sitios y con el mismo rumbo que los de [a] (mismo orden y autores). */
+internal fun mismoMovimiento(
+    a: List<CocheGrupoMapa>,
+    b: List<CocheGrupoMapa>,
+): Boolean =
+    a.size == b.size &&
+        a.zip(b).all { (x, y) -> x.autor == y.autor && x.posicion == y.posicion && x.rumboGrados == y.rumboGrados }
 
 /**
  * Cada coche de [hasta] a la [fraccion] (0..1) del deslizamiento desde su posición en [desde] (mismo autor):
@@ -266,51 +314,3 @@ internal fun interpolarCoches(
         }
     }
 }
-
-/**
- * La flecha de coche de [color]: la silueta de dos puntas de la flecha WRC propia (contorno carbón, punta delantera
- * algo más clara y la trasera en el color pleno), apuntando hacia arriba (norte, rumbo 0).
- */
-private fun flechaDeCoche(
-    contexto: Context,
-    color: Int,
-): Bitmap {
-    val densidad = contexto.resources.displayMetrics.density
-    val lado = (LADO_FLECHA_DP * densidad).toInt().coerceAtLeast(1)
-    val bitmap = Bitmap.createBitmap(lado, lado, Bitmap.Config.ARGB_8888)
-    val lienzo = Canvas(bitmap)
-    val escala = lado / LADO_VIEWPORT
-    val delantera = punta(0f, escala)
-    val trasera = punta(DESPLAZAMIENTO_SEGUNDA_PUNTA, escala)
-    val contorno =
-        Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            style = Paint.Style.FILL_AND_STROKE
-            strokeWidth = GROSOR_CONTORNO * escala
-            strokeJoin = Paint.Join.ROUND
-            strokeCap = Paint.Cap.ROUND
-            this.color = COLOR_CONTORNO
-        }
-    lienzo.drawPath(delantera, contorno)
-    lienzo.drawPath(trasera, contorno)
-    val relleno = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.FILL }
-    relleno.color = color
-    lienzo.drawPath(trasera, relleno)
-    relleno.color = ColorUtils.blendARGB(color, Color.WHITE, ACLARADO_PUNTA_DELANTERA)
-    lienzo.drawPath(delantera, relleno)
-    return bitmap
-}
-
-/** Una punta de flecha (la del vector `ic_posicion_flecha_wrc`) bajada [bajada] unidades del viewport de 48. */
-private fun punta(
-    bajada: Float,
-    escala: Float,
-): Path =
-    Path().apply {
-        moveTo(24f * escala, (2f + bajada) * escala)
-        lineTo(43f * escala, (27f + bajada) * escala)
-        lineTo(34f * escala, (27f + bajada) * escala)
-        lineTo(24f * escala, (14f + bajada) * escala)
-        lineTo(14f * escala, (27f + bajada) * escala)
-        lineTo(5f * escala, (27f + bajada) * escala)
-        close()
-    }

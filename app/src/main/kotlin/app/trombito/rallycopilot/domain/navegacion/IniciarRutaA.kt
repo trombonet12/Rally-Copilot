@@ -9,10 +9,12 @@ import app.trombito.rallycopilot.domain.ruta.ProveedorParadasRuta
 import app.trombito.rallycopilot.domain.ruta.ResultadoRuta
 import app.trombito.rallycopilot.domain.ruta.RumboDeSalida
 import app.trombito.rallycopilot.domain.ruta.SinParadasRuta
+import app.trombito.rallycopilot.domain.ruta.ValoracionRuta
 import app.trombito.rallycopilot.domain.ubicacion.FuenteUbicacion
 import app.trombito.rallycopilot.domain.ubicacion.posicionEstimadaActual
 import app.trombito.rallycopilot.motor.ruta.PenalizacionParadas
 import app.trombito.rallycopilot.motor.ruta.PerfilRitmo
+import app.trombito.rallycopilot.motor.ruta.Ruta
 import kotlinx.coroutines.withTimeoutOrNull
 
 /** Qué pasó al pedir una ruta a un destino sin pasar por la vista previa (por ejemplo, por voz). */
@@ -53,6 +55,11 @@ class IniciarRutaA(
     private val ubicacion: FuenteUbicacion,
     private val perfilRitmo: ProveedorPerfilRitmo = SinPerfilRitmo,
     private val paradasRuta: ProveedorParadasRuta = SinParadasRuta,
+    /**
+     * El tiempo personal total (ritmo, factor, paradas e incidencias), la misma cifra con la que se elige la ruta; sin
+     * él se usa [perfilRitmo] más [paradasRuta].
+     */
+    private val valoracion: ValoracionRuta? = null,
 ) {
     @Suppress("ReturnCount") // cada salida temprana es un resultado distinto (sin sesión, sin posición)
     suspend operator fun invoke(destino: Destino): ResultadoInicioRuta {
@@ -81,12 +88,11 @@ class IniciarRutaA(
                 } else {
                     control.empezar(destino, perfil, resultado.ruta)
                 }
-                val perfil = withTimeoutOrNull(ESPERA_PERFIL_MS) { perfilRitmo.perfil() } ?: PerfilRitmo()
-                val esperaS =
-                    withTimeoutOrNull(ESPERA_PARADAS_MS) {
-                        PenalizacionParadas.segundos(paradasRuta.paradas(resultado.ruta), 0.0)
-                    } ?: 0.0
-                ResultadoInicioRuta.Iniciada(resultado.ruta.tiempoEstimadoS(perfil, esperaS), resultado.ruta.longitudM)
+                val ritmo = withTimeoutOrNull(ESPERA_PERFIL_MS) { perfilRitmo.perfil() } ?: PerfilRitmo()
+                val tiempoS =
+                    valoracion?.tiempoPersonalS(resultado.ruta, ritmo)
+                        ?: resultado.ruta.tiempoEstimadoS(ritmo, esperaDeParadasS(resultado.ruta))
+                ResultadoInicioRuta.Iniciada(tiempoS, resultado.ruta.longitudM)
             }
 
             ResultadoRuta.SinDatos -> {
@@ -98,6 +104,9 @@ class IniciarRutaA(
             }
         }
     }
+
+    private suspend fun esperaDeParadasS(ruta: Ruta): Double =
+        withTimeoutOrNull(ESPERA_PARADAS_MS) { PenalizacionParadas.segundos(paradasRuta.paradas(ruta), 0.0) } ?: 0.0
 }
 
 /** Lo máximo que se espera al perfil de ritmo; pasado, el tiempo se estima con el perfil de partida. */

@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -31,6 +32,7 @@ import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.dp
@@ -41,6 +43,7 @@ import app.trombito.rallycopilot.ui.comunidad.BotonRadio
 import app.trombito.rallycopilot.ui.comunidad.DialogoTerminarSesion
 import app.trombito.rallycopilot.ui.comunidad.filaDeSesion
 import app.trombito.rallycopilot.ui.theme.Espacio
+import app.trombito.rallycopilot.ui.theme.EtiquetaIcono
 import app.trombito.rallycopilot.ui.theme.Medidas
 import app.trombito.rallycopilot.ui.theme.Radios
 
@@ -139,12 +142,34 @@ internal fun AvisosDeSesionEnHoja(control: ControlDesplegable) {
 }
 
 /**
- * El contenido que la hoja de conducción descubre al subir, debajo de su fila: arriba una fila o rejilla de botones de
- * acción con icono y etiqueta (micrófono, notas, «Salir juntos» y, con la salida, la radio), debajo la información de
- * la salida (lista desplazable de coches y pie con «Ceder liderazgo» y «Terminar») y al final «Qué canta» (los
- * interruptores de lo que dice el copiloto, [BotonesMapa.queCanta]), que se desplaza si no cabe. No es una tarjeta:
- * crece desde la propia hoja. [compacto] (apaisado) pone los botones en una sola fila, deja menos alto a la lista y
- * da por hecho que el desplazamiento lo pone quien la contiene.
+ * Un bloque del desplegable: un título corto (12 sp, apagado) y su [contenido] debajo. Los bloques van separados por
+ * 16 dp: «Acciones», «Qué canta» y «Notas».
+ */
+@Composable
+internal fun BloqueConduccion(
+    titulo: String,
+    modifier: Modifier = Modifier,
+    contenido: @Composable () -> Unit,
+) {
+    Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(Espacio.s)) {
+        Text(
+            text = titulo,
+            style = EtiquetaIcono,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(horizontal = Espacio.xs).semantics { heading() },
+        )
+        contenido()
+    }
+}
+
+/**
+ * El contenido que la hoja de conducción descubre al subir, debajo de su fila, en bloques con título corto:
+ * «Acciones» (una fila o rejilla de botones con icono y etiqueta: notas, «Salir juntos», la radio con la salida y,
+ * guiando, buscar), debajo la información de la salida (lista desplazable de coches y pie con «Ceder liderazgo» y
+ * «Terminar») y al final «Qué canta» y «Notas» ([BotonesMapa.queCanta]: los chips de lo que dice el copiloto y las
+ * notas simplificadas), que se desplazan si no caben. No es una tarjeta: crece desde la propia hoja. [compacto]
+ * (apaisado) pone los botones en una sola fila, deja menos alto a la lista y da por hecho que el desplazamiento lo
+ * pone quien la contiene.
  */
 @Composable
 internal fun DesplegableConduccion(
@@ -170,8 +195,14 @@ internal fun DesplegableConduccion(
             modifier
                 .fillMaxWidth()
                 .testTag(if (activa != null) ETIQUETA_PANEL_SESION else ETIQUETA_DESPLEGABLE),
+        verticalArrangement = Arrangement.spacedBy(Espacio.l),
     ) {
-        RejillaDeAcciones(botones.acciones + radio, compacto)
+        val acciones = botones.acciones + radio
+        if (acciones.isNotEmpty()) {
+            BloqueConduccion(stringResource(R.string.conduccion_bloque_acciones)) {
+                RejillaDeAcciones(acciones, compacto)
+            }
+        }
         if (activa != null) {
             ContenidoDeSesion(activa, fila, EstadoDelCoche(parado, compacto), sesion.acciones) { confirmando = true }
         }
@@ -200,7 +231,7 @@ private fun ColumnScope.ZonaQueCanta(
 ) {
     val modificador =
         if (compacto) Modifier else Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState())
-    Column(modificador.padding(top = Espacio.m)) { contenido() }
+    Column(modificador) { contenido() }
 }
 
 /** Botones por fila: hasta 4 en vertical (con más, repartidos en dos filas) y una sola fila en apaisado. */
@@ -228,7 +259,7 @@ private fun RejillaDeAcciones(
     ConBotonesEnPanel {
         ConLadoBotonMapa(Medidas.zonaTactil) {
             Column(
-                Modifier.fillMaxWidth().padding(top = Espacio.xs).testTag(ETIQUETA_DESPLEGABLE_ACCIONES),
+                Modifier.fillMaxWidth().testTag(ETIQUETA_DESPLEGABLE_ACCIONES),
                 verticalArrangement = Arrangement.spacedBy(Espacio.s),
             ) {
                 botones.chunked(porFila).forEach { fila ->

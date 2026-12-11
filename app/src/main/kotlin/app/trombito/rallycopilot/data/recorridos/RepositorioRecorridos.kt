@@ -88,6 +88,16 @@ interface RepositorioRecorridos {
         limite: Int = LIMITE_TRAZAS,
     ): List<TrazaViaje> = emptyList()
 
+    /**
+     * Trazas (muestreadas) de los recorridos terminados que pasan a [radioM] o menos de [centro], el más reciente
+     * primero y como mucho [limite]: la materia prima del camino probable en libre. Por defecto no hay ninguna.
+     */
+    suspend fun trazasPorZona(
+        centro: PuntoGeo,
+        radioM: Double,
+        limite: Int = LIMITE_TRAZAS_ZONA,
+    ): List<TrazaViaje> = emptyList()
+
     suspend fun borrar(id: Long)
 
     /**
@@ -108,5 +118,8 @@ interface RepositorioRecorridos {
 
         /** Cuántos recorridos al mismo destino se leen como mucho para buscar el camino habitual. */
         const val LIMITE_TRAZAS = 40
+
+        /** Trazas que se leen por zona para el camino probable (pocas: se leen enteras, muestreadas). */
+        const val LIMITE_TRAZAS_ZONA = 8
     }
 }

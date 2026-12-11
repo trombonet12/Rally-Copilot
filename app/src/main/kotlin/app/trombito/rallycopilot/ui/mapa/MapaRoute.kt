@@ -1,5 +1,6 @@
 package app.trombito.rallycopilot.ui.mapa
 
+import android.widget.Toast
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
@@ -9,10 +10,13 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.MutableIntState
+import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.Saver
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
@@ -27,10 +31,13 @@ import app.trombito.rallycopilot.domain.comunidad.EstadoSesion
 import app.trombito.rallycopilot.domain.navegacion.EstadoNavegacion
 import app.trombito.rallycopilot.domain.tramos.CronoEnCurso
 import app.trombito.rallycopilot.domain.tramos.FantasmaEnCurso
+import app.trombito.rallycopilot.domain.tramos.TipoFantasma
 import app.trombito.rallycopilot.motor.geo.PuntoGeo
+import app.trombito.rallycopilot.motor.velocidad.Fijacion
 import app.trombito.rallycopilot.ui.ajustes.EstadoVozDescarga
 import app.trombito.rallycopilot.ui.alertas.AlertasUiState
 import app.trombito.rallycopilot.ui.alertas.AlertasViewModel
+import app.trombito.rallycopilot.ui.alertas.RadaresUi
 import app.trombito.rallycopilot.ui.comunidad.AccionesRadio
 import app.trombito.rallycopilot.ui.comunidad.RadioViewModel
 import app.trombito.rallycopilot.ui.comunidad.SesionViewModel
@@ -93,11 +100,22 @@ fun MapaRoute(
     puestoViewModel: PuestoProvisionalViewModel = hiltViewModel(),
     amigoViewModel: FantasmaAmigoViewModel = hiltViewModel(),
     fuerzasViewModel: FuerzasViewModel = hiltViewModel(),
+    exploracionViewModel: ExploracionViewModel = hiltViewModel(),
+    caosViewModel: ModoCaosViewModel = hiltViewModel(),
 ) {
     val estadoBase by viewModel.uiState.collectAsStateWithLifecycle()
     val calor by calorViewModel.estado.collectAsStateWithLifecycle()
     val temaOscuro = LocalTemaOscuro.current
-    val estado = remember(estadoBase, temaOscuro, calor) { estadoBase.copy(temaOscuro = temaOscuro, calor = calor) }
+    // La tarjeta del fantasma o del coche del grupo tocado: la pone el toque del mapa y la cierra su X o otro toque.
+    // Sobrevive al giro de pantalla (hasta que el mapa vuelva a pintar el marcador, enseña lo último que dijo).
+    val fichaMarcador =
+        rememberSaveable(stateSaver = GuardarFichaMarcador) { mutableStateOf<FichaMarcador?>(null) }
+    val marcador = fichaMarcador.value
+    val cerrarMarcador = remember(fichaMarcador) { { fichaMarcador.value = null } }
+    val estado =
+        remember(estadoBase, temaOscuro, calor, marcador) {
+            estadoBase.copy(temaOscuro = temaOscuro, calor = calor, marcador = marcador)
+        }
     val navegacion by navegacionViewModel.uiState.collectAsStateWithLifecycle()
     // Un solo «en marcha» para toda la pantalla: la capa de calor, los botones y la barra de destino lo comparten.
     val enMarcha = rememberMarchaRapida(estado.velocidadKmh)
@@ -124,7 +142,14 @@ fun MapaRoute(
     val banderas = tramosViewModel.banderas.collectAsStateWithLifecycle()
     // Sin `by`: solo el HUD lo lee (con el estado, no el valor) y cambia con cada fijación.
     val puestoProvisional = puestoViewModel.puesto.collectAsStateWithLifecycle()
-    val fantasmaAmigo = amigoViewModel.fantasma.collectAsStateWithLifecycle()
+    // Los fantasmas de los miembros del grupo con pasada en la celda y lo que el rótulo y la tarjeta necesitan de mí.
+    val fantasmasGrupo = amigoViewModel.fantasmas.collectAsStateWithLifecycle()
+    val referenciaGrupo = amigoViewModel.referencia.collectAsStateWithLifecycle()
+    // Sin `by`: solo el mapa lee la animación «buscando camino» (cambia varias veces por segundo mientras se anima).
+    val exploracion = exploracionViewModel.entrada.collectAsStateWithLifecycle()
+    // Sin `by`: solo el mapa lee el modo caos (easter egg: todas las pasadas del tramo a la vez).
+    val caos = caosViewModel.estado.collectAsStateWithLifecycle()
+    AvisosDelCaos(caosViewModel)
     // Sin `by`: solo el medidor G del panel lo lee (cambia ~10 veces por segundo) y la raíz no se recompone.
     val fuerzaG = fuerzasViewModel.actual.collectAsStateWithLifecycle()
     // El bocadillo de una curva, un aviso o una bandera tocados lo monta el ViewModel de alertas con lo pintado.
@@ -134,6 +159,14 @@ fun MapaRoute(
     }
     val permiso = rememberPermisoUbicacion()
     EfectosDelMapa(permiso.estado, estado, navegacion, viewModel, navegacionViewModel)
+    // La animación de búsqueda sigue a la navegación y a la posición; el ViewModel decide qué enseña y cuándo.
+    // Con el ajuste «Búsqueda» apagado la situación va vacía: el ViewModel ni explora ni calcula el camino probable.
+    val mostrarBusqueda = copiloto.mostrarExploracion
+    val situacion =
+        remember(navegacion, estado.posicion, mostrarBusqueda) {
+            if (mostrarBusqueda) situacionBusqueda(navegacion, estado.posicion) else SituacionBusqueda()
+        }
+    LaunchedEffect(exploracionViewModel, situacion) { exploracionViewModel.alCambiar(situacion) }
     // Sin `by`: solo el mapa lee la reserva, así que su cambio no recompone la raíz.
     val reservaPuntoPx = remember { mutableIntStateOf(0) }
     val ruta = rutaParaMapa(navegacion)
@@ -150,6 +183,7 @@ fun MapaRoute(
             onAbrirMapasOffline,
             onSalir,
             calorViewModel,
+            onCerrarMarcador = cerrarMarcador,
         )
     val accionesNav = remember(navegacionViewModel) { accionesNavegacion(navegacionViewModel) }
     val accionesCop = remember(copilotoViewModel) { accionesCopiloto(copilotoViewModel) }
@@ -191,18 +225,40 @@ fun MapaRoute(
                             navegacionViewModel,
                             edicionViewModel,
                             calorViewModel,
+                            fichaMarcador,
+                            caosViewModel,
                         ),
                     preferencias =
                         preferenciasVista(estado, ruta, alertas, edicion.value.marcadores, estela.value)
                             .copy(
                                 reservaPuntoPx = reservaPuntoPx.intValue,
-                                fantasmas = fantasmasConAmigo(fantasmasDelCrono(crono), fantasmaAmigo.value),
-                                charlaFantasma = charlaFantasma.value,
+                                fantasmas =
+                                    caos.value.fantasmasVisibles(
+                                        fantasmasConAmigos(fantasmasDelCrono(crono), fantasmasGrupo.value),
+                                    ),
+                                jugadorFantasmas =
+                                    referenciaJugadorFantasmas(crono, estado.posicion, referenciaGrupo.value),
+                                exploracion = exploracion.value,
+                                mostrarExploracion = copiloto.mostrarExploracion,
+                                charlaFantasma = caos.value.charlaVisible(charlaFantasma.value),
                                 calor = datosCalor,
                                 notasMapa = notasMapa.value,
+                                // «Qué canta»: radares e incidencias apagados tampoco se pintan en el mapa.
+                                incidencias =
+                                    if (copiloto.ocultarIncidenciasMapa || !copiloto.avisarIncidencias) {
+                                        emptyList()
+                                    } else {
+                                        alertas.marcadores
+                                    },
+                                radares =
+                                    if (copiloto.ocultarRadaresMapa || !copiloto.avisarRadares) {
+                                        RadaresUi()
+                                    } else {
+                                        alertas.radares
+                                    },
                                 // Con la capa de calor (mapa de reposo) los tramos no se pintan.
                                 tramos = if (datosCalor == null) tramosCamino.value else emptyList(),
-                                cochesGrupo = rememberCochesGrupo(sesionActiva.value),
+                                cochesGrupo = rememberCochesGrupo(sesionActiva.value, estado.posicion),
                             ),
                     modifier = modificador,
                 )
@@ -243,13 +299,99 @@ fun MapaRoute(
     }
 }
 
-/** Los otros coches de la salida en vivo listos para el mapa; se recalculan solo si cambia la sesión. */
+/** Guarda la tarjeta de marcador abierta (o ninguna) como una lista plana de textos y números para el giro. */
+internal val GuardarFichaMarcador: Saver<FichaMarcador?, Any> =
+    Saver(
+        save = { ficha ->
+            if (ficha == null) {
+                emptyList<Any>()
+            } else {
+                listOf<Any>(ficha.titulo, ficha.inicial, ficha.color, ficha.clave) +
+                    ficha.filas.flatMap { listOf(it.etiqueta, it.valor) }
+            }
+        },
+        restore = { guardado ->
+            val datos = (guardado as? List<*>).orEmpty()
+            if (datos.size < CAMPOS_FICHA_GUARDADOS) {
+                null
+            } else {
+                FichaMarcador(
+                    titulo = datos[0] as String,
+                    inicial = datos[1] as String,
+                    color = datos[2] as Int,
+                    filas =
+                        datos
+                            .drop(CAMPOS_FICHA_GUARDADOS)
+                            .chunked(2)
+                            .map { FilaFicha(it[0] as String, it[1] as String) },
+                    clave = datos[3] as String,
+                )
+            }
+        },
+    )
+
+/** Titulo, inicial, color y clave: lo que va delante de las filas en la lista guardada de [GuardarFichaMarcador]. */
+private const val CAMPOS_FICHA_GUARDADOS = 4
+
+/** Los avisos del modo caos (activado, apagado, sin pasadas) como un aviso breve de la propia pantalla. */
 @Composable
-private fun rememberCochesGrupo(activa: EstadoSesion.Activa?): List<CocheGrupoMapa> {
-    val recursos = LocalContext.current.resources
-    return remember(activa, recursos) { cochesParaMapa(activa, recursos) }
+private fun AvisosDelCaos(caos: ModoCaosViewModel) {
+    val contexto = LocalContext.current
+    LaunchedEffect(caos, contexto) {
+        caos.eventos.collect { evento ->
+            val texto =
+                when (evento) {
+                    EventoCaos.ACTIVADO -> R.string.easter_caos_activado
+                    EventoCaos.DESACTIVADO -> R.string.easter_caos_desactivado
+                    EventoCaos.SIN_PASADAS -> R.string.easter_caos_sin_pasadas
+                }
+            Toast.makeText(contexto, texto, Toast.LENGTH_SHORT).show()
+        }
+    }
 }
 
+/**
+ * Los otros coches de la salida en vivo listos para el mapa; se recalculan si cambia la sesión y también cuando te
+ * mueves: el rótulo de cada coche lleva su distancia a ti (delante o detrás), que depende de tu posición y tu rumbo.
+ */
+@Composable
+private fun rememberCochesGrupo(
+    activa: EstadoSesion.Activa?,
+    posicion: Fijacion?,
+): List<CocheGrupoMapa> {
+    val recursos = LocalContext.current.resources
+    val jugador = ReferenciaJugador(posicion?.punto, posicion?.rumboGrados)
+    return remember(activa, recursos, jugador) { cochesParaMapa(activa, recursos, jugador) }
+}
+
+/**
+ * Dónde está el jugador respecto a los fantasmas: su posición y rumbo, sus metros en el tramo (los mismos para el
+ * récord y la media) y la diferencia de tiempo del cronómetro con cada uno; lo del grupo ([grupo], metros en la celda y
+ * diferencia con cada miembro) manda donde exista. Sin tramo vivo solo lleva la posición.
+ */
+internal fun referenciaJugadorFantasmas(
+    crono: CronoEnCurso?,
+    posicion: Fijacion?,
+    grupo: ReferenciaJugador?,
+): ReferenciaJugador {
+    val segmento = crono?.segmento
+    val propia =
+        ReferenciaJugador(
+            punto = posicion?.punto,
+            rumboGrados = posicion?.rumboGrados,
+            progresoM =
+                segmento
+                    ?.let { mapOf(TipoFantasma.RECORD to it.progresoM, TipoFantasma.MEDIA to it.progresoM) }
+                    .orEmpty(),
+            deltaMs =
+                segmento
+                    ?.let { mapOf(TipoFantasma.RECORD to it.deltaMs, TipoFantasma.MEDIA to it.deltaMediaMs) }
+                    .orEmpty(),
+        )
+    return propia.mas(grupo)
+}
+
+@Suppress("LongParameterList") // un ViewModel por tipo de toque del mapa
 @Composable
 private fun camaraVistaMapa(
     viewModel: MapaViewModel,
@@ -257,7 +399,9 @@ private fun camaraVistaMapa(
     navegacion: NavegacionViewModel,
     edicion: EdicionMapaViewModel,
     calor: CalorViewModel,
-) = remember(viewModel, alertas, navegacion, edicion, calor) {
+    marcador: MutableState<FichaMarcador?>,
+    caos: ModoCaosViewModel,
+) = remember(viewModel, alertas, navegacion, edicion, calor, marcador, caos) {
     CamaraVistaMapa(
         inicial = viewModel.camaraGuardada,
         onCambio = viewModel::onCamara,
@@ -272,6 +416,8 @@ private fun camaraVistaMapa(
         onMantenerPulsado = navegacion::onMantenerPulsado,
         onToqueNota = edicion::onTocarNota,
         onToqueCalor = calor::onFicha,
+        onToqueMarcador = { marcador.value = it },
+        onToquePuck = caos::alTocarPuck,
     )
 }.conArranque()
 

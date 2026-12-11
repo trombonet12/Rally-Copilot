@@ -13,7 +13,8 @@ import app.trombito.rallycopilot.motor.geo.PuntoGeo
  * La navegación del seguidor (DECISIONES § v2.2): una ruta guiada hacia el coche del líder, recalculada con el límite
  * de frecuencia de [SeguimientoLider]. Solo llama a la API pública de [ControlNavegacion]:
  *
- * - En libre (o tras llegar) calcula la ruta con el [enrutador] desde [miPosicion] y la empieza.
+ * - En libre (o tras llegar) calcula la ruta con el [enrutador] desde [miPosicion], saliendo hacia [miRumbo] (sin él,
+ *   en una vía de doble sentido mandaría una media vuelta), y la empieza.
  * - Si ya guía hacia el líder, cambia el destino (el servicio recalcula desde donde estoy).
  * - Si guía a otro sitio, lo sustituye por el líder y quita sus paradas pendientes.
  * - Con la conducción parada, en un reconocimiento o con error no hace nada: no se arranca el servicio en segundo plano
@@ -21,6 +22,7 @@ import app.trombito.rallycopilot.motor.geo.PuntoGeo
  *
  * Los destinos propios llevan [PREFIJO_DESTINO] en el nombre para reconocerlos.
  */
+@Suppress("LongParameterList") // las piezas se inyectan como lambdas para sustituirlas en las pruebas
 class SeguidorDelLider(
     private val enrutador: Enrutador,
     private val control: () -> ControlNavegacion,
@@ -28,6 +30,8 @@ class SeguidorDelLider(
     reloj: () -> Long,
     private val regla: SeguimientoLider = SeguimientoLider(reloj),
     private val perfil: PerfilRuta = PerfilRuta.MAS_RAPIDA,
+    /** Rumbo del coche (desde el norte) si va en marcha; null parado o sin rumbo fiable. */
+    private val miRumbo: () -> Double? = { null },
 ) {
     /** El líder está ahora en [punto]: recalcula hacia él si toca. Llamar de uno en uno (no reentrante). */
     suspend fun alMoverseElLider(
@@ -85,7 +89,7 @@ class SeguidorDelLider(
         val origen = miPosicion() ?: return
         // También si falla: el límite de frecuencia cuenta intentos, no éxitos.
         regla.registrar(destino.punto)
-        val resultado = enrutador.ruta(origen, destino.punto, perfil)
+        val resultado = enrutador.rutaConParadas(origen, emptyList(), destino.punto, perfil, miRumbo())
         if (resultado is ResultadoRuta.Ok) navegacion.empezar(destino, perfil, resultado.ruta)
     }
 

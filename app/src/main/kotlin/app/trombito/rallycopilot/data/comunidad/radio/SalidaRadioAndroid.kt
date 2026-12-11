@@ -4,6 +4,7 @@ import android.util.Log
 import app.trombito.rallycopilot.data.voz.ErrorSintesis
 import app.trombito.rallycopilot.data.voz.FocoAudio
 import app.trombito.rallycopilot.data.voz.ReproductorPcm
+import app.trombito.rallycopilot.motor.voz.EfectoWalkie
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.withContext
 
@@ -20,9 +21,14 @@ class SalidaRadioAndroid(
     private val reproductor: ReproductorPcm,
     private val foco: FocoAudio,
     private val dispatcher: CoroutineDispatcher,
+    /** Si la voz suena «por walkie» (se lee en cada nota, para que el ajuste valga al momento). */
+    private val efectoWalkie: () -> Boolean,
 ) : SalidaRadio {
     override suspend fun reproducir(nota: NotaRecibida) {
-        val pcm = withContext(dispatcher) { decodificador.decodificar(nota.audio) }
+        val pcm =
+            withContext(dispatcher) {
+                decodificador.decodificar(nota.audio)?.let { if (efectoWalkie()) conEfectoWalkie(it) else it }
+            }
         if (pcm == null) {
             Log.w(ETIQUETA, "Nota ilegible: se salta")
             return
@@ -39,6 +45,14 @@ class SalidaRadioAndroid(
             foco.soltar()
         }
     }
+
+    /**
+     * Filtro y saturación de walkie más bip de apertura y «roger beep» con cola de estática al cierre, todo en el
+     * mismo PCM: como la reproducción es una sola, cuando el copiloto corta la nota se corta también el sonido de
+     * cierre.
+     */
+    private fun conEfectoWalkie(pcm: PcmDecodificado): PcmDecodificado =
+        PcmDecodificado(EfectoWalkie.conMarcos(pcm.muestras, pcm.frecuenciaHz), pcm.frecuenciaHz)
 
     private companion object {
         const val ETIQUETA = "RadioGrupo"

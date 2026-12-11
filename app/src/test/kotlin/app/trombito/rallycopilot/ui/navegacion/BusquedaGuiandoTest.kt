@@ -16,6 +16,7 @@ import app.trombito.rallycopilot.domain.ruta.PerfilRuta
 import app.trombito.rallycopilot.ui.comun.BancoCompose
 import app.trombito.rallycopilot.ui.comun.LimpiezaCompose
 import app.trombito.rallycopilot.ui.mapa.AccionesMapa
+import app.trombito.rallycopilot.ui.mapa.ETIQUETA_DESPLEGABLE_ASA
 import app.trombito.rallycopilot.ui.mapa.EstadoVistaMapa
 import app.trombito.rallycopilot.ui.mapa.MapaScreen
 import app.trombito.rallycopilot.ui.mapa.MapaUiState
@@ -82,8 +83,10 @@ abstract class BusquedaGuiandoBase {
         }
 
     @Test
-    fun `guiando hay una lupa en el panel y abre la busqueda`() {
+    fun `guiando la lupa es una accion del desplegable de la hoja y abre la busqueda`() {
         poner(guiando())
+        assertFalse("plegada la lupa no está", banco.hay(ETIQUETA_BUSCAR_GUIANDO))
+        banco.pulsar(banco.conEtiqueta(ETIQUETA_DESPLEGABLE_ASA))
         val lupa = banco.conEtiqueta(ETIQUETA_BUSCAR_GUIANDO)
         assertEquals("Buscar un lugar", banco.descripcion(lupa))
         assertTrue("Objetivo táctil de 48 dp", lupa.size.width >= 48 * 3 && lupa.size.height >= 48 * 3)

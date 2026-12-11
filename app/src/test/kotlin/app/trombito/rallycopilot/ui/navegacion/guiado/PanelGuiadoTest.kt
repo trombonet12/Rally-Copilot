@@ -18,6 +18,7 @@ import app.trombito.rallycopilot.ui.comun.BancoCompose
 import app.trombito.rallycopilot.ui.comun.ETIQUETA_PLACA
 import app.trombito.rallycopilot.ui.comun.LimpiezaCompose
 import app.trombito.rallycopilot.ui.maniobras.ETIQUETA_BANNER
+import app.trombito.rallycopilot.ui.maniobras.ETIQUETA_BANNER_CALLE
 import app.trombito.rallycopilot.ui.maniobras.ETIQUETA_BANNER_DISTANCIA
 import app.trombito.rallycopilot.ui.maniobras.ETIQUETA_BANNER_FRASE
 import app.trombito.rallycopilot.ui.maniobras.ETIQUETA_BANNER_SIGUIENTE
@@ -121,7 +122,8 @@ class PanelGuiadoTest {
     fun `una via sin referencia se queda en la frase y no hay placa`() {
         val calle = maniobra(TipoManiobra.IZQUIERDA, 800.0, vias = listOf("Carrer Major"))
         poner(estado(progreso(actual = calle)))
-        assertEquals(listOf("cruce, izquierda, Carrer Major"), textosDe(ETIQUETA_BANNER_FRASE))
+        assertEquals(listOf("cruce, izquierda"), textosDe(ETIQUETA_BANNER_FRASE))
+        assertEquals(listOf("C/ Major"), textosDe(ETIQUETA_BANNER_CALLE))
         assertFalse(banco.hay(ETIQUETA_PLACA))
     }
 

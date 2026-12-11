@@ -129,7 +129,7 @@ abstract class CopilotoEnMapaBase {
     protected fun botonesDeLaColumna(): List<String> =
         listOf(ETIQUETA_CAPAS_BOTON, ETIQUETA_MODO_BOTON, ETIQUETA_ORIENTACION)
 
-    /** Los botones redondos caben en pantalla sin tapar la píldora ni la hoja, y la ✕ y la lupa están en la hoja. */
+    /** Los botones redondos caben sin tapar la píldora ni la hoja, y la ✕ y el micrófono están en la hoja. */
     protected fun comprobarQueCabenSinTaparLaVelocidad() {
         val raiz = banco.raiz().boundsInRoot
         val hoja = banco.conEtiqueta(ETIQUETA_PANEL).boundsInRoot
@@ -143,7 +143,7 @@ abstract class CopilotoEnMapaBase {
             assertFalse("$etiqueta tapa la velocidad: $boton vs $velocidad", boton.overlaps(velocidad))
             assertFalse("$etiqueta tapa la hoja: $boton vs $hoja", boton.overlaps(hoja))
         }
-        listOf(ETIQUETA_BUSCAR_GUIANDO, ETIQUETA_TERMINAR).forEach { etiqueta ->
+        listOf(ETIQUETA_MICROFONO_BOTON, ETIQUETA_TERMINAR).forEach { etiqueta ->
             val boton = banco.conEtiqueta(etiqueta).boundsInRoot
             val dentro =
                 boton.left >= hoja.left && boton.right <= hoja.right && boton.top >= hoja.top &&
@@ -165,7 +165,10 @@ abstract class CopilotoEnMapaBase {
         val hoja = banco.conEtiqueta(ETIQUETA_PANEL).boundsInRoot
         val columna =
             if (banco.hay(ETIQUETA_COLUMNA_BOTONES)) banco.conEtiqueta(ETIQUETA_COLUMNA_BOTONES).boundsInRoot else null
-        listOf(ETIQUETA_MICROFONO_BOTON, ETIQUETA_NOTAS_GRANDES_BOTON).forEach { etiqueta ->
+        // Guiando, buscar es una acción más del desplegable (en libre es la barra «¿A dónde?»).
+        val enElDesplegable = listOf(ETIQUETA_NOTAS_GRANDES_BOTON, ETIQUETA_BUSCAR_GUIANDO).filter { banco.hay(it) }
+        assertTrue("las notas grandes están en el desplegable", ETIQUETA_NOTAS_GRANDES_BOTON in enElDesplegable)
+        (listOf(ETIQUETA_MICROFONO_BOTON) + enElDesplegable).forEach { etiqueta ->
             val boton = banco.conEtiqueta(etiqueta).boundsInRoot
             val dentro =
                 boton.left >= raiz.left && boton.right <= raiz.right && boton.top >= raiz.top &&

@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import app.trombito.rallycopilot.domain.ajustes.RepositorioAjustesConduccion
 import app.trombito.rallycopilot.domain.busqueda.Buscador
+import app.trombito.rallycopilot.domain.diagnostico.RegistroDiagnostico
 import app.trombito.rallycopilot.domain.enlaces.ResolvedorEnlaces
 import app.trombito.rallycopilot.domain.enlaces.ResultadoResolucion
 import app.trombito.rallycopilot.domain.navegacion.ControlNavegacion
@@ -15,18 +16,16 @@ import app.trombito.rallycopilot.domain.navegacion.RepositorioGuiadoPendiente
 import app.trombito.rallycopilot.domain.navegacion.SinDestinosRecientes
 import app.trombito.rallycopilot.domain.ritmo.ProveedorPerfilRitmo
 import app.trombito.rallycopilot.domain.ritmo.SinPerfilRitmo
-import app.trombito.rallycopilot.domain.ritmo.tiempoEstimadoS
 import app.trombito.rallycopilot.domain.ruta.Enrutador
 import app.trombito.rallycopilot.domain.ruta.PerfilRuta
 import app.trombito.rallycopilot.domain.ruta.ProveedorCaminoHabitual
-import app.trombito.rallycopilot.domain.ruta.ProveedorParadasRuta
 import app.trombito.rallycopilot.domain.ruta.ResultadoRuta
 import app.trombito.rallycopilot.domain.ruta.SinCaminoHabitual
-import app.trombito.rallycopilot.domain.ruta.SinParadasRuta
+import app.trombito.rallycopilot.domain.ruta.SoloRitmo
+import app.trombito.rallycopilot.domain.ruta.ValoracionRuta
 import app.trombito.rallycopilot.motor.geo.EnlaceUbicacion
 import app.trombito.rallycopilot.motor.geo.PuntoGeo
 import app.trombito.rallycopilot.motor.geo.ResultadoEnlace
-import app.trombito.rallycopilot.motor.ruta.PenalizacionParadas
 import app.trombito.rallycopilot.motor.ruta.PerfilRitmo
 import app.trombito.rallycopilot.ui.comun.PARADA_MS
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -57,19 +56,19 @@ private const val ESPERA_BUSQUEDA_MS = 250L
 private const val MS_SEGUNDO = 1_000.0
 private const val LONGITUD_MINIMA_BUSQUEDA = 2
 
+/** Etiqueta con la que se anotan en el registro de diagnóstico los avisos de las rutas. */
+private const val ETIQUETA_DIAGNOSTICO = "Diagnostico"
+
 /** Lo máximo que la vista previa espera al perfil de ritmo; pasado, enseña el tiempo con el perfil de partida. */
 private const val ESPERA_PERFIL_MS = 1_500L
-
-/** Lo máximo que la vista previa espera a las paradas de la ruta; pasado, enseña el tiempo sin ellas. */
-private const val ESPERA_PARADAS_MS = 1_500L
 
 /**
  * Presentación de la navegación sobre el mapa: búsqueda de destino (con espera de ~250 ms al teclear), vista previa
  * con las tres rutas calculadas en paralelo desde la última fijación, y el estado de la conducción que publica
  * [ControlNavegacion], más «Seguir a <destino>» tras la muerte del proceso. La posición se la da la pantalla del mapa
  * con [onPosicion] (ya recoge el GPS con el ciclo de vida y el permiso). Los tiempos de la vista previa son los
- * estimados con el ritmo aprendido de Joan ([perfilRitmo]) y la espera esperada en semáforos, stops, cedas y rotondas
- * ([paradasRuta]), como al guiar, sin la corrección en vivo que solo existe al guiar.
+ * estimados con el ritmo aprendido de Joan ([perfilRitmo]), la espera en semáforos, stops, cedas y rotondas y las
+ * incidencias ([valorador]), como al guiar, sin la corrección en vivo que solo existe al guiar.
  */
 @HiltViewModel
 @OptIn(FlowPreview::class)
@@ -85,8 +84,9 @@ class NavegacionViewModel
         private val ajustes: RepositorioAjustesConduccion,
         private val perfilRitmo: ProveedorPerfilRitmo = SinPerfilRitmo,
         private val destinosRecientes: DestinosRecientes = SinDestinosRecientes,
-        private val paradasRuta: ProveedorParadasRuta = SinParadasRuta,
+        private val valorador: ValoracionRuta = SoloRitmo,
         private val caminoHabitual: ProveedorCaminoHabitual = SinCaminoHabitual,
+        private val registro: RegistroDiagnostico = RegistroDiagnostico.Nulo,
         private val reloj: () -> Long = System::currentTimeMillis,
     ) : ViewModel() {
         @Inject
@@ -100,8 +100,9 @@ class NavegacionViewModel
             ajustes: RepositorioAjustesConduccion,
             perfilRitmo: ProveedorPerfilRitmo,
             destinosRecientes: DestinosRecientes,
-            paradasRuta: ProveedorParadasRuta,
+            valorador: ValoracionRuta,
             caminoHabitual: ProveedorCaminoHabitual,
+            registro: RegistroDiagnostico,
         ) : this(
             buscador,
             enrutador,
@@ -111,8 +112,9 @@ class NavegacionViewModel
             ajustes,
             perfilRitmo,
             destinosRecientes,
-            paradasRuta,
+            valorador,
             caminoHabitual,
+            registro,
             System::currentTimeMillis,
         )
 
@@ -138,26 +140,39 @@ class NavegacionViewModel
         /** La casa de los ajustes (null sin fijar), para «Ir a casa» en la barra y «Casa» en la tarjeta del punto. */
         private val casa: Flow<PuntoGeo?> = ajustes.ajustes.map { it.casa }.distinctUntilChanged()
 
+        /** El trabajo de los ajustes (null sin fijar), para «Ir al trabajo» junto a «Ir a casa». */
+        private val trabajo: Flow<PuntoGeo?> = ajustes.ajustes.map { it.trabajo }.distinctUntilChanged()
+
         private val _casaGuardada = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
 
         /** Un aviso cada vez que la tarjeta del punto fija la casa («Casa guardada»). */
         val casaGuardada: SharedFlow<Unit> = _casaGuardada.asSharedFlow()
 
-        /** Los últimos destinos con los que se empezó una ruta, sin «Casa» (ya tiene su propio chip). */
+        /** Los últimos destinos con los que se empezó una ruta, sin «Casa» ni «Trabajo» (ya tienen su propio chip). */
         private val recientes: Flow<List<Destino>> =
-            combine(destinosRecientes.recientes, casa) { lista, casa -> lista.filter { it.punto != casa } }
+            combine(destinosRecientes.recientes, casa, trabajo) { lista, casa, trabajo ->
+                lista.filter { it.punto != casa && it.punto != trabajo }
+            }
 
         private data class Extras(
             val oferta: OfertaSeguir?,
             val punto: PuntoElegido?,
             val resumen: ResumenTrayecto?,
             val casa: PuntoGeo?,
+            val trabajo: PuntoGeo?,
             val recientes: List<Destino>,
         )
 
         private val seguirYPunto: Flow<Extras> =
-            combine(ofertaSeguir, puntoElegido, resumenLlegada, casa, recientes) { oferta, punto, resumen, casa, rec ->
-                Extras(oferta, punto, resumen, casa, rec)
+            combine(
+                combine(ofertaSeguir, puntoElegido, resumenLlegada) { oferta, punto, resumen ->
+                    Triple(oferta, punto, resumen)
+                },
+                casa,
+                trabajo,
+                recientes,
+            ) { (oferta, punto, resumen), casa, trabajo, rec ->
+                Extras(oferta, punto, resumen, casa, trabajo, rec)
             }
 
         /** La búsqueda abierta con la lupa del panel mientras se guía. */
@@ -186,6 +201,7 @@ class NavegacionViewModel
                     puntoElegido = extra.punto.takeIf { reposo || c is EstadoNavegacion.Guiando },
                     resumenLlegada = extra.resumen.takeIf { c is EstadoNavegacion.Llegada },
                     casa = extra.casa,
+                    trabajo = extra.trabajo,
                     recientes = extra.recientes,
                 )
             }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(PARADA_MS), NavegacionUiState())
@@ -318,6 +334,13 @@ class NavegacionViewModel
             }
         }
 
+        /** «Trabajo» de la tarjeta del punto: lo fija como trabajo de los ajustes y cierra la tarjeta. */
+        fun fijarTrabajoDelPunto() {
+            val punto = puntoElegido.value?.punto ?: return
+            puntoElegido.value = null
+            viewModelScope.launch { ajustes.fijarTrabajo(punto) }
+        }
+
         /** «Añadir parada» de la tarjeta del punto. */
         fun anadirParadaDelPunto() {
             puntoElegido.value?.let { anadirParada(it.destino) }
@@ -396,7 +419,12 @@ class NavegacionViewModel
             val ruta = previa.rutaElegida ?: return
             cancelar()
             destinosRecientes.registrar(previa.destino)
-            control.empezar(previa.destino, previa.perfil, ruta, previa.paradas)
+            if (previa.habitualElegida && previa.habitualPasoPor.isNotEmpty()) {
+                // «Tu camino»: los puntos de paso viajan con el guiado para que un recálculo los conserve.
+                control.empezarPorCamino(previa.destino, previa.perfil, ruta, previa.habitualPasoPor, previa.paradas)
+            } else {
+                control.empezar(previa.destino, previa.perfil, ruta, previa.paradas)
+            }
         }
 
         /**
@@ -437,27 +465,33 @@ class NavegacionViewModel
         }
 
         /**
-         * La pantalla informa del permiso de ubicación (preciso). Con el mapa abierto la sesión de reposo es el modo
-         * libre: arranca al abrir con permiso o en cuanto se concede, y no se repite al girar la pantalla (la
-         * pantalla se recompone, este ViewModel no).
+         * La pantalla informa del permiso de ubicación (preciso). Abrir el mapa ya no arranca ninguna sesión («nada
+         * hasta la bandera», Joan, 2026-12-11): sin copiloto, ni avisos, ni cronómetro hasta [empezarLibreConBandera].
+         * Solo recuerda si hay permiso.
          */
         fun onPermisoUbicacion(concedido: Boolean) {
-            if (permiso == concedido) return
             permiso = concedido
-            if (concedido) {
-                val actual = control.estado.value
-                if (actual is EstadoNavegacion.Inactiva || actual is EstadoNavegacion.Error) control.empezarLibre()
-            }
         }
 
         /**
-         * Termina el guiado (o cierra el aviso de llegada o de error) y vuelve al modo libre si hay permiso; sin él,
-         * para todo. El servicio no se para entre medias: el modo libre sustituye a la sesión.
+         * La bandera verde de «Conducir»: empieza el modo libre con voz, avisos, cuenta atrás de salida y cronómetro.
+         * Sin permiso de ubicación, o con una sesión ya en marcha (un segundo toque), no hace nada.
+         */
+        fun empezarLibreConBandera() {
+            if (permiso != true) return
+            val actual = control.estado.value
+            val enReposo = actual is EstadoNavegacion.Inactiva || actual is EstadoNavegacion.Error
+            if (enReposo) control.empezarLibreConBandera()
+        }
+
+        /**
+         * Termina el guiado (o cierra el aviso de llegada o de error) y deja el mapa en reposo: el modo libre solo
+         * arranca con la bandera de «Conducir» ([empezarLibreConBandera]), nunca solo.
          */
         fun terminar() {
             puntoElegido.value = null
             buscandoGuiando.value = false
-            if (permiso == true) control.empezarLibre() else control.terminar()
+            control.terminar()
         }
 
         /** Al salir del mapa (o cerrar la app) se para todo, también el guiado. */
@@ -486,16 +520,14 @@ class NavegacionViewModel
         private suspend fun perfilParaEstimar(): PerfilRitmo =
             withTimeoutOrNull(ESPERA_PERFIL_MS) { perfilRitmo.perfil() } ?: PerfilRitmo()
 
-        /** La opción de [resultado] con el tiempo estimado: perfil aprendido y espera de las paradas de la ruta. */
+        /**
+         * La opción de [resultado] con el tiempo personal total ([ValoracionRuta]: ritmo, factor, paradas e
+         * incidencias), la misma cifra con la que se elige la ruta y la que se enseña al guiar.
+         */
         private suspend fun opcionDe(resultado: ResultadoRuta): OpcionRuta {
             val perfil = perfilParaEstimar()
-            val esperaS =
-                (resultado as? ResultadoRuta.Ok)?.let { ok ->
-                    withTimeoutOrNull(ESPERA_PARADAS_MS) {
-                        PenalizacionParadas.segundos(paradasRuta.paradas(ok.ruta), 0.0)
-                    }
-                } ?: 0.0
-            return resultado.aOpcion(perfil, esperaS)
+            val tiempoS = (resultado as? ResultadoRuta.Ok)?.let { valorador.tiempoPersonalS(it.ruta, perfil) }
+            return resultado.aOpcion(tiempoS)
         }
 
         /**
@@ -529,33 +561,44 @@ class NavegacionViewModel
         }
 
         /**
-         * Si hay 3 o más viajes al mismo destino por el mismo camino, calcula la ruta por ese camino (puntos de paso
-         * `through` donde se aparta de la más rápida) y la pone primera en la vista previa, elegida salvo que Joan ya
-         * haya tocado otro chip. Es un extra: sin camino, sin ruta o con un fallo, la vista previa queda como estaba.
+         * Si hay 3 o más viajes al mismo destino por el mismo camino (o, al menos, por la misma carretera de llegada),
+         * calcula la ruta por ese camino (puntos de paso `through`) y la pone primera en la vista previa, elegida
+         * salvo que Joan ya haya tocado otro chip. Es un extra: sin camino, sin ruta o con un fallo, la vista previa
+         * queda como estaba, pero el fallo se anota en el registro (`habitual error=…`, sin coordenadas).
          */
-        @Suppress("TooGenericExceptionCaught", "SwallowedException")
+        @Suppress("TooGenericExceptionCaught")
         private suspend fun calcularHabitual(
             origen: PuntoGeo,
             destino: Destino,
         ) {
             // Un fallo leyendo los recorridos no debe romper la vista previa.
             try {
-                opcionHabitual(origen, destino)?.let { opcion ->
+                opcionHabitual(origen, destino)?.let { habitual ->
                     vistaPrevia.update {
-                        if (it?.destino == destino && it.paradas.isEmpty()) it.conHabitual(opcion) else it
+                        if (it?.destino == destino && it.paradas.isEmpty()) {
+                            it.conHabitual(habitual.opcion, habitual.pasoPor)
+                        } else {
+                            it
+                        }
                     }
                 }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                // Sin «Tu camino»: las demás opciones no dependen de él.
+                registro.aviso(ETIQUETA_DIAGNOSTICO, "habitual error=${e.javaClass.simpleName}")
             }
         }
+
+        /** La ruta por el camino habitual y los puntos de paso con que se calculó. */
+        private class HabitualCalculado(
+            val opcion: OpcionRuta.Lista,
+            val pasoPor: List<PuntoGeo>,
+        )
 
         private suspend fun opcionHabitual(
             origen: PuntoGeo,
             destino: Destino,
-        ): OpcionRuta.Lista? {
+        ): HabitualCalculado? {
             // La rápida de la vista previa, una vez calculada, es la referencia de los desvíos.
             val previa =
                 vistaPrevia.first {
@@ -565,8 +608,22 @@ class NavegacionViewModel
             val camino =
                 previa?.takeIf { it.destino == destino }?.let { caminoHabitual.camino(origen, destino.punto, rapida) }
                     ?: return null
-            val resultado = enrutador.rutaPorCamino(origen, camino.pasoPor, destino.punto)
-            return (resultado as? ResultadoRuta.Ok)?.let { opcionDe(it) as? OpcionRuta.Lista }
+            return when (val resultado = enrutador.rutaPorCamino(origen, camino.pasoPor, destino.punto)) {
+                is ResultadoRuta.Ok -> {
+                    (opcionDe(resultado) as? OpcionRuta.Lista)?.let { HabitualCalculado(it, camino.pasoPor) }
+                }
+
+                ResultadoRuta.SinDatos -> {
+                    registro.aviso(ETIQUETA_DIAGNOSTICO, "habitual error=sin_datos")
+                    null
+                }
+
+                is ResultadoRuta.Error -> {
+                    // Solo la categoría: el texto del motor no tiene garantía de llevar solo palabras.
+                    registro.aviso(ETIQUETA_DIAGNOSTICO, "habitual error=sin_ruta")
+                    null
+                }
+            }
         }
     }
 
@@ -620,12 +677,9 @@ private fun ubicacion(enlace: ResultadoEnlace.Punto): BusquedaDestino.Ubicacion 
 
 private fun coordenadas(punto: PuntoGeo): String = String.format(Locale.ROOT, "%.5f, %.5f", punto.lat, punto.lon)
 
-private fun ResultadoRuta.aOpcion(
-    perfil: PerfilRitmo,
-    esperaParadasS: Double,
-): OpcionRuta =
+private fun ResultadoRuta.aOpcion(tiempoPersonalS: Double?): OpcionRuta =
     when (this) {
-        is ResultadoRuta.Ok -> OpcionRuta.Lista(ruta, curvasM, ruta.tiempoEstimadoS(perfil, esperaParadasS))
+        is ResultadoRuta.Ok -> OpcionRuta.Lista(ruta, curvasM, tiempoPersonalS)
         ResultadoRuta.SinDatos -> OpcionRuta.SinDatos
         is ResultadoRuta.Error -> OpcionRuta.Error(motivo)
     }

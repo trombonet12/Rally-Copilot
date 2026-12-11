@@ -5,6 +5,7 @@ import androidx.lifecycle.viewModelScope
 import app.trombito.rallycopilot.domain.comunidad.AmigoEnCelda
 import app.trombito.rallycopilot.domain.comunidad.ProveedorFantasmaAmigo
 import app.trombito.rallycopilot.domain.tramos.CronoEnCurso
+import app.trombito.rallycopilot.domain.tramos.FantasmaEnCurso
 import app.trombito.rallycopilot.domain.tramos.ProveedorCrono
 import app.trombito.rallycopilot.domain.tramos.TipoCorte
 import app.trombito.rallycopilot.domain.tramos.TipoFantasma
@@ -14,6 +15,7 @@ import app.trombito.rallycopilot.motor.tramos.CharlaFantasma
 import app.trombito.rallycopilot.motor.tramos.MotivoCharla
 import app.trombito.rallycopilot.motor.tramos.QuienHabla
 import app.trombito.rallycopilot.motor.tramos.SituacionCharla
+import app.trombito.rallycopilot.motor.tramos.duracionCharlaMs
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -27,13 +29,37 @@ import javax.inject.Inject
  * Lo que dice un fantasma ahora mismo, para su bocadillo en el mapa: de qué fantasma es ([tipo]) y el [texto]. [ancla]
  * es el último sitio donde se vio ese fantasma: el bocadillo solo la usa si el fantasma ya no está en el mapa (la meta)
  * o aún no ha salido; mientras esté, el bocadillo le sigue. [color] es el del miembro si habla un amigo (borde del
- * bocadillo).
+ * bocadillo) y [autor] quién es ese amigo (con varios miembros del grupo en el mapa, solo habla el suyo; null = todos
+ * los del [tipo]).
+ *
+ * En el modo caos ([coro] no vacío, con el [texto] vacío) no hay un solo bocadillo sino uno por fantasma: ver [deCaos].
  */
 data class CharlaEnMapa(
     val tipo: TipoFantasma,
     val texto: String,
     val ancla: PuntoGeo? = null,
     val color: Int? = null,
+    val autor: String? = null,
+    val coro: List<ParlaCaos> = emptyList(),
+) {
+    /** El bocadillo único de siempre; null si esto es solo el coro del modo caos. */
+    val principal: CharlaEnMapa? get() = if (texto.isEmpty()) null else this
+
+    /** Si este bocadillo único lo dice [fantasma]: es de su tipo y, si se sabe quién habla, de su autor. */
+    fun esDe(fantasma: FantasmaEnCurso): Boolean =
+        tipo == fantasma.tipo && (autor == null || autor == fantasma.amigo?.autor)
+
+    companion object {
+        /** El coro de los fantasmas del caos: cada [ParlaCaos] sale en el fantasma de su número. */
+        fun deCaos(coro: List<ParlaCaos>): CharlaEnMapa? =
+            if (coro.isEmpty()) null else CharlaEnMapa(TipoFantasma.AMIGO, "", coro = coro)
+    }
+}
+
+/** Lo que dice el fantasma del caos número [numero] (desde 1: ver [fantasmaCaos]). */
+data class ParlaCaos(
+    val numero: Int,
+    val texto: String,
 )
 
 /** Sin amigos (pruebas y valor por defecto): nunca hay fantasma de amigo. */
@@ -50,7 +76,8 @@ private const val METROS_META = 80.0
 /**
  * Hace «hablar» a los fantasmas del mapa: observa el cronómetro de la conducción, se lo pasa al motor
  * ([CharlaFantasma]) cada vez que cambia y expone el bocadillo vigente en [charla]. Un solo bocadillo a la vez, que se
- * retira solo al acabar su duración (el siguiente sustituye al anterior). Sin voz: es solo texto en el mapa.
+ * retira solo al acabar su duración (4,5 s más 60 ms por carácter, con tope de 8 s; el siguiente sustituye al
+ * anterior). Sin voz: es solo texto en el mapa.
  *
  * El fantasma de un amigo (celda de la rejilla en curso, H46) habla con otro motor de las mismas reglas, con su propio
  * reloj (el de la celda), y firma con su nombre corto: «¡Te espero en la meta! —Pep». Si ya hay un bocadillo en el mapa
@@ -108,7 +135,7 @@ class CharlaFantasmasViewModel(
 
     private fun mostrar(dicha: Charla) {
         val tipo = if (dicha.quien == QuienHabla.RECORD) TipoFantasma.RECORD else TipoFantasma.MEDIA
-        mostrar(tipo, dicha.texto, dicha.duracionMs, color = null)
+        mostrar(tipo, dicha.texto, dicha.duracionMs, color = null, autor = null)
     }
 
     private fun mostrar(
@@ -116,8 +143,9 @@ class CharlaFantasmasViewModel(
         texto: String,
         duracionMs: Long,
         color: Int?,
+        autor: String?,
     ) {
-        _charla.value = CharlaEnMapa(tipo, texto, ultimas[tipo], color)
+        _charla.value = CharlaEnMapa(tipo, texto, ultimas[tipo], color, autor)
         retirada?.cancel()
         // Cada bocadillo nuevo cancela la retirada del anterior, así que esta siempre es la del vigente.
         retirada =
@@ -174,7 +202,13 @@ class CharlaFantasmasViewModel(
                     ?.nombre
                     .orEmpty()
             val texto = if (nombre.isBlank()) dicha.texto else "${dicha.texto} —$nombre"
-            mostrar(TipoFantasma.AMIGO, texto, dicha.duracionMs, amigo.fantasma.amigo?.color)
+            mostrar(
+                TipoFantasma.AMIGO,
+                texto,
+                duracionCharlaMs(texto),
+                amigo.fantasma.amigo?.color,
+                amigo.fantasma.amigo?.autor,
+            )
         }
     }
 

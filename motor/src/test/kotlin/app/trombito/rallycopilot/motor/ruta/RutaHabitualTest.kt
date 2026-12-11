@@ -91,10 +91,60 @@ class RutaHabitualTest {
     }
 
     @Test
-    fun `si el origen actual queda a mas de un kilometro del camino no se ofrece`() {
+    fun `un origen a mas de un kilometro del camino pero con la salida a menos de cinco se engancha por la salida`() {
         val viajes = (1L..3L).map { viaje(it, camino(0.0)) }
-        assertNull(RutaHabitual.buscar(viajes, p(0.0, 1_500.0), destino))
-        assertNotNull(RutaHabitual.buscar(viajes, p(0.0, 800.0), destino))
+        val habitual = RutaHabitual.buscar(viajes, p(0.0, 1_500.0), destino)
+        assertNotNull(habitual)
+        assertEquals(3, habitual!!.viajes)
+        // El primer punto de paso es la salida del viaje: Valhalla une el hueco entre el origen y ella.
+        assertEquals(5, habitual.pasoPor.size)
+        assertTrue(plano.x(habitual.pasoPor.first()) < 50.0 && Math.abs(plano.y(habitual.pasoPor.first())) < 50.0)
+        assertNull(habitual.aproximacionM)
+    }
+
+    @Test
+    fun `un origen a menos de un kilometro no fuerza el punto de salida`() {
+        val viajes = (1L..3L).map { viaje(it, camino(0.0)) }
+        assertEquals(4, RutaHabitual.buscar(viajes, p(0.0, 800.0), destino)!!.pasoPor.size)
+    }
+
+    @Test
+    fun `un origen a mas de cinco kilometros recibe la aproximacion con el tramo comun entero`() {
+        val viajes = (1L..3L).map { viaje(it, camino(0.0)) }
+        val habitual = RutaHabitual.buscar(viajes, p(0.0, 6_000.0), destino)
+        assertNotNull(habitual)
+        assertEquals(10_000.0, habitual!!.aproximacionM!!, 1.0)
+        assertTrue(plano.x(habitual.pasoPor.first()) < 50.0)
+    }
+
+    @Test
+    fun `el agrupado no es voraz y un pivote central une trazas que el primero no alcanza`() {
+        // La primera y la tercera distan unos 93 m (no son el mismo camino), pero la segunda queda a ~46 m de ambas.
+        val viajes =
+            listOf(0.0, 50.0, 100.0).mapIndexed { i, dy ->
+                viaje(i + 1L, camino(2_000.0).map { p(plano.x(it), plano.y(it) + dy) })
+            }
+        assertEquals(3, RutaHabitual.buscar(viajes, casa, destino)?.viajes)
+    }
+
+    @Test
+    fun `analizar cuenta las trazas, las validas y el grupo mayor`() {
+        val otro = (0..200).map { i -> p(i * 50.0, 3_000.0) }
+        val viajes = (1L..3L).map { viaje(it, camino(2_000.0)) } + viaje(4, otro)
+        val analisis = RutaHabitual.analizar(viajes, casa, destino)
+        assertEquals(4, analisis.trazas)
+        assertEquals(3, analisis.validas)
+        assertEquals(3, analisis.grupo)
+        assertNotNull(analisis.camino)
+    }
+
+    @Test
+    fun `analizar sin camino da las cifras igualmente`() {
+        val analisis = RutaHabitual.analizar((1L..2L).map { viaje(it, camino(0.0)) }, casa, destino)
+        assertEquals(2, analisis.trazas)
+        assertEquals(2, analisis.validas)
+        assertEquals(2, analisis.grupo)
+        assertNull(analisis.camino)
     }
 
     @Test

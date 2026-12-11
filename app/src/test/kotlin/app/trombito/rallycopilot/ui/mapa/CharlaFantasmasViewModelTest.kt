@@ -12,12 +12,13 @@ import app.trombito.rallycopilot.domain.tramos.TipoCorte
 import app.trombito.rallycopilot.domain.tramos.TipoFantasma
 import app.trombito.rallycopilot.domain.tramos.TramoCronometrado
 import app.trombito.rallycopilot.motor.geo.PuntoGeo
+import app.trombito.rallycopilot.motor.tramos.BASE_CHARLA_MS
 import app.trombito.rallycopilot.motor.tramos.CharlaFantasma
-import app.trombito.rallycopilot.motor.tramos.DURACION_CHARLA_MS
 import app.trombito.rallycopilot.motor.tramos.FrasesCharla
 import app.trombito.rallycopilot.motor.tramos.MotivoCharla
 import app.trombito.rallycopilot.motor.tramos.PosicionFantasma
 import app.trombito.rallycopilot.motor.tramos.QuienHabla
+import app.trombito.rallycopilot.motor.tramos.TOPE_CHARLA_MS
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -110,9 +111,9 @@ class CharlaFantasmasViewModelTest {
         proveedor.estado.value = crono(tiempoMs = 0L, enMarcha = false)
         proveedor.estado.value = crono(tiempoMs = 0L)
         assertNotNull(viewModel.charla.value)
-        avanzar(DURACION_CHARLA_MS - 100)
+        avanzar(BASE_CHARLA_MS - 100)
         assertNotNull(viewModel.charla.value)
-        avanzar(200)
+        avanzar(TOPE_CHARLA_MS)
         assertNull(viewModel.charla.value)
     }
 
@@ -221,7 +222,7 @@ class CharlaFantasmasViewModelTest {
 
         amigos.estado.value = amigoEn(50.0, 5_000L)
         assertNotNull(vm.charla.value)
-        avanzar(DURACION_CHARLA_MS + 100)
+        avanzar(TOPE_CHARLA_MS + 100)
         assertNull(vm.charla.value)
     }
 
@@ -239,7 +240,7 @@ class CharlaFantasmasViewModelTest {
     fun `al acabar la celda el amigo habla en la meta desde donde se le vio`() {
         val vm = conAmigos()
         amigos.estado.value = amigoEn(1_000.0, 50_000L)
-        avanzar(DURACION_CHARLA_MS + 100)
+        avanzar(TOPE_CHARLA_MS + 100)
         amigos.estado.value = amigoEn(1_950.0, 98_000L, deltaMs = -400L)
         amigos.estado.value = null
         val charla = vm.charla.value

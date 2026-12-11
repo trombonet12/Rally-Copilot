@@ -57,6 +57,7 @@ fun AjustesSeccionRoute(
     val ajustes by viewModel.uiState.collectAsStateWithLifecycle()
     val vozSharvard by viewModel.vozSharvard.collectAsStateWithLifecycle()
     val mapas by viewModel.mapas.collectAsStateWithLifecycle()
+    val efectoWalkie by viewModel.efectoWalkie.collectAsStateWithLifecycle()
     val estadoCopia by copia.estado.collectAsStateWithLifecycle()
     val contexto = LocalContext.current
     val avisos = remember { SnackbarHostState() }
@@ -92,6 +93,7 @@ fun AjustesSeccionRoute(
                 ),
             copiaEnCurso = estadoCopia is EstadoCopia.Trabajando || estadoCopia is EstadoCopia.Importada,
             copiaAutomatica = copia.copiaAutomatica.collectAsStateWithLifecycle().value,
+            efectoWalkie = efectoWalkie,
         )
         SnackbarHost(avisos, Modifier.align(Alignment.BottomCenter).safeDrawingPadding().padding(Espacio.l))
     }
@@ -139,6 +141,7 @@ private fun accionesDe(
     onTema = viewModel::onTema,
     onCapa = viewModel::onCapa,
     onRelieve = viewModel::onRelieve,
+    onEfectoWalkie = viewModel::onEfectoWalkie,
     onCronometrar = viewModel::onCronometrar,
     onNotasGrandes = viewModel::onNotasGrandes,
     onAvisarCruces = viewModel::onAvisarCruces,
@@ -152,4 +155,5 @@ private fun accionesDe(
     onAvisarVelocidad = viewModel::onAvisarVelocidad,
     onVelocidadHabla = viewModel::onVelocidadHabla,
     onBorrarCasa = viewModel::onBorrarCasa,
+    onBorrarTrabajo = viewModel::onBorrarTrabajo,
 )

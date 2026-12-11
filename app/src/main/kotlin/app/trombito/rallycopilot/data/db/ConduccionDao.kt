@@ -77,6 +77,31 @@ abstract class RecorridosDao {
         limite: Int,
     ): List<Long>
 
+    /**
+     * Ids de los recorridos terminados con algún punto en la caja dada (la zona por la que se circula), el más
+     * reciente primero, hasta [limite]: de ahí salen las trazas habituales del camino probable en conducción libre.
+     */
+    @Query(
+        """
+        SELECT r.id FROM recorrido r
+        WHERE r.finMs IS NOT NULL
+            AND EXISTS (
+                SELECT 1 FROM recorrido_punto p
+                WHERE p.recorridoId = r.id
+                    AND p.lat BETWEEN :latMin AND :latMax AND p.lon BETWEEN :lonMin AND :lonMax
+            )
+        ORDER BY r.inicioMs DESC, r.id DESC
+        LIMIT :limite
+        """,
+    )
+    abstract suspend fun idsTerminadosPorZona(
+        latMin: Double,
+        latMax: Double,
+        lonMin: Double,
+        lonMax: Double,
+        limite: Int,
+    ): List<Long>
+
     /** Un punto de cada [cada] del recorrido (por `orden`) y siempre el último, en orden. */
     @Query(
         """

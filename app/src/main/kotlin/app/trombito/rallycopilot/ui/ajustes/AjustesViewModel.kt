@@ -7,6 +7,7 @@ import app.trombito.rallycopilot.domain.ajustes.IconoPosicion
 import app.trombito.rallycopilot.domain.ajustes.Orientacion
 import app.trombito.rallycopilot.domain.ajustes.RepositorioAjustesConduccion
 import app.trombito.rallycopilot.domain.ajustes.Tema
+import app.trombito.rallycopilot.domain.comunidad.PreferenciasRadio
 import app.trombito.rallycopilot.domain.datos.CapaMapa
 import app.trombito.rallycopilot.domain.datos.RepositorioDatosMapa
 import app.trombito.rallycopilot.domain.voz.Locutor
@@ -38,7 +39,11 @@ class AjustesViewModel
         private val repositorio: RepositorioAjustesConduccion,
         private val locutor: Locutor,
         private val datos: RepositorioDatosMapa,
+        private val radio: PreferenciasRadio,
     ) : ViewModel() {
+        /** «Efecto walkie» de las notas de voz del grupo (preferencia del móvil, no de `AjustesConduccion`). */
+        val efectoWalkie: StateFlow<Boolean> = radio.efectoWalkie
+
         val uiState: StateFlow<AjustesConduccion> =
             repositorio.ajustes.stateIn(viewModelScope, SharingStarted.WhileSubscribed(PARADA_MS), AjustesConduccion())
 
@@ -201,6 +206,16 @@ class AjustesViewModel
         /** «Borrar» la casa guardada desde el mapa (Ajustes > Mapa). */
         fun onBorrarCasa() {
             viewModelScope.launch { repositorio.fijarCasa(null) }
+        }
+
+        /** «Borrar» el trabajo guardado desde el mapa (Ajustes > Mapa). */
+        fun onBorrarTrabajo() {
+            viewModelScope.launch { repositorio.fijarTrabajo(null) }
+        }
+
+        /** Vale desde la siguiente nota del grupo que suene. */
+        fun onEfectoWalkie(activo: Boolean) {
+            radio.fijarEfectoWalkie(activo)
         }
 
         fun onRelieve(relieve: Boolean) {

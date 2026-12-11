@@ -78,10 +78,14 @@ enum class MotivoErrorDatex {
 
 /** Resultado de [LectorDatex.leer]: nunca se lanza una excepción por datos malos. */
 sealed interface ResultadoDatex {
-    /** [situacionesLeidas] cuenta todas las del feed (también las de fuera de Mallorca). */
+    /**
+     * [situacionesLeidas] cuenta todas las del feed (también las de fuera de Mallorca). [sinUbicar] son las vigentes
+     * que no traían coordenadas y no se pudieron situar por carretera y PK (para el registro de depuración).
+     */
     data class Ok(
         val incidencias: List<Incidencia>,
         val situacionesLeidas: Int,
+        val sinUbicar: List<SituacionSinUbicar> = emptyList(),
     ) : ResultadoDatex
 
     data class Error(

@@ -5,9 +5,12 @@ import android.content.ComponentCallbacks2
 import android.content.Context
 import android.content.pm.PackageManager
 import android.content.res.Configuration
+import android.graphics.RectF
 import android.location.Location
 import android.os.SystemClock
 import android.util.Log
+import android.view.MotionEvent
+import android.view.ViewConfiguration
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -99,6 +102,10 @@ data class CamaraVistaMapa(
     val onMantenerPulsado: (punto: PuntoGeo, nombre: String?) -> Unit = { _, _ -> },
     /** Toque en el mapa que no es de una nota ni de una incidencia: el punto tocado (lo usa el modo dibujo). */
     val onToque: (punto: PuntoGeo) -> Unit = {},
+    /** Toque en la flecha de un fantasma o de un coche del grupo (su tarjeta) o en otra cosa (null: se cierra). */
+    val onToqueMarcador: (ficha: FichaMarcador?) -> Unit = {},
+    /** Un toque sobre el coche propio (el quinto seguido activa o apaga el modo caos; el toque sigue su camino). */
+    val onToquePuck: () -> Unit = {},
 )
 
 /** Lo que el mapa pinta según los ajustes de conducción y el zoom automático. */
@@ -145,6 +152,15 @@ data class PreferenciasVistaMapa(
     val tramos: List<TramoEnCamino> = emptyList(),
     /** Los otros coches de la salida en vivo («Salir juntos»): flecha de su color con su nombre; vacío = ninguno. */
     val cochesGrupo: List<CocheGrupoMapa> = emptyList(),
+    /**
+     * Dónde está el jugador respecto a los fantasmas (distancia y diferencia de tiempo de sus rótulos y tarjetas); null
+     * = solo se enseña la velocidad.
+     */
+    val jugadorFantasmas: ReferenciaJugador? = null,
+    /** La animación «buscando camino» (exploración, candidatas y camino probable); vacía = nada. */
+    val exploracion: EntradaExploracion = EntradaExploracion.VACIA,
+    /** Ajuste «Búsqueda» de «Qué canta»: sin él la animación no se pinta. */
+    val mostrarExploracion: Boolean = true,
 )
 
 /**
@@ -181,7 +197,7 @@ fun VistaMapa(
         remember {
             MapLibre.getInstance(contexto)
             MapLibre.setConnected(false)
-            MapView(contexto)
+            MapaTocable(contexto)
         }
     val controlador =
         remember(vista) {
@@ -197,6 +213,8 @@ fun VistaMapa(
                 alTocarCalor = { actual.value.onToqueCalor(it) },
                 alMantenerPulsado = { punto, nombre -> actual.value.onMantenerPulsado(punto, nombre) },
                 alTocar = { actual.value.onToque(it) },
+                alTocarMarcador = { actual.value.onToqueMarcador(it) },
+                alTocarPuck = { actual.value.onToquePuck() },
             )
         }
 
@@ -314,7 +332,7 @@ internal class PuenteCicloVida(
 /** Estado imperativo del mapa: estilo, componente de ubicación (sin motor propio) y cámara. */
 @Suppress("LongParameterList", "TooManyFunctions") // un callback por gesto del mapa; una capa por función
 private class ControladorMapa(
-    private val vista: MapView,
+    private val vista: MapaTocable,
     private val camaraInicial: CamaraMapa?,
     private val alCambiarCamara: (CamaraMapa) -> Unit,
     private val alPerderSeguimiento: () -> Unit,
@@ -325,6 +343,8 @@ private class ControladorMapa(
     private val alTocarCalor: (FichaCalor?) -> Unit,
     private val alMantenerPulsado: (PuntoGeo, String?) -> Unit,
     private val alTocar: (PuntoGeo) -> Unit,
+    private val alTocarMarcador: (FichaMarcador?) -> Unit,
+    private val alTocarPuck: () -> Unit,
 ) {
     private var mapa: MapLibreMap? = null
     private var estilo: Style? = null
@@ -332,6 +352,8 @@ private class ControladorMapa(
     private val capaEstela = CapaEstela()
     private val capaFantasma = CapaFantasma()
     private val capaCochesGrupo = CapaCochesGrupo()
+    private val capaExploracion = CapaExploracion()
+    private val capaArcoiris = CapaRutaArcoiris()
     private var estiloPedido: String? = null
     private var estiloAplicado: String? = null
     private var posicion: Fijacion? = null
@@ -350,14 +372,33 @@ private class ControladorMapa(
     /** No se guarda la cámara por defecto (Mallorca a z9): solo la restaurada o la que ya sigue al coche. */
     private var guardarCamara = camaraInicial != null
 
+    /**
+     * La clave de la tarjeta de marcador abierta (fantasma o coche del grupo): tras cada actualización de capas se
+     * vuelve a pedir su ficha para que la tarjeta siga viva (distancia, velocidad) o se cierre si ya no está.
+     */
+    private var claveFichaAbierta: String? = null
+
     fun activar(valor: Boolean) {
         activo = valor
+        // Con la vista parada no corre ningún animador ni tictac; al volver, el arcoíris se retoma y los deslizamientos
+        // de los fantasmas y los coches arrancan solos con la siguiente actualización de capas.
+        if (valor) {
+            capaArcoiris.reanudar()
+            capaExploracion.reanudar()
+        } else {
+            capaArcoiris.detener()
+            capaExploracion.pausar()
+            capaFantasma.detener()
+            capaCochesGrupo.detener()
+        }
     }
 
     /** Al salir de la composición: corta el deslizamiento del fantasma antes de que se destruya la vista. */
     fun detenerAnimaciones() {
         capaFantasma.detener()
         capaCochesGrupo.detener()
+        capaExploracion.detener()
+        capaArcoiris.detener()
     }
 
     fun iniciar() {
@@ -386,9 +427,22 @@ private class ControladorMapa(
             )
             zoom.escuchar(m) { activo }
             m.addOnMapClickListener { punto -> alTocarMapa(m, punto) }
+            // Cinco toques seguidos sobre el coche propio alternan el modo caos (ver [filtroDePuck]).
+            val filtroPuck = filtroDePuck(m)
+            // Al levantar el dedo se llama a `performClick`, como pide accesibilidad para los touch listeners.
+            vista.setOnTouchListener { v, evento ->
+                val consumido = filtroPuck.alEvento(evento)
+                if (evento.actionMasked == MotionEvent.ACTION_UP) v.performClick()
+                consumido
+            }
             m.addOnMapLongClickListener { punto ->
                 val pantalla = m.projection.toScreenLocation(punto)
-                val nombre = NombreDelPunto.en(m, pantalla.x, pantalla.y, vista.resources.displayMetrics.density)
+                val densidad = vista.resources.displayMetrics.density
+                // Mantener pulsado sobre la línea de la ruta alterna la senda arcoíris y no abre la tarjeta.
+                if (capaArcoiris.alMantenerPulsado(m, pantalla.x, pantalla.y, densidad)) {
+                    return@addOnMapLongClickListener true
+                }
+                val nombre = NombreDelPunto.en(m, pantalla.x, pantalla.y, densidad)
                 alMantenerPulsado(PuntoGeo(punto.latitude, punto.longitude), nombre)
                 true
             }
@@ -408,6 +462,22 @@ private class ControladorMapa(
     }
 
     /**
+     * El contador de toques sobre el coche propio: se cuenta sobre los gestos de la vista (MapLibre no da clic en dos
+     * toques seguidos: los toma por zoom) y los que seguirían a un toque sobre el coche no llegan al mapa, así que no
+     * hacen zoom.
+     */
+    private fun filtroDePuck(m: MapLibreMap) =
+        FiltroToquesPuck(
+            sobrePuck = { x, y ->
+                val fijacion = posicion
+                val densidad = vista.resources.displayMetrics.density
+                fijacion != null && m.puckBajoToque(x, y, fijacion.punto, densidad)
+            },
+            alToque = alTocarPuck,
+            holguraPx = ViewConfiguration.get(vista.context).scaledTouchSlop.toFloat(),
+        )
+
+    /**
      * Un toque en el mapa: un solo despachador consulta las capas por prioridad (ver [despacharToque]; cada una mira lo
      * pintado y, si falla, mide en pantalla) y avisa de lo que se tocó. Devuelve si el toque se consume.
      */
@@ -417,6 +487,16 @@ private class ControladorMapa(
     ): Boolean {
         val pantalla = m.projection.toScreenLocation(punto)
         val densidad = vista.resources.displayMetrics.density
+        // Un fantasma o un coche del grupo tocado abre su tarjeta; cualquier otro toque la cierra.
+        val ficha = fichaMarcadorEn(m, pantalla.x, pantalla.y, densidad)
+        claveFichaAbierta = ficha?.clave?.takeIf { it.isNotEmpty() }
+        alTocarMarcador(ficha)
+        if (ficha != null) {
+            alRegistrarToque("toque capa=marcador resultado=ficha")
+            alSeleccionar(null)
+            alTocarCalor(null)
+            return true
+        }
         val consultas = consultasDeMapa(m, preferencias, capaCalor, pantalla.x, pantalla.y, densidad)
         val geo = PuntoGeo(punto.latitude, punto.longitude)
         val resultado = despacharToque(consultas, preferencias.radares, preferencias.notasMapa, geo)
@@ -443,6 +523,21 @@ private class ControladorMapa(
             }
         }
         return resultado !is ResultadoToque.Nada
+    }
+
+    /** La tarjeta del marcador (fantasma o coche del grupo) bajo el toque, con ~24 dp de margen; null si no hay. */
+    @Suppress("SpreadOperator") // la API de MapLibre pide los ids de capa como vararg
+    private fun fichaMarcadorEn(
+        m: MapLibreMap,
+        x: Float,
+        y: Float,
+        densidad: Float,
+    ): FichaMarcador? {
+        val margen = MARGEN_TOQUE_DP * densidad
+        val zona = RectF(x - margen, y - margen, x + margen, y + margen)
+        return m
+            .queryRenderedFeatures(zona, *IDS_CAPAS_MARCADORES_TOCABLES.toTypedArray())
+            .firstNotNullOfOrNull { fichaDeFeature(vista.resources, it) }
     }
 
     /** Dónde cae en pantalla el marcador del [bocadillo]: con ello el bocadillo se limita a lo que cabe. */
@@ -517,12 +612,22 @@ private class ControladorMapa(
         }
     }
 
-    /** Redibuja los marcadores (incidencias y notas editables) que hayan cambiado. */
+    /** Redibuja los marcadores (incidencias y notas editables) y los fantasmas que hayan cambiado. */
     private fun actualizarMarcadores(
         previas: PreferenciasVistaMapa,
         nuevas: PreferenciasVistaMapa,
     ) {
         val capas = estilo ?: return
+        actualizarCapasDeAvisos(capas, previas, nuevas)
+        actualizarCapasDeCoches(capas, previas, nuevas)
+        refrescarFichaAbierta()
+    }
+
+    private fun actualizarCapasDeAvisos(
+        capas: Style,
+        previas: PreferenciasVistaMapa,
+        nuevas: PreferenciasVistaMapa,
+    ) {
         if (nuevas.incidencias != previas.incidencias) CapaIncidencias.actualizar(capas, nuevas.incidencias)
         if (nuevas.radares != previas.radares) CapaRadares.actualizar(capas, nuevas.radares)
         if (nuevas.bocadillo != previas.bocadillo) {
@@ -533,12 +638,38 @@ private class ControladorMapa(
         if (nuevas.estela != previas.estela) capaEstela.actualizar(capas, nuevas.estela)
         if (nuevas.tramos != previas.tramos) CapaTramos.actualizar(capas, nuevas.tramos)
         if (nuevas.calor != previas.calor) capaCalor.actualizar(capas, nuevas.calor)
-        if (nuevas.fantasmas != previas.fantasmas || nuevas.charlaFantasma != previas.charlaFantasma) {
-            capaFantasma.actualizar(capas, vista.context, nuevas.fantasmas, nuevas.charlaFantasma)
+    }
+
+    private fun actualizarCapasDeCoches(
+        capas: Style,
+        previas: PreferenciasVistaMapa,
+        nuevas: PreferenciasVistaMapa,
+    ) {
+        val cambioFantasmas = nuevas.fantasmas != previas.fantasmas || nuevas.charlaFantasma != previas.charlaFantasma
+        if (cambioFantasmas || nuevas.jugadorFantasmas != previas.jugadorFantasmas) {
+            capaFantasma.actualizar(
+                capas,
+                vista.context,
+                nuevas.fantasmas,
+                nuevas.charlaFantasma,
+                nuevas.jugadorFantasmas,
+            )
         }
         if (nuevas.cochesGrupo != previas.cochesGrupo) {
             capaCochesGrupo.actualizar(capas, vista.context, nuevas.cochesGrupo)
         }
+        if (nuevas.exploracion != previas.exploracion || nuevas.mostrarExploracion != previas.mostrarExploracion) {
+            capaExploracion.actualizar(capas, nuevas.exploracion, nuevas.mostrarExploracion)
+        }
+    }
+
+    /** La tarjeta abierta se rehace con lo último pintado; si su fantasma o coche ya no está, se cierra. */
+    private fun refrescarFichaAbierta() {
+        val clave = claveFichaAbierta ?: return
+        val recursos = vista.resources
+        val ficha = capaFantasma.fichaDe(clave, recursos) ?: capaCochesGrupo.fichaDe(clave, recursos)
+        if (ficha == null) claveFichaAbierta = null
+        alTocarMarcador(ficha)
     }
 
     private fun aplicarEstilo(json: String) {
@@ -548,6 +679,8 @@ private class ControladorMapa(
         estilo = null
         capaFantasma.detener()
         capaCochesGrupo.detener()
+        capaExploracion.detener()
+        capaArcoiris.detener()
         ubicacionActivada = false
         m.setStyle(Style.Builder().fromJson(json)) { cargado ->
             estilo = cargado
@@ -557,13 +690,24 @@ private class ControladorMapa(
             capaCalor.instalar(cargado, preferencias.calor)
             CapaTramos.instalar(cargado, vista.context, preferencias.tramos)
             capaEstela.instalar(cargado, preferencias.estela)
+            // La búsqueda de camino, justo antes que la ruta: la ruta de verdad queda encima de sus líneas.
+            capaExploracion.instalar(cargado)
+            capaExploracion.actualizar(cargado, preferencias.exploracion, preferencias.mostrarExploracion)
             CapaRuta.instalar(cargado, vista.context, preferencias.ruta)
+            // La senda arcoíris, justo sobre la línea roja de la ruta.
+            capaArcoiris.instalar(cargado, preferencias.ruta)
             CapaRadares.instalar(cargado, vista.context, preferencias.radares)
             CapaIncidencias.instalar(cargado, vista.context, preferencias.incidencias)
             CapaNotas.instalar(cargado, preferencias.notas)
             CapaNotasMapa.instalar(cargado, vista.context, preferencias.notasMapa)
             // El fantasma, antes de la ubicación y del bocadillo: queda por debajo del coche real.
-            capaFantasma.instalar(cargado, vista.context, preferencias.fantasmas, preferencias.charlaFantasma)
+            capaFantasma.instalar(
+                cargado,
+                vista.context,
+                preferencias.fantasmas,
+                preferencias.charlaFantasma,
+                preferencias.jugadorFantasmas,
+            )
             // Los otros coches de la salida, sobre los fantasmas y también bajo el coche propio.
             capaCochesGrupo.instalar(cargado, vista.context, preferencias.cochesGrupo)
             CapaBocadillo.instalar(
@@ -585,6 +729,7 @@ private class ControladorMapa(
         val cambiaronPuntos = nueva?.puntos != previa?.puntos
         // Puntos, destino, paradas o punto elegido: la fuente es barata de actualizar.
         estilo?.let { CapaRuta.actualizar(it, nueva) }
+        capaArcoiris.alCambiarRuta(nueva)
         val nuevoEncuadre = cambiaronPuntos || previa?.encuadrar != true
         if (nueva != null && nueva.encuadrar && nuevoEncuadre) {
             val m = mapa ?: return
@@ -766,3 +911,13 @@ internal fun Fijacion.aLocation(ultimoRumbo: Double? = null): Location =
         (rumboGrados ?: ultimoRumbo)?.let { l.bearing = it.toFloat() }
         precisionM?.let { l.accuracy = it.toFloat() }
     }
+
+/**
+ * El [MapView] con `performClick` propio: el filtro del puck le pone un touch listener y lint (y TalkBack) piden que la
+ * vista dispare `performClick` al levantar el dedo. No añade comportamiento: el mapa no tiene click listener de vista.
+ */
+internal class MapaTocable(
+    contexto: Context,
+) : MapView(contexto) {
+    override fun performClick(): Boolean = super.performClick()
+}

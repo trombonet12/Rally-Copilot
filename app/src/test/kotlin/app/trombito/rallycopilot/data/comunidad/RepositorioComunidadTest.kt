@@ -20,6 +20,7 @@ import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Assert.fail
@@ -96,6 +97,41 @@ class RepositorioComunidadTest {
             assertEquals(listOf(90_000L), clasificacion.puestos.map { it.totalMs })
             assertEquals(yo, clasificacion.puestos.single().miembro)
             assertEquals("2026-12-01", clasificacion.puestos.single().dia)
+        }
+
+    @Test
+    fun `la clasificacion para colocar coches lleva la curva real y la de la lista solo un par ficticio`() =
+        runBlocking {
+            val a = movil()
+            a.repo.aceptarNormas("Joan", rojo)
+            a.pasada(totalMs = 90_000)
+            val grupo = a.repo.crearGrupo("Amigos")
+
+            val enLista =
+                a.repo
+                    .clasificacion(celda)
+                    .first()
+                    .getValue(grupo)
+                    .puestos
+                    .single()
+                    .curva
+            val real =
+                a.repo
+                    .clasificacionConCurvas(celda)
+                    .first()
+                    .getValue(grupo)
+                    .puestos
+                    .single()
+                    .curva
+
+            // La de la lista no carga curvas: un par (0 m, 0 ms), que dejaría parado a cualquier fantasma.
+            assertEquals(listOf(0.0), enLista!!.tiempos.map { it.distanciaM }.distinct())
+            assertNotNull(real)
+            // La real es la curva completa (una marca cada pocos metros), no el par ficticio de la lista.
+            assertTrue(real!!.tiempos.size > 2)
+            assertEquals(1_000.0, real.tiempos.last().distanciaM, 0.001)
+            assertEquals(90_000L, real.tiempos.last().tMs)
+            assertEquals(90_000L, real.totalMs)
         }
 
     @Test

@@ -26,7 +26,7 @@ sealed interface ElementoHoja {
         /** Frase de la nota con sus avisos; con [simplificada] el grado va en palabra simplificada. */
         fun frase(simplificada: Boolean): String {
             val cuidado = (nota.cuidado && nota.textoPropio == null) || avisosUnidos.any { it.tipo.esCuidado }
-            val previos = avisosUnidos.map { it.tipo.palabra }.filter { it.isNotEmpty() }
+            val previos = avisosUnidos.map { it.palabra }.filter { it.isNotEmpty() }
             val partes = (if (cuidado) listOf("cuidado") else emptyList()) + previos + cuerpo(simplificada)
             return partes.joinToString(", ")
         }
@@ -44,7 +44,7 @@ sealed interface ElementoHoja {
         val aviso: Aviso,
     ) : ElementoHoja {
         override val posicionM: Double get() = aviso.posicionM
-        override val frase: String get() = aviso.tipo.frase
+        override val frase: String get() = aviso.frase
     }
 }
 
@@ -78,22 +78,24 @@ class GeneradorHoja(
 ) {
     /**
      * Hoja de [ruta]; [vRefKmh] da la velocidad de referencia en una posición (ver [GeneradorNotas.generar]).
-     * Las curvas cuya referencia al inicio es [sinCurvasHastaKmh] o menos (calles) no generan nota; se descartan
-     * antes de generar las notas, así que la distancia y la «y» de la nota anterior se calculan sin ellas. Los
-     * avisos, rasantes y «cuidado» siguen saliendo. Sin referencia (`null`) no se descarta nada.
+     * Las curvas cuya referencia al inicio es [sinCurvasHastaKmh] o menos (calles) no generan nota; tampoco las que
+     * se solapan, aunque sea en parte, con una rotonda: ahí se canta el aviso «rotonda» con su salida y nunca una
+     * horquilla ni una escuadra. Se descartan antes de generar las notas, así que la distancia y la «y» de la nota
+     * anterior se calculan sin ellas. Los avisos, rasantes y «cuidado» siguen saliendo. Sin referencia (`null`) no se
+     * descarta ninguna curva de calle.
      */
     fun generar(
         ruta: List<PuntoGeo>,
         vRefKmh: (Double) -> Double? = { null },
         sinCurvasHastaKmh: Double = SIN_CURVAS_HASTA_KMH,
     ): HojaNotas {
+        val extraidos = contexto?.let { ExtractorAvisos(it).extraer(ruta) } ?: AvisosRuta(emptyList(), emptyList())
         val curvas =
-            DetectorCurvas().detectar(ruta).filterNot {
-                (vRefKmh(it.inicioM) ?: Double.MAX_VALUE) <=
-                    sinCurvasHastaKmh
+            DetectorCurvas().detectar(ruta).filterNot { curva ->
+                (vRefKmh(curva.inicioM) ?: Double.MAX_VALUE) <= sinCurvasHastaKmh ||
+                    extraidos.rotondasM.any { curva.inicioM <= it.endInclusive && curva.finM >= it.start }
             }
         val notas = GeneradorNotas(tabla).generar(curvas, vRefKmh)
-        val extraidos = contexto?.let { ExtractorAvisos(it).extraer(ruta) } ?: AvisosRuta(emptyList(), emptyList())
         val marcadas = Precaucion.marcar(notas, extraidos.avisos, extraidos.curvasPeligrosasM)
         val sueltos =
             Precaucion
@@ -115,16 +117,22 @@ internal object Ensamblado {
     /** Distancia máxima antes de una nota para que un aviso se cante junto a ella. */
     const val UNION_MAX_M = 20.0
 
-    /** Grado hasta el cual (y en la horquilla) un cambio de rasante dentro del arco de la nota se descarta. */
+    /** Grado efectivo hasta el cual (horquilla y escuadra incluidas) un cambio de rasante en el arco se descarta. */
     private const val GRADO_CAMBIO_DESCARTADO = 2
+
+    /** Un stop, ceda o cruce que cae en los primeros metros del arco de una nota cerrada se canta delante de ella. */
+    private const val ARCO_AVISO_ANTES_M = 40.0
+    private val AVISOS_ANTES = setOf(TipoAviso.STOP, TipoAviso.CEDA, TipoAviso.CRUCE)
 
     /**
      * Elementos de la hoja. Un aviso a menos de [UNION_MAX_M] antes de una nota se une a ella, también si es
      * continuación de una cadena «x y y» (queda dentro de la cadena), salvo un cambio de rasante, que en ese caso se
      * descarta. Un puente que cae dentro de una curva se canta «sobre puente» al final de su nota; un rasante, «sobre
      * rasante» (sin romper la cadena). Un cambio de rasante que cae dentro del arco de una nota de grado 2 o menos o de
-     * una horquilla se descarta (artefacto del MDT en una curva cerrada). El resto va suelto. [avisos] debe venir
-     * ordenada por posición.
+     * una horquilla o de una escuadra (grado efectivo 2 o menos) se descarta (artefacto del MDT en una curva cerrada).
+     * Un stop, ceda el paso o cruce que cae en los primeros 40 m del arco de una nota de grado efectivo 2 o menos
+     * (horquilla, escuadra, uno, dos) se canta delante de ella: «stop, izquierda escuadra». El resto va suelto.
+     * [avisos] debe venir ordenada por posición.
      */
     fun unir(
         notas: List<Nota>,
@@ -142,6 +150,7 @@ internal object Ensamblado {
                 Destino.SOBRE_RASANTE -> if (sobreRasante[j - 1] == null) sobreRasante[j - 1] = aviso
                 Destino.DESCARTADO -> Unit
                 Destino.UNIDO -> unidos[j].add(aviso)
+                Destino.UNIDO_A_LA_ANTERIOR -> unidos[j - 1].add(aviso)
                 Destino.SUELTO -> sueltos.add(aviso)
             }
         }
@@ -189,8 +198,14 @@ internal object Ensamblado {
                 Destino.SOBRE_RASANTE
             }
 
-            aviso.tipo == TipoAviso.CAMBIO_RASANTE && (nota.grado ?: 0) <= GRADO_CAMBIO_DESCARTADO -> {
+            aviso.tipo == TipoAviso.CAMBIO_RASANTE && nota.gradoEfectivo <= GRADO_CAMBIO_DESCARTADO -> {
                 Destino.DESCARTADO
+            }
+
+            aviso.tipo in AVISOS_ANTES &&
+                nota.gradoEfectivo <= GRADO_CAMBIO_DESCARTADO &&
+                aviso.posicionM - nota.posicionM <= ARCO_AVISO_ANTES_M -> {
+                Destino.UNIDO_A_LA_ANTERIOR
             }
 
             else -> {
@@ -198,7 +213,7 @@ internal object Ensamblado {
             }
         }
 
-    private enum class Destino { SOBRE_PUENTE, SOBRE_RASANTE, DESCARTADO, UNIDO, SUELTO }
+    private enum class Destino { SOBRE_PUENTE, SOBRE_RASANTE, DESCARTADO, UNIDO, UNIDO_A_LA_ANTERIOR, SUELTO }
 
     private fun dentroDe(
         notas: List<Nota>,
@@ -208,7 +223,8 @@ internal object Ensamblado {
 }
 
 /**
- * Marcas de precaución («cuidado,») de las notas; generosas a propósito. Una nota la lleva si: es de grado 1–2 y
+ * Marcas de precaución («cuidado,») de las notas; generosas a propósito. La escuadra cuenta como un grado 1 en todas
+ * las reglas ([gradoEfectivo]). Una nota la lleva si: es de grado 1–2 y
  * cierra; es de grado 1–3 (o horquilla) con rasante, salto o cambio de rasante en los 60 m anteriores; es 2 o más
  * grados más cerrada que la nota anterior si esta queda a menos de 150 m (y no hubo otra horquilla a menos de
  * 400 m); es una horquilla tras más de 300 m de recta; o hay un `hazard:curve` a 30 m o menos de la curva.
@@ -245,16 +261,13 @@ internal object Precaucion {
         curvasPeligrosasM: List<Double>,
     ): List<Double> = curvasPeligrosasM.filter { p -> notas.none { distanciaACurva(p, it) <= PELIGRO_MAX_M } }
 
-    /** Grado para comparar: la horquilla es más cerrada que el grado 1. */
-    private fun efectivo(nota: Nota): Int = nota.grado ?: 0
-
-    private fun cierraFuerte(nota: Nota): Boolean = efectivo(nota) <= 2 && Modificador.CIERRA in nota.modificadores
+    private fun cierraFuerte(nota: Nota): Boolean = nota.gradoEfectivo <= 2 && Modificador.CIERRA in nota.modificadores
 
     private fun rasanteAntes(
         nota: Nota,
         avisos: List<Aviso>,
     ): Boolean =
-        efectivo(nota) <= GRADO_MEDIA_MIN &&
+        nota.gradoEfectivo <= GRADO_MEDIA_MIN &&
             avisos.any {
                 (it.tipo in RASANTES) &&
                     it.posicionM <= nota.posicionM &&
@@ -276,7 +289,7 @@ internal object Precaucion {
     ): Boolean =
         previa != null &&
             nota.posicionM - previa.finM < SALTO_DISTANCIA_M &&
-            efectivo(previa) - efectivo(nota) >= SALTO_GRADOS
+            previa.gradoEfectivo - nota.gradoEfectivo >= SALTO_GRADOS
 
     private fun horquillaTrasRecta(
         previa: Nota?,

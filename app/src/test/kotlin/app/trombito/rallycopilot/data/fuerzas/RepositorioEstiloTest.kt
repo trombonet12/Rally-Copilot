@@ -10,7 +10,10 @@ import app.trombito.rallycopilot.domain.diagnostico.NivelRegistro
 import app.trombito.rallycopilot.domain.diagnostico.RegistroDiagnostico
 import app.trombito.rallycopilot.domain.navegacion.EstadoNavegacion
 import app.trombito.rallycopilot.domain.ubicacion.PosicionEstimada
+import app.trombito.rallycopilot.motor.fuerzas.PicoG
 import app.trombito.rallycopilot.motor.fuerzas.ResumenEstilo
+import app.trombito.rallycopilot.motor.fuerzas.RosaG
+import app.trombito.rallycopilot.motor.fuerzas.TipoPicoG
 import app.trombito.rallycopilot.motor.geo.PuntoGeo
 import app.trombito.rallycopilot.motor.velocidad.Fijacion
 import kotlinx.coroutines.CoroutineScope
@@ -218,5 +221,99 @@ class RepositorioEstiloTest {
                     .size,
             )
             assertTrue(registro.lineas.isEmpty())
+        }
+
+    private fun resumenBase() =
+        ResumenEstilo(
+            segundos = 10.0,
+            distanciaM = 100.0,
+            maxFrenadaG = 0f,
+            maxAceleracionG = 0f,
+            maxLateralG = 0f,
+            frenadasBruscas = 0,
+            aceleracionesBruscas = 0,
+            curvasBruscas = 0,
+            segundosConLimite = 0.0,
+            segundosSobreLimite = 0.0,
+            excesoKmhSegundos = 0.0,
+            suavidad = 100,
+        )
+
+    private fun pico(
+        g: Double,
+        segundo: Double = 0.0,
+    ) = PicoG(TipoPicoG.FRENADA, g, segundo, 39.6, 2.9)
+
+    @Test
+    fun `la rosa G se guarda con el viaje y el total la suma celda a celda`() =
+        runBlocking {
+            val primero = viaje(frena = true)
+            val segundo = viaje(frena = false)
+            val resumen = resumenBase()
+
+            estilos.guardar(primero, resumen.copy(rosa = RosaG(List(32) { 1.0 })))
+            estilos.guardar(segundo, resumen.copy(rosa = RosaG(List(32) { it.toDouble() })))
+
+            assertEquals(List(32) { 1.0 }, checkNotNull(checkNotNull(estilos.delViaje(primero).first()).rosa).segundos)
+            assertEquals(emptyList<Any>(), checkNotNull(estilos.delViaje(primero).first()).picos)
+            assertEquals(
+                List(32) { 1.0 + it },
+                checkNotNull(checkNotNull(estilos.total().first()).rosa).segundos,
+            )
+        }
+
+    @Test
+    fun `los picos G hacen ida y vuelta y el total se queda con los cinco mayores`() =
+        runBlocking {
+            val primero = viaje(frena = false)
+            val segundo = viaje(frena = false)
+            val resumen = resumenBase()
+            val picosPrimero = listOf(pico(0.40, 5.0), pico(0.55, 30.0), pico(0.20, 60.0))
+            val picosSegundo = listOf(pico(0.70, 4.0), pico(0.10, 8.0), pico(0.30, 90.0), pico(0.35, 120.0))
+
+            estilos.guardar(primero, resumen.copy(picos = picosPrimero))
+            estilos.guardar(segundo, resumen.copy(picos = picosSegundo))
+
+            val delPrimero = checkNotNull(estilos.delViaje(primero).first())
+            assertEquals(listOf(0.55, 0.40, 0.20), delPrimero.picos.map { it.g })
+            assertEquals(39.6, delPrimero.picos.first().lat, 1e-6)
+            assertEquals(30.0, delPrimero.picos.first().segundo, 1e-6)
+            assertEquals(TipoPicoG.FRENADA, delPrimero.picos.first().tipo)
+            val total = checkNotNull(estilos.total().first())
+            assertEquals(listOf(0.70, 0.55, 0.40, 0.35, 0.30), total.picos.map { it.g })
+        }
+
+    @Test
+    fun `un viaje anterior a la v30 no tiene rosa ni picos y no estropea el total`() =
+        runBlocking {
+            val antiguo = viaje(frena = false)
+            val nuevo = viaje(frena = false)
+            val resumen = resumenBase()
+
+            // Un viaje guardado antes de la v30: sin columnas de rosa ni de picos.
+            base.estiloDao().guardar(resumen.aEntidad(antiguo).copy(rosaG = null, picosG = null))
+            estilos.guardar(nuevo, resumen.copy(rosa = RosaG(List(32) { 2.0 }), picos = listOf(pico(0.5))))
+
+            val delAntiguo = checkNotNull(estilos.delViaje(antiguo).first())
+            assertNull(delAntiguo.rosa)
+            assertTrue(delAntiguo.picos.isEmpty())
+            val total = checkNotNull(estilos.total().first())
+            assertEquals(List(32) { 2.0 }, checkNotNull(total.rosa).segundos)
+            assertEquals(1, total.picos.size)
+        }
+
+    @Test
+    fun `al terminar el recorrido se guardan la rosa y los picos con posicion`() =
+        runBlocking {
+            val id = viaje(frena = true)
+
+            val estilo = checkNotNull(estilos.delViaje(id).first())
+
+            assertTrue(checkNotNull(estilo.rosa).total() > 0.0)
+            val mayor = estilo.picos.first()
+            assertEquals(TipoPicoG.FRENADA, mayor.tipo)
+            assertEquals(39.6, mayor.lat, 1e-6)
+            assertEquals(2.9, mayor.lon, 1e-6)
+            assertTrue(mayor.g > 0.3)
         }
 }

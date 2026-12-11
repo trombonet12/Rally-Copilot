@@ -1,8 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- v2.2: desplegable del panel inferior de conducción (micrófono, notas, salir juntos, radio y «Qué canta»). -->
+    <!-- v2.2: desplegable del panel inferior de conducción (notas, salir juntos, radio, buscar y «Qué canta»). -->
     <string name="desplegable_que_canta">Qué canta</string>
-    <string name="desplegable_microfono">Micrófono</string>
     <string name="desplegable_notas">Notas</string>
     <string name="desplegable_salir_juntos">Salir juntos</string>
     <string name="desplegable_descripcion">Acciones de conducción</string>

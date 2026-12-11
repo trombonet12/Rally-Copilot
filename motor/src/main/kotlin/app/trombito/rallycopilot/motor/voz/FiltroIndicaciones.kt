@@ -15,6 +15,7 @@ import app.trombito.rallycopilot.motor.ruta.TipoManiobra
  * - [avisarRotondas]: el aviso «rotonda» de la hoja y las maniobras de entrada y salida de rotonda.
  * - [avisarResaltos]: el aviso «cuidado, resalto» ([TipoAviso.BACHE]).
  * - [avisarRasantes]: los avisos de rasante, cambio de rasante y salto.
+ * - [ocultos]: cualquier otro [TipoAviso] que el piloto apaga (se suma a los interruptores anteriores; vacío: ninguno).
  */
 data class FiltroIndicaciones(
     val avisarCruces: Boolean = true,
@@ -23,16 +24,18 @@ data class FiltroIndicaciones(
     val avisarPuentes: Boolean = true,
     val avisarResaltos: Boolean = true,
     val avisarRasantes: Boolean = true,
+    val ocultos: Set<TipoAviso> = emptySet(),
 ) {
     /** `true` si no se calla nada. */
     val todoActivo: Boolean
         get() =
             avisarCruces && avisarSalidasAutopista && avisarRotondas && avisarPuentes && avisarResaltos &&
-                avisarRasantes
+                avisarRasantes && ocultos.isEmpty()
 
     /** `false` si el aviso de la hoja está desactivado. */
-    fun permite(tipo: TipoAviso): Boolean =
-        when (tipo) {
+    fun permite(tipo: TipoAviso): Boolean {
+        if (tipo in ocultos) return false
+        return when (tipo) {
             TipoAviso.CRUCE -> avisarCruces
             TipoAviso.ROTONDA -> avisarRotondas
             TipoAviso.PUENTE -> avisarPuentes
@@ -40,6 +43,7 @@ data class FiltroIndicaciones(
             TipoAviso.RASANTE, TipoAviso.CAMBIO_RASANTE, TipoAviso.SALTO -> avisarRasantes
             else -> true
         }
+    }
 
     /** `false` si la maniobra de navegación pertenece a una familia desactivada. */
     fun permite(tipo: TipoManiobra): Boolean =

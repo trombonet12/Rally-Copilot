@@ -129,6 +129,13 @@ class ControlNavegacionImpl
             arrancar(SolicitudNavegacion.Libre, EstadoNavegacion.Libre(reloj(), 0.0))
         }
 
+        override fun empezarLibreConBandera() {
+            if (_estado.value is EstadoNavegacion.Guiando) borrarPendiente()
+            sinRuta()
+            // Nunca es «la misma» que un modo libre en marcha: lo sustituye por el de la bandera (con cuenta atrás).
+            arrancar(SolicitudNavegacion.LibreConBandera, EstadoNavegacion.Libre(reloj(), 0.0))
+        }
+
         override fun empezarReconocimiento(tramoId: String) = reconocer(tramoId, numero = 1, forzar = false)
 
         override fun empezarSegundaPasada(tramoId: String) =
@@ -153,11 +160,27 @@ class ControlNavegacionImpl
             perfil: PerfilRuta,
             ruta: Ruta,
             paradas: List<Destino>,
+        ) = guiar(destino, perfil, ruta, paradas, emptyList())
+
+        override fun empezarPorCamino(
+            destino: Destino,
+            perfil: PerfilRuta,
+            ruta: Ruta,
+            pasoPor: List<PuntoGeo>,
+            paradas: List<Destino>,
+        ) = guiar(destino, perfil, ruta, paradas, pasoPor)
+
+        private fun guiar(
+            destino: Destino,
+            perfil: PerfilRuta,
+            ruta: Ruta,
+            paradas: List<Destino>,
+            pasoPor: List<PuntoGeo>,
         ) {
             val yaGuiando = _estado.value is EstadoNavegacion.Guiando
             alRuta(ruta.puntos)
             arrancar(
-                SolicitudNavegacion.Guiada(destino, perfil, ruta, paradas),
+                SolicitudNavegacion.Guiada(destino, perfil, ruta, paradas, pasoPor),
                 EstadoNavegacion.Guiando(
                     destino,
                     perfil,

@@ -112,4 +112,64 @@ class CapaCochesGrupoTest {
         assertEquals(39.6105, mitad[0].posicion.lat, 1e-9)
         assertEquals(39.6005, mitad[1].posicion.lat, 1e-9)
     }
+
+    @Test
+    fun `la flecha de un coche lleva su inicial, rotulo y datos de la tarjeta`() {
+        val activa =
+            EjemploSesion.activa(
+                coches = listOf(EjemploSesion.coche(EjemploComunidad.ana, posicion = PuntoGeo(39.601, 2.900))),
+            )
+        val jugador = ReferenciaJugador(PuntoGeo(39.600, 2.900), 0.0)
+        val coches = cochesParaMapa(activa, recursos, jugador)
+        val f = cochesGeoJson(coches).features().orEmpty().single()
+        assertEquals("A", f.getStringProperty(PROPIEDAD_INICIAL))
+        assertEquals("Ana", f.getStringProperty(PROPIEDAD_TITULO))
+        assertEquals(EjemploComunidad.ana.color, f.getNumberProperty(PROPIEDAD_COLOR_MARCADOR).toInt())
+        assertEquals(50, f.getNumberProperty(PROPIEDAD_KMH).toInt())
+        assertEquals(111.2, f.getNumberProperty(PROPIEDAD_DISTANCIA_M).toDouble(), 1.0)
+        assertEquals("Ana\n50 km/h · +110 m", f.getStringProperty(PROPIEDAD_ROTULO))
+        // La etiqueta de siempre sigue ahí.
+        assertEquals("Ana", f.getStringProperty(PROPIEDAD_ETIQUETA_COCHE))
+        val ficha = fichaDeFeature(recursos, f)!!
+        assertEquals(listOf("Distancia", "Diferencia", "Velocidad"), ficha.filas.map { it.etiqueta })
+    }
+
+    @Test
+    fun `sin posicion del jugador el coche solo enseña su velocidad`() {
+        val activa = EjemploSesion.activa(coches = listOf(EjemploSesion.coche(EjemploComunidad.luis)))
+        val f = cochesGeoJson(cochesParaMapa(activa, recursos)).features().orEmpty().single()
+        assertEquals("Luis\n50 km/h", f.getStringProperty(PROPIEDAD_ROTULO))
+        assertTrue(!f.hasProperty(PROPIEDAD_DISTANCIA_M))
+    }
+
+    @Test
+    fun `sin rotulo la flecha lleva la inicial de la etiqueta y esta como rotulo`() {
+        val f = cochesGeoJson(listOf(coche(etiqueta = "pep"))).features().orEmpty().single()
+        assertEquals("P", f.getStringProperty(PROPIEDAD_INICIAL))
+        assertEquals("pep", f.getStringProperty(PROPIEDAD_ROTULO))
+    }
+
+    @Test
+    fun `las flechas de los coches son tocables por su capa`() {
+        assertTrue("coches-grupo-capa" in IDS_CAPAS_MARCADORES_TOCABLES)
+        assertTrue("fantasma-capa" in IDS_CAPAS_MARCADORES_TOCABLES)
+    }
+
+    @Test
+    fun `solo cambia el rotulo no hay movimiento que animar`() {
+        val antes = listOf(coche("a", 39.60, 2.90, 90f), coche("b", 39.61, 2.91, 10f))
+        val soloRotulo = antes.map { it.copy(rotulo = RotuloMarcador("x", 50, 100.0, null, "50 km/h", "X")) }
+        assertTrue(mismoMovimiento(antes, soloRotulo))
+        assertTrue(!mismoMovimiento(antes, antes.map { it.copy(rumboGrados = 91f) }))
+        assertTrue(!mismoMovimiento(antes, antes.map { it.copy(posicion = PuntoGeo(39.7, 2.9)) }))
+        assertTrue(!mismoMovimiento(antes, antes.reversed()))
+        assertTrue(!mismoMovimiento(antes, antes.take(1)))
+    }
+
+    @Test
+    fun `la clave de un coche no choca con la de un fantasma y va en la feature`() {
+        assertEquals("coche-abc", claveCoche("abc"))
+        val f = cochesGeoJson(listOf(coche("abc"))).features().orEmpty().single()
+        assertEquals("coche-abc", f.getStringProperty(PROPIEDAD_CLAVE))
+    }
 }

@@ -4,6 +4,7 @@ import app.trombito.rallycopilot.data.recorridos.PuntoRecorrido
 import app.trombito.rallycopilot.data.recorridos.Recorrido
 import app.trombito.rallycopilot.domain.tramos.CronoEnCurso
 import app.trombito.rallycopilot.domain.tramos.OrigenPasada
+import app.trombito.rallycopilot.domain.tramos.PasadaDeSeccion
 import app.trombito.rallycopilot.domain.tramos.PasadaDeSector
 import app.trombito.rallycopilot.domain.tramos.RepositorioTramos
 import app.trombito.rallycopilot.domain.tramos.TipoFantasma
@@ -16,14 +17,17 @@ import app.trombito.rallycopilot.motor.tramos.Tramo
 import app.trombito.rallycopilot.motor.velocidad.Fijacion
 import app.trombito.rallycopilot.motor.voz.Frase
 import app.trombito.rallycopilot.ui.comun.FalsoRepositorioTramos
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import kotlin.math.abs
 
 private val ORIGEN = PuntoGeo(39.70, 2.70)
 
@@ -65,9 +69,32 @@ private class RepoDeSecciones(
     private val sectores: Map<String, List<PasadaDeSector>> = emptyMap(),
     private val viajes: List<Tramo> = emptyList(),
     private val pasadasPorTramo: Map<String, List<Pasada>> = emptyMap(),
+    private val reales: Map<String, List<PasadaDeSeccion>> = emptyMap(),
 ) : RepositorioTramos by base {
     val guardadas = mutableListOf<Pasada>()
     val creados = mutableListOf<Tramo>()
+
+    /** Lo que tarda en guardarse una pasada de sección (tiempo virtual). */
+    var retrasoGuardadoMs = 0L
+
+    /** La lectura de las pasadas de sección falla. */
+    var falla = false
+
+    /** Las pasadas reales de sección que se han guardado, con su salida epoch. */
+    val seccionesGuardadas = mutableListOf<Pair<PasadaDeSeccion, Long>>()
+
+    override suspend fun pasadasDeSeccion(): Map<String, List<PasadaDeSeccion>> {
+        require(!falla) { "lectura de pasadas de sección fallida" }
+        return reales
+    }
+
+    override suspend fun guardarPasadaDeSeccion(
+        seccion: PasadaDeSeccion,
+        inicioMs: Long,
+    ) {
+        delay(retrasoGuardadoMs)
+        seccionesGuardadas += seccion to inicioMs
+    }
 
     override suspend fun viajes(): List<Tramo> = viajes
 
@@ -163,6 +190,214 @@ class SesionCronoSeccionTest {
             assertEquals(3, deSeccion.size)
             assertTrue(deSeccion.last().id.endsWith(":meta"))
             assertTrue(frases.none { it.id.startsWith("crono:A:") || it.id.startsWith("crono:B:") })
+        }
+
+    /** Conduce la ruta de los tres tramos entera con las pasadas reales de sección [reales] ya guardadas. */
+    private fun TestScope.correrSeccion(reales: Map<String, List<PasadaDeSeccion>> = emptyMap()): RepoDeSecciones {
+        val repo = RepoDeSecciones(FalsoRepositorioTramos(cronometrablesIniciales = tresTramos), reales = reales)
+        val crono = sesion(repo)
+        crono.arrancar(this)
+        runCurrent()
+        crono.fijarRuta(ruta(3_100.0))
+        conducir(crono, 3_050.0)
+        runCurrent()
+        return repo
+    }
+
+    /** La tarjeta de meta de la sección de la última conducción y su referencia (ms). */
+    private fun metaSeccion() = checkNotNull(estados.last { it.resultado != null }.resultado)
+
+    private fun referenciaMs() = checkNotNull(metaSeccion().mejorAnteriorMs)
+
+    /** La misma pasada de sección, [factor] veces más rápida (o lenta) en todas sus marcas. */
+    private fun escalada(
+        base: PasadaDeSeccion,
+        factor: Double,
+    ): PasadaDeSeccion {
+        val marcas = base.pasada.tiempos.map { MarcaTiempo(it.distanciaM, Math.round(it.tMs * factor)) }
+        return base.copy(pasada = Pasada(base.clave, marcas, Math.round(base.pasada.totalMs * factor)))
+    }
+
+    @Test
+    fun `una seccion cerrada guarda su pasada real aparte de las de sus tramos`() =
+        runTest {
+            val repo = correrSeccion()
+
+            val (seccion, _) = repo.seccionesGuardadas.single()
+            assertEquals("A+B+C", seccion.clave)
+            assertEquals("A+B+C", seccion.pasada.tramoId)
+            assertEquals(3_000.0, seccion.longitudM, 60.0)
+            // A 20 m/s los ~3 km de la sección son unos 150 s.
+            assertEquals(149_500.0, seccion.pasada.totalMs.toDouble(), 2_500.0)
+            // La pasada de la sección no sustituye a las de los tramos de vía: siguen guardándose una a una.
+            assertEquals(listOf("A", "B", "C"), repo.guardadas.map { it.tramoId })
+        }
+
+    @Test
+    fun `sin pasada real de la seccion el fantasma es el ideal de sus tramos`() =
+        runTest {
+            correrSeccion()
+
+            // Ideal: 3 x 45 s más dos huecos de 10 m; la conducción de prueba, más lenta, va 13 s por detrás.
+            assertEquals(136_000.0, referenciaMs().toDouble(), 6_000.0)
+            val meta = metaSeccion()
+            assertTrue(checkNotNull(meta.deltaMs) > 5_000L)
+            assertFalse(meta.nuevoMejor)
+        }
+
+    @Test
+    fun `la siguiente vez el fantasma de la seccion es su pasada real`() =
+        runTest {
+            val primera = correrSeccion().seccionesGuardadas.single().first
+            val idealMs = referenciaMs()
+            publicados.clear()
+
+            correrSeccion(mapOf(primera.clave to listOf(primera)))
+
+            val meta = metaSeccion()
+            assertEquals(primera.pasada.totalMs.toDouble(), referenciaMs().toDouble(), 1_000.0)
+            assertTrue(abs(referenciaMs() - idealMs) > 5_000L)
+            // Misma conducción contra su propia pasada: delta casi cero en la meta.
+            assertEquals(0.0, checkNotNull(meta.deltaMs).toDouble(), 1_500.0)
+        }
+
+    @Test
+    fun `de varias pasadas reales de la seccion manda la mas rapida y el delta es contra ella`() =
+        runTest {
+            val lenta = correrSeccion().seccionesGuardadas.single().first
+            val rapida = escalada(lenta, 0.9)
+            publicados.clear()
+
+            correrSeccion(mapOf(lenta.clave to listOf(lenta, rapida)))
+
+            val meta = metaSeccion()
+            assertEquals(rapida.pasada.totalMs.toDouble(), referenciaMs().toDouble(), 1_000.0)
+            assertTrue(checkNotNull(meta.deltaMs) > 10_000L)
+            assertFalse(meta.nuevoMejor)
+        }
+
+    @Test
+    fun `una pasada real de otra longitud con la misma clave no es la de esta seccion y se usa el ideal`() =
+        runTest {
+            val real = correrSeccion().seccionesGuardadas.single().first
+            val idealMs = referenciaMs()
+            publicados.clear()
+
+            correrSeccion(mapOf(real.clave to listOf(real.copy(longitudM = real.longitudM + 500.0))))
+
+            assertEquals(idealMs.toDouble(), referenciaMs().toDouble(), 1.0)
+        }
+
+    /** Conduce la ruta con el viaje [viajeId] (de 0 a 1.000 m, en [viajeMs] ms) y la vía C (de 2.500 a 3.500 m). */
+    private fun TestScope.correrSeccionConViaje(
+        viajeId: String,
+        viajeMs: Long,
+        reales: Map<String, List<PasadaDeSeccion>> = emptyMap(),
+    ): RepoDeSecciones {
+        val via = viaConPasada("C", 2_500.0, 1_000.0, 45_000L)
+        val repo =
+            RepoDeSecciones(
+                FalsoRepositorioTramos(cronometrablesIniciales = listOf(via)),
+                viajes = listOf(recto(viajeId, 0.0, 1_000.0)),
+                pasadasPorTramo = mapOf(viajeId to listOf(pasada(viajeId, 1_000.0, viajeMs))),
+                reales = reales,
+            )
+        val crono = sesion(repo)
+        crono.arrancar(this)
+        runCurrent()
+        crono.fijarRuta(ruta(3_600.0))
+        conducir(crono, 3_550.0)
+        runCurrent()
+        return repo
+    }
+
+    @Test
+    fun `la clave de la seccion no cambia cuando otro viaje pasa a ser la fuente del fantasma`() =
+        runTest {
+            val primera = correrSeccionConViaje("V1", 50_000L).seccionesGuardadas.single().first
+            // Sin viajes en la clave: solo cuenta la vía C, no el viaje que da el trozo (el id de la sección es V1+C).
+            assertEquals("C", primera.clave)
+            assertEquals("C", primera.pasada.tramoId)
+            val idealMs = referenciaMs()
+            publicados.clear()
+
+            // Un viaje nuevo más rápido pasa a ser la fuente: la sección se llama W+C pero la clave sigue siendo C.
+            correrSeccionConViaje("W", 40_000L, mapOf(primera.clave to listOf(primera)))
+
+            assertTrue(estados.any { it.tramo?.id == "W+C" })
+            assertEquals(primera.pasada.totalMs.toDouble(), referenciaMs().toDouble(), 1_000.0)
+            assertTrue(abs(referenciaMs() - idealMs) > 3_000L)
+        }
+
+    @Test
+    fun `sin tramos de via la clave es la geometria de la seccion y no depende del viaje`() =
+        runTest {
+            val clave = { id: String ->
+                val repo =
+                    RepoDeSecciones(
+                        FalsoRepositorioTramos(),
+                        viajes = listOf(recto(id, 1_000.0, 2_000.0)),
+                        pasadasPorTramo = mapOf(id to listOf(pasada(id, 2_000.0, 99_500L))),
+                    )
+                val crono = sesion(repo)
+                crono.arrancar(this)
+                runCurrent()
+                crono.fijarRuta(ruta(3_100.0))
+                conducir(crono, 3_050.0)
+                runCurrent()
+                repo.seccionesGuardadas
+                    .single()
+                    .first.clave
+            }
+
+            val deV = clave("V")
+            publicados.clear()
+            val deW = clave("W")
+
+            assertTrue(deV.startsWith("g:"))
+            assertEquals(deV, deW)
+        }
+
+    @Test
+    fun `cerrar espera a que se guarde la pasada de la seccion`() =
+        runTest {
+            val repo =
+                RepoDeSecciones(FalsoRepositorioTramos(cronometrablesIniciales = tresTramos)).apply {
+                    retrasoGuardadoMs = 5_000L
+                }
+            val crono = sesion(repo)
+            crono.arrancar(this)
+            runCurrent()
+            crono.fijarRuta(ruta(3_100.0))
+            conducir(crono, 3_050.0)
+            runCurrent()
+            // El guardado sigue en marcha (tarda 5 s de tiempo virtual) cuando acaba la conducción.
+            assertTrue(repo.seccionesGuardadas.isEmpty())
+
+            crono.cerrar(null) { emptyList() }
+
+            assertEquals(1, repo.seccionesGuardadas.size)
+        }
+
+    @Test
+    fun `una lectura fallida de las pasadas de seccion no impide formar la seccion`() =
+        runTest {
+            val repo =
+                RepoDeSecciones(FalsoRepositorioTramos(cronometrablesIniciales = tresTramos)).apply { falla = true }
+            val fallos = mutableListOf<Throwable>()
+            val crono =
+                SesionCrono(repo, { publicados += it }, { testScheduler.currentTime }, alFallar = { fallos += it })
+            crono.arrancar(this)
+            runCurrent()
+            crono.fijarRuta(ruta(3_100.0))
+
+            conducir(crono, 3_050.0)
+            runCurrent()
+
+            assertEquals(1, fallos.size)
+            assertEquals(setOf("A+B+C"), estados.mapNotNull { it.tramo?.id }.toSet())
+            // Sin reales usa el ideal y la pasada de esta conducción se guarda igual.
+            assertEquals(1, repo.seccionesGuardadas.size)
         }
 
     @Test

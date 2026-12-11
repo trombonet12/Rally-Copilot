@@ -63,6 +63,12 @@ interface RepositorioEdiciones {
     /** Deja las notas del tramo como las generó el copiloto (borra sus ediciones). */
     suspend fun borrarDeTramo(tramoId: String)
 
+    /** Borra la última edición guardada del tramo (deshacer); false si no tenía ninguna. */
+    suspend fun borrarUltimaDeTramo(tramoId: String): Boolean
+
+    /** Borra la última edición pendiente (hecha sin tramo activo); false si no hay ninguna. */
+    suspend fun borrarUltimaSinTramo(): Boolean
+
     /**
      * Cierre de la conducción: las pendientes que caen a menos de [DISTANCIA_ANCLAJE_M] de la traza de [tramo] pasan a
      * ser suyas (con los metros sobre su traza); las demás se descartan. Sin tramo (null) se descartan todas.
