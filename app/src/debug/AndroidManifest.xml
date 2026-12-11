@@ -1,6 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
+    <!-- Solo debug: el spike de la repetición 3D corre como servicio en primer plano de tipo mediaProcessing. -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PROCESSING" />
+
     <application>
         <!-- Solo debug: mide el enrutador desde adb. Exige DUMP, que solo tiene el shell de adb. -->
         <receiver
@@ -19,6 +22,20 @@
                 <action android:name="app.trombito.rallycopilot.dev.DEBUG_VOSK" />
             </intent-filter>
         </receiver>
+        <!-- Solo debug: spike H48 de la repetición 3D (render de un MP4 con relieve). -->
+        <receiver
+            android:name=".debug.RepeticionDebugReceiver"
+            android:exported="true"
+            android:permission="android.permission.DUMP">
+            <intent-filter>
+                <action android:name="app.trombito.rallycopilot.dev.DEBUG_REPETICION" />
+            </intent-filter>
+        </receiver>
+        <service
+            android:name=".debug.RepeticionDebugService"
+            android:exported="true"
+            android:permission="android.permission.DUMP"
+            android:foregroundServiceType="mediaProcessing" />
         <!-- Solo debug: galería de iconos y banners de maniobra. exported=true porque el shell de adb no puede
              lanzar actividades no exportadas de otra app; no existe en release. -->
         <activity
