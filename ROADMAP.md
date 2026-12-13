@@ -1311,20 +1311,24 @@ en cierre (2026-12-09) · gate en verde y revisión de Joan en el emulador antes
 ### Estado
 publicada (2026-12-11)
 
-## v2.5 — Próxima versión (apuntado por Joan el 2026-12-11)
-### Plan acordado con Joan (2026-12-11)
-1. **Repetición funcionando + H51 completo**: unir la rama del render, `GeneradorRepeticionGl` (render + rótulos + música/audio + corredor), voz del copiloto cantando la curva destacada, fantasma del récord en el tramo, cortes al ritmo de la música, z19 en los destacados y vídeos fuera de Mallorca. Medición en el Poco F3 por USB (Joan lo conecta cuando se le avise).
-2. **Iconografía unificada**: auditoría + propuesta de Fable con maqueta para aprobar antes de implementar; icono de posición por defecto, la flecha.
-3. **Descarga por comunidad por capas**: mapa+vías siempre; relieve sí/no; satélite no/general/detallado, viendo el tamaño de cada opción.
-4. **Rutas entre comunidades**: Valhalla con varias regiones a la vez.
-5. **Avisos nuevos**: paso de peatones (voz, carrete, icono y chip) y obras programadas refrescadas a diario.
-6. **Ronda de limpieza**: los BAJA pendientes de los informes de revisión de la 2.4.
-### Pendiente de antes (sin cambios)
-- **Repetición en vídeo funcionando**: unir la rama `spike/repeticion-render` (render GLES con terreno, faldones, mar, cielo, cinta por velocidad y corredor descargable), `GeneradorRepeticionGl` con rótulos, música y audio, y prueba en el Poco F3.
-- **Iconografía revisada y unificada en toda la app**: radares, todos los tipos de incidencia de la DGT (y SCT/Euskadi), avisos del mapa (los resaltos parecen una estrella), chips de «Qué canta» y los iconos de las interfaces; un solo sistema coherente ahora que se conocen todos los casos.
-- **Icono de posición por defecto: la flecha** (hoy es `FLECHA_WRC`).
-- **Repetición, pulido (H51)**: voz del copiloto cantando la curva destacada, fantasma del récord dentro del tramo, cortes al ritmo de la música, z19 en los destacados y vídeos fuera de Mallorca (relieve por rangos). La 2.4 sale con la repetición de Mallorca (terreno, rótulos, música, opciones, compartir).
-- **Descarga por comunidad completa**: hoy solo baja mapa y vías; el satélite no aparece y el relieve sale como opcional pero no se descarga. Que se puedan elegir y descargar satélite y relieve de cada comunidad.
+## v2.5 — Repetición 3D, iconos y descarga por capas (2026-12-13)
+### Hecho
+1. **Repetición en vídeo funcionando**: render OpenGL ES 3.0 propio (terreno, satélite PNOA, cielo y mar) unido a `GeneradorRepeticionGl` con rótulos WRC, música CC0 con cortes al ritmo, voz del copiloto en la curva destacada (música −12 dB), fantasma del récord en 3D, el icono de posición del usuario como coche y rastro rojo solo en lo recorrido. Corredor de satélite y relieve por rangos HTTP (vídeos fuera de Mallorca, z19 en los destacados) con precarga para no cambiar de nitidez. Escucha previa de la música en las opciones.
+2. **Iconografía unificada** (maqueta de Fable aprobada, `docs/investigacion/iconografia-2.5.md`): alertas DGT/SCT/Euskadi por subtipo, avisos, chips y pantallas con un solo sistema; 11 iconos de posición personalizables, la flecha por defecto.
+3. **Descarga por comunidad por capas**: mapa y vías siempre; relieve sí/no; satélite no/general/detallado con su tamaño.
+4. **Rutas entre comunidades**: Valhalla encadena las regiones y busca el cruce con el paquete base.
+5. **Avisos nuevos**: paso de peatones, bandas sonoras, obras programadas refrescadas a diario con aviso.
+6. **Tras conducir con la 2.4**: cierres por memoria (vías solo de las regiones de la ruta), retraso del GPS (sin cola acumulada), animación de búsqueda de ruta, notas con texto completo sin cortes y transición al pasar a la siguiente, canales de voz por llamada (las notas ya no cantan la ruta), resaltos/rasantes/compresiones (nodos solo de la vía seguida, puentes por salto del MDT, «grupo de tres resaltos»), fantasmas con info al tocar y más charla (también los amigos), radares avisados ~30 s antes.
+7. **Limpieza**: los BAJA de las revisiones de la 2.4; revisión independiente por frente y 10 gates.
+### Estado
+**Publicada** (GitHub y Play interna/cerrada, 2026-12-13).
+
+## v2.6 — Pendiente
+- Vitrina: colores de la rejilla y cambiar el icono desde el mapa; punto «nuevo» en los trofeos; `sharedBounds` en la transición.
+- Salida de minirotondas; salto de ancho al aparecer la nota siguiente; destello de 1–2 fotogramas de la ruta antes de ocultarla.
+- Repetición: horizonte de la cámara en valles cerrados (13–54 % de visibilidad parcial); medición en el Poco F3 por USB.
+- Test intermitente `UncaughtExceptionsBeforeTest` (una excepción de corrutina de otro test se cuela en el siguiente `runTest`).
+- Pendiente de antes: aviso de paso de peatones en el cuaderno impreso (si Joan lo quiere), topónimos de Vosk, NAP de la DGT.
 
 ## Más adelante
 - Retoques de H29b aplazados para no retrasar la v1.8.0: iconos por categoría en la búsqueda, Dibujar ruta con la plantilla «mapa con panel» y un solo snackbar en toda la app.

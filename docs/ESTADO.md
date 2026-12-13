@@ -1,18 +1,20 @@
 # Estado
 
-> Propósito: estado de la sesión y próxima acción exacta · Audiencia: agentes y Joan · Actualizado: 2026-12-11 · Relacionado: [../ROADMAP.md](../ROADMAP.md), [../QUESTIONS.md](../QUESTIONS.md)
+> Propósito: estado de la sesión y próxima acción exacta · Audiencia: agentes y Joan · Actualizado: 2026-12-13 · Relacionado: [../ROADMAP.md](../ROADMAP.md), [../QUESTIONS.md](../QUESTIONS.md)
 
 | Campo | Valor |
 |---|---|
-| Hito | **v2.4** (2026-12-11): rutas con tu ritmo y la DGT, conducción rehecha, fantasmas del grupo, escuadras/horquillas, Perfil y vitrinas, análisis G, Mis carreteras, base de la repetición 3D (render en rama aparte) |
-| Estado | **2.4.0 publicada** (GitHub y Play interna/cerrada, 2026-12-11). Siguiente: la 2.5 (ROADMAP § v2.5) |
+| Hito | **v2.5** (2026-12-13): repetición 3D en vídeo, iconografía unificada y 11 iconos de posición, descarga por capas, rutas entre comunidades, pasos de peatones y obras diarias, arreglos tras conducir con la 2.4 |
+| Estado | **2.5.0 publicada** (GitHub y Play interna/cerrada, 2026-12-13). Siguiente: ROADMAP § v2.6 |
 | Último commit | ver `git log -1` |
 
 ## Próxima acción
-1. **v2.5** según ROADMAP § v2.5: unir `spike/repeticion-render` (commit 54eb5ec) + H51, iconografía con maqueta de Fable, descarga por capas, rutas entre comunidades, pasos de peatones y obras diarias, ronda de BAJA pendientes (`scratchpad/revisiones/*.md`).
-2. Tests inestables en Windows: `InstaladorDatosTest` (mover archivo con el PC cargado) y `HojaConduccionTest` «mantener pulsados los km» (tiempos reales); `test-hooks.sh` falla con `MSYS_NO_PATHCONV=1` exportado.
+1. **v2.6** según ROADMAP § v2.6 (restos menores) y lo que Joan traiga tras conducir con la 2.5.
+2. Tests inestables en Windows: `InstaladorDatosTest`, `HojaConduccionTest` «mantener pulsados los km», `UncaughtExceptionsBeforeTest` (excepción de corrutina que se cuela entre tests); `test-hooks.sh` falla con `MSYS_NO_PATHCONV=1` exportado.
+3. Limpieza local: worktree `c:/Github/APPS/rc-spike` (rama ya unida).
 
 ## Completado
+- 2026-12-13 · **v2.5.0**: ver ROADMAP § v2.5. Revisión independiente por frente y 10 gates.
 - 2026-12-11 · **v2.4.0**: ver ROADMAP § v2.4. Auditoría de Fable del Perfil, revisión independiente por frente y 8 gates.
 - 2026-12-06 · **v2.2.0** publicada: feedback de Joan tras usar la 2.1 (ver ROADMAP § v2.2 y DECISIONES § v2.2). Arreglos de fondo: pasadas duplicadas (intervalo en epoch, índice único y migración Room v27) y fuga de memoria del `ManejadorCrashes` en los tests. Pipeline de datos: una descarga de España recortada por región en tandas de 4, relieve por trozos, espejo de Maven y `regiones.json` con las 19.
 - 2026-12-04 · **v2.1.0**: tarjeta Grupos en Inicio y Regiones siempre visible. Play: 2.0.1 y 2.1.0 en interna y alpha.
