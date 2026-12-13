@@ -60,7 +60,7 @@ class PenalizacionParadasTest {
     }
 
     @Test
-    fun `de los avisos solo salen semaforos, stops, cedas y rotondas, ordenados`() {
+    fun `de los avisos solo salen semaforos, stops, cedas, pasos de peatones y rotondas, ordenados`() {
         val avisos =
             listOf(
                 Aviso(400.0, TipoAviso.ROTONDA),
@@ -70,12 +70,14 @@ class PenalizacionParadasTest {
                 Aviso(200.0, TipoAviso.CRUCE),
                 Aviso(250.0, TipoAviso.CEDA),
                 Aviso(260.0, TipoAviso.BACHE),
+                Aviso(350.0, TipoAviso.PASO_PEATONES),
             )
         assertEquals(
             listOf(
                 ParadaEnRuta(120.0, TipoParada.STOP),
                 ParadaEnRuta(250.0, TipoParada.CEDA),
                 ParadaEnRuta(300.0, TipoParada.SEMAFORO),
+                ParadaEnRuta(350.0, TipoParada.PASO_PEATONES),
                 ParadaEnRuta(400.0, TipoParada.ROTONDA),
             ),
             PenalizacionParadas.desdeAvisos(avisos),

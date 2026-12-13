@@ -15,7 +15,10 @@ import java.util.Locale
 class MonitorGps(
     private val registro: RegistroDiagnostico,
     private val resumenCadaMs: Long = RESUMEN_MS,
+    private val alMapa: EdadPosicion = EdadPosicion(),
+    private val memoria: () -> String = ::memoriaYRecolecciones,
 ) {
+    private val alegada = EdadPosicion()
     private val detector = DetectorSenalGps()
     private var sinSenal = false
     private var inicioVentanaMs: Long? = null
@@ -29,6 +32,7 @@ class MonitorGps(
         ahoraMs: Long,
     ) {
         if (inicioVentanaMs == null) inicioVentanaMs = ahoraMs
+        alegada.anotar(ahoraMs - fijacion.tiempoMs)
         detector.fijacion(fijacion, ahoraMs)
         fijaciones++
         if (PrecisionGps.esUtil(fijacion.precisionM)) utiles++
@@ -65,7 +69,8 @@ class MonitorGps(
         registro.info(
             ETIQUETA,
             "gps resumen fijaciones_min=${formato(porMinuto)} utiles=$utiles total=$fijaciones " +
-                "precision_media_m=${media?.let(::formato) ?: "n/d"} sin_senal=$sinSenal",
+                "precision_media_m=${media?.let(::formato) ?: "n/d"} sin_senal=$sinSenal " +
+                "edad_llegada_ms=${alegada.volcar()} edad_mapa_ms=${alMapa.volcar()} ${memoria()}",
         )
         fijaciones = 0
         utiles = 0
@@ -82,3 +87,24 @@ class MonitorGps(
         const val MS_POR_MIN = 60_000L
     }
 }
+
+/**
+ * Heap usada y tope en MB y recolecciones del GC de ART desde el arranque (`art.gc.gc-count`; «n/d» si el sistema no
+ * lo da): con el heap cerca del tope y el GC subiendo deprisa el hilo principal va a tirones. Los `@Suppress` son
+ * porque Debug.getRuntimeStat no existe fuera de Android: solo falta el dato.
+ */
+@Suppress("TooGenericExceptionCaught", "SwallowedException")
+internal fun memoriaYRecolecciones(): String {
+    val ejecucion = Runtime.getRuntime()
+    val usadaMb = (ejecucion.totalMemory() - ejecucion.freeMemory()) / BYTES_MB
+    val maxMb = ejecucion.maxMemory() / BYTES_MB
+    val gc =
+        try {
+            android.os.Debug.getRuntimeStat("art.gc.gc-count") ?: "n/d"
+        } catch (e: RuntimeException) {
+            "n/d"
+        }
+    return "heap_mb=$usadaMb heap_max_mb=$maxMb gc=$gc"
+}
+
+private const val BYTES_MB = 1_048_576L

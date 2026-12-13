@@ -3,8 +3,12 @@ package app.trombito.rallycopilot.ui.comun
 import app.trombito.rallycopilot.domain.region.EstadoRegion
 import app.trombito.rallycopilot.domain.region.EstadoRegiones
 import app.trombito.rallycopilot.domain.region.GestorRegiones
+import app.trombito.rallycopilot.domain.region.ProgresoCapas
 import app.trombito.rallycopilot.motor.geo.PuntoGeo
 import app.trombito.rallycopilot.motor.precarga.Rectangulo
+import app.trombito.rallycopilot.motor.region.CapaRegion
+import app.trombito.rallycopilot.motor.region.CapasRegion
+import app.trombito.rallycopilot.motor.region.NivelSatelite
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 
@@ -17,9 +21,30 @@ class FalsoGestorRegiones(
 
     val descargadas = mutableListOf<String>()
     val borradas = mutableListOf<String>()
+    val capasPedidas = mutableListOf<Pair<String, CapasRegion>>()
+    val capasQuitadas = mutableListOf<Pair<String, CapaRegion>>()
+    val canceladas = mutableListOf<String>()
 
     override fun descargar(id: String) {
         descargadas += id
+    }
+
+    override fun descargarCapas(
+        id: String,
+        capas: CapasRegion,
+    ) {
+        capasPedidas += id to capas
+    }
+
+    override fun quitarCapa(
+        id: String,
+        capa: CapaRegion,
+    ) {
+        capasQuitadas += id to capa
+    }
+
+    override fun cancelarDescarga(id: String) {
+        canceladas += id
     }
 
     override fun borrar(id: String) {
@@ -49,6 +74,11 @@ fun regionCuadrada(
     instalada: Boolean = false,
     actualizable: Boolean = false,
     progreso: Float? = null,
+    relieveInstalado: Boolean = false,
+    sateliteInstalado: NivelSatelite = NivelSatelite.NINGUNO,
+    bytesSatelite: Map<NivelSatelite, Long> = emptyMap(),
+    bytesSateliteInstalado: Long = 0L,
+    capas: ProgresoCapas = ProgresoCapas(),
 ): EstadoRegion {
     val norte = sur + lado
     val este = oeste + lado
@@ -67,5 +97,10 @@ fun regionCuadrada(
         instalada = instalada,
         actualizable = actualizable,
         progreso = progreso,
+        relieveInstalado = relieveInstalado,
+        sateliteInstalado = sateliteInstalado,
+        bytesSatelite = bytesSatelite,
+        bytesSateliteInstalado = bytesSateliteInstalado,
+        capas = capas,
     )
 }

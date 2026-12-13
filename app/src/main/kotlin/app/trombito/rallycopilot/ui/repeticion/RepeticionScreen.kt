@@ -57,6 +57,8 @@ data class AccionesRepeticion(
     val onIntensidadDestacados: (Double) -> Unit = {},
     val onIntensidadOrbitas: (Double) -> Unit = {},
     val onMusica: (String?) -> Unit = {},
+    val onVozCopiloto: (Boolean) -> Unit = {},
+    val onPrevia: (String) -> Unit = {},
     val onZonaActiva: (String, Boolean) -> Unit = { _, _ -> },
     val onEditarZonas: () -> Unit = {},
     val onGenerar: () -> Unit = {},
@@ -155,7 +157,7 @@ private fun LazyListScope.contenidoSegunFase(
             item(key = "recorte") { OpcionesRecorte(estado.opciones, estado.limiteRecorteM, acciones) }
             item(key = "pantalla") { OpcionesPantalla(estado.opciones, acciones) }
             item(key = "aspecto") { OpcionesAspecto(estado.opciones, acciones) }
-            item(key = "musica") { OpcionesMusica(estado.opciones, acciones) }
+            item(key = "musica") { OpcionesMusica(estado.opciones, acciones, estado.pistaSonando) }
             item(key = "privacidad") { OpcionesPrivacidad(estado.zonas, estado.zonasExcluidas, acciones) }
         }
     }

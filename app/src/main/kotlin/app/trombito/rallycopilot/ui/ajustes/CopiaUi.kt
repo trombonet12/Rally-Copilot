@@ -18,8 +18,6 @@ import androidx.compose.ui.res.stringResource
 import app.trombito.rallycopilot.R
 import app.trombito.rallycopilot.domain.copia.MotivoCopiaInvalida
 import app.trombito.rallycopilot.ui.comun.Iconos
-import app.trombito.rallycopilot.ui.comunidad.IconosComunidad
-import app.trombito.rallycopilot.ui.repeticion.IconosRepeticion
 import app.trombito.rallycopilot.ui.theme.Ayuda
 import app.trombito.rallycopilot.ui.theme.Espacio
 import java.time.LocalDate
@@ -56,7 +54,7 @@ internal fun ControlesDatos(
         detalle = stringResource(R.string.ajustes_datos_grupos_detalle),
         etiqueta = ETIQUETA_AJUSTES_GRUPOS,
         onClick = acciones.onGrupos,
-        icono = IconosComunidad.Grupo,
+        icono = Iconos.Grupo,
         navega = true,
     )
     FilaAccion(
@@ -64,7 +62,7 @@ internal fun ControlesDatos(
         detalle = stringResource(R.string.zonas_ajustes_detalle),
         etiqueta = ETIQUETA_AJUSTES_ZONAS_PRIVADAS,
         onClick = acciones.onZonasPrivadas,
-        icono = IconosRepeticion.Candado,
+        icono = Iconos.Candado,
         navega = true,
     )
     Opcion(R.string.ajustes_datos_copia_titulo, null) {

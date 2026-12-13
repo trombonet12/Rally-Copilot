@@ -9,6 +9,7 @@ import app.trombito.rallycopilot.domain.repeticion.GaleriaVideos
 import app.trombito.rallycopilot.domain.repeticion.GeneradorRepeticion
 import app.trombito.rallycopilot.domain.repeticion.MotivoFalloRepeticion
 import app.trombito.rallycopilot.domain.repeticion.PistaMusica
+import app.trombito.rallycopilot.domain.repeticion.PreviaMusica
 import app.trombito.rallycopilot.domain.repeticion.ProgresoRepeticion
 import app.trombito.rallycopilot.domain.repeticion.RedDisponible
 import app.trombito.rallycopilot.domain.repeticion.RepositorioZonasPrivadas
@@ -49,6 +50,7 @@ class RepeticionViewModel
         private val almacen: AlmacenVideosRepeticion,
         private val galeria: GaleriaVideos,
         zonasGuardadas: RepositorioZonasPrivadas,
+        private val previa: PreviaMusica,
     ) : ViewModel() {
         private val idRecorrido = guardado.toRoute<RutaRepeticion>().idRecorrido
         private val estado =
@@ -66,6 +68,9 @@ class RepeticionViewModel
                 }
             }
             viewModelScope.launch {
+                previa.sonando.collect { pista -> estado.update { it.copy(pistaSonando = pista?.id) } }
+            }
+            viewModelScope.launch {
                 limpiarHuerfanos()
                 recargarVideos()
             }
@@ -76,6 +81,7 @@ class RepeticionViewModel
 
         /** Salir de la pantalla a media generación aborta el render y deja que el generador borre sus temporales. */
         internal fun alLimpiarse() {
+            previa.parar()
             if (estado.value.generando) generador.cancelar()
         }
 
@@ -106,6 +112,8 @@ class RepeticionViewModel
 
         fun onLogo(logo: Boolean) = cambiar { it.copy(logo = logo) }
 
+        fun onVozCopiloto(voz: Boolean) = cambiar { it.copy(vozCopiloto = voz) }
+
         fun onExageracion(factor: Double) =
             cambiar {
                 it.copy(
@@ -121,7 +129,16 @@ class RepeticionViewModel
             cambiar { it.copy(intensidadOrbitas = intensidad.coerceIn(0.0, OpcionesRepeticion.INTENSIDAD_MAX)) }
 
         /** Pista de música (su [PistaMusica.id]) o null para ninguna. */
-        fun onMusica(pista: String?) = cambiar { it.copy(musicaId = PistaMusica.deId(pista)?.id) }
+        fun onMusica(pista: String?) {
+            // Elegir otra pista (o ninguna) corta la previa que suene.
+            if (estado.value.pistaSonando != pista) previa.parar()
+            cambiar { it.copy(musicaId = PistaMusica.deId(pista)?.id) }
+        }
+
+        /** ▶/■ de una pista: la escucha (cortando la que suene) o la para si ya suena. */
+        fun onPrevia(pista: String) {
+            PistaMusica.deId(pista)?.let(previa::alternar)
+        }
 
         /** Oculta (true) o deja visible (false) la zona privada [id] en este vídeo. */
         fun onZonaActiva(
@@ -211,6 +228,7 @@ class RepeticionViewModel
         }
 
         private fun lanzar(permitirDatosMoviles: Boolean) {
+            previa.parar()
             trabajoPreparar?.cancel()
             trabajoGenerar?.cancel()
             estado.update { it.copy(fase = FaseRepeticion.Generando(ProgresoRepeticion.Preparando)) }

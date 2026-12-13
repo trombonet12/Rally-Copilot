@@ -7,9 +7,13 @@ import android.app.Service
 import android.content.Context
 import android.content.Intent
 import android.content.pm.ServiceInfo
+import android.os.Build
 import android.os.IBinder
 import android.util.Log
 import app.trombito.rallycopilot.data.detalle.FuenteTeselas
+import app.trombito.rallycopilot.data.repeticion.DatosRender
+import app.trombito.rallycopilot.data.repeticion.RenderVideoGl
+import app.trombito.rallycopilot.data.repeticion.ViajeParaVideo
 import app.trombito.rallycopilot.data.repeticion.corredor.DescargadorCorredor
 import app.trombito.rallycopilot.data.repeticion.corredor.RedAndroid
 import app.trombito.rallycopilot.data.repeticion.render.AmbienteSolar
@@ -18,6 +22,8 @@ import app.trombito.rallycopilot.data.repeticion.render.OpcionesRender
 import app.trombito.rallycopilot.data.repeticion.render.PerfilRutaVia
 import app.trombito.rallycopilot.data.repeticion.render.RenderizadorVideo
 import app.trombito.rallycopilot.data.repeticion.render.SolViaje
+import app.trombito.rallycopilot.domain.repeticion.GeneradorRepeticion
+import app.trombito.rallycopilot.domain.repeticion.ProgresoRepeticion
 import app.trombito.rallycopilot.motor.geo.FuenteAltura
 import app.trombito.rallycopilot.motor.geo.PuntoGeo
 import app.trombito.rallycopilot.motor.geo.Sol
@@ -27,6 +33,8 @@ import app.trombito.rallycopilot.motor.repeticion.DuracionVideo
 import app.trombito.rallycopilot.motor.repeticion.FormatoVideo
 import app.trombito.rallycopilot.motor.repeticion.GeneradorGuion
 import app.trombito.rallycopilot.motor.repeticion.GuionRepeticion
+import app.trombito.rallycopilot.motor.repeticion.MuestraDelta
+import app.trombito.rallycopilot.motor.repeticion.MuestraFantasma
 import app.trombito.rallycopilot.motor.repeticion.OpcionesRepeticion
 import app.trombito.rallycopilot.motor.repeticion.PuntoViaje
 import app.trombito.rallycopilot.motor.repeticion.TramoViaje
@@ -58,6 +66,8 @@ class RepeticionDebugService : Service() {
     @InstallIn(SingletonComponent::class)
     interface Acceso {
         fun fuenteTeselas(): FuenteTeselas
+
+        fun generadorRepeticion(): GeneradorRepeticion
     }
 
     override fun onBind(intent: Intent?): IBinder? = null
@@ -75,7 +85,11 @@ class RepeticionDebugService : Service() {
                 .setContentTitle("Spike repetición 3D")
                 .setSmallIcon(android.R.drawable.stat_sys_download)
                 .build()
-        startForeground(ID_NOTIFICACION, notificacion, ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROCESSING)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            startForeground(ID_NOTIFICACION, notificacion, ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROCESSING)
+        } else {
+            startForeground(ID_NOTIFICACION, notificacion)
+        }
         val extras = intent
         Thread({
             try {
@@ -92,6 +106,11 @@ class RepeticionDebugService : Service() {
         context: Context,
         intent: Intent,
     ) {
+        val recorrido = intent.getLongExtra("recorrido", 0L)
+        if (recorrido > 0L) {
+            generarReal(context, intent, recorrido)
+            return
+        }
         val carpeta = File(context.getExternalFilesDir(null), "repeticion").apply { mkdirs() }
         val medidas = File(carpeta, "medidas.txt")
         try {
@@ -112,7 +131,8 @@ class RepeticionDebugService : Service() {
             Log.i(TAG, "GPX ${gpx.name}: ${puntos.size} puntos, ${largoM.toInt()} m, ${tramos.size} tramos")
             val mapa = File(context.filesDir, "mapa")
             val fuenteDem = FuenteBytesArchivo.abrir(File(mapa, "relieve-mallorca.pmtiles"))
-            val relieve = MuestreadorTerrarium(LectorPmtiles(fuenteDem).descomprimido(), ZOOM_DEM, DecodificadorBitmap())
+            val relieve =
+                MuestreadorTerrarium(LectorPmtiles(fuenteDem).descomprimido(), ZOOM_DEM, DecodificadorBitmap())
             val opciones =
                 OpcionesRepeticion(
                     formato =
@@ -123,12 +143,28 @@ class RepeticionDebugService : Service() {
                         },
                     duracion = if (auto) DuracionVideo.AUTOMATICA else DuracionVideo.CORTA_30,
                     recorteFinM = (largoM - km * METROS_POR_KM).coerceAtLeast(0.0),
-                    exageracionVertical = exag.coerceIn(OpcionesRepeticion.EXAGERACION_MIN, OpcionesRepeticion.EXAGERACION_MAX),
+                    exageracionVertical =
+                        exag.coerceIn(
+                            OpcionesRepeticion.EXAGERACION_MIN,
+                            OpcionesRepeticion.EXAGERACION_MAX,
+                        ),
                 )
             val t0 = System.nanoTime()
-            val generados = GeneradorGuion.generar(DatosViaje(id = 1L, puntos = puntos, tramos = tramos), opciones, relieve)
+            val generados =
+                GeneradorGuion.generar(
+                    DatosViaje(id = 1L, puntos = puntos, tramos = tramos),
+                    opciones,
+                    relieve,
+                )
             Log.i(TAG, "Guion: ${generados.size} formatos en ${(System.nanoTime() - t0) / NS_POR_MS} ms")
-            val guiones = if (elev > 0) generados.map { rasante(it, elev.toDouble(), dist.toDouble(), relieve, exag) } else generados
+            val guiones =
+                if (elev >
+                    0
+                ) {
+                    generados.map { rasante(it, elev.toDouble(), dist.toDouble(), relieve, exag) }
+                } else {
+                    generados
+                }
             guiones.forEach { verificarCamara(it, relieve, exag) }
 
             val origen = guiones.first().proyeccion.origen
@@ -136,7 +172,28 @@ class RepeticionDebugService : Service() {
             val sol = solDelViaje(intent, origen)
             val perfil = cargarPerfil(mapa, guiones.first())
 
-            val extras = carpeta.listFiles { f -> f.name.startsWith("satelite-") && f.name.endsWith(".mbtiles") }?.toList().orEmpty()
+            val extras =
+                carpeta
+                    .listFiles { f ->
+                        f.name.startsWith(
+                            "satelite-",
+                        ) && f.name.endsWith(".mbtiles")
+                    }?.toList()
+                    .orEmpty()
+            if (intent.getBooleanExtra("produccion", false)) {
+                // Mismo render que la pantalla (rótulos, delta, fantasma) sobre el guion del GPX y sus tramos de prueba.
+                val datosViaje = DatosViaje(id = 1L, puntos = puntos, tramos = tramos)
+                val viaje = ViajeParaVideo(datosViaje, System.currentTimeMillis())
+                for (guion in guiones) {
+                    val nombre = if (guion.formato.ancho > guion.formato.alto) "horizontal" else "vertical"
+                    val salida = File(carpeta, "repeticion-$nombre$sufijo.mp4")
+                    RenderVideoGl(context).renderizar(guion, DatosRender(opciones, viaje), salida, 1f, {}, { false })
+                    Log.i(TAG, "Render de producción $nombre: ${salida.length()} bytes")
+                }
+                fuenteDem.close()
+                Log.i(TAG, "FIN")
+                return
+            }
             val renderizador = RenderizadorVideo(mapa, extras)
             for (guion in guiones) {
                 val nombre = if (guion.formato.ancho > guion.formato.alto) "horizontal" else "vertical"
@@ -152,7 +209,13 @@ class RepeticionDebugService : Service() {
                         desde,
                         cuantos,
                         OpcionesRender(exag, sol, perfil, tramos, dirPng, pngCada),
-                        alProgreso = { hechos, total -> if (hechos % PROGRESO_CADA == 0) Log.i(TAG, "  $hechos/$total") },
+                        alProgreso = { hechos, total ->
+                            if (hechos % PROGRESO_CADA ==
+                                0
+                            ) {
+                                Log.i(TAG, "  $hechos/$total")
+                            }
+                        },
                     )
                 val linea = m.copy(bytesArchivo = salida.length()).resumen()
                 Log.i(TAG, linea)
@@ -166,6 +229,49 @@ class RepeticionDebugService : Service() {
         }
     }
 
+    /**
+     * Genera el vídeo de un viaje real de Room con el generador de producción (`GeneradorRepeticionGl`): extras
+     * `recorrido` (id), `formato` (vertical|horizontal|ambos), `duracion` (30|60|120|auto), `musica` (id de pista) y
+     * `datos` (true: permite descargar con datos móviles). Los MP4 quedan en `files/repeticion/<id>/` como los de la
+     * pantalla; el resultado y los tiempos salen en logcat con la etiqueta [TAG].
+     */
+    private fun generarReal(
+        context: Context,
+        intent: Intent,
+        recorrido: Long,
+    ) {
+        try {
+            val generador = EntryPointAccessors.fromApplication(context, Acceso::class.java).generadorRepeticion()
+            val opciones =
+                OpcionesRepeticion(
+                    formato =
+                        when (intent.getStringExtra("formato")) {
+                            "horizontal" -> FormatoVideo.HORIZONTAL_16_9
+                            "ambos" -> FormatoVideo.LOS_DOS
+                            else -> FormatoVideo.VERTICAL_9_16
+                        },
+                    duracion =
+                        when (intent.getStringExtra("duracion")) {
+                            "60" -> DuracionVideo.NORMAL_60
+                            "120" -> DuracionVideo.LARGA_120
+                            "auto" -> DuracionVideo.AUTOMATICA
+                            else -> DuracionVideo.CORTA_30
+                        },
+                    musicaId = intent.getStringExtra("musica"),
+                )
+            val t0 = System.nanoTime()
+            runBlocking {
+                generador.generar(recorrido, opciones, intent.getBooleanExtra("datos", false)).collect {
+                    val calla = it is ProgresoRepeticion.Renderizando && it.porcentaje % PROGRESO_PCT != 0
+                    if (!calla) Log.i(TAG, "GL: $it")
+                }
+            }
+            Log.i(TAG, "GL: FIN en ${(System.nanoTime() - t0) / NS_POR_MS / MS_POR_S} s")
+        } catch (e: Throwable) {
+            Log.e(TAG, "Fallo del generador real: ${e.message}", e)
+        }
+    }
+
     private fun solDelViaje(
         intent: Intent,
         origen: PuntoGeo,
@@ -174,7 +280,14 @@ class RepeticionDebugService : Service() {
         val fecha = intent.getStringExtra("fecha")?.let(LocalDate::parse) ?: LocalDate.now()
         val instante = fecha.atTime(hora).atZone(Sol.zonaDe(origen)).toInstant()
         val sol = AmbienteSolar.de(origen, instante)
-        Log.i(TAG, "Sol $fecha $hora: dir=${sol.direccion.joinToString { "%.2f".format(it) }} calidez=${sol.calidez} brillo=${sol.brillo}")
+        Log.i(
+            TAG,
+            "Sol $fecha $hora: dir=${sol.direccion.joinToString {
+                "%.2f".format(
+                    it,
+                )
+            }} calidez=${sol.calidez} brillo=${sol.brillo}",
+        )
         return sol
     }
 
@@ -187,7 +300,10 @@ class RepeticionDebugService : Service() {
         val perfil = PerfilRutaVia.cargar(mapa, geo)
         val puentes = perfil?.tipos?.count { it == 1f } ?: 0
         val tuneles = perfil?.tipos?.count { it == 2f } ?: 0
-        Log.i(TAG, "Perfil de vía: ${perfil != null} (${puentes * 5} m de puente, ${tuneles * 5} m de túnel) en ${(System.nanoTime() - t0) / NS_POR_MS} ms")
+        Log.i(
+            TAG,
+            "Perfil de vía: ${perfil != null} (${puentes * 5} m de puente, ${tuneles * 5} m de túnel) en ${(System.nanoTime() - t0) / NS_POR_MS} ms",
+        )
         return perfil
     }
 
@@ -199,9 +315,19 @@ class RepeticionDebugService : Service() {
     ) {
         val fuente = EntryPointAccessors.fromApplication(context, Acceso::class.java).fuenteTeselas()
         val descargador = DescargadorCorredor(mapa, fuente, RedAndroid(context))
-        val geo = guion.ruta.filterIndexed { i, _ -> i % MUESTREO_CORREDOR == 0 }.map { guion.proyeccion.aPunto(it.x, it.y) }
+        val geo =
+            guion.ruta
+                .filterIndexed {
+                    i,
+                    _,
+                    ->
+                    i % MUESTREO_CORREDOR == 0
+                }.map { guion.proyeccion.aPunto(it.x, it.y) }
         val plan = descargador.planificar(geo)
-        Log.i(TAG, "Corredor: faltan ${plan.faltantes.size} teselas (${plan.resumen()}), ~${plan.bytesEstimados / BYTES_MB} MB; paquete=${descargador.hayPaqueteSatelite()}")
+        Log.i(
+            TAG,
+            "Corredor: faltan ${plan.faltantes.size} teselas (${plan.resumen()}), ~${plan.bytesEstimados / BYTES_MB} MB; paquete=${descargador.hayPaqueteSatelite()}",
+        )
         val t0 = System.nanoTime()
         val r =
             runBlocking {
@@ -291,7 +417,13 @@ class RepeticionDebugService : Service() {
     /** Lee los puntos del GPX y les da una velocidad según la curvatura (rápido en recta, lento en horquilla). */
     private fun leerGpx(archivo: File): List<PuntoViaje> {
         val patron = Regex("""<trkpt\s+lat="([-\d.]+)"\s+lon="([-\d.]+)"""")
-        val crudos = patron.findAll(archivo.readText()).map { it.groupValues[1].toDouble() to it.groupValues[2].toDouble() }.toList()
+        val crudos =
+            patron
+                .findAll(archivo.readText())
+                .map {
+                    it.groupValues[1].toDouble() to
+                        it.groupValues[2].toDouble()
+                }.toList()
         val rumbos =
             DoubleArray(crudos.size) { i ->
                 val a = crudos[maxOf(i - 1, 0)]
@@ -302,7 +434,11 @@ class RepeticionDebugService : Service() {
             DoubleArray(crudos.size) { i ->
                 var giro = 0.0
                 for (k in maxOf(i - VENTANA_CURVA, 1)..minOf(i + VENTANA_CURVA, crudos.lastIndex)) {
-                    giro += abs(((rumbos[k] - rumbos[k - 1] + GRADOS_MEDIA_VUELTA + GRADOS_VUELTA) % GRADOS_VUELTA) - GRADOS_MEDIA_VUELTA)
+                    giro +=
+                        abs(
+                            ((rumbos[k] - rumbos[k - 1] + GRADOS_MEDIA_VUELTA + GRADOS_VUELTA) % GRADOS_VUELTA) -
+                                GRADOS_MEDIA_VUELTA,
+                        )
                 }
                 (VEL_MAX_MS - giro * VEL_POR_GRADO_MS).coerceIn(VEL_MIN_MS, VEL_MAX_MS)
             }
@@ -313,13 +449,34 @@ class RepeticionDebugService : Service() {
         }
     }
 
-    /** Dos tramos de mentira (15–45 % y 60–90 % del tiempo) para ver los arcos de salida y meta. */
+    /** Dos tramos de prueba, ambos con récord y con el fantasma de una pasada previa un 50 % más lenta. */
     private fun tramosSinteticos(puntos: List<PuntoViaje>): List<TramoViaje> {
         val total = puntos.last().tiempoMs
-        return listOf(
-            TramoViaje("TRAMO 1", (total * 0.15).toLong(), (total * 0.45).toLong()),
-            TramoViaje("TRAMO 2", (total * 0.60).toLong(), (total * 0.90).toLong()),
-        )
+
+        fun tramo(
+            nombre: String,
+            desde: Double,
+            hasta: Double,
+        ): TramoViaje {
+            val d = (total * desde).toLong()
+            val h = (total * hasta).toLong()
+            val dur = h - d
+            return TramoViaje(
+                nombre,
+                d,
+                h,
+                esRecord = true,
+                deltas =
+                    (0..MUESTRAS_PRUEBA).map {
+                        MuestraDelta(d + dur * it / MUESTRAS_PRUEBA, -(dur * 0.5 * it / MUESTRAS_PRUEBA).toLong())
+                    },
+                fantasma =
+                    (0..MUESTRAS_PRUEBA).map {
+                        MuestraFantasma((dur * 1.5 * it / MUESTRAS_PRUEBA).toLong(), it.toDouble() / MUESTRAS_PRUEBA)
+                    },
+            )
+        }
+        return listOf(tramo("TRAMO 1", 0.15, 0.45), tramo("TRAMO 2", 0.60, 0.90))
     }
 
     private fun distancia(
@@ -341,6 +498,7 @@ class RepeticionDebugService : Service() {
         private const val CANAL = "repeticion_debug"
         private const val ID_NOTIFICACION = 4801
         private const val ZOOM_DEM = 13
+        private const val MUESTRAS_PRUEBA = 20
         private const val SEGUNDOS_POR_DEFECTO = 10
         private const val PNG_CADA_POR_DEFECTO = 30
         private const val KM_POR_DEFECTO = 6
@@ -360,6 +518,7 @@ class RepeticionDebugService : Service() {
         private const val VEL_MIN_MS = 8.0
         private const val VEL_POR_GRADO_MS = 0.12
         private const val PROGRESO_CADA = 150
+        private const val PROGRESO_PCT = 10
         private const val PROGRESO_TESELAS = 500
         private const val MUESTREO_CORREDOR = 4
         private const val BYTES_MB = 1_000_000L

@@ -77,7 +77,7 @@ fun TarjetaLlegada(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Icon(
-            imageVector = IconosGuiado.Bandera,
+            imageVector = Iconos.Bandera,
             contentDescription = null,
             tint = ColoresGuiado.Laton,
             modifier = Modifier.size(40.dp),

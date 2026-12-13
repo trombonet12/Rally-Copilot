@@ -21,14 +21,16 @@ class VentanasAvisoTest {
     }
 
     @Test
-    fun `avisoRadarM tiene un minimo de 200 m y el mismo tope de 800 m`() {
-        assertEquals(200.0, VentanasAviso.avisoRadarM(0.0), 0.0)
-        assertEquals(200.0, VentanasAviso.avisoRadarM(-1.0), 0.0)
-        assertEquals(200.0, VentanasAviso.avisoRadarM(13.3), 0.0) // 199,5 m
-        assertEquals(200.0, VentanasAviso.avisoRadarM(14.0), 0.0) // 210 m -> 200
-        assertEquals(200.0, VentanasAviso.avisoRadarM(16.0), 0.0) // 240 m -> 200
-        assertEquals(300.0, VentanasAviso.avisoRadarM(17.0), 0.0) // 255 m -> 300
-        assertEquals(800.0, VentanasAviso.avisoRadarM(100.0), 0.0)
+    fun `avisoRadarM es v por 30 s acotado a 300-1200 m y redondeado a cientos`() {
+        assertEquals(300.0, VentanasAviso.avisoRadarM(0.0), 0.0)
+        assertEquals(300.0, VentanasAviso.avisoRadarM(-1.0), 0.0)
+        assertEquals(300.0, VentanasAviso.avisoRadarM(9.0), 0.0) // 270 m -> mínimo 300 (parado o lento)
+        assertEquals(300.0, VentanasAviso.avisoRadarM(10.0), 0.0) // 300 m exactos
+        assertEquals(400.0, VentanasAviso.avisoRadarM(50 / 3.6), 0.0) // 50 km/h: 416,7 m
+        assertEquals(800.0, VentanasAviso.avisoRadarM(90 / 3.6), 0.0) // 90 km/h: 750 m -> 800
+        assertEquals(1000.0, VentanasAviso.avisoRadarM(120 / 3.6), 0.0) // 120 km/h: 1000 m
+        assertEquals(1200.0, VentanasAviso.avisoRadarM(144 / 3.6), 0.0) // 144 km/h: 1200 m
+        assertEquals(1200.0, VentanasAviso.avisoRadarM(60.0), 0.0) // tope
     }
 
     @Test
@@ -50,6 +52,10 @@ class VentanasAvisoTest {
         assertEquals("a cien", VentanasAviso.aDistancia(149.0))
         assertEquals("a doscientos", VentanasAviso.aDistancia(150.0))
         assertEquals("a quinientos", VentanasAviso.aDistancia(510.0))
+        assertEquals("a novecientos", VentanasAviso.aDistancia(900.0))
+        assertEquals("a mil", VentanasAviso.aDistancia(1000.0))
+        assertEquals("a mil cien", VentanasAviso.aDistancia(1130.0))
+        assertEquals("a mil doscientos", VentanasAviso.aDistancia(1200.0))
     }
 
     @Test

@@ -452,4 +452,35 @@ class GeneradorGuionTest {
     private companion object {
         const val MUESTRAS_TAPADO = 40
     }
+
+    @Test
+    fun `el fantasma del record solo sale dentro del tramo, por detras de la pasada si fue record`() {
+        val g = generar(OpcionesRepeticion()).single()
+        val dentro = g.fotogramas.filter { it.rotulos.tramo?.terminado == false }
+        assertTrue(dentro.isNotEmpty())
+        assertTrue(dentro.all { it.fantasma != null }, "dentro del tramo siempre hay fantasma")
+        assertTrue(
+            g.fotogramas.filter { it.rotulos.tramo == null }.all { it.fantasma == null },
+            "fuera no hay fantasma",
+        )
+        // Esta pasada fue record (3,1 s mas rapida): el coche va por delante del fantasma, en el recorrido.
+        val tarde = dentro.last { it.rotulos.tramo!!.cronoMs > 10_000L }
+        val fantasma = tarde.fantasma!!
+        val coche = tarde.coche
+        val tramoRuta = g.ruta
+        val iCoche = tramoRuta.indices.minByOrNull { hypot(tramoRuta[it].x - coche.x, tramoRuta[it].y - coche.y) }!!
+        val iFantasma =
+            tramoRuta.indices.minByOrNull { hypot(tramoRuta[it].x - fantasma.x, tramoRuta[it].y - fantasma.y) }!!
+        assertTrue(iFantasma < iCoche, "el fantasma ($iFantasma) va por detras del coche ($iCoche)")
+    }
+
+    @Test
+    fun `los puntos destacados son posiciones del coche en la ruta, una por destacado con plano`() {
+        val g = unico()
+        val puntos = g.puntosDestacados()
+        assertTrue(puntos.isNotEmpty())
+        for (p in puntos) {
+            assertTrue(g.ruta.any { hypot(it.x - p.x, it.y - p.y) < 30.0 }, "el punto $p no esta en la ruta")
+        }
+    }
 }

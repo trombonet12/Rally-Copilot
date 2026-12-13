@@ -36,14 +36,14 @@ class BannerManiobraTextoLargoTest : BannerTextoBase() {
                     val fichas = etiquetados(ETIQUETA_BANNER_SIGUIENTE)
                     assertEquals("$contexto: frases", casos.size, frases.size)
                     assertEquals("$contexto: fichas", casos.size, fichas.size)
-                    alturasIguales("$contexto banners", etiquetados(ETIQUETA_BANNER).map { it.size.height.toFloat() })
+                    alturasPorCalle(contexto, casos, etiquetados(ETIQUETA_BANNER))
                     alturasIguales("$contexto fichas", fichas.map { it.size.height.toFloat() })
                     casos.forEachIndexed { i, caso ->
                         val d = checkNotNull(disposicion(frases[i])) { "$contexto: sin texto de «${caso.frase}»" }
-                        val fallos = problemasDeAjuste(d, maxLineas = 2)
+                        val fallos = problemasDeAjuste(d, maxLineas = 1)
                         assertTrue("$contexto: «${caso.frase}» (placa ${caso.via}): $fallos", fallos.isEmpty())
                         val df = checkNotNull(disposicion(textoDeFicha(fichas[i])))
-                        val fallosFicha = problemasDeAjuste(df, maxLineas = 2)
+                        val fallosFicha = problemasDeAjuste(df, maxLineas = 1)
                         assertTrue("$contexto: ficha «${caso.siguiente}»: $fallosFicha", fallosFicha.isEmpty())
                     }
                 }
@@ -64,11 +64,11 @@ class BannerManiobraTextoLargoTest : BannerTextoBase() {
                 for (oscuro in listOf(true, false)) {
                     montar(casos, oscuro, letra, ancho)
                     val contexto = "ancho=$ancho letra=$letra oscuro=$oscuro"
-                    alturasIguales("$contexto banners", etiquetados(ETIQUETA_BANNER).map { it.size.height.toFloat() })
+                    alturasPorCalle(contexto, casos, etiquetados(ETIQUETA_BANNER))
                     val fichas = etiquetados(ETIQUETA_BANNER_SIGUIENTE)
                     alturasIguales("$contexto fichas", fichas.map { it.size.height.toFloat() })
                     etiquetados(ETIQUETA_BANNER_FRASE).forEachIndexed { i, nodo ->
-                        val fallos = problemasDeAjuste(checkNotNull(disposicion(nodo)), maxLineas = 2)
+                        val fallos = problemasDeAjuste(checkNotNull(disposicion(nodo)), maxLineas = 1)
                         assertTrue("$contexto: «${casos[i].frase}»: $fallos", fallos.isEmpty())
                     }
                     val calles = etiquetados(ETIQUETA_BANNER_CALLE)
@@ -103,7 +103,6 @@ class BannerManiobraTextoLargoTest : BannerTextoBase() {
                 for (oscuro in listOf(true, false)) {
                     montar(casos, oscuro, letra, ancho)
                     val contexto = "ancho=$ancho letra=$letra oscuro=$oscuro"
-                    alturasIguales("$contexto banners", etiquetados(ETIQUETA_BANNER).map { it.size.height.toFloat() })
                     val fichas = etiquetados(ETIQUETA_BANNER_SIGUIENTE)
                     alturasIguales("$contexto fichas", fichas.map { it.size.height.toFloat() })
                     val frases = etiquetados(ETIQUETA_BANNER_FRASE)
@@ -152,10 +151,10 @@ class BannerManiobraTextoLargoTest : BannerTextoBase() {
                     val contexto = "ancho=$ancho letra=$letra oscuro=$oscuro"
                     val fichas = etiquetados(ETIQUETA_BANNER_SIGUIENTE)
                     alturasIguales("$contexto fichas", fichas.map { it.size.height.toFloat() })
-                    alturasIguales("$contexto banners", etiquetados(ETIQUETA_BANNER).map { it.size.height.toFloat() })
+                    alturasPorCalle(contexto, casos, etiquetados(ETIQUETA_BANNER))
                     casos.forEachIndexed { i, caso ->
                         val d = checkNotNull(disposicion(textoDeFicha(fichas[i])))
-                        val fallos = problemasDeAjuste(d, maxLineas = 2)
+                        val fallos = problemasDeAjuste(d, maxLineas = 1)
                         val cual = "${caso.siguienteSalida}/${caso.siguienteVia}"
                         assertTrue("$contexto: rotonda $cual: $fallos", fallos.isEmpty())
                     }

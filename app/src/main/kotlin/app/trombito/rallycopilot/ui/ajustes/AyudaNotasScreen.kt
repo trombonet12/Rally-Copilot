@@ -66,8 +66,8 @@ private val CURVAS =
 private val FORMAS =
     listOf(
         FilaNota(
-            R.drawable.ic_nota_izq_3,
-            R.drawable.ic_nota_der_3,
+            R.drawable.ic_nota_escuadra_izq,
+            R.drawable.ic_nota_escuadra_der,
             R.string.ayuda_escuadra,
             R.string.ayuda_escuadra_detalle,
         ),
@@ -95,11 +95,14 @@ private val AVISOS =
         R.drawable.ic_nota_estrecha to R.string.ayuda_aviso_estrecha,
         R.drawable.ic_nota_bache to R.string.ayuda_aviso_bache,
         R.drawable.ic_nota_baden to R.string.ayuda_aviso_baden,
+        R.drawable.ic_nota_bandas to R.string.ayuda_aviso_bandas,
         R.drawable.ic_nota_paso_nivel to R.string.ayuda_aviso_paso_nivel,
         R.drawable.ic_nota_stop to R.string.ayuda_aviso_stop,
         R.drawable.ic_nota_ceda to R.string.ayuda_aviso_ceda,
         R.drawable.ic_nota_semaforo to R.string.ayuda_aviso_semaforo,
+        R.drawable.ic_nota_paso_peatones to R.string.ayuda_aviso_peatones,
         R.drawable.ic_nota_cruce to R.string.ayuda_aviso_cruce,
+        R.drawable.ic_nota_cambio_rasante to R.string.ayuda_aviso_cambio_rasante,
         R.drawable.ic_nota_rasante to R.string.ayuda_aviso_rasante,
         R.drawable.ic_nota_salto to R.string.ayuda_aviso_salto,
         R.drawable.ic_nota_compresion to R.string.ayuda_aviso_compresion,

@@ -3,6 +3,7 @@ package app.trombito.rallycopilot.ui.mapa
 import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
+import android.util.Log
 import androidx.compose.ui.graphics.toArgb
 import app.trombito.rallycopilot.motor.geo.PuntoGeo
 import app.trombito.rallycopilot.motor.ruta.SegmentoExploracion
@@ -20,30 +21,43 @@ import org.maplibre.geojson.LineString
 import org.maplibre.geojson.Point
 import java.util.Locale
 import kotlin.math.PI
+import kotlin.math.max
+import kotlin.math.min
+import kotlin.math.roundToInt
 import kotlin.math.sin
 
 private const val ID_FUENTE = "exploracion-fuente"
-private const val ID_BORDE_FINO = "exploracion-borde-fino"
-private const val ID_BORDE_GRUESO = "exploracion-borde-grueso"
-private const val ID_LINEA_EXPLORA = "exploracion-linea-explora"
+private const val ID_BORDE_EXPLORA = "exploracion-borde-explora"
+private const val ID_BORDE_PROBABLE = "exploracion-borde-probable"
+private const val ID_BORDE_CANDIDATA = "exploracion-borde-candidata"
+private const val ID_BORDE_ELEGIDA = "exploracion-borde-elegida"
+private const val ID_EXPLORA_TENUE = "exploracion-linea-tenue"
+private const val ID_EXPLORA_FRENTE = "exploracion-linea-frente"
 private const val ID_LINEA_PROBABLE = "exploracion-linea-probable"
 private const val ID_LINEA_CANDIDATA = "exploracion-linea-candidata"
+private const val ID_LINEA_ELEGIDA = "exploracion-linea-elegida"
+private const val ETIQUETA_MEDIDA = "CapaExploracion"
 internal const val PROPIEDAD_TIPO_LINEA = "tipo"
 internal const val PROPIEDAD_COLOR_LINEA = "color"
-internal const val PROPIEDAD_OPACIDAD_LINEA = "op"
+internal const val PROPIEDAD_ORDEN_LINEA = "orden"
+internal const val PROPIEDAD_INDICE_LINEA = "idx"
 
-/** Cuánto dura el revelado de la exploración: ~10 ms por segmento, entre 1,5 y 2,5 s. */
-internal const val REVELADO_MIN_MS = 1_500L
-internal const val REVELADO_MAX_MS = 2_500L
-internal const val REVELADO_POR_SEGMENTO_MS = 10L
+/**
+ * Duración de la animación «buscando camino» cuando llega la ruta de una vista previa: lo que tarda en abrirse la
+ * exploración, entrar las candidatas y quedar la elegida (el [ExploracionViewModel] la limpia pasado este tiempo, y la
+ * línea de la ruta, que estaba oculta, vuelve a verse). Decisión de Joan: 5 s, lenta y fluida.
+ */
+internal const val DURACION_BUSQUEDA_MS = 5_000L
 
-/** Un segmento recién abierto brilla ([OPACIDAD_FRENTE]) y se apaga hasta [OPACIDAD_TENUE] en [FRENTE_MS]. */
+/** Cuánto dura el revelado de la exploración (las candidatas entran justo después). */
+internal const val REVELADO_MS = 2_600L
+
+/** Los segmentos abiertos en los últimos [FRENTE_MS] del revelado brillan; los anteriores quedan tenues. */
 internal const val FRENTE_MS = 500L
-internal const val APARECE_SEGMENTO_MS = 120L
 internal const val OPACIDAD_FRENTE = 0.85f
 internal const val OPACIDAD_TENUE = 0.4f
 
-/** Al llegar las candidatas, la exploración se desvanece y ellas entran escalonadas. */
+/** Al acabar el revelado, la exploración se desvanece y las candidatas entran escalonadas. */
 internal const val DESVANECE_EXPLORACION_MS = 400L
 internal const val ESCALON_CANDIDATA_MS = 150L
 internal const val APARECE_CANDIDATA_MS = 300L
@@ -59,15 +73,11 @@ internal const val PERIODO_PULSO_MS = 1_800L
 internal const val PULSO_MIN = 0.25f
 internal const val PULSO_MAX = 0.6f
 
-private const val CLAVE_CANDIDATAS = 100_000
-private const val CLAVE_PROBABLE = 200_000
-private const val OPACIDAD_MINIMA_VISIBLE = 0.01f
-private const val NIVELES_HUELLA = 20
-private const val PRIMO_HUELLA = 31
-private const val INTERVALO_TICK_MS = 66L
+private const val NIVELES_OPACIDAD = 32f
 
-/** Solo con el pulso del camino probable (una propiedad de la capa) basta con ~10 fps. */
-private const val INTERVALO_PULSO_MS = 100L
+/** ~30 fps mientras dura la animación (y nada después); el pulso del camino probable va a ~5 fps. */
+private const val INTERVALO_TICK_MS = 33L
+private const val INTERVALO_PULSO_MS = 200L
 
 private const val EXPONENTE_ANCHO = 1.5f
 private const val ZOOM_MINIMO = 8
@@ -107,21 +117,24 @@ data class CandidataExploracion(
 
 /**
  * Todo lo que la capa necesita saber, como estado inmutable (ver [CapaExploracion.actualizar]):
- * - [calculando]: hay un cálculo de ruta en curso (`Cargando` o `Recalculando`).
- * - [segmentos]: la exploración visual del motor ([app.trombito.rallycopilot.motor.ruta.ExploracionVisual.explorar]);
- *   vacía si no hay conectividad (entonces solo se animan las candidatas).
- * - [candidatas] y [elegida] (id de la candidata que se queda).
+ * - [segmentos]: la exploración visual del motor, ya calculada y acotada al pasillo de las candidatas
+ *   ([app.trombito.rallycopilot.motor.ruta.ExploracionVisual.explorar]); vacía si no hay vías (entonces solo se
+ *   animan las candidatas).
+ * - [candidatas] y [elegida] (id de la candidata que se queda). Con candidatas empieza la animación de
+ *   [DURACION_BUSQUEDA_MS].
  * - [caminoProbable]: en libre, la línea por delante (`ExploracionVisual.caminoProbable`).
+ * - [ocultarRuta]: la línea de la ruta de verdad queda oculta (mientras se prepara la animación y mientras dura) para
+ *   que la animación la «dibuje»; al limpiar la entrada vuelve a verse.
  */
 data class EntradaExploracion(
-    val calculando: Boolean = false,
     val segmentos: List<SegmentoExploracion> = emptyList(),
     val candidatas: List<CandidataExploracion> = emptyList(),
     val elegida: String? = null,
     val caminoProbable: List<PuntoGeo> = emptyList(),
+    val ocultarRuta: Boolean = false,
 ) {
-    /** Algo que enseñar: un cálculo en curso, candidatas o un camino probable. */
-    val activa: Boolean get() = calculando || candidatas.isNotEmpty() || caminoProbable.size >= 2
+    /** Algo que enseñar: la animación (o su preparación) o un camino probable. */
+    val activa: Boolean get() = ocultarRuta || candidatas.isNotEmpty() || caminoProbable.size >= 2
 
     companion object {
         val VACIA = EntradaExploracion()
@@ -137,54 +150,39 @@ internal enum class TipoLinea(
     PROBABLE("prob"),
 }
 
-/** Una línea del fotograma: [clave] estable entre fotogramas, color ARGB y [opacidad] 0..1. */
-internal data class LineaVisual(
-    val clave: Int,
-    val tipo: TipoLinea,
-    val color: Int,
-    val opacidad: Float,
-    val puntos: List<PuntoGeo>,
+/**
+ * Lo que hay que mostrar en un instante, sin geometría (esa se manda una sola vez por entrada): cuántos segmentos de
+ * la exploración están abiertos ([reveladas]) y cuáles brillan (los de orden desde [desdeFrente]), cuántas
+ * candidatas se ven y a qué opacidad (todas con el mismo valor, a pasos de 1/32 para que no cambie a cada
+ * fotograma). [animando]: aún cambia con el tiempo (hay que seguir pidiendo fotogramas, a ~30 fps); [pulsando]: hay
+ * camino probable (su pulso va aparte, por una propiedad de la capa).
+ */
+internal data class Fotograma(
+    val reveladas: Int = 0,
+    val desdeFrente: Int = 0,
+    val opacidadExploracion: Float = 0f,
+    val candidatasVisibles: Int = 0,
+    val opacidadCandidatas: Float = 0f,
+    val opacidadElegida: Float = 0f,
+    val animando: Boolean = false,
+    val pulsando: Boolean = false,
 )
 
 /**
- * Lo que hay que pintar en un instante. [animando]: el fotograma aún cambia con el tiempo (hay que seguir pidiendo
- * fotogramas); [pulsando]: hay camino probable (su pulso va aparte, por una propiedad de la capa). [huella] resume qué
- * líneas (con su geometría: número de puntos y extremos) y a qué opacidad (a pasos de 5 %): si no cambia, no hace
- * falta reenviar nada a MapLibre; si el camino probable avanza o una candidata cambia de trazo, cambia.
- */
-internal class Fotograma(
-    val lineas: List<LineaVisual>,
-    val animando: Boolean,
-    val pulsando: Boolean,
-) {
-    val huella: Int =
-        lineas.fold(1) { h, l ->
-            val geometria = l.puntos.size * PRIMO_HUELLA + l.puntos.firstOrNull().hashCode()
-            val trazo = geometria * PRIMO_HUELLA + l.puntos.lastOrNull().hashCode()
-            ((h * PRIMO_HUELLA + l.clave) * PRIMO_HUELLA + l.tipo.ordinal) * PRIMO_HUELLA +
-                (l.opacidad * NIVELES_HUELLA).toInt() + trazo
-        }
-}
-
-/**
- * La línea de tiempo de la animación, pura (sin Android ni reloj propio: recibe `ahoraMs`) para poder probarla:
+ * La línea de tiempo de la animación, pura (sin Android ni reloj propio: recibe `ahoraMs`) para poder probarla. Con
+ * candidatas en la entrada, desde el instante en que entran dura [DURACION_BUSQUEDA_MS] (la limpia el ViewModel):
  *
- * 1. Con [EntradaExploracion.calculando] y segmentos, estos aparecen en orden en 1,5–2,5 s: el recién abierto brilla y
- *    se apaga a un tenue.
- * 2. Al llegar las candidatas (nunca antes de acabar el revelado) la exploración se desvanece en 400 ms y ellas
- *    entran escalonadas.
- * 3. Con la elegida y tras [ESPERA_ELECCION_MS], las demás se desvanecen en 600 ms y la elegida pasa al rojo de ruta.
- * 4. Sin cálculo ni candidatas, y con camino probable, una línea tenue discontinua (pulsa la capa, no esta clase).
+ * 1. Los segmentos de la exploración aparecen en orden durante [REVELADO_MS]: los últimos [FRENTE_MS] brillan.
+ * 2. Al acabar, la exploración se desvanece en [DESVANECE_EXPLORACION_MS] y las candidatas entran escalonadas.
+ * 3. Tras [ESPERA_ELECCION_MS] con las candidatas a la vista, las no elegidas se desvanecen en [DESVANECE_RESTO_MS] y
+ *    la elegida pasa al rojo de la ruta. Después queda quieta (sin fotogramas) hasta que el ViewModel limpie.
+ * 4. Sin candidatas y con camino probable, una línea tenue discontinua (pulsa la capa, no esta clase).
  *
  * Si la entrada deja de estar activa, se limpia todo.
  */
-@Suppress("TooManyFunctions", "ReturnCount") // una función por tramo de la animación
 internal class LineaTiempoExploracion {
     private var entrada = EntradaExploracion.VACIA
-    private var inicioExploracionMs: Long? = null
-    private var duracionReveladoMs = REVELADO_MIN_MS
-    private var inicioCandidatasMs: Long? = null
-    private var inicioEleccionMs: Long? = null
+    private var inicioMs: Long? = null
 
     /** Recibe el estado nuevo en el instante [ahoraMs] (ignora el que no cambia). */
     fun entrar(
@@ -194,156 +192,66 @@ internal class LineaTiempoExploracion {
         val anterior = entrada
         if (nueva == anterior) return
         entrada = nueva
-        if (!nueva.activa) {
-            reiniciar()
-            return
-        }
-        entrarExploracion(anterior, nueva, ahoraMs)
-        entrarCandidatas(anterior, nueva, ahoraMs)
-        entrarEleccion(anterior, nueva, ahoraMs)
-    }
-
-    private fun reiniciar() {
-        inicioExploracionMs = null
-        inicioCandidatasMs = null
-        inicioEleccionMs = null
-    }
-
-    private fun entrarExploracion(
-        anterior: EntradaExploracion,
-        nueva: EntradaExploracion,
-        ahoraMs: Long,
-    ) {
-        val nuevaBusqueda = inicioExploracionMs == null || anterior.segmentos != nueva.segmentos
-        if (nueva.calculando && nueva.segmentos.isNotEmpty() && nuevaBusqueda) {
-            inicioExploracionMs = ahoraMs
-            duracionReveladoMs =
-                (nueva.segmentos.size * REVELADO_POR_SEGMENTO_MS).coerceIn(REVELADO_MIN_MS, REVELADO_MAX_MS)
-        }
-        if (!nueva.calculando && nueva.candidatas.isEmpty()) inicioExploracionMs = null
-    }
-
-    private fun entrarCandidatas(
-        anterior: EntradaExploracion,
-        nueva: EntradaExploracion,
-        ahoraMs: Long,
-    ) {
-        if (nueva.candidatas.isEmpty()) {
-            inicioCandidatasMs = null
-            inicioEleccionMs = null
-        } else if (inicioCandidatasMs == null || anterior.candidatas.map { it.id } != nueva.candidatas.map { it.id }) {
-            val finRevelado = inicioExploracionMs?.takeIf { nueva.segmentos.isNotEmpty() }?.plus(duracionReveladoMs)
-            inicioCandidatasMs = maxOf(ahoraMs, finRevelado ?: ahoraMs)
-            inicioEleccionMs = null
-        }
-    }
-
-    private fun entrarEleccion(
-        anterior: EntradaExploracion,
-        nueva: EntradaExploracion,
-        ahoraMs: Long,
-    ) {
-        if (nueva.elegida == null || nueva.candidatas.isEmpty()) {
-            inicioEleccionMs = null
-        } else if (inicioEleccionMs == null || anterior.elegida != nueva.elegida) {
-            inicioEleccionMs = maxOf(ahoraMs, (inicioCandidatasMs ?: ahoraMs) + ESPERA_ELECCION_MS)
+        if (!nueva.activa || nueva.candidatas.isEmpty()) {
+            inicioMs = null
+        } else if (inicioMs == null || anterior.candidatas.isEmpty() || anterior.segmentos != nueva.segmentos) {
+            // Una animación nueva; un cambio de candidatas o de elegida con la animación en marcha no la reinicia.
+            inicioMs = ahoraMs
         }
     }
 
     /** Lo que se ve en [ahoraMs]. */
     fun fotograma(ahoraMs: Long): Fotograma {
-        val lineas = ArrayList<LineaVisual>()
-        val explorando = lineasExploracion(ahoraMs, lineas)
-        val compitiendo = lineasCandidatas(ahoraMs, lineas)
-        val pulsando = lineaProbable(lineas)
-        return Fotograma(lineas, explorando || compitiendo, pulsando)
-    }
-
-    /** Añade los segmentos ya abiertos; verdadero mientras la exploración aún cambia. */
-    private fun lineasExploracion(
-        ahoraMs: Long,
-        lineas: MutableList<LineaVisual>,
-    ): Boolean {
-        val inicio = inicioExploracionMs ?: return false
         val e = entrada
-        val desdeCandidatas = inicioCandidatasMs
-        if (e.segmentos.isEmpty() || !(e.calculando || desdeCandidatas != null)) return false
-        val desvanecida =
-            if (desdeCandidatas == null) 0f else ((ahoraMs - desdeCandidatas).toFloat() / DESVANECE_EXPLORACION_MS)
-        if (desvanecida >= 1f) return false
-        val paso = duracionReveladoMs.toFloat() / e.segmentos.size
-        var cambiando = desdeCandidatas != null
-        for ((k, segmento) in e.segmentos.withIndex()) {
-            val edad = (ahoraMs - inicio) - k * paso
-            if (edad < 0f) {
-                cambiando = true
-                break
-            }
-            if (edad < FRENTE_MS) cambiando = true
-            val entra = (edad / APARECE_SEGMENTO_MS).coerceIn(0f, 1f)
-            val frente = (1f - edad / FRENTE_MS).coerceIn(0f, 1f)
-            val brillo = OPACIDAD_TENUE + (OPACIDAD_FRENTE - OPACIDAD_TENUE) * frente
-            val opacidad = brillo * entra * (1f - desvanecida.coerceAtLeast(0f))
-            lineas.add(LineaVisual(segmento.orden, TipoLinea.EXPLORA, COLOR_EXPLORA, opacidad, segmento.puntos))
-        }
-        return cambiando
+        val inicio = inicioMs
+        val pulsando = e.candidatas.isEmpty() && !e.ocultarRuta && e.caminoProbable.size >= 2
+        if (inicio == null || e.candidatas.isEmpty()) return Fotograma(pulsando = pulsando)
+        val t = max(0L, ahoraMs - inicio)
+        return candidatasEn(exploracionEn(t, e.segmentos.size), t, e)
     }
 
-    /** Añade las candidatas (la elegida, encima y en rojo); verdadero mientras aún entran o se desvanecen. */
-    private fun lineasCandidatas(
-        ahoraMs: Long,
-        lineas: MutableList<LineaVisual>,
-    ): Boolean {
-        val inicio = inicioCandidatasMs ?: return false
-        val e = entrada
-        val eleccion = inicioEleccionMs.takeIf { e.elegida != null && e.candidatas.any { it.id == e.elegida } }
-        val decidida = eleccion != null && ahoraMs >= eleccion
-        val avance = if (eleccion == null) 0f else (ahoraMs - eleccion).toFloat() / DESVANECE_RESTO_MS
-        val realce = avance.coerceIn(0f, 1f)
-        var cambiando = eleccion != null && realce < 1f
-        var ganadora: LineaVisual? = null
-        for ((i, c) in e.candidatas.withIndex()) {
-            val desde = inicio + i * ESCALON_CANDIDATA_MS
-            val entra = ((ahoraMs - desde).toFloat() / APARECE_CANDIDATA_MS).coerceIn(0f, 1f)
-            if (ahoraMs < desde || entra < 1f) cambiando = true
-            val gana = decidida && c.id == e.elegida
-            val base = OPACIDAD_CANDIDATA * entra
-            val linea = if (ahoraMs < desde) null else lineaDeCandidata(i, c, base, decidida, realce)
-            if (gana) ganadora = linea else linea?.let { lineas.add(it) }
-        }
-        ganadora?.let { lineas.add(it) }
-        return cambiando
+    /** La exploración en el instante [t] (ms desde que entró la animación) con [n] segmentos. */
+    private fun exploracionEn(
+        t: Long,
+        n: Int,
+    ): Fotograma {
+        if (n == 0) return Fotograma()
+        val reveladas = if (t >= REVELADO_MS) n else min(n, (t * n / REVELADO_MS).toInt() + 1)
+        val ventana = max(1, (n * FRENTE_MS / REVELADO_MS).toInt())
+        val desdeFrente = if (t >= REVELADO_MS) n else max(0, reveladas - ventana)
+        val desvanece = ((t - REVELADO_MS).toFloat() / DESVANECE_EXPLORACION_MS).coerceIn(0f, 1f)
+        return Fotograma(reveladas, desdeFrente, paso(1f - desvanece))
     }
 
-    /** La línea de la candidata [i] con su [base] de opacidad: la elegida sube a 1 y las demás bajan a 0 ([realce]). */
-    private fun lineaDeCandidata(
-        i: Int,
-        c: CandidataExploracion,
-        base: Float,
-        decidida: Boolean,
-        realce: Float,
-    ): LineaVisual? {
-        val clave = CLAVE_CANDIDATAS + i
-        return if (decidida && c.id == entrada.elegida) {
-            LineaVisual(clave, TipoLinea.ELEGIDA, COLOR_RUTA, base + (1f - base) * realce, c.puntos)
-        } else {
-            val opacidad = if (decidida) base * (1f - realce) else base
-            if (opacidad > OPACIDAD_MINIMA_VISIBLE) {
-                LineaVisual(clave, TipoLinea.CANDIDATA, c.tipo.color, opacidad, c.puntos)
-            } else {
-                null
-            }
-        }
+    /** Añade a [exploracion] las candidatas y la elegida en el instante [t] y si aún hace falta pedir fotogramas. */
+    private fun candidatasEn(
+        exploracion: Fotograma,
+        t: Long,
+        e: EntradaExploracion,
+    ): Fotograma {
+        val reveladoMs = if (e.segmentos.isEmpty()) 0L else REVELADO_MS
+        val entra = ((t - reveladoMs).toFloat() / APARECE_CANDIDATA_MS).coerceIn(0f, 1f)
+        val escalones = ((t - reveladoMs) / ESCALON_CANDIDATA_MS).toInt() + 1
+        val visibles = if (t < reveladoMs) 0 else min(e.candidatas.size, escalones)
+        val eleccionMs = reveladoMs + ESPERA_ELECCION_MS
+        val valida = e.elegida != null && e.candidatas.any { it.id == e.elegida }
+        val avance = ((t - eleccionMs).toFloat() / DESVANECE_RESTO_MS).coerceIn(0f, 1f)
+        val realce = if (valida && t >= eleccionMs) avance else 0f
+        val finMs =
+            maxOf(
+                reveladoMs + DESVANECE_EXPLORACION_MS,
+                reveladoMs + (e.candidatas.size - 1) * ESCALON_CANDIDATA_MS + APARECE_CANDIDATA_MS,
+                if (valida) eleccionMs + DESVANECE_RESTO_MS else 0L,
+            )
+        return exploracion.copy(
+            candidatasVisibles = visibles,
+            opacidadCandidatas = paso(OPACIDAD_CANDIDATA * entra * (1f - realce)),
+            opacidadElegida = paso(realce),
+            animando = t < finMs,
+        )
     }
 
-    /** Añade el camino probable (sin cálculo ni candidatas); verdadero si lo hay, para que la capa lo haga pulsar. */
-    private fun lineaProbable(lineas: MutableList<LineaVisual>): Boolean {
-        val e = entrada
-        if (e.calculando || e.candidatas.isNotEmpty() || e.caminoProbable.size < 2) return false
-        val camino = e.caminoProbable
-        lineas.add(LineaVisual(CLAVE_PROBABLE, TipoLinea.PROBABLE, COLOR_EXPLORA, OPACIDAD_BORDE_PROBABLE, camino))
-        return true
-    }
+    private fun paso(valor: Float): Float = (valor * NIVELES_OPACIDAD).roundToInt() / NIVELES_OPACIDAD
 }
 
 /** Opacidad de la línea del camino probable en [ahoraMs]: un latido suave entre [PULSO_MIN] y [PULSO_MAX]. */
@@ -353,59 +261,81 @@ internal fun opacidadPulso(ahoraMs: Long): Float {
     return PULSO_MIN + (PULSO_MAX - PULSO_MIN) * onda.toFloat()
 }
 
-/** La geometría de [linea] como `LineString` de MapLibre. */
-internal fun trazoDe(linea: LineaVisual): LineString =
-    LineString.fromLngLats(linea.puntos.map { Point.fromLngLat(it.lon, it.lat) })
+private fun trazoDe(puntos: List<PuntoGeo>): LineString =
+    LineString.fromLngLats(puntos.map { Point.fromLngLat(it.lon, it.lat) })
+
+private fun lineaGeoJson(
+    puntos: List<PuntoGeo>,
+    tipo: TipoLinea,
+    color: Int,
+    orden: Int,
+    indice: Int,
+): Feature =
+    Feature.fromGeometry(trazoDe(puntos)).also {
+        it.addStringProperty(PROPIEDAD_TIPO_LINEA, tipo.valor)
+        it.addStringProperty(PROPIEDAD_COLOR_LINEA, hexadecimal(color))
+        it.addNumberProperty(PROPIEDAD_ORDEN_LINEA, orden)
+        it.addNumberProperty(PROPIEDAD_INDICE_LINEA, indice)
+    }
 
 /**
- * Las líneas del fotograma como features (`tipo`, `color` «#RRGGBB» y `op`); la elegida, la última (encima). El
- * [trazo] de cada línea se puede cachear (la geometría no cambia durante el revelado, solo la opacidad).
+ * Toda la geometría de la entrada en un solo `FeatureCollection` que se manda UNA vez (después solo cambian filtros y
+ * opacidades de las capas): un feature por segmento (`tipo` «exp», `orden` = su posición de descubrimiento), uno por
+ * candidata («cand», `idx`), la elegida repetida («eleg») y, sin candidatas, el camino probable («prob»). Las líneas
+ * de menos de dos puntos se descartan.
  */
-internal fun exploracionGeoJson(
-    lineas: List<LineaVisual>,
-    trazo: (LineaVisual) -> LineString = ::trazoDe,
-): FeatureCollection =
-    FeatureCollection.fromFeatures(
-        lineas
-            .filter { it.puntos.size >= 2 }
-            .map { l ->
-                Feature.fromGeometry(trazo(l)).also {
-                    it.addStringProperty(PROPIEDAD_TIPO_LINEA, l.tipo.valor)
-                    it.addStringProperty(PROPIEDAD_COLOR_LINEA, hexadecimal(l.color))
-                    it.addNumberProperty(PROPIEDAD_OPACIDAD_LINEA, l.opacidad)
-                }
-            },
-    )
+internal fun exploracionGeoJson(entrada: EntradaExploracion): FeatureCollection {
+    val lineas = ArrayList<Feature>()
+    entrada.segmentos.forEachIndexed { orden, s ->
+        if (s.puntos.size >= 2) lineas.add(lineaGeoJson(s.puntos, TipoLinea.EXPLORA, COLOR_EXPLORA, orden, 0))
+    }
+    entrada.candidatas.forEachIndexed { i, c ->
+        if (c.puntos.size >= 2) {
+            lineas.add(lineaGeoJson(c.puntos, TipoLinea.CANDIDATA, c.tipo.color, 0, i))
+            if (c.id == entrada.elegida) lineas.add(lineaGeoJson(c.puntos, TipoLinea.ELEGIDA, COLOR_RUTA, 0, i))
+        }
+    }
+    if (entrada.candidatas.isEmpty() && entrada.caminoProbable.size >= 2) {
+        lineas.add(lineaGeoJson(entrada.caminoProbable, TipoLinea.PROBABLE, COLOR_EXPLORA, 0, 0))
+    }
+    return FeatureCollection.fromFeatures(lineas)
+}
 
 private const val MASCARA_RGB = 0xFFFFFF
 
 private fun hexadecimal(color: Int): String = String.format(Locale.ROOT, "#%06X", color and MASCARA_RGB)
 
+/** Qué cambia el mapa de la animación: lo que se manda a MapLibre una vez por entrada (ver [exploracionGeoJson]). */
+private data class Geometria(
+    val segmentos: List<SegmentoExploracion>,
+    val candidatas: List<CandidataExploracion>,
+    val elegida: String?,
+    val caminoProbable: List<PuntoGeo>,
+)
+
 /**
- * «Buscando camino»: capa de líneas animadas del mapa, ligera. Un solo `GeoJsonSource` que se reescribe a ~15 fps
- * mientras la animación cambia (y solo si el fotograma cambió: ver [Fotograma.huella]; las geometrías se cachean, solo
- * cambia la opacidad), sin recomposiciones por fotograma: el tictac es un bucle de `Handler` (no depende de la escala
- * de animación del sistema) que se para solo cuando todo queda quieto. El pulso del camino probable mueve solo la
- * opacidad de su capa (a ~10 fps) y la geometría se manda una vez por cada camino nuevo. [pausar] y [reanudar] paran
- * y retoman el tictac con la pantalla (`activar(false)` / `activar(true)` de la vista del mapa).
+ * «Buscando camino»: capa de líneas animadas del mapa, ligera. Un solo `GeoJsonSource` con TODA la geometría, enviada
+ * una vez por entrada nueva; en cada fotograma (~30 fps mientras dura la animación, nada después) solo cambian los
+ * filtros por `orden` / `idx` (qué segmentos y candidatas se ven) y la opacidad de cada capa, y solo los que
+ * cambiaron respecto al fotograma anterior ([Fotograma] es un `data class` con opacidades a pasos). El tictac es un
+ * bucle de `Handler` (no depende de la escala de animación del sistema) que se para solo cuando todo queda quieto.
+ * El pulso del camino probable mueve solo la opacidad de su capa (a ~5 fps). [pausar] y [reanudar] paran y retoman el
+ * tictac con la pantalla.
  *
- * Cinco `LineLayer` (dos contornos carbón y las líneas de exploración, camino
- * probable y candidatas) que se leen sobre mapa claro, oscuro y satélite; se instalan justo bajo la primera capa de
- * símbolos, ANTES de [CapaRuta], así que la ruta de verdad queda encima. Una instancia por mapa.
- *
- * Qué estado necesita (ver [EntradaExploracion]): `calculando` (los estados `Cargando` y `Recalculando`), los
- * `segmentos` de `ExploracionVisual.explorar(origen, destino)` (calculados fuera del hilo principal al empezar el
- * cálculo), las `candidatas` y la `elegida` cuando llegan, y el `caminoProbable` de
- * `ExploracionVisual.caminoProbable(posición, rumbo, vía, trazas)` en conducción libre (como mucho una vez por
- * segundo). Al terminar (elegida ya en rojo, cuando [CapaRuta] ha tomado el relevo), el llamador pasa
- * [EntradaExploracion.VACIA] y la capa se limpia. Con `visible = false` (ajuste «Qué canta») no se pinta nada.
+ * Con [EntradaExploracion.ocultarRuta] la línea de la ruta (`CapaRuta`) se oculta mientras dura la animación y vuelve
+ * al limpiarse. Nueve `LineLayer` (contornos carbón y líneas) bajo la primera capa de símbolos, ANTES de `CapaRuta`.
+ * Al acabar una animación anota en el logcat cuántos fotogramas se pintaron y cuánto tardó cada uno.
  */
 @Suppress("TooManyFunctions") // una función por capa y por tramo de la instalación
 internal class CapaExploracion {
     private val tiempo = LineaTiempoExploracion()
     private var fuente: GeoJsonSource? = null
-    private var capaProbable: LineLayer? = null
-    private var huellaEnviada: Int? = null
+    private var estiloActual: Style? = null
+    private var capas: Capas? = null
+    private var geometriaEnviada: Geometria? = null
+    private var aplicado: Fotograma? = null
+    private var rutaOculta = false
+    private var rutaOcultaAplicada: Boolean? = null
     private val manejador by lazy { Handler(Looper.getMainLooper()) }
     private val tictac =
         Runnable {
@@ -414,28 +344,81 @@ internal class CapaExploracion {
         }
     private var tictacProgramado = false
     private var pausada = false
-    private val trazos = HashMap<Int, Pair<List<PuntoGeo>, LineString>>()
+    private val medida = Medida()
+
+    /** Las capas del estilo actual (para no buscarlas por id en cada fotograma). */
+    private class Capas(
+        val bordeExplora: LineLayer,
+        val tenue: LineLayer,
+        val frente: LineLayer,
+        val candidata: Par,
+        val elegida: Par,
+        val probable: LineLayer,
+    )
+
+    /** Una línea con su contorno carbón debajo. */
+    private class Par(
+        val borde: LineLayer,
+        val linea: LineLayer,
+    )
+
+    /** Fotogramas pintados y lo que tardó cada uno en la animación en curso. */
+    private class Medida {
+        var fotogramas = 0
+        var totalNs = 0L
+        var maxNs = 0L
+
+        fun anotar(ns: Long) {
+            fotogramas++
+            totalNs += ns
+            if (ns > maxNs) maxNs = ns
+        }
+
+        fun volcar() {
+            if (fotogramas > 0) {
+                val medioUs = totalNs / fotogramas / MIL
+                val maxUs = maxNs / MIL
+                Log.i(ETIQUETA_MEDIDA, "animacion fotogramas=$fotogramas pintar_us_medio=$medioUs max_us=$maxUs")
+            }
+            fotogramas = 0
+            totalNs = 0L
+            maxNs = 0L
+        }
+    }
 
     fun instalar(estilo: Style) {
         detener()
-        huellaEnviada = null
+        aplicado = null
+        geometriaEnviada = null
+        rutaOcultaAplicada = null
+        estiloActual = estilo
         val nueva = GeoJsonSource(ID_FUENTE, FeatureCollection.fromFeatures(emptyList<Feature>()))
         estilo.addSource(nueva)
         fuente = nueva
         val carbon = DarkColors.surfaceContainerLowest.toArgb()
+        val fino = esTipo(TipoLinea.EXPLORA)
+        val bordeExplora = borde(ID_BORDE_EXPLORA, carbon, anchoFino(EXTRA_BORDE), fino)
+        val bordeProbable = borde(ID_BORDE_PROBABLE, carbon, anchoFino(EXTRA_BORDE), esTipo(TipoLinea.PROBABLE))
+        bordeProbable.setProperties(PropertyFactory.lineOpacity(OPACIDAD_BORDE_PROBABLE * OPACIDAD_BORDE))
+        val bordeCandidata = borde(ID_BORDE_CANDIDATA, carbon, anchoGrueso(EXTRA_BORDE), esTipo(TipoLinea.CANDIDATA))
+        val bordeElegida = borde(ID_BORDE_ELEGIDA, carbon, anchoGrueso(EXTRA_BORDE), esTipo(TipoLinea.ELEGIDA))
+        val tenue = lineaExplora(ID_EXPLORA_TENUE)
+        val frente = lineaExplora(ID_EXPLORA_FRENTE)
         val probable = lineaProbable()
-        capaProbable = probable
-        val gruesas = esTipo(TipoLinea.CANDIDATA, TipoLinea.ELEGIDA)
-        val capas =
-            listOf(
-                borde(ID_BORDE_FINO, carbon, anchoFino(EXTRA_BORDE), esTipo(TipoLinea.EXPLORA, TipoLinea.PROBABLE)),
-                borde(ID_BORDE_GRUESO, carbon, anchoGrueso(EXTRA_BORDE), gruesas),
-                lineaExplora(),
-                probable,
-                lineaCandidata(),
-            )
+        val candidata = lineaGruesa(ID_LINEA_CANDIDATA, TipoLinea.CANDIDATA)
+        val elegida = lineaGruesa(ID_LINEA_ELEGIDA, TipoLinea.ELEGIDA)
         val etiquetas = estilo.layers.firstOrNull { it is SymbolLayer }?.id
-        capas.forEach { if (etiquetas != null) estilo.addLayerBelow(it, etiquetas) else estilo.addLayer(it) }
+        listOf(bordeExplora, bordeProbable, tenue, frente, probable, bordeCandidata, candidata, bordeElegida, elegida)
+            .forEach { if (etiquetas != null) estilo.addLayerBelow(it, etiquetas) else estilo.addLayer(it) }
+        capas =
+            Capas(
+                bordeExplora,
+                tenue,
+                frente,
+                Par(bordeCandidata, candidata),
+                Par(bordeElegida, elegida),
+                probable,
+            )
     }
 
     /**
@@ -448,9 +431,12 @@ internal class CapaExploracion {
         visible: Boolean = true,
     ) {
         fuente = estilo.getSourceAs<GeoJsonSource>(ID_FUENTE) ?: return
-        capaProbable = estilo.getLayerAs<LineLayer>(ID_LINEA_PROBABLE)
+        estiloActual = estilo
+        val efectiva = if (visible) entrada else EntradaExploracion.VACIA
         val ahora = SystemClock.uptimeMillis()
-        tiempo.entrar(if (visible) entrada else EntradaExploracion.VACIA, ahora)
+        tiempo.entrar(efectiva, ahora)
+        enviarGeometria(efectiva)
+        rutaOculta = efectiva.ocultarRuta
         pintar(ahora)
     }
 
@@ -472,22 +458,74 @@ internal class CapaExploracion {
         if (fuente != null) pintar(SystemClock.uptimeMillis())
     }
 
+    /** Manda la geometría solo si cambió (una vez por entrada, no por fotograma). */
+    private fun enviarGeometria(entrada: EntradaExploracion) {
+        val nueva = Geometria(entrada.segmentos, entrada.candidatas, entrada.elegida, entrada.caminoProbable)
+        if (nueva == geometriaEnviada) return
+        geometriaEnviada = nueva
+        aplicado = null
+        fuente?.setGeoJson(exploracionGeoJson(entrada))
+    }
+
     private fun pintar(ahoraMs: Long) {
+        val inicioNs = System.nanoTime()
         val f = tiempo.fotograma(ahoraMs)
-        if (f.huella != huellaEnviada) {
-            huellaEnviada = f.huella
-            fuente?.setGeoJson(exploracionGeoJson(f.lineas, ::trazoCacheado))
-            trazos.keys.retainAll(f.lineas.map { it.clave }.toSet())
+        aplicarFotograma(f)
+        aplicarRutaOculta()
+        if (f.pulsando) capas?.probable?.setProperties(PropertyFactory.lineOpacity(opacidadPulso(ahoraMs)))
+        if (f.animando) {
+            medida.anotar(System.nanoTime() - inicioNs)
+        } else {
+            medida.volcar()
         }
-        if (f.pulsando) capaProbable?.setProperties(PropertyFactory.lineOpacity(opacidadPulso(ahoraMs)))
         gestionarTictac(f.animando, f.pulsando)
     }
 
-    /** El `LineString` de [linea]: el de antes si su geometría es la misma lista; si no, uno nuevo. */
-    private fun trazoCacheado(linea: LineaVisual): LineString {
-        val previo = trazos[linea.clave]
-        if (previo != null && previo.first === linea.puntos) return previo.second
-        return trazoDe(linea).also { trazos[linea.clave] = linea.puntos to it }
+    /** Solo manda a MapLibre lo que cambió respecto al fotograma anterior. */
+    private fun aplicarFotograma(f: Fotograma) {
+        val c = capas ?: return
+        val antes = aplicado
+        if (antes == f) return
+        if (antes == null || antes.reveladas != f.reveladas || antes.desdeFrente != f.desdeFrente) {
+            c.tenue.setFilter(filtroExploracion(f.desdeFrente, 0))
+            c.frente.setFilter(filtroExploracion(f.reveladas, f.desdeFrente))
+            c.bordeExplora.setFilter(filtroExploracion(f.reveladas, 0))
+        }
+        if (antes == null || antes.opacidadExploracion != f.opacidadExploracion) {
+            c.tenue.setProperties(PropertyFactory.lineOpacity(OPACIDAD_TENUE * f.opacidadExploracion))
+            c.frente.setProperties(PropertyFactory.lineOpacity(OPACIDAD_FRENTE * f.opacidadExploracion))
+            c.bordeExplora.setProperties(
+                PropertyFactory.lineOpacity(OPACIDAD_BORDE * OPACIDAD_TENUE * f.opacidadExploracion),
+            )
+        }
+        if (antes == null || antes.candidatasVisibles != f.candidatasVisibles) {
+            val filtro = filtroCandidatas(f.candidatasVisibles)
+            c.candidata.linea.setFilter(filtro)
+            c.candidata.borde.setFilter(filtro)
+        }
+        if (antes == null || antes.opacidadCandidatas != f.opacidadCandidatas) {
+            c.candidata.linea.setProperties(PropertyFactory.lineOpacity(f.opacidadCandidatas))
+            c.candidata.borde.setProperties(PropertyFactory.lineOpacity(OPACIDAD_BORDE * f.opacidadCandidatas))
+        }
+        if (antes == null || antes.opacidadElegida != f.opacidadElegida) {
+            c.elegida.linea.setProperties(PropertyFactory.lineOpacity(f.opacidadElegida))
+            c.elegida.borde.setProperties(PropertyFactory.lineOpacity(OPACIDAD_BORDE * f.opacidadElegida))
+        }
+        aplicado = f
+    }
+
+    /** Oculta o muestra la línea de la ruta de verdad; si aún no existe (estilo recién cargado) se reintenta. */
+    private fun aplicarRutaOculta() {
+        if (rutaOcultaAplicada != rutaOculta) {
+            val linea = estiloActual?.getLayer(ID_LINEA_RUTA)
+            val borde = estiloActual?.getLayer(ID_BORDE_RUTA)
+            if (linea != null && borde != null) {
+                val visibilidad = PropertyFactory.visibility(if (rutaOculta) Property.NONE else Property.VISIBLE)
+                linea.setProperties(visibilidad)
+                borde.setProperties(visibilidad)
+                rutaOcultaAplicada = rutaOculta
+            }
+        }
     }
 
     private fun gestionarTictac(
@@ -525,12 +563,25 @@ internal class CapaExploracion {
     private fun esTipo(tipo: TipoLinea): Expression =
         Expression.eq(Expression.get(PROPIEDAD_TIPO_LINEA), Expression.literal(tipo.valor))
 
-    private fun esTipo(
-        uno: TipoLinea,
-        otro: TipoLinea,
-    ): Expression = Expression.any(esTipo(uno), esTipo(otro))
+    /** Segmentos de exploración con `orden` en [desde] hasta [hasta] (sin incluir). */
+    private fun filtroExploracion(
+        hasta: Int,
+        desde: Int,
+    ): Expression =
+        Expression.all(
+            esTipo(TipoLinea.EXPLORA),
+            Expression.gte(Expression.get(PROPIEDAD_ORDEN_LINEA), Expression.literal(desde)),
+            Expression.lt(Expression.get(PROPIEDAD_ORDEN_LINEA), Expression.literal(hasta)),
+        )
 
-    /** Contorno carbón de las líneas que pasan el [filtro] (más ancho y tenue): lectura sobre mapa claro y satélite. */
+    /** Las [visibles] primeras candidatas (por `idx`). */
+    private fun filtroCandidatas(visibles: Int): Expression =
+        Expression.all(
+            esTipo(TipoLinea.CANDIDATA),
+            Expression.lt(Expression.get(PROPIEDAD_INDICE_LINEA), Expression.literal(visibles)),
+        )
+
+    /** Contorno carbón (más ancho y tenue): lectura sobre mapa claro y satélite. La opacidad la pone cada fotograma. */
     private fun borde(
         id: String,
         color: Int,
@@ -540,19 +591,17 @@ internal class CapaExploracion {
         LineLayer(id, ID_FUENTE)
             .withProperties(
                 PropertyFactory.lineColor(color),
-                PropertyFactory.lineOpacity(
-                    Expression.product(Expression.get(PROPIEDAD_OPACIDAD_LINEA), Expression.literal(OPACIDAD_BORDE)),
-                ),
+                PropertyFactory.lineOpacity(0f),
                 PropertyFactory.lineCap(Property.LINE_CAP_ROUND),
                 PropertyFactory.lineJoin(Property.LINE_JOIN_ROUND),
                 PropertyFactory.lineWidth(ancho),
             ).withFilter(filtro)
 
-    private fun lineaExplora(): LineLayer =
-        LineLayer(ID_LINEA_EXPLORA, ID_FUENTE)
+    private fun lineaExplora(id: String): LineLayer =
+        LineLayer(id, ID_FUENTE)
             .withProperties(
-                PropertyFactory.lineColor(Expression.toColor(Expression.get(PROPIEDAD_COLOR_LINEA))),
-                PropertyFactory.lineOpacity(Expression.get(PROPIEDAD_OPACIDAD_LINEA)),
+                PropertyFactory.lineColor(COLOR_EXPLORA),
+                PropertyFactory.lineOpacity(0f),
                 PropertyFactory.lineCap(Property.LINE_CAP_ROUND),
                 PropertyFactory.lineJoin(Property.LINE_JOIN_ROUND),
                 PropertyFactory.lineWidth(anchoFino(0f)),
@@ -561,20 +610,26 @@ internal class CapaExploracion {
     private fun lineaProbable(): LineLayer =
         LineLayer(ID_LINEA_PROBABLE, ID_FUENTE)
             .withProperties(
-                PropertyFactory.lineColor(Expression.toColor(Expression.get(PROPIEDAD_COLOR_LINEA))),
+                PropertyFactory.lineColor(COLOR_EXPLORA),
                 PropertyFactory.lineOpacity(PULSO_MIN),
                 PropertyFactory.lineDasharray(GUIONES_PROBABLE),
                 PropertyFactory.lineJoin(Property.LINE_JOIN_ROUND),
                 PropertyFactory.lineWidth(anchoFino(0f)),
             ).withFilter(esTipo(TipoLinea.PROBABLE))
 
-    private fun lineaCandidata(): LineLayer =
-        LineLayer(ID_LINEA_CANDIDATA, ID_FUENTE)
+    /** Línea gruesa de las candidatas o de la elegida; el color sale de la propiedad del feature. */
+    private fun lineaGruesa(
+        id: String,
+        tipo: TipoLinea,
+    ): LineLayer =
+        LineLayer(id, ID_FUENTE)
             .withProperties(
                 PropertyFactory.lineColor(Expression.toColor(Expression.get(PROPIEDAD_COLOR_LINEA))),
-                PropertyFactory.lineOpacity(Expression.get(PROPIEDAD_OPACIDAD_LINEA)),
+                PropertyFactory.lineOpacity(0f),
                 PropertyFactory.lineCap(Property.LINE_CAP_ROUND),
                 PropertyFactory.lineJoin(Property.LINE_JOIN_ROUND),
                 PropertyFactory.lineWidth(anchoGrueso(0f)),
-            ).withFilter(esTipo(TipoLinea.CANDIDATA, TipoLinea.ELEGIDA))
+            ).withFilter(esTipo(tipo))
 }
+
+private const val MIL = 1_000L

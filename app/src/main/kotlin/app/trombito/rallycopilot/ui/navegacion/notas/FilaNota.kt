@@ -13,10 +13,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.ReadOnlyComposable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -28,11 +24,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
-import androidx.compose.ui.text.AnnotatedString
-import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
@@ -47,18 +39,14 @@ import app.trombito.rallycopilot.ui.theme.LocalColoresRally
 import app.trombito.rallycopilot.ui.theme.LocalTemaOscuro
 
 internal const val OPACIDAD_FONDO = 0.94f
-private const val REDUCCION_FUENTE = 0.92f
-private const val FRACCION_TEXTO_MINIMO = 0.7f
-private const val FRACCION_TEXTO_MINIMO_CON_DISTANCIA = 0.65f
 private const val FRACCION_TEXTO_DISTANCIA = 0.6f
 private val FONDO_ACTIVA_OSCURO = Color(0xFF2A2008)
 private val SESGO = 10.dp
-private val SESGO_COMPACTO = 6.dp
 
 /**
- * Medidas de una fila: la primera nota va grande y las siguientes en pequeño. [lineas] es el máximo de líneas del
- * texto, que antes de recortarse reduce la fuente hasta el 70 % (65 % con distancia, que le quita sitio); las
- * pequeñas [abreviar] (IZQ, DER, HORQ). Solo la grande y la compacta (la primera nota) escriben la [distancia].
+ * Medidas de una fila: la primera nota va grande y las siguientes en pequeño. [texto] es el tamaño máximo de la letra
+ * en dp reales (la letra real la elige [TextoNotaFijo] para el peor caso de todas las notas) y [lineas] las líneas
+ * fijas del texto. Solo la grande (la primera nota) escribe la [distancia].
  */
 @Suppress("LongParameterList") // todas las medidas de una fila, fijas por diseño
 internal class Medidas(
@@ -68,21 +56,13 @@ internal class Medidas(
     val forma: Shape,
     val relleno: Dp,
     val lineas: Int,
-    val abreviar: Boolean,
     val distancia: Boolean = false,
-) {
-    val textoMinimo: TextUnit
-        get() = texto * if (distancia) FRACCION_TEXTO_MINIMO_CON_DISTANCIA else FRACCION_TEXTO_MINIMO
-}
+)
 
-internal val MEDIDAS_GRANDE = Medidas(48.dp, 24.sp, 28.dp, ParalelogramoShape(SESGO), SESGO + 8.dp, 2, false, true)
-internal val MEDIDAS_COMPACTA =
-    Medidas(32.dp, 20.sp, 22.dp, ParalelogramoShape(SESGO_COMPACTO), SESGO_COMPACTO + 8.dp, 1, false, true)
+internal val MEDIDAS_GRANDE = Medidas(48.dp, 24.sp, 28.dp, ParalelogramoShape(SESGO), SESGO + 8.dp, 2, true)
 internal val FORMA_ENORME = RoundedCornerShape(24.dp)
-internal val MEDIDAS_ENORME = Medidas(200.dp, 44.sp, 64.dp, FORMA_ENORME, 24.dp, 2, false, true)
-internal val MEDIDAS_ENORME_APAISADA = Medidas(116.dp, 36.sp, 40.dp, FORMA_ENORME, 16.dp, 2, false, true)
-internal val MEDIDAS_ROADBOOK_LADO =
-    Medidas(36.dp, 20.sp, 24.dp, ParalelogramoShape(SESGO_COMPACTO), SESGO_COMPACTO + 8.dp, 1, true, true)
+internal val MEDIDAS_ENORME = Medidas(200.dp, 44.sp, 64.dp, FORMA_ENORME, 24.dp, 2, true)
+internal val MEDIDAS_ENORME_APAISADA = Medidas(116.dp, 36.sp, 40.dp, FORMA_ENORME, 16.dp, 2, true)
 
 @Composable
 internal fun FilaNota(
@@ -115,11 +95,13 @@ internal fun FilaNota(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         IconosDeLaNota(elemento, indice, simplificadas, color, medidas)
-        TextoAjustado(
-            texto = textoNota(elemento, simplificadas, medidas.abreviar),
+        TextoNotaFijo(
+            texto = textoNota(elemento, simplificadas).text,
             color = color,
-            medidas = medidas,
+            maximo = medidas.texto.value.dp,
             modifier = Modifier.weight(1f),
+            lineas = medidas.lineas,
+            elipsis = esTextoLibre(elemento),
         )
         if (medidas.distancia) {
             DistanciaNota(
@@ -172,36 +154,42 @@ internal fun RowScope.IconosDeLaNota(
     }
 }
 
-/** Texto de la nota: reduce la fuente (hasta el mínimo de [medidas]) antes de recortar con «…». */
+/**
+ * Los iconos de aviso de la nota en una fila corta, para el lado de la tarjeta del carrete: avisos unidos (menos el
+ * «cuidado», que es la insignia), puente de la curva e insignia «!» si pide precaución. Como mucho [MAX_AVISOS_FILA]
+ * (los últimos), cada uno de [lado] dp.
+ */
 @Composable
-internal fun TextoAjustado(
-    texto: AnnotatedString,
+internal fun AvisosDeLaNota(
+    elemento: ElementoHoja,
+    indice: Int,
     color: Color,
-    medidas: Medidas,
+    lado: Dp,
     modifier: Modifier = Modifier,
-    alineacion: TextAlign = TextAlign.Unspecified,
 ) {
-    var tamano by remember(texto, medidas) { mutableStateOf(medidas.texto) }
-    Text(
-        text = texto,
-        color = color,
-        style =
-            MaterialTheme.typography.titleLarge.copy(
-                fontSize = tamano,
-                fontWeight = FontWeight.Black,
-                fontStyle = FontStyle.Italic,
-            ),
-        maxLines = medidas.lineas,
-        textAlign = alineacion,
-        overflow = TextOverflow.Ellipsis,
-        onTextLayout = {
-            if (it.hasVisualOverflow && tamano.value > medidas.textoMinimo.value) {
-                tamano = (tamano.value * REDUCCION_FUENTE).coerceAtLeast(medidas.textoMinimo.value).sp
-            }
-        },
-        modifier = modifier,
-    )
+    val nota = elemento as? ElementoHoja.DeNota
+    val tipos =
+        nota
+            ?.let { n ->
+                n.avisosUnidos.map { it.tipo }.filterNot { it == TipoAviso.CUIDADO } +
+                    listOfNotNull(TipoAviso.PUENTE.takeIf { n.sobrePuente != null })
+            }.orEmpty()
+    val cuidado = nota != null && esCuidado(elemento)
+    if (tipos.isEmpty() && !cuidado) return
+    Row(modifier, horizontalArrangement = Arrangement.spacedBy(2.dp), verticalAlignment = Alignment.CenterVertically) {
+        tipos.takeLast(if (cuidado) MAX_AVISOS_FILA - 1 else MAX_AVISOS_FILA).forEach {
+            Icono(
+                recurso = iconoAviso(it),
+                color = colorAviso(it, color),
+                lado = lado,
+                modifier = Modifier.testTag("$ETIQUETA_NOTA_AVISO_PREFIJO$indice-${it.name}"),
+            )
+        }
+        if (cuidado) InsigniaCuidado(lado, Modifier.testTag(ETIQUETA_NOTA_CUIDADO_PREFIJO + indice))
+    }
 }
+
+internal const val MAX_AVISOS_FILA = 4
 
 /** «120 m»: a cuánto está la nota, en una línea y más pequeña que su texto. TalkBack ya la lee en la descripción. */
 @Composable
@@ -244,7 +232,7 @@ internal fun esCuidado(elemento: ElementoHoja): Boolean =
 
 @Composable
 @ReadOnlyComposable
-private fun colorAviso(
+internal fun colorAviso(
     tipo: TipoAviso,
     normal: Color,
 ): Color = if (tipo.esCuidado) LocalColoresRally.current.aviso else normal

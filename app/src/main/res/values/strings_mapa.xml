@@ -114,10 +114,6 @@
     <string name="ajustes_zoom_cerca">Más cerca</string>
     <string name="ajustes_zoom_muy_cerca">Mucho más cerca</string>
     <string name="ajustes_icono_titulo">Icono de posición</string>
-    <string name="ajustes_icono_flecha">Flecha</string>
-    <string name="ajustes_icono_flecha_wrc">Flecha de rally</string>
-    <string name="ajustes_icono_coche">Coche de rally</string>
-    <string name="ajustes_icono_casco">Casco de Trombito</string>
     <string name="ajustes_orientacion_titulo">Orientación del mapa</string>
     <string name="ajustes_orientacion_rumbo">Rumbo arriba</string>
     <string name="ajustes_orientacion_norte">Norte arriba</string>

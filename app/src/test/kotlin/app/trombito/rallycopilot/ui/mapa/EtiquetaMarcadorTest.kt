@@ -302,18 +302,40 @@ class EtiquetaMarcadorTest {
     }
 
     @Test
-    fun `la feature lleva inicial, color de la letra y rotulo para las capas`() {
+    fun `la feature lleva inicial, color de la letra y datos de la tarjeta, sin rotulo`() {
         val rotulo = rotuloMarcador(recursos, datos("Récord", null, 60.0, 120.0, null).copy(inicial = "R"))
         val punto = Feature.fromGeometry(Point.fromLngLat(2.9, 39.6))
         punto.conDatosMarcador("RECORD", COLOR_FANTASMA_RECORD, rotulo)
         assertEquals("R", punto.getStringProperty(PROPIEDAD_INICIAL))
         assertEquals("#14161A", punto.getStringProperty(PROPIEDAD_COLOR_INICIAL))
-        assertEquals("60 km/h · +120 m", punto.getStringProperty(PROPIEDAD_ROTULO))
+        // Sin rótulo fijo: los datos van solo a la tarjeta que sale al tocar.
+        assertEquals(60, punto.getNumberProperty(PROPIEDAD_KMH).toInt())
+        assertTrue(!punto.hasProperty(ROTULO_FIJO_ANTIGUO))
         assertTrue(!punto.hasProperty(PROPIEDAD_DELTA_S))
-        // Un rótulo vacío no escribe la propiedad: la capa de rótulos filtra por ella.
+        // Tampoco un marcador sin datos lleva rótulo.
         val vacio = Feature.fromGeometry(Point.fromLngLat(2.9, 39.6))
         val sinDatos = rotuloMarcador(recursos, datos("Media", null, null, null, null).copy(inicial = "M"))
         vacio.conDatosMarcador("MEDIA", COLOR_FANTASMA_MEDIA, sinDatos)
-        assertTrue(!vacio.hasProperty(PROPIEDAD_ROTULO))
+        assertTrue(!vacio.hasProperty(ROTULO_FIJO_ANTIGUO))
+    }
+
+    @Test
+    fun `un nombre largo se acota para no envolver a una tercera linea sobre el globo`() {
+        val largo = "Joan Lopez Ferrer de Mallorca con mucho nombre"
+        val rotulo = rotuloMarcador(recursos, datos(largo, largo, 60.0, 120.0, null))
+        val lineas = rotulo.texto.lines()
+        assertEquals(2, lineas.size)
+        assertEquals(MAX_NOMBRE_ROTULO, lineas[0].length)
+        assertTrue(lineas[0].endsWith("…"))
+        assertEquals("60 km/h · +120 m", lineas[1])
+        // La tarjeta conserva el título completo.
+        assertEquals(largo, rotulo.titulo)
+        // Un nombre dentro del tope, o con la línea de «hace N s», no se toca.
+        assertEquals("Ana", nombreAcotado("Ana"))
+        assertEquals("Ana\nhace 70 s", nombreAcotado("Ana\nhace 70 s"))
+        assertEquals("a".repeat(MAX_NOMBRE_ROTULO), nombreAcotado("a".repeat(MAX_NOMBRE_ROTULO)))
+        // Un emoji (dos unidades UTF-16) no se parte.
+        val cohete = "🚀"
+        assertEquals(cohete.repeat(MAX_NOMBRE_ROTULO - 1) + "…", nombreAcotado(cohete.repeat(MAX_NOMBRE_ROTULO + 3)))
     }
 }

@@ -152,7 +152,7 @@ void main() {
 }
 """
 
-    val MAR_VERT = """#version 300 es
+    const val MAR_VERT = """#version 300 es
 precision highp float;
 uniform mat4 uVP;
 uniform float uZMar;      // altura del mar respecto a la cámara
@@ -186,7 +186,7 @@ void main() {
 }
 """
 
-    val CINTA_VERT = """#version 300 es
+    const val CINTA_VERT = """#version 300 es
 precision highp float;
 layout(location = 0) in vec3 aPos;      // metros respecto al origen de la proyección
 layout(location = 1) in vec4 aDatos;    // normal izquierda (x, y), lado (-1/+1), distancia de arco
@@ -215,7 +215,7 @@ void main() {
 }
 """
 
-    /** Paleta de la velocidad de la app (`PaletaVelocidad`): violeta, magenta, naranja, amarillo. */
+    /** Rastro rojo de la app (`PaletaMarca.ROJO_ACENTO`): solo se pinta lo ya recorrido; lo de delante no se ve. */
     val CINTA_FRAG = """#version 300 es
 precision highp float;
 in float vS;
@@ -224,39 +224,26 @@ in float vLado;
 in vec3 vRel;
 uniform float uS;          // distancia de arco del coche
 uniform float uAlfaDetras;
-uniform float uAlfaDelante;
 uniform float uFactor;
 uniform float uNiebla;
 uniform vec3 uSol;
-uniform vec2 uEscalaVel;   // velocidad mínima y máxima de la escala (m/s)
 out vec4 color;
 $CIELO
-vec3 paleta(float f) {
-    vec3 a = vec3(0.482, 0.380, 1.0);
-    vec3 b = vec3(0.851, 0.275, 0.714);
-    vec3 c = vec3(1.0, 0.478, 0.239);
-    vec3 d = vec3(1.0, 0.882, 0.302);
-    if (f < 0.33) return mix(a, b, f / 0.33);
-    if (f < 0.66) return mix(b, c, (f - 0.33) / 0.33);
-    return mix(c, d, (f - 0.66) / 0.34);
-}
 void main() {
+    if (vS > uS) discard;                                  // lo que queda por delante no se ve
     if (vVel.y > 1.5 && fract(vS / 30.0) > 0.5) discard;   // túnel: discontinua
-    float f = clamp((vVel.x - uEscalaVel.x) / max(uEscalaVel.y - uEscalaVel.x, 0.1), 0.0, 1.0);
-    vec3 c = paleta(f);
-    float pasado = step(vS, uS);
+    vec3 c = vec3(0.878, 0.165, 0.196) * 1.08 + 0.04;
     float borde = 1.0 - smoothstep(0.55, 1.0, abs(vLado));
-    c = mix(c * 0.62, c * 1.12 + 0.08, pasado);
-    float a = mix(uAlfaDelante, uAlfaDetras, pasado) * uFactor;
+    float a = uAlfaDetras * uFactor;
     float d = length(vRel);
     vec3 dir = vRel / max(d, 0.001);
     vec3 horizonte = colorCielo(vec3(dir.xy / max(length(dir.xy), 0.001) * 0.999, 0.0), uSol);
-    c = mix(c, horizonte, clamp(1.0 - exp(-d * uNiebla * 0.7), 0.0, 1.0));
+    c = mix(c, horizonte, clamp(1.0 - exp(-d * uNiebla * 0.7), 0.0, 0.6));
     color = vec4(c, a * (0.55 + 0.45 * borde));
 }
 """
 
-    val CAJA_VERT = """#version 300 es
+    const val CAJA_VERT = """#version 300 es
 precision highp float;
 layout(location = 0) in vec3 aPos;      // cubo unidad: x, y en −0,5..0,5 y z en 0..1
 layout(location = 1) in vec3 aNormal;
@@ -294,29 +281,6 @@ void main() {
     vec3 horizonte = colorCielo(vec3(dir.xy / max(length(dir.xy), 0.001) * 0.999, 0.0), uSol);
     c = mix(c, horizonte, clamp(1.0 - exp(-d * uNiebla * 0.5), 0.0, 0.8));
     color = vec4(c, uColor.a);
-}
-"""
-
-    val PUNTO_VERT = """#version 300 es
-precision highp float;
-uniform mat4 uVP;
-uniform vec3 uPos;           // respecto a la cámara
-uniform float uPx;
-void main() {
-    gl_Position = uVP * vec4(uPos, 1.0);
-    gl_PointSize = uPx;
-}
-"""
-
-    val PUNTO_FRAG = """#version 300 es
-precision highp float;
-out vec4 color;
-void main() {
-    vec2 p = gl_PointCoord * 2.0 - 1.0;
-    float r = length(p);
-    if (r > 1.0) discard;
-    vec3 c = mix(vec3(1.0), vec3(1.0, 0.12, 0.08), smoothstep(0.45, 0.7, r));
-    color = vec4(c, 1.0);
 }
 """
 

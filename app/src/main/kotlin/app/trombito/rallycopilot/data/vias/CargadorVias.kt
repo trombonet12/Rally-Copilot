@@ -4,6 +4,7 @@ import android.util.Log
 import app.trombito.rallycopilot.data.datosmapa.EsperaDatosSembrados
 import app.trombito.rallycopilot.data.region.RegionActiva
 import app.trombito.rallycopilot.di.DispatcherIo
+import app.trombito.rallycopilot.domain.diagnostico.RegistroDiagnostico
 import app.trombito.rallycopilot.motor.alertas.CajaGeo
 import app.trombito.rallycopilot.motor.geo.PuntoGeo
 import app.trombito.rallycopilot.motor.vias.GrafoVias
@@ -42,6 +43,13 @@ interface FuenteVias {
      * por fijación; [datos] revalida el archivo y se llama al empezar una conducción (REN-16).
      */
     fun enMemoria(): DatosVias? = null
+
+    /**
+     * Las vías ya en memoria que sirven para [punto] (las de siempre con una región; con varias, la zona cargada si
+     * [punto] sigue cerca de su centro), sin tocar el disco ni esperar al cerrojo de las cargas; null si no hay. Para
+     * lo que es decoración y no debe quedarse parado detrás de una carga larga. Por defecto, [enMemoria].
+     */
+    fun enMemoriaCerca(punto: PuntoGeo): DatosVias? = enMemoria()
 
     /**
      * Solo las vías a menos de [radioM] metros de [centro] (por lotes, con caché); sirve para una región grande sin
@@ -124,6 +132,8 @@ class CargadorVias internal constructor(
     private val siembra: EsperaDatosSembrados,
     /** Milisegundos monótonos; solo lo cambian las pruebas. */
     private val reloj: () -> Long,
+    /** Diagnóstico de las cargas (regiones, vías, lotes y esperas): sin coordenadas. */
+    private val registro: RegistroDiagnostico = RegistroDiagnostico.Nulo,
 ) : FuenteVias {
     internal constructor(
         ubicacion: () -> File,
@@ -142,7 +152,8 @@ class CargadorVias internal constructor(
         region: RegionActiva,
         @DispatcherIo dispatcher: CoroutineDispatcher,
         siembra: EsperaDatosSembrados,
-    ) : this({ viasInstaladas(region) }, dispatcher, siembra, RELOJ_SISTEMA)
+        registro: RegistroDiagnostico = RegistroDiagnostico.Nulo,
+    ) : this({ viasInstaladas(region) }, dispatcher, siembra, RELOJ_SISTEMA, registro)
 
     /** Un archivo en un instante: si cambia su fecha o su tamaño, lo cargado de él ya no vale. */
     private data class Firma(
@@ -212,6 +223,13 @@ class CargadorVias internal constructor(
 
     override fun enMemoria(): DatosVias? = cargado?.datos
 
+    override fun enMemoriaCerca(punto: PuntoGeo): DatosVias? =
+        if (variasRegiones()) {
+            zona?.takeIf { it.centro.distanciaA(punto) <= RADIO_REUTILIZAR_M }?.datos
+        } else {
+            enMemoria()
+        }
+
     override fun variasRegiones(): Boolean {
         val ahora = reloj()
         if (variasEn == SIN_COMPROBAR || ahora - variasEn >= PLAZO_COMPROBAR_MS) {
@@ -232,7 +250,10 @@ class CargadorVias internal constructor(
         radioM: Double,
     ): DatosVias? =
         datosDe(listOf(centro), radioM).also { datos ->
-            zona = if (datos != null && radioM >= RADIO_SEGUIR_M) Zona(centro, datos) else null
+            // Solo la consulta de seguir la vía (radio grande) fija la zona reutilizable: otra con un radio menor
+            // (p. ej. «vía por delante») no debe borrarla, o la siguiente fijación reconstruiría el grafo bajo el
+            // cerrojo.
+            if (radioM >= RADIO_SEGUIR_M) zona = datos?.let { Zona(centro, it) }
         }
 
     override suspend fun datosRuta(
@@ -246,7 +267,14 @@ class CargadorVias internal constructor(
     ): DatosVias? {
         siembra.esperar()
         val claves = ClaveLote.cubriendo(puntos, radioM)
-        return mutex.withLock { withContext(dispatcher) { leerLotes(puntos, radioM, claves) } }
+        val pedidoMs = reloj()
+        return mutex.withLock {
+            val esperaMs = reloj() - pedidoMs
+            // Quien espera aquí (p. ej. el seguimiento de la vía de cada fijación) se queda parado: se anota si es
+            // largo.
+            if (esperaMs >= ESPERA_LARGA_MS) registro.aviso(ETIQUETA_REGISTRO, "vias espera_cerrojo_ms=$esperaMs")
+            withContext(dispatcher) { leerLotes(puntos, radioM, claves) }
+        }
     }
 
     private fun firmaDe(archivo: File) = Firma(archivo.path, archivo.lastModified(), archivo.length())
@@ -273,10 +301,16 @@ class CargadorVias internal constructor(
 
     /** Las vías de todos los [archivos] (los ilegibles se saltan); null si no se pudo leer ninguno. */
     private fun cargarTodos(archivos: List<File>): DatosVias? {
+        val inicioMs = reloj()
         val leidas = archivos.mapNotNull { cargar(it) }
         if (leidas.isEmpty()) return null
         val vias = leidas.singleOrNull() ?: leidas.flatten()
-        return DatosVias(vias, IndiceVias(vias))
+        return DatosVias(vias, IndiceVias(vias)).also {
+            registro.info(
+                ETIQUETA_REGISTRO,
+                "vias carga_completa regiones=${leidas.size} vias=${vias.size} ms=${reloj() - inicioMs}",
+            )
+        }
     }
 
     private fun cargar(archivo: File): List<Via>? {
@@ -345,7 +379,13 @@ class CargadorVias internal constructor(
                 lotes.getValue(ClaveCache(f.ruta, clave)).mapTo(entradas) { ViaOrdenada(indices[i], it.orden, it.via) }
             }
         }
+        val inicioMs = reloj()
         val datos = juntar(entradas)
+        registro.info(
+            ETIQUETA_REGISTRO,
+            "vias carga_zona regiones=${firma.size} lotes=${claves.size} vias=${datos.vias.size} " +
+                "ms=${reloj() - inicioMs}",
+        )
         ultimaConsulta = Consulta(firma, claves, datos)
         expulsarSobrantes(enUso)
         return datos
@@ -458,6 +498,8 @@ class CargadorVias internal constructor(
 
     companion object {
         private const val ETIQUETA = "CargadorVias"
+        private const val ETIQUETA_REGISTRO = "Vias"
+        private const val ESPERA_LARGA_MS = 300L
         private const val LOAD_FACTOR = 0.75f
 
         /** Lado de un lote, en grados (≈ 11 km de norte a sur). */

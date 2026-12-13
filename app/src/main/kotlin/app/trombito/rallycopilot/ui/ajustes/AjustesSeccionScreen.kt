@@ -57,6 +57,7 @@ fun AjustesSeccionScreen(
     copiaAutomatica: Boolean = true,
     previaInicial: String? = null,
     efectoWalkie: Boolean = true,
+    obrasProgramadas: Boolean = true,
 ) {
     val grupos = seccion.grupos()
     var activo by rememberSaveable(seccion, previaInicial) {
@@ -64,7 +65,7 @@ fun AjustesSeccionScreen(
     }
     SeguirGrupoCambiado(grupos, ajustes) { activo = it }
     val previa = grupos.getOrNull(activo)?.previa
-    val extra = EstadosExtra(copiaEnCurso, vozSharvard, mapas, copiaAutomatica, efectoWalkie)
+    val extra = EstadosExtra(copiaEnCurso, vozSharvard, mapas, copiaAutomatica, efectoWalkie, obrasProgramadas)
     FondoWrc(modifier) {
         Column(Modifier.fillMaxSize().safeDrawingPadding()) {
             BarraSuperior(stringResource(seccion.titulo()), acciones.onVolver)
@@ -101,7 +102,8 @@ fun AjustesSeccionScreen(
 
 /**
  * Lo que llega a la subpantalla aparte de [AjustesConduccion]: copia, voz Sharvard, resumen de mapas, copia automática
- * y el efecto walkie de la radio (preferencia del móvil, fuera de los ajustes de conducción).
+ * el efecto walkie de la radio y el aviso de obras programadas (preferencias del móvil, fuera de los ajustes de
+ * conducción).
  */
 private class EstadosExtra(
     val copiaEnCurso: Boolean,
@@ -109,6 +111,7 @@ private class EstadosExtra(
     val mapas: ResumenMapas?,
     val copiaAutomatica: Boolean,
     val efectoWalkie: Boolean,
+    val obrasProgramadas: Boolean,
 )
 
 /** Cuando cambia un valor de un grupo (por toque, teclado o TalkBack), ese grupo pasa a mandar la vista previa. */
@@ -185,14 +188,37 @@ private fun ControlesDe(
     extra: EstadosExtra,
 ) {
     when (previa) {
-        PrevistaAjustes.COPILOTO -> ControlesCopiloto(ajustes, acciones)
-        PrevistaAjustes.NOTAS -> ControlesNotas(ajustes, acciones)
-        PrevistaAjustes.VOZ -> ControlesVoz(ajustes, acciones, extra.vozSharvard, extra.efectoWalkie)
-        PrevistaAjustes.INDICACIONES -> ControlesIndicaciones(ajustes, acciones)
-        PrevistaAjustes.TRAMOS -> ControlesTramos(ajustes, acciones)
-        PrevistaAjustes.MAPA -> ControlesMapa(ajustes, acciones, extra.mapas)
-        PrevistaAjustes.ESCUCHA -> ControlesEscucha(ajustes, acciones)
-        PrevistaAjustes.TEMA -> ControlesTema(ajustes.tema, acciones.onTema)
+        PrevistaAjustes.COPILOTO -> {
+            ControlesCopiloto(ajustes, acciones)
+        }
+
+        PrevistaAjustes.NOTAS -> {
+            ControlesNotas(ajustes, acciones)
+        }
+
+        PrevistaAjustes.VOZ -> {
+            ControlesVoz(ajustes, acciones, extra.vozSharvard, extra.efectoWalkie, extra.obrasProgramadas)
+        }
+
+        PrevistaAjustes.INDICACIONES -> {
+            ControlesIndicaciones(ajustes, acciones)
+        }
+
+        PrevistaAjustes.TRAMOS -> {
+            ControlesTramos(ajustes, acciones)
+        }
+
+        PrevistaAjustes.MAPA -> {
+            ControlesMapa(ajustes, acciones, extra.mapas)
+        }
+
+        PrevistaAjustes.ESCUCHA -> {
+            ControlesEscucha(ajustes, acciones)
+        }
+
+        PrevistaAjustes.TEMA -> {
+            ControlesTema(ajustes.tema, acciones.onTema)
+        }
     }
 }
 

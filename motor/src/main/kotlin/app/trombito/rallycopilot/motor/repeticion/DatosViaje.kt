@@ -17,13 +17,26 @@ data class MuestraDelta(
     val deltaMs: Long,
 )
 
-/** Tramo cronometrado del viaje con la curva de deltas de su pasada (vacía si no había récord previo). */
+/**
+ * Dónde iba el fantasma de la mejor pasada previa a [tiempoMs] de la salida del tramo: [fraccion] (0..1) de lo que
+ * mide el tramo. Crece con el tiempo.
+ */
+data class MuestraFantasma(
+    val tiempoMs: Long,
+    val fraccion: Double,
+)
+
+/**
+ * Tramo cronometrado del viaje con la curva de deltas de su pasada (vacía si no había récord previo) y el
+ * [fantasma] de la mejor pasada anterior (vacío si no la había).
+ */
 data class TramoViaje(
     val nombre: String,
     val desdeMs: Long,
     val hastaMs: Long,
     val esRecord: Boolean = false,
     val deltas: List<MuestraDelta> = emptyList(),
+    val fantasma: List<MuestraFantasma> = emptyList(),
 )
 
 /** Nota de pacenote cantada en el instante [tiempoMs]; [grado] 1 (la más cerrada) a 6. */

@@ -105,6 +105,10 @@ data class RutaRepeticion(
 @Serializable
 data object RutaZonasPrivadas
 
+/** Ajustes > Mapa > Icono de posición: elegir el marcador del mapa y personalizarlo, con vista previa en vivo. */
+@Serializable
+data object RutaIconoPosicion
+
 /** Normas de la comunidad y elección de seudónimo y color: pantalla única al activar los grupos. */
 @Serializable
 data object RutaNormasComunidad

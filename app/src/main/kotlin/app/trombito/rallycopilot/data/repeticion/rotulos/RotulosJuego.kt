@@ -282,12 +282,13 @@ internal class RotulosJuego(
         )
         val x = cx + radio + margen
         p.buf.limpiar().anadir(nota.texto, mayusculas = true)
-        p.texto(
+        // Letra fija para todas las notas (la peor frase, «horquilla derecha muy larga cierra», cabe en dos líneas).
+        p.textoEnDosLineas(
             p.buf,
             x,
-            caja.centroY + caja.alto * 0.14f,
+            caja.centroY,
             caja.der - inc - margen - x,
-            p.letra(p.rotulo, caja.alto * 0.4f, Paleta.TEXTO),
+            p.letra(p.rotulo, caja.alto * 0.32f, Paleta.TEXTO),
         )
     }
 

@@ -1,8 +1,11 @@
 package app.trombito.rallycopilot.ui.mapa
 
+import app.trombito.rallycopilot.motor.alertas.GravedadIncidencia
+import app.trombito.rallycopilot.motor.alertas.SubtipoIncidencia
 import app.trombito.rallycopilot.motor.alertas.TipoIncidencia
 import app.trombito.rallycopilot.ui.alertas.MarcadorIncidencia
 import app.trombito.rallycopilot.ui.alertas.imagenMarcador
+import app.trombito.rallycopilot.ui.alertas.imagenesDeIncidencias
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -39,6 +42,42 @@ class CapaIncidenciasTest {
         val punto = features[1].geometry() as Point
         assertEquals(3.0, punto.longitude(), 0.0)
         assertEquals(39.8, punto.latitude(), 0.0)
+    }
+
+    @Test
+    fun `el icono del punto es el del subtipo, rojo si es grave y discontinuo si la obra esta programada`() {
+        fun icono(m: MarcadorIncidencia) =
+            featuresIncidencias(listOf(m))
+                .features()
+                .orEmpty()
+                .single()
+                .getStringProperty(PROPIEDAD_ICONO)
+        val base = marcador("a", TipoIncidencia.METEO)
+        assertEquals("incidencia-meteo", icono(base))
+        assertEquals("incidencia-niebla", icono(base.copy(subtipo = SubtipoIncidencia.NIEBLA)))
+        assertEquals("incidencia-meteo-grave", icono(base.copy(gravedad = GravedadIncidencia.ALTA)))
+        assertEquals("incidencia-corte-grave", icono(marcador("b", TipoIncidencia.CORTE)))
+        assertEquals("incidencia-accidente-grave", icono(marcador("c", TipoIncidencia.ACCIDENTE)))
+        val obra = marcador("d", TipoIncidencia.OBRAS)
+        assertEquals("incidencia-obras-programada", icono(obra.copy(programada = true)))
+        val graveProgramada = obra.copy(programada = true, gravedad = GravedadIncidencia.ALTA)
+        assertEquals("incidencia-obras-grave-programada", icono(graveProgramada))
+        // Solo las obras tienen variante programada: en otro tipo se ignora.
+        assertEquals("incidencia-meteo", icono(base.copy(programada = true)))
+    }
+
+    @Test
+    fun `todas las propiedades de icono que salen del mapa son imagenes registradas`() {
+        val registradas = imagenesDeIncidencias().map { it.nombre }.toSet()
+        val marcadores =
+            TipoIncidencia.entries.flatMap { tipo ->
+                listOf(null, *SubtipoIncidencia.entries.toTypedArray()).map { subtipo ->
+                    marcador("x", tipo).copy(subtipo = subtipo, programada = tipo == TipoIncidencia.OBRAS)
+                }
+            }
+        val usadas =
+            featuresIncidencias(marcadores).features().orEmpty().map { it.getStringProperty(PROPIEDAD_ICONO) }
+        assertTrue(usadas.all { it in registradas })
     }
 
     @Test

@@ -8,9 +8,11 @@ import app.trombito.rallycopilot.domain.ubicacion.PosicionEstimada
 import app.trombito.rallycopilot.domain.ubicacion.conEstimacion
 import app.trombito.rallycopilot.motor.velocidad.Fijacion
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.buffer
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onCompletion
@@ -58,7 +60,12 @@ class PosicionEnVivo internal constructor(
             .catch { e ->
                 Log.w(ETIQUETA, "La fuente de posiciones falló: ${e.javaClass.simpleName}")
                 emit(null)
-            }.shareIn(alcance, SharingStarted.WhileSubscribed(stopTimeoutMillis = 0, replayExpirationMillis = 0), 1)
+            }
+            // Un consumidor lento (hilo principal con GC, espera al mutex de las vías) no debe frenar a los demás ni
+            // acumular fijaciones viejas: con el buffer por defecto (63, SUSPEND) iba por detrás hasta ~1 min y se
+            // pasaba el giro. Con DROP_OLDEST solo ve las últimas.
+            .buffer(CAPACIDAD_BUFFER, BufferOverflow.DROP_OLDEST)
+            .shareIn(alcance, SharingStarted.WhileSubscribed(stopTimeoutMillis = 0, replayExpirationMillis = 0), 1)
 
     override fun posiciones(): Flow<PosicionEstimada> =
         compartido.transformWhile { posicion ->
@@ -87,5 +94,8 @@ class PosicionEnVivo internal constructor(
 
         /** Una posición más vieja (la repetida a quien llega tarde) ya no vale como «la actual». */
         const val EDAD_MAX_MS = 120_000L
+
+        /** Fijaciones que un consumidor lento puede tener pendientes (~3 s a 1 Hz); las más viejas se descartan. */
+        const val CAPACIDAD_BUFFER = 3
     }
 }

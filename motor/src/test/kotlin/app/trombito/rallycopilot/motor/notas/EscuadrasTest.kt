@@ -28,6 +28,11 @@ import kotlin.random.Random
  * 30 m de arco ni 15 m de radio, así que la regla antigua era inalcanzable.
  */
 class EscuadrasTest {
+    private companion object {
+        /** ~0,2 m de latitud: las coordenadas de la fixture están en millonésimas de grado. */
+        const val TOLERANCIA_VERTICE_GRADOS = 2e-6
+    }
+
     private val detector = DetectorCurvas()
     private val generador = GeneradorNotas()
 
@@ -55,17 +60,26 @@ class EscuadrasTest {
 
     /**
      * Vértice [indice] de la vía [viaId] con ±100 m de vía a cada lado. Son esquinas de unos 90° (84° a 92°) entre
-     * tramos rectos, y se comprueba que el giro del vértice sea de 75° a 105° para detectar un recorte distinto.
+     * tramos rectos. El recorte de test es un fichero fijo, pero el caso se identifica por id e índice: se comprueba
+     * que ese vértice esté en [lat], [lon] (a ~0,2 m) y que su giro caiga en [giroVertice], de modo que un recorte
+     * regenerado falle aquí con un mensaje claro en vez de probar en silencio otra esquina.
      */
     private fun esquinaReal(
         viaId: Long,
         indice: Int,
+        lat: Double,
+        lon: Double,
         giroVertice: ClosedFloatingPointRange<Double> = 75.0..105.0,
     ): List<PuntoGeo> {
         val vias = FixturesVias.contexto.indice.vias
         val via = vias.single { it.id == viaId }
         val p = via.puntos
         assertTrue("esquina de la vía $viaId: ${p.size} puntos", indice in 1 until p.size - 1)
+        assertTrue(
+            "el vértice $indice de la vía $viaId ya no está en $lat, $lon: el recorte de test ha cambiado",
+            abs(p[indice].lat - lat) < TOLERANCIA_VERTICE_GRADOS &&
+                abs(p[indice].lon - lon) < TOLERANCIA_VERTICE_GRADOS,
+        )
         val giro = abs(giroEn(p[indice - 1], p[indice], p[indice + 1]))
         assertTrue("giro del vértice $indice de la vía $viaId: $giro", giro in giroVertice)
         val enVentana =
@@ -90,29 +104,35 @@ class EscuadrasTest {
     private fun assertEsEscuadra(
         viaId: Long,
         indice: Int,
+        lat: Double,
+        lon: Double,
     ) {
-        val nota = notaPrincipal(esquinaReal(viaId, indice))
+        val nota = notaPrincipal(esquinaReal(viaId, indice, lat, lon))
         assertEquals("vía $viaId vértice $indice: $nota", setOf(Modificador.ESCUADRA), nota.modificadores)
         assertEquals(3, nota.grado)
     }
 
     @Test
-    fun `una esquina de 90 grados de una pista de la Serra es una escuadra`() = assertEsEscuadra(53562793L, 6)
+    fun `una esquina de 90 grados de una pista de la Serra es una escuadra`() =
+        assertEsEscuadra(53562793L, 6, 39.745995, 2.928156)
 
     @Test
-    fun `un giro en L de una pista con curva suave despues es una escuadra`() = assertEsEscuadra(144079176L, 8)
+    fun `un giro en L de una pista con curva suave despues es una escuadra`() =
+        assertEsEscuadra(144079176L, 8, 39.751742, 2.920497)
 
     @Test
-    fun `una esquina cerca del inicio de una pista es una escuadra`() = assertEsEscuadra(163596887L, 2)
+    fun `una esquina cerca del inicio de una pista es una escuadra`() =
+        assertEsEscuadra(163596887L, 2, 39.758407, 2.873001)
 
     @Test
-    fun `una esquina a derechas es una escuadra`() = assertEsEscuadra(514820488L, 10)
+    fun `una esquina a derechas es una escuadra`() = assertEsEscuadra(514820488L, 10, 39.756232, 2.91519)
 
     @Test
-    fun `una esquina de 91 grados repartida en dos vertices es una escuadra`() = assertEsEscuadra(514860601L, 1)
+    fun `una esquina de 91 grados repartida en dos vertices es una escuadra`() =
+        assertEsEscuadra(514860601L, 1, 39.736281, 2.893321)
 
     @Test
-    fun `una esquina de 84 grados sigue siendo una escuadra`() = assertEsEscuadra(32660445L, 13)
+    fun `una esquina de 84 grados sigue siendo una escuadra`() = assertEsEscuadra(32660445L, 13, 39.756105, 2.9308)
 
     // --- Esquinas sintéticas -------------------------------------------------------------------------------------
 
@@ -261,9 +281,12 @@ class EscuadrasTest {
     private fun assertHorquillasReales(
         viaId: Long,
         indice: Int,
+        lat: Double,
+        lon: Double,
         cuantas: Int,
     ) {
-        val puntos = esquinaReal(viaId, indice, giroVertice = 0.0..180.0)
+        // El vértice que se localiza es una esquina de ~75° a ~86° dentro de la horquilla: se acota a 60°..120°.
+        val puntos = esquinaReal(viaId, indice, lat, lon, giroVertice = 60.0..120.0)
         val curvas = detector.detectar(puntos).filter { it.anguloGrados >= 165.0 }
         val notas = generador.generar(detector.detectar(puntos))
         assertEquals("vía $viaId: curvas de 165° o más", cuantas, curvas.size)
@@ -273,16 +296,17 @@ class EscuadrasTest {
     }
 
     @Test
-    fun `una horquilla de 179 grados de una pista de la Serra es horquilla`() = assertHorquillasReales(42944937L, 22, 1)
+    fun `una horquilla de 179 grados de una pista de la Serra es horquilla`() =
+        assertHorquillasReales(42944937L, 22, 39.759399, 2.71518, 1)
 
     @Test
     fun `una horquilla de 170 grados de una pista de la Serra es horquilla`() =
-        assertHorquillasReales(163691462L, 50, 1)
+        assertHorquillasReales(163691462L, 50, 39.759403, 2.651149, 1)
 
     @Test
     fun `dos horquillas seguidas de una pista de la Serra son horquillas`() {
-        assertHorquillasReales(84207479L, 34, 2)
-        assertHorquillasReales(1127721632L, 50, 2)
+        assertHorquillasReales(84207479L, 34, 39.753612, 2.852591, 2)
+        assertHorquillasReales(1127721632L, 50, 39.758178, 2.721682, 2)
     }
 
     @Test

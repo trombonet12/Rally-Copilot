@@ -649,4 +649,64 @@ class EnrutadorValhallaTest {
             val sinAnillo = enrutadorConVias(4, otras).ruta(a, b, PerfilRuta.MAS_RAPIDA) as ResultadoRuta.Ok
             assertEquals("en la rotonda, sal hacia Ma-11", FrasesManiobra.frase(sinAnillo.ruta.maniobras[0]))
         }
+
+    /** Con varias regiones, `datos()` (todas en RAM) agotó el heap de 256 MB al calcular una ruta con rotonda. */
+    private fun fuenteVariasRegiones(
+        vias: List<Via>,
+        alPedirTodo: () -> Unit,
+        alPedirRuta: (Double) -> Unit = {},
+    ) = object : FuenteVias {
+        override suspend fun datos(): DatosVias? {
+            alPedirTodo()
+            return DatosVias(vias, IndiceVias(vias))
+        }
+
+        override fun variasRegiones() = true
+
+        override suspend fun datosRuta(
+            puntos: List<PuntoGeo>,
+            margenM: Double,
+        ): DatosVias? {
+            alPedirRuta(margenM)
+            return DatosVias(vias, IndiceVias(vias))
+        }
+    }
+
+    @Test
+    fun `con varias regiones la rotonda se numera con las vias de la ruta y no con todas las regiones en RAM`() =
+        runTest {
+            var todas = 0
+            var margen = 0.0
+            val enrutador =
+                EnrutadorValhalla(
+                    File(carpeta.root, "valhalla-mallorca.tar").also { if (!it.exists()) it.writeText("x") },
+                    FabricaFalsa { rutaRotonda(4) },
+                    UnconfinedTestDispatcher(),
+                    System::nanoTime,
+                    vias = fuenteVariasRegiones(viasConRotonda, { todas++ }, { margen = it }),
+                )
+            val r = enrutador.ruta(a, b, PerfilRuta.MAS_RAPIDA) as ResultadoRuta.Ok
+            assertEquals("rotonda, tercera salida, Ma-11", FrasesManiobra.frase(r.ruta.maniobras[0]))
+            assertEquals("no debe cargar todas las regiones (datos())", 0, todas)
+            assertTrue("pide solo el pasillo de la ruta", margen > 0.0)
+        }
+
+    @Test
+    fun `si faltara memoria para las vias la ruta sale igual y la rotonda sin ordinal`() =
+        runTest {
+            val sinMemoria =
+                object : FuenteVias {
+                    override suspend fun datos(): DatosVias? = throw OutOfMemoryError("prueba")
+                }
+            val enrutador =
+                EnrutadorValhalla(
+                    File(carpeta.root, "valhalla-mallorca.tar").also { if (!it.exists()) it.writeText("x") },
+                    FabricaFalsa { rutaRotonda(4) },
+                    UnconfinedTestDispatcher(),
+                    System::nanoTime,
+                    vias = sinMemoria,
+                )
+            val r = enrutador.ruta(a, b, PerfilRuta.MAS_RAPIDA) as ResultadoRuta.Ok
+            assertEquals("en la rotonda, sal hacia Ma-11", FrasesManiobra.frase(r.ruta.maniobras[0]))
+        }
 }

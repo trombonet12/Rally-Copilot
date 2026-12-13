@@ -28,6 +28,7 @@ import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import app.trombito.rallycopilot.R
 import app.trombito.rallycopilot.domain.ajustes.IconoPosicion
+import app.trombito.rallycopilot.domain.ajustes.OpcionesMarcador
 import app.trombito.rallycopilot.domain.ajustes.Orientacion
 import app.trombito.rallycopilot.domain.tramos.FantasmaEnCurso
 import app.trombito.rallycopilot.motor.geo.PuntoGeo
@@ -37,7 +38,6 @@ import app.trombito.rallycopilot.ui.alertas.BocadilloMapa
 import app.trombito.rallycopilot.ui.alertas.MarcadorIncidencia
 import app.trombito.rallycopilot.ui.alertas.RadaresUi
 import app.trombito.rallycopilot.ui.alertas.SeleccionMapa
-import app.trombito.rallycopilot.ui.comun.recurso
 import org.maplibre.android.LibraryLoader
 import org.maplibre.android.MapLibre
 import org.maplibre.android.camera.CameraPosition
@@ -45,7 +45,6 @@ import org.maplibre.android.camera.CameraUpdateFactory
 import org.maplibre.android.geometry.LatLng
 import org.maplibre.android.location.LocationComponent
 import org.maplibre.android.location.LocationComponentActivationOptions
-import org.maplibre.android.location.LocationComponentOptions
 import org.maplibre.android.location.OnCameraTrackingChangedListener
 import org.maplibre.android.location.modes.CameraMode
 import org.maplibre.android.location.modes.RenderMode
@@ -113,7 +112,9 @@ data class PreferenciasVistaMapa(
     /** La cámara sigue al coche (se pierde al mover el mapa). */
     val siguiendo: Boolean = true,
     val relieve: Boolean = false,
-    val icono: IconoPosicion = IconoPosicion.FLECHA_WRC,
+    val icono: IconoPosicion = IconoPosicion.FLECHA,
+    /** Cómo se dibuja el marcador de posición: colores, contorno, halo, tamaño y dorsal (ver [opcionesUbicacion]). */
+    val opcionesMarcador: OpcionesMarcador = OpcionesMarcador(),
     val orientacion: Orientacion = Orientacion.RUMBO,
     /** Zoom automático a aplicar mientras la cámara sigue al coche; null = el del usuario. */
     val zoomObjetivo: Double? = null,
@@ -161,6 +162,11 @@ data class PreferenciasVistaMapa(
     val exploracion: EntradaExploracion = EntradaExploracion.VACIA,
     /** Ajuste «Búsqueda» de «Qué canta»: sin él la animación no se pinta. */
     val mostrarExploracion: Boolean = true,
+    /**
+     * Si la tarjeta de un fantasma o coche tocado sigue abierta. Al pasar a false (X o cierre automático) la vista deja
+     * de rehacerla con cada actualización; si no, la volvería a abrir.
+     */
+    val fichaMarcadorAbierta: Boolean = false,
 )
 
 /**
@@ -488,7 +494,7 @@ private class ControladorMapa(
         val pantalla = m.projection.toScreenLocation(punto)
         val densidad = vista.resources.displayMetrics.density
         // Un fantasma o un coche del grupo tocado abre su tarjeta; cualquier otro toque la cierra.
-        val ficha = fichaMarcadorEn(m, pantalla.x, pantalla.y, densidad)
+        val ficha = fichaMarcadorEn(m, pantalla.x, pantalla.y, densidad)?.let { fichaVigente(it.clave) ?: it }
         claveFichaAbierta = ficha?.clave?.takeIf { it.isNotEmpty() }
         alTocarMarcador(ficha)
         if (ficha != null) {
@@ -570,6 +576,7 @@ private class ControladorMapa(
     }
 
     /** Aplica la posición y las preferencias nuevas (solo lo que cambió) y, al final, el zoom automático. */
+    @Suppress("CyclomaticComplexMethod") // un «solo si cambió» por preferencia: ramas planas e independientes
     fun actualizar(
         nueva: Fijacion?,
         nuevas: PreferenciasVistaMapa,
@@ -583,8 +590,11 @@ private class ControladorMapa(
         aplicarRuta(previas.ruta, nuevas.ruta)
         centrarPuntoElegido(previas, nuevas)
         actualizarMarcadores(previas, nuevas)
-        if (componente != null && nuevas.icono != previas.icono) {
-            componente.applyStyle(opcionesUbicacion(vista.context, nuevas.icono))
+        val cambioMarcador = nuevas.icono != previas.icono || nuevas.opcionesMarcador != previas.opcionesMarcador
+        if (componente != null && cambioMarcador) {
+            estilo?.let {
+                componente.applyStyle(opcionesUbicacion(vista.context, it, nuevas.icono, nuevas.opcionesMarcador))
+            }
         }
         val cambioCamara = nuevas.siguiendo != previas.siguiendo || nuevas.orientacion != previas.orientacion
         if (componente != null && cambioCamara) {
@@ -606,7 +616,11 @@ private class ControladorMapa(
         nuevas: PreferenciasVistaMapa,
     ) {
         val cambio =
-            nuevas.siguiendo && (nuevas.zonaInferiorPx != previas.zonaInferiorPx || nuevas.icono != previas.icono)
+            nuevas.siguiendo &&
+                (
+                    nuevas.zonaInferiorPx != previas.zonaInferiorPx ||
+                        nuevas.opcionesMarcador.tamano != previas.opcionesMarcador.tamano
+                )
         if (cambio && componente.cameraMode != CameraMode.NONE) {
             componente.rellenarSeguimiento(relleno(), DURACION_RELLENO_ZONA_MS)
         }
@@ -620,6 +634,8 @@ private class ControladorMapa(
         val capas = estilo ?: return
         actualizarCapasDeAvisos(capas, previas, nuevas)
         actualizarCapasDeCoches(capas, previas, nuevas)
+        // Cerrada desde fuera (la X o el cierre automático): no se vuelve a abrir al refrescar.
+        if (previas.fichaMarcadorAbierta && !nuevas.fichaMarcadorAbierta) claveFichaAbierta = null
         refrescarFichaAbierta()
     }
 
@@ -666,10 +682,16 @@ private class ControladorMapa(
     /** La tarjeta abierta se rehace con lo último pintado; si su fantasma o coche ya no está, se cierra. */
     private fun refrescarFichaAbierta() {
         val clave = claveFichaAbierta ?: return
-        val recursos = vista.resources
-        val ficha = capaFantasma.fichaDe(clave, recursos) ?: capaCochesGrupo.fichaDe(clave, recursos)
+        val ficha = fichaVigente(clave)
         if (ficha == null) claveFichaAbierta = null
         alTocarMarcador(ficha)
+    }
+
+    /** La tarjeta con los datos más recientes del marcador con la [clave]; null si no hay clave o ya no está. */
+    private fun fichaVigente(clave: String): FichaMarcador? {
+        if (clave.isEmpty()) return null
+        val recursos = vista.resources
+        return capaFantasma.fichaDe(clave, recursos) ?: capaCochesGrupo.fichaDe(clave, recursos)
     }
 
     private fun aplicarEstilo(json: String) {
@@ -791,8 +813,9 @@ private class ControladorMapa(
             LocationComponentActivationOptions
                 .builder(vista.context, cargado)
                 .useDefaultLocationEngine(false)
-                .locationComponentOptions(opcionesUbicacion(vista.context, preferencias.icono))
-                .build(),
+                .locationComponentOptions(
+                    opcionesUbicacion(vista.context, cargado, preferencias.icono, preferencias.opcionesMarcador),
+                ).build(),
         )
         componente.isLocationComponentEnabled = true
         componente.renderMode = RenderMode.GPS
@@ -815,7 +838,7 @@ private class ControladorMapa(
     /** Relleno superior del seguimiento: el coche sobre la zona inferior de la pantalla (ver [fraccionMarcador]). */
     private fun relleno(): Double {
         val densidad = vista.resources.displayMetrics.density
-        val alto = altoIconoDp(preferencias.icono)
+        val alto = altoIconoDp(preferencias.opcionesMarcador.tamano)
         val fraccion = fraccionMarcador(vista.width, vista.height, preferencias.zonaInferiorPx, densidad, alto)
         return rellenoSuperiorSeguimiento(vista.width, vista.height, fraccion).toDouble()
     }
@@ -875,26 +898,6 @@ private fun aplicarRelieve(
 ) {
     val visibilidad = PropertyFactory.visibility(if (visible) Property.VISIBLE else Property.NONE)
     CAPAS_RELIEVE.forEach { id -> estilo.getLayer(id)?.setProperties(visibilidad) }
-}
-
-/** Icono de posición sin círculo ni sombra de fondo y sin círculo de precisión. */
-private fun opcionesUbicacion(
-    contexto: Context,
-    icono: IconoPosicion,
-): LocationComponentOptions {
-    val dibujo = icono.recurso()
-    return LocationComponentOptions
-        .builder(contexto)
-        .gpsDrawable(dibujo)
-        .foregroundDrawable(dibujo)
-        .foregroundDrawableStale(dibujo)
-        .bearingDrawable(dibujo)
-        .backgroundDrawable(R.drawable.ic_posicion_vacio)
-        .backgroundDrawableStale(R.drawable.ic_posicion_vacio)
-        .accuracyAlpha(0f)
-        .accuracyAnimationEnabled(false)
-        .elevation(0f)
-        .build()
 }
 
 /**

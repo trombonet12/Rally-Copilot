@@ -11,12 +11,12 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.Icon
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
@@ -37,7 +37,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -47,7 +46,6 @@ import app.trombito.rallycopilot.domain.region.EstadoRegiones
 import app.trombito.rallycopilot.ui.comun.FilaWrc
 import app.trombito.rallycopilot.ui.comun.FormatoEs
 import app.trombito.rallycopilot.ui.comun.HojaInferiorWrc
-import app.trombito.rallycopilot.ui.comun.Iconos
 import app.trombito.rallycopilot.ui.comun.TarjetaWrc
 import app.trombito.rallycopilot.ui.theme.Ayuda
 import app.trombito.rallycopilot.ui.theme.Cuerpo
@@ -74,7 +72,6 @@ const val ETIQUETA_REGIONES_REINTENTAR = "mapas-regiones-reintentar"
 
 private const val RELACION_MAPA = 1.2f
 private val PUNTO_LEYENDA = 12.dp
-private val ICONO_BOTON = 20.dp
 private const val ALPHA_PRONTO = 0.5f
 
 /** Cómo se pinta el mapa de comunidades (regiones, elegida, toque, modificador): slot para probar sin MapLibre. */
@@ -116,9 +113,10 @@ internal fun textoEstadoRegion(region: EstadoRegion): String {
 
 /**
  * «Regiones»: el mapa de España donde cada comunidad se pinta según su estado y se elige tocándola, la leyenda y,
- * debajo, la lista con lo mismo para TalkBack. Elegir una comunidad (en el mapa o en la lista) abre una hoja con su
- * tamaño (datos y relieve opcional) y Descargar / Actualizar / Borrar. Sin regiones (aún no hay `regiones.json`) la
- * sección sigue ahí: «Buscando regiones…» mientras se baja el índice, o el error con «Reintentar» si no se pudo.
+ * debajo, la lista con lo mismo para TalkBack. Elegir una comunidad (en el mapa o en la lista) abre una hoja con sus
+ * capas (mapas y vías, relieve y satélite, cada una con su tamaño) y Descargar / Actualizar / Borrar. Sin regiones
+ * (aún no hay `regiones.json`) la sección sigue ahí: «Buscando regiones…» mientras se baja el índice, o el error con
+ * «Reintentar» si no se pudo.
  */
 @Composable
 internal fun SeccionRegiones(
@@ -162,6 +160,7 @@ internal fun SeccionRegiones(
     if (actual != null) {
         HojaRegion(
             region = actual,
+            espacioSatelite = estado.espacioSatelite,
             acciones = acciones,
             onBorrar = { borrando = actual.id },
             onCerrar = { elegida = null },
@@ -288,6 +287,7 @@ private fun EntradaLeyenda(
 @Composable
 private fun HojaRegion(
     region: EstadoRegion,
+    espacioSatelite: Long,
     acciones: AccionesMapasOffline,
     onBorrar: () -> Unit,
     onCerrar: () -> Unit,
@@ -303,7 +303,10 @@ private fun HojaRegion(
         dragHandle = null,
     ) {
         HojaInferiorWrc {
-            Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(Espacio.s)) {
+            Column(
+                Modifier.fillMaxWidth().verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(Espacio.s),
+            ) {
                 Text(
                     text = region.nombre,
                     style = MaterialTheme.typography.titleLarge,
@@ -313,9 +316,11 @@ private fun HojaRegion(
                 )
                 Text(textoEstadoRegion(region), style = Ayuda, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 if (region.disponible) {
-                    FilaTamano(R.string.regiones_hoja_datos, region.bytes)
-                    if (region.bytesRelieve > 0) FilaTamano(R.string.regiones_hoja_relieve, region.bytesRelieve)
-                    AccionesRegion(region, acciones, onBorrar)
+                    if (region.descargandoAlgo) {
+                        ProgresoDeRegion(region, acciones)
+                    } else {
+                        SeleccionDeCapas(region, espacioSatelite, acciones, onBorrar)
+                    }
                 } else {
                     Text(
                         text = stringResource(R.string.regiones_hoja_preparando),
@@ -327,70 +332,6 @@ private fun HojaRegion(
             }
         }
     }
-}
-
-@Composable
-private fun FilaTamano(
-    texto: Int,
-    bytes: Long,
-) {
-    Row(
-        modifier = Modifier.fillMaxWidth().heightIn(min = Medidas.zonaTactil / 2),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Text(
-            text = stringResource(texto),
-            style = Cuerpo,
-            color = MaterialTheme.colorScheme.onSurface,
-            modifier = Modifier.weight(1f),
-        )
-        Text(
-            FormatoEs.tamano(bytes),
-            style = MaterialTheme.typography.labelLarge,
-            color = MaterialTheme.colorScheme.primary,
-        )
-    }
-}
-
-/** Con descarga en curso, la barra con el porcentaje; si no, un botón principal (Descargar o Actualizar) y Borrar. */
-@Composable
-private fun AccionesRegion(
-    region: EstadoRegion,
-    acciones: AccionesMapasOffline,
-    onBorrar: () -> Unit,
-) {
-    val progreso = region.progreso
-    if (region.descargando) {
-        val porcentaje = region.porcentaje()
-        val barra = Modifier.fillMaxWidth().testTag(ETIQUETA_REGION_PROGRESO)
-        if (progreso == null || porcentaje == null) {
-            LinearProgressIndicator(barra)
-        } else {
-            val estado = stringResource(R.string.regiones_hoja_progreso, porcentaje)
-            LinearProgressIndicator(
-                progress = { progreso.coerceIn(0f, 1f) },
-                modifier = barra.semantics { stateDescription = estado },
-            )
-            Text(estado, style = Ayuda, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        }
-        return
-    }
-    val principal =
-        when {
-            !region.instalada -> ETIQUETA_REGION_DESCARGAR to R.string.regiones_descargar
-            region.actualizable -> ETIQUETA_REGION_ACTUALIZAR to R.string.regiones_actualizar
-            else -> null
-        }
-    if (principal != null) {
-        Button(
-            onClick = { acciones.onDescargarRegion(region.id) },
-            modifier = Modifier.fillMaxWidth().heightIn(min = Medidas.zonaTactil).testTag(principal.first),
-        ) {
-            Icon(Iconos.Descarga, contentDescription = null, modifier = Modifier.size(ICONO_BOTON))
-            Text(stringResource(principal.second), modifier = Modifier.padding(start = Espacio.s))
-        }
-    }
-    if (region.instalada) BotonBorrar(R.string.regiones_borrar, ETIQUETA_REGION_BORRAR, onBorrar)
 }
 
 @Composable

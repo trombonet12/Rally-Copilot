@@ -15,3 +15,12 @@ fun PistaMusica.recursoRaw(): Int =
         PistaMusica.FLUX_ROCKER -> R.raw.musica_flux_rocker
         PistaMusica.HEROIC_CHARGE -> R.raw.musica_heroic_charge
     }
+
+/** El archivo de golpes de la pista (`musica_<id>_golpes.txt`, ver `scripts/detectar-golpes.py`). */
+@RawRes
+fun PistaMusica.recursoGolpes(): Int =
+    when (this) {
+        PistaMusica.WAR_AROUND_US -> R.raw.musica_war_around_us_golpes
+        PistaMusica.FLUX_ROCKER -> R.raw.musica_flux_rocker_golpes
+        PistaMusica.HEROIC_CHARGE -> R.raw.musica_heroic_charge_golpes
+    }

@@ -34,6 +34,7 @@ class AjustesViewModelTest {
     private val repositorio = FalsoRepositorioAjustesConduccion()
     private val locutor = FalsoLocutor()
     private val radio = FalsoPreferenciasRadio()
+    private val obras = FalsoAjustesObras()
 
     @Before
     fun preparar() {
@@ -46,7 +47,7 @@ class AjustesViewModelTest {
     }
 
     private fun TestScope.crear(): AjustesViewModel {
-        val vm = AjustesViewModel(repositorio, locutor, FalsoRepositorioDatosMapa(), radio)
+        val vm = AjustesViewModel(repositorio, locutor, FalsoRepositorioDatosMapa(), radio, obras)
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { vm.uiState.collect {} }
         return vm
     }
@@ -78,12 +79,28 @@ class AjustesViewModelTest {
     fun `el efecto walkie apagado de antes se respeta y no toca los ajustes de conduccion`() =
         runTest {
             val apagado = FalsoPreferenciasRadio(inicial = false)
-            val vm = AjustesViewModel(repositorio, locutor, FalsoRepositorioDatosMapa(), apagado)
+            val vm = AjustesViewModel(repositorio, locutor, FalsoRepositorioDatosMapa(), apagado, obras)
             assertFalse(vm.efectoWalkie.value)
 
             vm.onEfectoWalkie(true)
 
             assertTrue(vm.efectoWalkie.value)
+            assertTrue(repositorio.guardados.isEmpty())
+        }
+
+    @Test
+    fun `las obras programadas arrancan activadas, se alternan y se persisten sin tocar los ajustes`() =
+        runTest {
+            val vm = crear()
+            backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { vm.obrasProgramadas.collect {} }
+            assertTrue(vm.obrasProgramadas.value)
+
+            vm.onObrasProgramadas(false)
+            assertFalse(vm.obrasProgramadas.value)
+            vm.onObrasProgramadas(true)
+            assertTrue(vm.obrasProgramadas.value)
+
+            assertEquals(listOf(false, true), obras.fijados)
             assertTrue(repositorio.guardados.isEmpty())
         }
 

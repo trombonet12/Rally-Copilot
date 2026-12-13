@@ -17,8 +17,9 @@ private val FORMATO_FIN = DateTimeFormatter.ofPattern("dd/MM", LOCALE_ES)
  * Las líneas de detalle bajo el título del bocadillo (vacías si no hay nada que añadir):
  * - incidencia que se acerca: «Ma-13 km 56,5»;
  * - incidencia tocada ([ContenidoBocadillo.Incidencia.completo]): «Ma-13 km 56,5 · sentido Inca · afecta a carril
- *   derecho · máx. 60 · hasta 30/11», en otra línea el comentario de la fuente si lo hay y, al final, de cuándo son los
- *   datos de esa fuente: «DGT hace 5 min», «SCT hace 3 min»;
+ *   derecho · máx. 60 · hasta 30/11» (con el nombre del matiz delante si lo hay: «Desvío · Ma-13 km…», que es el
+ *   texto del icono que va a la derecha del título), en otra línea el comentario de la fuente si lo hay y, al
+ *   final, de cuándo son los datos de esa fuente: «DGT hace 5 min», «SCT hace 3 min»;
  * - radares, tramos de radar y banderas: ver [detalleTocado].
  * Omite lo que falte; el rango de km sale «km 56,5–57,1» y el municipio solo si no hay km.
  */
@@ -30,8 +31,9 @@ internal fun lineasDetalleBocadillo(
         val lugar = lugarIncidencia(recursos, contenido)
         if (contenido.completo) {
             val extras = extrasIncidencia(recursos, contenido.detalle)
+            val matiz = contenido.matiz?.let { recursos.getString(tituloMatiz(it)) }
             listOfNotNull(
-                (listOfNotNull(lugar) + extras).joinToString(SEPARADOR).takeIf { it.isNotEmpty() },
+                (listOfNotNull(matiz, lugar) + extras).joinToString(SEPARADOR).takeIf { it.isNotEmpty() },
                 contenido.detalle.comentario
                     ?.trim()
                     ?.takeIf { it.isNotEmpty() },

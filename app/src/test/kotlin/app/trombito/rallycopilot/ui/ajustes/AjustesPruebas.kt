@@ -27,11 +27,13 @@ internal fun BancoCompose.ponerAjustes(
     mapas: ResumenMapas? = null,
     previa: String? = null,
     efectoWalkie: Boolean = true,
+    obrasProgramadas: Boolean = true,
     oscuro: Boolean = true,
 ) {
     poner {
         var ajustes by remember { mutableStateOf(inicial) }
         var walkie by remember { mutableStateOf(efectoWalkie) }
+        var obras by remember { mutableStateOf(obrasProgramadas) }
         var actual by remember { mutableStateOf(seccion) }
         val aplicadas =
             acciones.copy(
@@ -142,6 +144,10 @@ internal fun BancoCompose.ponerAjustes(
                     walkie = it
                     acciones.onEfectoWalkie(it)
                 },
+                onObrasProgramadas = {
+                    obras = it
+                    acciones.onObrasProgramadas(it)
+                },
             )
         RallyCopilotTheme(darkTheme = oscuro) {
             val abierta = actual
@@ -157,6 +163,7 @@ internal fun BancoCompose.ponerAjustes(
                     mapas = mapas,
                     previaInicial = previa,
                     efectoWalkie = walkie,
+                    obrasProgramadas = obras,
                 )
             }
         }

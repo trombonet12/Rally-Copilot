@@ -37,6 +37,7 @@ class SituacionBusquedaTest {
         val situacion = situacionBusqueda(estado, posicion)
         assertTrue(situacion.calculando)
         assertTrue(situacion.buscable)
+        assertTrue(situacion.animable)
         assertEquals(origen, situacion.origen)
         assertEquals(destino.punto, situacion.destino)
     }
@@ -84,5 +85,12 @@ class SituacionBusquedaTest {
         assertFalse(normal.calculando)
         assertEquals(listOf(ID_CANDIDATA_RECALCULADA), normal.candidatas.map { it.id })
         assertEquals(ID_CANDIDATA_RECALCULADA, normal.elegida)
+    }
+
+    @Test
+    fun `solo la vista previa es animable y el recalculo en marcha no`() {
+        assertFalse(situacionBusqueda(guiando(recalculando = true), posicion).animable)
+        assertFalse(situacionBusqueda(guiando(recalculando = false), posicion).animable)
+        assertFalse(situacionBusqueda(NavegacionUiState(), posicion).animable)
     }
 }

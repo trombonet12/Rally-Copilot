@@ -61,18 +61,19 @@ class AjustesConduccionScreenTest {
     }
 
     @Test
-    fun `hay una miniatura por icono de posicion y se puede elegir`() {
-        val pedidos = mutableListOf<IconoPosicion>()
-        poner(SeccionAjustes.MAPA, acciones = AccionesAjustes(onIcono = { pedidos += it }))
-        assertEquals(IconoPosicion.entries.size, banco.etiquetas(ETIQUETA_ICONO_PREFIJO).size)
-        IconoPosicion.entries.forEach { icono ->
-            val nodo = banco.conEtiqueta(ETIQUETA_ICONO_PREFIJO + icono.name.lowercase())
-            assertTrue(banco.textos(nodo).isEmpty())
-            assertFalse(banco.descripcion(nodo).isNullOrBlank())
-            assertTrue("La miniatura de $icono es un objetivo táctil de 48 dp", nodo.size.width >= 48 * 3)
-            banco.pulsar(nodo)
-        }
-        assertEquals(IconoPosicion.entries.toList(), pedidos)
+    fun `el icono de posicion es un enlace a su pantalla con el nombre del icono elegido`() {
+        var abierta = 0
+        poner(
+            SeccionAjustes.MAPA,
+            AjustesConduccion(icono = IconoPosicion.MONOPLAZA),
+            AccionesAjustes(onIconoPosicion = { abierta++ }),
+        )
+        // La rejilla de los once ya no está en esta pantalla: vive en la subpantalla «Icono de posición».
+        assertTrue(banco.etiquetas(ETIQUETA_ICONO_PREFIJO).isEmpty())
+        val fila = banco.conEtiqueta(ETIQUETA_AJUSTES_ICONO_POSICION)
+        assertTrue("Icono de posición" in banco.textos(fila) && "Monoplaza" in banco.textos(fila))
+        banco.pulsar(fila)
+        assertEquals(1, abierta)
     }
 
     @Test

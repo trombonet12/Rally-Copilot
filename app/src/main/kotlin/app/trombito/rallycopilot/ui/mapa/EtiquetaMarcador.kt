@@ -21,8 +21,9 @@ private val LOCALE_ES: Locale = Locale.forLanguageTag("es-ES")
 /**
  * Lo que se sabe de un marcador móvil ya formateado: [titulo] (quién es, para la tarjeta), la velocidad, la
  * [distanciaM] con signo (positivo = delante del jugador), la diferencia [deltaS] en segundos (positivo = va por
- * delante) y el [texto] que se escribe sobre la flecha (con su nombre solo si es del grupo o un amigo) y la [inicial]
- * que lleva dentro.
+ * delante) y la [inicial] que lleva dentro la flecha. El [texto] (nombre solo si es del grupo o un amigo, velocidad y
+ * distancia) ya no se pinta sobre la flecha: el mapa no lleva rótulos fijos y todo sale en la tarjeta al tocarla; se
+ * conserva como resumen de una línea del marcador.
  */
 @Immutable
 data class RotuloMarcador(
@@ -132,8 +133,26 @@ internal fun textoDatos(
 }
 
 /**
- * Rótulo de un marcador: arriba su nombre visible (solo el grupo y los amigos) y debajo la velocidad redondeada y la
- * distancia. El título es el nombre para la tarjeta (el récord y la media también lo tienen).
+ * Cada línea del [nombre] con un tope de [MAX_NOMBRE_ROTULO] caracteres (con «…» si se pasa): un nombre de otro móvil
+ * puede ser largo y, si envolviese a una tercera línea, el rótulo pisaría el globo de charla que va justo encima.
+ * La tarjeta lleva el nombre completo.
+ */
+internal fun nombreAcotado(nombre: String): String =
+    nombre.lines().joinToString("\n") { linea ->
+        if (linea.codePointCount(0, linea.length) <= MAX_NOMBRE_ROTULO) {
+            linea
+        } else {
+            linea.substring(0, linea.offsetByCodePoints(0, MAX_NOMBRE_ROTULO - 1)).trimEnd() + "…"
+        }
+    }
+
+/** Caracteres de cada línea del nombre en el rótulo: lo que admite un seudónimo (20), que cabe sin envolver. */
+internal const val MAX_NOMBRE_ROTULO = 20
+
+/**
+ * Datos de un marcador: su nombre visible (solo el grupo y los amigos) y la velocidad redondeada y la distancia como
+ * resumen de texto, y los números de su tarjeta. El título es el nombre para la tarjeta (el récord y la media también
+ * lo tienen). No se pinta sobre el mapa: solo se ve la tarjeta, al tocar.
  */
 internal fun rotuloMarcador(
     recursos: Resources,
@@ -141,7 +160,7 @@ internal fun rotuloMarcador(
 ): RotuloMarcador {
     val velocidad = datos.kmh?.takeIf { it.isFinite() && it >= 0.0 }?.roundToInt()
     val lineaDatos = textoDatos(recursos, velocidad, datos.distanciaM)
-    val nombre = datos.nombreVisible?.takeIf { it.isNotBlank() }
+    val nombre = datos.nombreVisible?.takeIf { it.isNotBlank() }?.let(::nombreAcotado)
     val texto =
         when {
             nombre == null -> lineaDatos.orEmpty()

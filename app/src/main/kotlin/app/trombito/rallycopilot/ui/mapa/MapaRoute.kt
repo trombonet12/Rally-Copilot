@@ -112,6 +112,8 @@ fun MapaRoute(
         rememberSaveable(stateSaver = GuardarFichaMarcador) { mutableStateOf<FichaMarcador?>(null) }
     val marcador = fichaMarcador.value
     val cerrarMarcador = remember(fichaMarcador) { { fichaMarcador.value = null } }
+    // La tarjeta se cierra sola a los pocos segundos (el mapa no lleva rótulos fijos: la información sale al tocar).
+    CierreAutomaticoFicha(marcador, cerrarMarcador)
     val estado =
         remember(estadoBase, temaOscuro, calor, marcador) {
             estadoBase.copy(temaOscuro = temaOscuro, calor = calor, marcador = marcador)
@@ -227,11 +229,13 @@ fun MapaRoute(
                             calorViewModel,
                             fichaMarcador,
                             caosViewModel,
+                            exploracionViewModel,
                         ),
                     preferencias =
                         preferenciasVista(estado, ruta, alertas, edicion.value.marcadores, estela.value)
                             .copy(
                                 reservaPuntoPx = reservaPuntoPx.intValue,
+                                fichaMarcadorAbierta = estado.marcador != null,
                                 fantasmas =
                                     caos.value.fantasmasVisibles(
                                         fantasmasConAmigos(fantasmasDelCrono(crono), fantasmasGrupo.value),
@@ -401,7 +405,8 @@ private fun camaraVistaMapa(
     calor: CalorViewModel,
     marcador: MutableState<FichaMarcador?>,
     caos: ModoCaosViewModel,
-) = remember(viewModel, alertas, navegacion, edicion, calor, marcador, caos) {
+    exploracion: ExploracionViewModel,
+) = remember(viewModel, alertas, navegacion, edicion, calor, marcador, caos, exploracion) {
     CamaraVistaMapa(
         inicial = viewModel.camaraGuardada,
         onCambio = viewModel::onCamara,
@@ -412,7 +417,11 @@ private fun camaraVistaMapa(
             alertas.onSeleccionar(seleccion)
             if (seleccion == null) navegacion.cerrarPunto()
         },
-        onToqueDiagnostico = alertas::registrarToque,
+        // Tocar el mapa durante la animación «buscando camino» la salta: la ruta aparece al instante.
+        onToqueDiagnostico = { linea ->
+            exploracion.saltar()
+            alertas.registrarToque(linea)
+        },
         onMantenerPulsado = navegacion::onMantenerPulsado,
         onToqueNota = edicion::onTocarNota,
         onToqueCalor = calor::onFicha,
@@ -431,6 +440,7 @@ private fun preferenciasVista(
     siguiendo = estado.siguiendo,
     relieve = estado.relieve,
     icono = estado.icono,
+    opcionesMarcador = estado.opcionesMarcador,
     orientacion = estado.orientacion,
     zoomObjetivo = estado.zoomObjetivo,
     ruta = ruta,

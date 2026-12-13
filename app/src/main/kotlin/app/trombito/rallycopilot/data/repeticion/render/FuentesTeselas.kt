@@ -81,18 +81,32 @@ internal class IndiceDetalle(
 
     companion object {
         const val ZOOM_DETALLE = 18
+        const val ZOOM_DETALLE_MAX = 19
         private const val ZOOM_MIN = 10
         val VACIO = IndiceDetalle(emptySet())
 
-        fun de(teselas: List<Pair<Int, Int>>): IndiceDetalle {
+        /** Índice de las teselas (x, y) del zoom [zoom] (por defecto [ZOOM_DETALLE]) y de todas sus ancestras. */
+        fun de(
+            teselas: List<Pair<Int, Int>>,
+            zoom: Int = ZOOM_DETALLE,
+        ): IndiceDetalle = IndiceDetalle(ancestrosDe(teselas, zoom))
+
+        /** Une índices: una tesela tiene detalle si lo tiene en cualquiera. */
+        fun unir(indices: List<IndiceDetalle>): IndiceDetalle =
+            IndiceDetalle(indices.flatMapTo(HashSet()) { it.ancestros })
+
+        private fun ancestrosDe(
+            teselas: List<Pair<Int, Int>>,
+            zoom: Int,
+        ): Set<Long> {
             val claves = HashSet<Long>()
             for ((x, y) in teselas) {
-                for (z in ZOOM_MIN until ZOOM_DETALLE) {
-                    val k = ZOOM_DETALLE - z
+                for (z in ZOOM_MIN until zoom) {
+                    val k = zoom - z
                     claves += claveTesela(z, x shr k, y shr k)
                 }
             }
-            return IndiceDetalle(claves)
+            return claves
         }
     }
 }
@@ -105,8 +119,12 @@ class ProveedorConjunto(
     Closeable {
     /** Índice de las teselas z18 de los MBTiles del conjunto. */
     internal fun indiceDetalle(): IndiceDetalle {
-        val teselas = proveedores.filterIsInstance<ProveedorMbtiles>().flatMap { it.teselasDeZoom(IndiceDetalle.ZOOM_DETALLE) }
-        return if (teselas.isEmpty()) IndiceDetalle.VACIO else IndiceDetalle.de(teselas)
+        val mbtiles = proveedores.filterIsInstance<ProveedorMbtiles>()
+        val indices =
+            listOf(IndiceDetalle.ZOOM_DETALLE, IndiceDetalle.ZOOM_DETALLE_MAX).mapNotNull { z ->
+                mbtiles.flatMap { it.teselasDeZoom(z) }.takeIf { it.isNotEmpty() }?.let { IndiceDetalle.de(it, z) }
+            }
+        return if (indices.isEmpty()) IndiceDetalle.VACIO else IndiceDetalle.unir(indices)
     }
 
     override fun tesela(

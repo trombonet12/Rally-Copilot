@@ -8,6 +8,8 @@ import app.trombito.rallycopilot.domain.datos.ProgresoDescarga
 import app.trombito.rallycopilot.domain.datos.RepositorioDatosMapa
 import app.trombito.rallycopilot.domain.region.GestorRegiones
 import app.trombito.rallycopilot.motor.datos.Complemento
+import app.trombito.rallycopilot.motor.region.CapaRegion
+import app.trombito.rallycopilot.motor.region.CapasRegion
 import app.trombito.rallycopilot.ui.comun.PARADA_MS
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -98,6 +100,21 @@ class MapasOfflineViewModel
 
         /** Descarga o actualiza la comunidad [id] (tocada en el mapa de regiones). */
         fun onDescargarRegion(id: String) = gestorRegiones.descargar(id)
+
+        /** Descarga la comunidad [id] con las [capas] elegidas (relieve y satélite; mapas y vías van siempre). */
+        fun onDescargarCapas(
+            id: String,
+            capas: CapasRegion,
+        ) = gestorRegiones.descargarCapas(id, capas)
+
+        /** Quita una capa ya instalada de la comunidad [id] (relieve o satélite). */
+        fun onQuitarCapa(
+            id: String,
+            capa: CapaRegion,
+        ) = gestorRegiones.quitarCapa(id, capa)
+
+        /** Para lo que se esté bajando de la comunidad [id]. */
+        fun onCancelarRegion(id: String) = gestorRegiones.cancelarDescarga(id)
 
         /** «Reintentar» de la sección de regiones: vuelve a bajar el índice. */
         fun onReintentarRegiones() = gestorRegiones.refrescarIndice()

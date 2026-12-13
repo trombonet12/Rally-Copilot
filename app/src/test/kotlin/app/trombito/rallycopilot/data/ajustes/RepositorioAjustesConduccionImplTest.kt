@@ -39,7 +39,7 @@ class RepositorioAjustesConduccionImplTest {
     fun preparar() {
         val contexto = ApplicationProvider.getApplicationContext<Context>()
         base = Room.inMemoryDatabaseBuilder(contexto, RallyDatabase::class.java).allowMainThreadQueries().build()
-        // Migración del tema ya hecha: el resto de pruebas lee lo que escribe.
+        // Migraciones del tema y del icono ya hechas: el resto de pruebas lee lo que escribe.
         repositorio = RepositorioAjustesConduccionImpl(base.ajustesConduccionDao(), MarcaFalsa(hecha = true))
     }
 
@@ -226,13 +226,116 @@ class RepositorioAjustesConduccionImplTest {
             assertEquals(Tema.OSCURO, repositorioSinMigrar(marca).ajustes.first().tema)
         }
 
+    @Test
+    fun `migracion del icono una fila con FLECHA_WRC pasa a la flecha una sola vez`() =
+        runBlocking {
+            val dao = base.ajustesConduccionDao()
+            val marca = MarcaFalsa(hecha = true, iconoHecha = false)
+            dao.guardar(AjustesConduccionEntity(1, 0, "FLECHA_WRC", "RUMBO", "VECTORIAL", false))
+
+            val migrado = repositorioSinMigrar(marca)
+            assertEquals(IconoPosicion.FLECHA, migrado.ajustes.first().icono)
+            assertEquals("FLECHA", dao.observar().first()?.icono)
+            assertTrue(marca.iconoFlechaHecha())
+
+            // Joan vuelve a elegir la antigua flecha de rally (hoy, los galones): ya hay marca, no se toca.
+            migrado.guardar(migrado.ajustes.first().copy(icono = IconoPosicion.GALONES))
+            assertEquals(IconoPosicion.GALONES, repositorioSinMigrar(marca).ajustes.first().icono)
+            assertEquals("GALONES", dao.observar().first()?.icono)
+        }
+
+    @Test
+    fun `migracion del icono no toca a quien eligio otro y solo marca`() =
+        runBlocking {
+            val dao = base.ajustesConduccionDao()
+            val fila = AjustesConduccionEntity(1, 0, "FLECHA", "RUMBO", "VECTORIAL", false)
+            for (icono in listOf(IconoPosicion.FLECHA, IconoPosicion.COCHE_RALLY, IconoPosicion.CASCO)) {
+                val marca = MarcaFalsa(hecha = true, iconoHecha = false)
+                dao.guardar(fila.copy(icono = icono.name))
+                assertEquals(icono, repositorioSinMigrar(marca).ajustes.first().icono)
+                assertEquals(icono.name, dao.observar().first()?.icono)
+                assertTrue(marca.iconoFlechaHecha())
+            }
+        }
+
+    @Test
+    fun `migracion del icono sin fila marca y la flecha es el icono por defecto`() =
+        runBlocking {
+            val marca = MarcaFalsa(hecha = true, iconoHecha = false)
+            val nuevo = repositorioSinMigrar(marca)
+            assertEquals(IconoPosicion.FLECHA, nuevo.ajustes.first().icono)
+            assertEquals(IconoPosicion.FLECHA, AjustesConduccion().icono)
+            assertTrue(marca.iconoFlechaHecha())
+
+            nuevo.guardar(nuevo.ajustes.first().copy(icono = IconoPosicion.GALONES))
+            assertEquals(IconoPosicion.GALONES, repositorioSinMigrar(marca).ajustes.first().icono)
+        }
+
+    @Test
+    fun `los valores antiguos de los iconos se mapean a los dibujos nuevos`() =
+        runBlocking {
+            val dao = base.ajustesConduccionDao()
+            val fila = AjustesConduccionEntity(1, 0, "FLECHA", "RUMBO", "VECTORIAL", false)
+            val esperados =
+                mapOf(
+                    "FLECHA" to IconoPosicion.FLECHA,
+                    "FLECHA_WRC" to IconoPosicion.GALONES,
+                    "COCHE_RALLY" to IconoPosicion.COCHE_RALLY,
+                    "CASCO" to IconoPosicion.CASCO,
+                    "DESCONOCIDO" to IconoPosicion.FLECHA,
+                )
+            esperados.forEach { (guardado, icono) ->
+                // Con la migración del icono ya hecha, FLECHA_WRC en disco es una elección y no se cambia a FLECHA.
+                dao.guardar(fila.copy(icono = guardado))
+                assertEquals("$guardado -> $icono", icono, repositorio.ajustes.first().icono)
+            }
+        }
+
+    @Test
+    fun `los once iconos se guardan y se leen con su nombre`() =
+        runBlocking {
+            assertEquals(11, IconoPosicion.entries.size)
+            IconoPosicion.entries.forEach { icono ->
+                repositorio.guardar(repositorio.ajustes.first().copy(icono = icono))
+                assertEquals(icono, repositorio.ajustes.first().icono)
+                assertEquals(
+                    icono.name,
+                    base
+                        .ajustesConduccionDao()
+                        .observar()
+                        .first()
+                        ?.icono,
+                )
+            }
+        }
+
+    @Test
+    fun `las dos migraciones conviven en la misma fila`() =
+        runBlocking {
+            val dao = base.ajustesConduccionDao()
+            val marca = MarcaFalsa(hecha = false, iconoHecha = false)
+            dao.guardar(AjustesConduccionEntity(1, 0, "FLECHA_WRC", "RUMBO", "VECTORIAL", false, tema = "OSCURO"))
+
+            val leido = repositorioSinMigrar(marca).ajustes.first()
+            assertEquals(IconoPosicion.FLECHA, leido.icono)
+            assertEquals(Tema.SOL, leido.tema)
+            assertTrue(marca.hecha() && marca.iconoFlechaHecha())
+        }
+
     private class MarcaFalsa(
         private var hecha: Boolean,
+        private var iconoHecha: Boolean = hecha,
     ) : MarcaMigracionTema {
         override fun hecha() = hecha
 
         override fun marcar() {
             hecha = true
+        }
+
+        override fun iconoFlechaHecha() = iconoHecha
+
+        override fun marcarIconoFlecha() {
+            iconoHecha = true
         }
     }
 

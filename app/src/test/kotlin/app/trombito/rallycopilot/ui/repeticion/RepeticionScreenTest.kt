@@ -156,6 +156,37 @@ class RepeticionScreenTest {
     }
 
     @Test
+    fun `cada pista tiene su boton de escuchar de 48 dp que avisa sin elegirla`() {
+        val previas = mutableListOf<String>()
+        val musica = mutableListOf<String?>()
+        TEMAS.forEach { oscuro ->
+            previas.clear()
+            poner(estado(), AccionesRepeticion(onPrevia = { previas += it }, onMusica = { musica += it }), oscuro)
+            PistaMusica.entries.forEach { pista ->
+                val boton = banco.conEtiqueta(ETIQUETA_REPETICION_PREVIA_PREFIJO + pista.id)
+                assertTrue(banco.esPulsable(boton))
+                assertTrue(boton.size.width >= OBJETIVO_MINIMO_DP * DENSIDAD)
+                assertTrue(boton.size.height >= OBJETIVO_MINIMO_DP * DENSIDAD)
+                assertTrue(banco.descripcion(boton).orEmpty().startsWith("Escuchar "))
+            }
+            banco.pulsar(banco.conEtiqueta(ETIQUETA_REPETICION_PREVIA_PREFIJO + "flux_rocker"))
+            assertEquals(listOf("flux_rocker"), previas)
+        }
+        assertTrue("escuchar no debe elegir la pista", musica.isEmpty())
+    }
+
+    @Test
+    fun `la pista que suena enseña parar y las demas siguen con escuchar`() {
+        TEMAS.forEach { oscuro ->
+            poner(estado().copy(pistaSonando = PistaMusica.HEROIC_CHARGE.id), oscuro = oscuro)
+            val suena = banco.conEtiqueta(ETIQUETA_REPETICION_PREVIA_PREFIJO + "heroic_charge")
+            val calla = banco.conEtiqueta(ETIQUETA_REPETICION_PREVIA_PREFIJO + "flux_rocker")
+            assertTrue(banco.descripcion(suena).orEmpty().startsWith("Parar la música"))
+            assertTrue(banco.descripcion(calla).orEmpty().startsWith("Escuchar "))
+        }
+    }
+
+    @Test
     fun `la vista previa deja de enseñar la velocidad y el logo cuando se apagan`() {
         poner(estado())
         assertTrue(banco.hay(ETIQUETA_REPETICION_PREVIA_VELOCIDAD))

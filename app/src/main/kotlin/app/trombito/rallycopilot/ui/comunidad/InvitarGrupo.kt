@@ -29,6 +29,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import app.trombito.rallycopilot.R
+import app.trombito.rallycopilot.ui.comun.Iconos
 import app.trombito.rallycopilot.ui.theme.Ayuda
 import app.trombito.rallycopilot.ui.theme.Espacio
 import com.google.zxing.WriterException
@@ -104,7 +105,7 @@ fun DialogoInvitar(
         },
         confirmButton = {
             TextButton(onClick = onCompartir, modifier = Modifier.testTag(ETIQUETA_INVITAR_COMPARTIR)) {
-                Icon(IconosComunidad.Compartir, contentDescription = null, modifier = Modifier.size(20.dp))
+                Icon(Iconos.Compartir, contentDescription = null, modifier = Modifier.size(20.dp))
                 Text(
                     text = stringResource(R.string.comunidad_invitar_compartir),
                     modifier = Modifier.padding(start = Espacio.s),
@@ -141,7 +142,7 @@ private fun CodigoQr(
             )
         } else {
             Icon(
-                imageVector = IconosComunidad.Qr,
+                imageVector = Iconos.Qr,
                 contentDescription = descripcion,
                 tint = Color.Black,
                 modifier = Modifier.size(LADO_QR).semantics { contentDescription = descripcion },

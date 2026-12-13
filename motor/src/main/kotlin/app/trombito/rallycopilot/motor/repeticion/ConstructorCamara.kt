@@ -20,7 +20,7 @@ internal const val ALABEO_MAX_GRADOS = 4.0
 internal const val BALANCEO_GRADOS = 0.3
 
 private const val SIGMA_TRANSICION_S = 0.8
-private const val VENTANA_ANTICIPACION_S = 2.0
+private const val VENTANA_ANTICIPACION_S = 1.0
 private const val SIGMA_ENVOLVENTE_S = 0.6
 private const val ADELANTO_S = 1.2
 private const val ADELANTO_MAX_FRACCION = 0.25
@@ -45,7 +45,7 @@ private const val PERSECUCION_E_TRAMO = 13.0
 private const val ORBITA_E = 18.0
 private const val LATERAL_E = 10.0
 private const val CENITAL_D = 750.0
-private const val CENITAL_E = 55.0
+private const val CENITAL_E = 38.0
 private const val GENERAL_D = 2500.0
 private const val GENERAL_E = 20.0
 private const val LLEGADA_D0 = 250.0
@@ -100,14 +100,6 @@ private class Parametros(
     val fov: Double,
 )
 
-/** Lo que ya se sabe de cada fotograma antes de decidir la elevación: objetivo, coche, acimut y distancia finales. */
-private class Encuadre(
-    val objetivo: List<Vec3>,
-    val coche: List<Vec3>,
-    val acimut: DoubleArray,
-    val distancia: List<Double>,
-)
-
 /** Resultado de la coreografía: por fotograma, instante, distancia de arco, coche, plano y cámara. */
 internal class Trayectoria(
     val tauS: DoubleArray,
@@ -159,21 +151,31 @@ internal class ConstructorCamara(
         val coche = List(fotogramas) { punto(s[it]) }
         val objetivo = List(fotogramas) { punto((s[it] + adelanto[it]).coerceIn(0.0, ruta.largoM)) }
         val huecos = DoubleArray(fotogramas) { minOf(escena.huecoZona(coche[it]), escena.huecoZona(objetivo[it])) }
-        val exento = List(fotogramas) { Privacidad.exento(planos[it], suave[it]) }
+        val ajuste =
+            EncuadreBajo(terreno, fps, fotogramas)
+                .buscar(planos, elevacion, Encuadre(objetivo, coche, acimutFinal, suave))
+        val alejada = List(fotogramas) { suave[it] * ajuste.factor[it] }
+        val acimutCamara =
+            Filtros.limitarPaso(
+                DoubleArray(fotogramas) { acimutFinal[it] + ajuste.desvio[it] },
+                GIRO_MAX_GRADOS_S * MARGEN_LIMITE / fps,
+            )
+        val exento = List(fotogramas) { Privacidad.exento(planos[it], alejada[it]) }
         val distancia =
             List(fotogramas) {
-                if (exento[it]) suave[it] else min(suave[it], Privacidad.distanciaMaxima(huecos[it], fov[it], perfil))
+                val tope = Privacidad.distanciaMaxima(huecos[it], fov[it], perfil)
+                if (exento[it]) alejada[it] else min(alejada[it], tope)
             }
         val privadas =
             DoubleArray(fotogramas) {
                 if (exento[it]) 0.0 else Privacidad.elevacionMinima(huecos[it], distancia[it], fov[it], perfil)
             }
-        val encuadre = Encuadre(objetivo, coche, acimutFinal, distancia)
+        val encuadre = Encuadre(objetivo, coche, acimutCamara, distancia)
         val elevacionFinal = elevacionDespejada(elevacion, privadas, encuadre)
         val camaras =
             List(fotogramas) { n ->
-                val pos = terreno.posicionCamara(objetivo[n], acimutFinal[n], distancia[n], elevacionFinal[n])
-                val suelo = terreno.maximoEnRadio(pos.x, pos.y) + HOLGURA_SUELO_M
+                val pos = terreno.posicionCamara(objetivo[n], acimutCamara[n], distancia[n], elevacionFinal[n])
+                val suelo = terreno.maximoEnRadio(pos.x, pos.y) + terreno.holguraSueloM
                 Camara(
                     posicion = if (pos.z < suelo) pos.copy(z = suelo) else pos,
                     objetivo = objetivo[n],

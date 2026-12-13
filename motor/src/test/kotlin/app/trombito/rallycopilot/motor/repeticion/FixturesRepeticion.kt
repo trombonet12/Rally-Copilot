@@ -95,6 +95,12 @@ fun viajeSerpenteante(
                     MuestraDelta((pasos / 2) * 1_000L, -800L),
                     MuestraDelta((pasos * 3 / 4) * 1_000L, -3_100L),
                 ),
+            // El fantasma (récord anterior) tarda 3,1 s más que esta pasada y va a ritmo constante.
+            fantasma =
+                (0..10).map {
+                    val duracion = (pasos / 2) * 1_000L
+                    MuestraFantasma((duracion + 3_100L) * it / 10, it / 10.0)
+                },
         )
 
     fun pico(

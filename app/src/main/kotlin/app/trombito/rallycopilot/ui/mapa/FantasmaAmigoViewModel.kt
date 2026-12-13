@@ -27,11 +27,12 @@ private object SinFantasmasGrupo : ProveedorFantasmasGrupo {
 
 /**
  * Los fantasmas del grupo para el mapa (H46): el de CADA miembro con pasada en la celda de la rejilla que se recorre
- * ([fantasmas], hasta [MAX_MIEMBROS_FANTASMA]; cada uno con color, inicial, nombre, velocidad y distancia) y, aparte,
- * el del líder o el rival fijado ([fantasma], el único que habla en la charla). Si el rival fijado no está entre los
+ * ([fantasmas], hasta [MAX_MIEMBROS_FANTASMA]; cada uno con color, inicial, nombre, velocidad y distancia, que se ven
+ * en su tarjeta al tocarlo) y, aparte, el del líder o el rival fijado ([fantasma]). Todos ellos hablan en la charla,
+ * firmados con su nombre y de uno en uno (ver [CharlaFantasmasViewModel]). Si el rival fijado no está entre los
  * mejores miembros, se suma igualmente. El mapa los añade a los fantasmas del tramo con [fantasmasConAmigos].
- * [referencia] trae lo que el rótulo y la tarjeta necesitan del jugador (sus metros en la celda y la diferencia de
- * tiempo con cada miembro) y se suma con [ReferenciaJugador.mas] a la del récord y la media.
+ * [referencia] trae lo que la tarjeta necesita del jugador (sus metros en la celda y la diferencia de tiempo con cada
+ * miembro) y se suma con [ReferenciaJugador.mas] a la del récord y la media.
  */
 @HiltViewModel
 class FantasmaAmigoViewModel

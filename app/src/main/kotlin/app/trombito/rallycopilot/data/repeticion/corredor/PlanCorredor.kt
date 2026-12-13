@@ -29,17 +29,26 @@ object PlanificadorCorredor {
 
     private const val ZOOM_DETALLE = 18
 
+    /**
+     * [destacados] son los puntos de los momentos destacados del vídeo: alrededor de cada uno se pide también el z19
+     * (círculos de 300 m, dentro del corredor de la ruta). Sin ellos, el plan es el de siempre.
+     */
     fun planificar(
         ruta: List<PuntoGeo>,
         hayPaqueteSatelite: Boolean,
+        destacados: List<PuntoGeo> = emptyList(),
         resuelta: (Tesela) -> Boolean,
     ): PlanCorredor {
         val niveles = if (hayPaqueteSatelite) SOLO_DETALLE else CorredorTeselas.NIVELES_REPETICION
         val faltan = CorredorTeselas.seleccionar(ruta, niveles).faltantes(resuelta)
+        val faltanDestacados = CorredorTeselas.seleccionarDestacados(destacados).faltantes(resuelta)
+        val teselas = (faltan.teselas + faltanDestacados.teselas).sortedWith(compareBy({ it.z }, { it.x }, { it.y }))
         return PlanCorredor(
-            faltan.teselas.sortedWith(compareBy({ it.z }, { it.x }, { it.y })),
-            faltan.bytesEstimados,
-            faltan.teselasPorZoom,
+            teselas,
+            faltan.bytesEstimados + faltanDestacados.bytesEstimados,
+            (faltan.teselasPorZoom.keys + faltanDestacados.teselasPorZoom.keys).associateWith {
+                (faltan.teselasPorZoom[it] ?: 0) + (faltanDestacados.teselasPorZoom[it] ?: 0)
+            },
         )
     }
 }

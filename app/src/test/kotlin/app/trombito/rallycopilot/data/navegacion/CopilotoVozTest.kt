@@ -1122,3 +1122,161 @@ class CopilotoVozLlamadasTest {
         assertEquals(listOf(cerrada.frase(true)), locutor.dichas)
     }
 }
+
+/**
+ * Qué suena con cada combinación de canales (Alertas, Notas, Ruta): lo que no toca no suena, tampoco dentro de la frase
+ * de una curva. La hoja trae un semáforo (Alertas), la rotonda con salida y otra sin ella, y una curva con un resalto y
+ * un stop unidos y «sobre rasante»; la ruta, un giro. Todo a 20 m/s desde 920 m.
+ */
+class CopilotoVozCanalesTest {
+    private val semaforo = "semáforo"
+    private val rotondaConSalida = "rotonda, tercera salida"
+    private val rotondaSola = "rotonda"
+    private val curvaSola = "derecha tres sobre rasante"
+    private val resalto = "cuidado, resalto"
+    private val stop = "stop"
+    private val curvaCompleta = "cuidado, resalto, stop, derecha tres sobre rasante"
+    private val giro = "izquierda"
+
+    private val hoja =
+        HojaNotas(
+            listOf(
+                ElementoHoja.DeAviso(Aviso(940.0, TipoAviso.SEMAFORO)),
+                ElementoHoja.DeAviso(Aviso(945.0, TipoAviso.ROTONDA, salidaRotonda = 3)),
+                ElementoHoja.DeAviso(Aviso(950.0, TipoAviso.ROTONDA)),
+                ElementoHoja.DeNota(
+                    Nota(960.0, 990.0, Direccion.DERECHA, grado = 3),
+                    avisosUnidos = listOf(Aviso(955.0, TipoAviso.BACHE), Aviso(957.0, TipoAviso.STOP)),
+                    sobreRasante = Aviso(970.0, TipoAviso.RASANTE),
+                ),
+            ),
+        )
+    private val salida = Maniobra(TipoManiobra.SALIDA, "salida", emptyList(), 0, 0, 100.0, 10.0, null)
+    private val maniobra = Maniobra(TipoManiobra.IZQUIERDA, "izquierda", emptyList(), 0, 0, 100.0, 10.0, null)
+
+    private fun dicho(
+        modo: ModoCopiloto,
+        origen: OrigenNotas,
+    ): Set<String> {
+        val locutor = LocutorFalso()
+        val ajustes = AjustesConduccion(modoCopiloto = modo, voz = VozCopiloto.DAVEFX)
+        val copiloto = CopilotoVoz(locutor, flowOf(ajustes)).also { runBlocking { it.seguirAjustes() } }
+        val guiada = origen == OrigenNotas.GUIADO
+        val posiciones = listOf(0.0, 1000.0)
+        val ruta = if (guiada) RutaVoz(AvisosManiobra(listOf(salida, maniobra), posiciones), posiciones) else null
+        repeat(15) {
+            copiloto.alFijar(NotasEnCurso(hoja, 920.0, 20.0, origen), ruta, if (guiada) 920.0 else null, 20.0)
+        }
+        return locutor.dichas.toSet()
+    }
+
+    private fun guiado(vararg canales: CanalVoz) = dicho(ModoCopiloto.de(*canales), OrigenNotas.GUIADO)
+
+    @Test
+    fun `con solo Notas suena la hoja de curvas y la rotonda sin salida, nada de la ruta ni de las alertas`() {
+        assertEquals(setOf(rotondaSola, curvaSola), guiado(CanalVoz.NOTAS))
+    }
+
+    @Test
+    fun `con solo Alertas suenan los avisos de carretera, tambien los pegados a la curva y sueltos, y no la curva`() {
+        assertEquals(setOf(semaforo, resalto, stop), guiado(CanalVoz.ALERTAS))
+    }
+
+    @Test
+    fun `con solo Ruta suena la maniobra y no la rotonda de la hoja`() {
+        assertEquals(setOf(giro), guiado(CanalVoz.RUTA))
+    }
+
+    @Test
+    fun `con Notas y Alertas la curva lleva los avisos de carretera y no suena la ruta`() {
+        assertEquals(setOf(semaforo, rotondaSola, curvaCompleta), guiado(CanalVoz.NOTAS, CanalVoz.ALERTAS))
+    }
+
+    @Test
+    fun `con Notas y Ruta la curva va sin avisos de carretera y la rotonda guiada suena una vez, no la de la hoja`() {
+        assertEquals(setOf(rotondaSola, curvaSola, giro), guiado(CanalVoz.NOTAS, CanalVoz.RUTA))
+    }
+
+    @Test
+    fun `con Alertas y Ruta no suena ninguna curva`() {
+        assertEquals(setOf(semaforo, resalto, stop, giro), guiado(CanalVoz.ALERTAS, CanalVoz.RUTA))
+    }
+
+    @Test
+    fun `con los tres canales suena todo y en silencio nada`() {
+        assertEquals(
+            setOf(semaforo, rotondaSola, curvaCompleta, giro),
+            guiado(CanalVoz.ALERTAS, CanalVoz.NOTAS, CanalVoz.RUTA),
+        )
+        assertEquals(emptySet<String>(), guiado())
+    }
+
+    @Test
+    fun `en conduccion libre la rotonda con salida de la hoja es de Notas`() {
+        assertEquals(
+            setOf(rotondaConSalida, rotondaSola, curvaSola),
+            dicho(ModoCopiloto.SOLO_NOTAS, OrigenNotas.LIBRE),
+        )
+        assertEquals(emptySet<String>(), dicho(ModoCopiloto.SOLO_RUTA, OrigenNotas.LIBRE))
+        assertEquals(setOf(semaforo, resalto, stop), dicho(ModoCopiloto.SOLO_ALERTAS, OrigenNotas.LIBRE))
+    }
+
+    @Test
+    fun `lo que no suena tampoco se prepara por adelantado`() {
+        val locutor = LocutorFalso()
+        val ajustes = AjustesConduccion(modoCopiloto = ModoCopiloto.SOLO_NOTAS, voz = VozCopiloto.DAVEFX)
+        val copiloto = CopilotoVoz(locutor, flowOf(ajustes)).also { runBlocking { it.seguirAjustes() } }
+        copiloto.alFijar(NotasEnCurso(hoja, 600.0, 20.0, OrigenNotas.GUIADO), null, 600.0, 20.0)
+        assertEquals(setOf(rotondaSola, curvaSola), locutor.preparadas.last().toSet())
+    }
+}
+
+/** El aviso largo del radar (~30 s antes): canal Alertas, ajuste de radares y una sola vez por radar. */
+class CopilotoVozRadarTest {
+    private val hoja = HojaNotas(emptyList())
+
+    private fun radar(texto: String) = Frase("radar-r1", texto, TipoFrase.ALERTA, 1000.0)
+
+    private fun dicho(
+        ajustes: AjustesConduccion,
+        fijaciones: List<Pair<Double, String>>,
+    ): List<String> {
+        val locutor = LocutorFalso()
+        val copiloto = CopilotoVoz(locutor, flowOf(ajustes)).also { runBlocking { it.seguirAjustes() } }
+        for ((posicionM, texto) in fijaciones) {
+            val notas = NotasEnCurso(hoja, posicionM, 33.3, OrigenNotas.GUIADO)
+            copiloto.alFijar(notas, null, posicionM, 33.3, listOf(radar(texto)))
+        }
+        return locutor.dichas
+    }
+
+    private fun con(
+        modo: ModoCopiloto,
+        radares: Boolean = true,
+    ) = AjustesConduccion(modoCopiloto = modo, voz = VozCopiloto.DAVEFX, avisarRadares = radares)
+
+    // A 120 km/h el aviso largo sale a 1000 m; el texto cambia con la distancia pero el id no.
+    private val pasadas =
+        listOf(
+            0.0 to "radar a mil, ochenta",
+            100.0 to "radar a novecientos, ochenta",
+            400.0 to "radar a seiscientos, ochenta",
+        )
+
+    @Test
+    fun `el aviso largo del radar suena una sola vez aunque cambie la distancia`() {
+        assertEquals(listOf("radar a mil, ochenta"), dicho(con(ModoCopiloto.SOLO_ALERTAS), pasadas))
+        assertEquals(listOf("radar a mil, ochenta"), dicho(con(ModoCopiloto.COMPLETO), pasadas))
+    }
+
+    @Test
+    fun `con Alertas apagado el radar no suena`() {
+        assertEquals(emptyList<String>(), dicho(con(ModoCopiloto.de(CanalVoz.NOTAS, CanalVoz.RUTA)), pasadas))
+        assertEquals(emptyList<String>(), dicho(con(ModoCopiloto.SILENCIO), pasadas))
+    }
+
+    @Test
+    fun `con el ajuste de radares apagado el radar no suena`() {
+        assertEquals(emptyList<String>(), dicho(con(ModoCopiloto.COMPLETO, radares = false), pasadas))
+    }
+}

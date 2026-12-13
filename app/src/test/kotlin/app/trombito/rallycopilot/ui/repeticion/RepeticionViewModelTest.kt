@@ -37,6 +37,7 @@ class RepeticionViewModelTest {
     private val almacen = FalsoAlmacenVideos()
     private val galeria = FalsaGaleria()
     private val zonas = FalsoRepositorioZonas()
+    private val previa = FalsaPreviaMusica()
 
     @Before
     fun preparar() {
@@ -55,6 +56,7 @@ class RepeticionViewModelTest {
             almacen,
             galeria,
             zonas,
+            previa,
         )
 
     private fun TestScope.listo(vm: RepeticionViewModel): RepeticionViewModel {
@@ -265,9 +267,59 @@ class RepeticionViewModelTest {
                     almacen,
                     FalsaGaleria(disponible = false),
                     zonas,
+                    previa,
                 )
             assertTrue(!vm.uiState.value.galeriaDisponible)
             assertTrue(listo(crear()).uiState.value.galeriaDisponible)
+        }
+
+    // Previa de la música
+
+    @Test
+    fun `pulsar escuchar suena la pista y volver a pulsar la para`() =
+        runTest {
+            val vm = listo(crear())
+            vm.onPrevia(PistaMusica.FLUX_ROCKER.id)
+            assertEquals(PistaMusica.FLUX_ROCKER.id, vm.uiState.value.pistaSonando)
+            vm.onPrevia(PistaMusica.FLUX_ROCKER.id)
+            assertEquals(null, vm.uiState.value.pistaSonando)
+        }
+
+    @Test
+    fun `escuchar otra pista corta la anterior y una pista desconocida no hace nada`() =
+        runTest {
+            val vm = listo(crear())
+            vm.onPrevia(PistaMusica.FLUX_ROCKER.id)
+            vm.onPrevia(PistaMusica.HEROIC_CHARGE.id)
+            assertEquals(PistaMusica.HEROIC_CHARGE.id, vm.uiState.value.pistaSonando)
+            vm.onPrevia("no_existe")
+            assertEquals(PistaMusica.HEROIC_CHARGE.id, vm.uiState.value.pistaSonando)
+        }
+
+    @Test
+    fun `elegir otra pista o ninguna para la previa, pero elegir la que suena no`() =
+        runTest {
+            val vm = listo(crear())
+            vm.onPrevia(PistaMusica.FLUX_ROCKER.id)
+            vm.onMusica(PistaMusica.FLUX_ROCKER.id)
+            assertEquals(PistaMusica.FLUX_ROCKER.id, vm.uiState.value.pistaSonando)
+            vm.onMusica(PistaMusica.WAR_AROUND_US.id)
+            assertEquals(null, vm.uiState.value.pistaSonando)
+            vm.onPrevia(PistaMusica.HEROIC_CHARGE.id)
+            vm.onMusica(null)
+            assertEquals(null, vm.uiState.value.pistaSonando)
+        }
+
+    @Test
+    fun `empezar a generar y salir de la pantalla paran la previa`() =
+        runTest {
+            val vm = listo(crear())
+            vm.onPrevia(PistaMusica.WAR_AROUND_US.id)
+            empezarAGenerar(vm)
+            assertEquals(null, vm.uiState.value.pistaSonando)
+            vm.onPrevia(PistaMusica.WAR_AROUND_US.id)
+            vm.alLimpiarse()
+            assertEquals(null, vm.uiState.value.pistaSonando)
         }
 
     // Zonas privadas

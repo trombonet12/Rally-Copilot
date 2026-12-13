@@ -1,36 +1,24 @@
 package app.trombito.rallycopilot.ui.navegacion.notas
 
-import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.core.tween
-import androidx.compose.animation.slideInHorizontally
-import androidx.compose.animation.slideOutHorizontally
-import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.requiredWidth
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
@@ -42,23 +30,18 @@ import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
-import androidx.compose.ui.text.AnnotatedString
-import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import app.trombito.rallycopilot.R
+import app.trombito.rallycopilot.motor.notas.GrupoAvisos
 import app.trombito.rallycopilot.motor.notas.NotaVisible
 import app.trombito.rallycopilot.ui.comun.Iconos
 import app.trombito.rallycopilot.ui.comun.TarjetaWrc
 import app.trombito.rallycopilot.ui.comun.VarianteTarjeta
 import app.trombito.rallycopilot.ui.mapa.VENTANA_NOTAS_MAPA_M
-import app.trombito.rallycopilot.ui.theme.Movimiento
 import app.trombito.rallycopilot.ui.theme.Radios
 import app.trombito.rallycopilot.ui.theme.Rotulo
 import app.trombito.rallycopilot.ui.theme.SobreMapa
@@ -85,51 +68,65 @@ const val ETIQUETA_NOTA_AVISO_PREFIJO = "notas-aviso-"
 const val ETIQUETA_NOTAS_EN_PAUSA = "notas-en-pausa"
 
 private val SEPARACION_ETIQUETA = 4.dp
-private const val FRACCION_DISTANCIA = 0.6f
 
-private val SEPARACION_SIGUIENTE = 8.dp
-private val ANCHO_SIGUIENTE = 136.dp
-private const val TEXTO_PREFERIDO_SIGUIENTE_SP = 12f
-private val LADO_INSIGNIA = 24.dp
-private val LADO_INSIGNIA_COMPACTA = 20.dp
+internal val SEPARACION_TARJETAS = 6.dp
 
-private val MEDIDAS_ACTUAL = Medidas(40.dp, 28.sp, 24.dp, Radios.formaTarjeta, 16.dp, 5, false, true)
-private val MEDIDAS_ACTUAL_COMPACTA = Medidas(32.dp, 22.sp, 20.dp, Radios.formaTarjeta, 8.dp, 5, false, true)
-private val MEDIDAS_SIGUIENTE = Medidas(28.dp, 16.sp, 20.dp, Radios.formaTarjeta, 8.dp, 4, true)
-private val MEDIDAS_SIGUIENTE_COMPACTA = Medidas(22.dp, 14.sp, 16.dp, Radios.formaTarjeta, 6.dp, 4, true)
+/** La actual ocupa este reparto de la fila; la siguiente, el resto. */
+internal const val PESO_ACTUAL = 0.7f
+internal const val PESO_SIGUIENTE = 0.3f
+private val ANCHO_COLUMNA_DERECHA = 64.dp
+private val LADO_AVISO_ACTUAL = 14.dp
+private val LADO_ICONO_PEQUENO = 16.dp
+private val DISTANCIA_DP = 14.dp
+private val ALTO_FILA_DISTANCIA = 17.dp
+private val HUECO_TEXTO_DISTANCIA = 4.dp
+private val GRADO_DP = 26.dp
+
+private val MEDIDAS_ACTUAL = Medidas(40.dp, 20.sp, 24.dp, Radios.formaTarjeta, 10.dp, 2, true)
+private val MEDIDAS_ACTUAL_COMPACTA = Medidas(32.dp, 18.sp, 20.dp, Radios.formaTarjeta, 6.dp, 2, true)
+private val MEDIDAS_SIGUIENTE = Medidas(28.dp, 16.sp, 16.dp, Radios.formaTarjeta, 6.dp, 2)
+private val MEDIDAS_SIGUIENTE_COMPACTA = Medidas(24.dp, 15.sp, 16.dp, Radios.formaTarjeta, 6.dp, 2)
 
 /**
- * Carrete de notas bajo el banner de maniobra (o arriba del todo en modo libre): la nota actual en una tarjeta de
- * carbón con su icono de roadbook, el texto en cursiva Black (de 28 sp, que se reduce antes de partirse), la distancia
- * hasta ella a la derecha («120 m») y una insignia ámbar «!» si pide cuidado; la que ya toca cantar
- * ([NotaVisible.activa]) lleva el borde ámbar. A su derecha va, más pequeña (carbón opaco) y entera, dentro de los
- * márgenes, la siguiente aún no cantada (texto que se encoge hasta 10 sp y, si no cabe en una línea, pasa a cuatro
- * o cinco líneas). Al cantarse la actual, todo el carrete se desliza hacia la izquierda (la siguiente pasa a ser la
- * actual) como un carrete de fotos. El texto es solo la curva: los avisos unidos y el puente van como iconos; un
- * aviso suelto (cruce, rasante…) es una nota más. Con [compacta] (pantalla apaisada) las tarjetas son más bajas.
- * Solo enseña las notas a 1000 m o menos ([enVentana]); sin ninguna no pinta nada (ni ocupa pantalla).
+ * Alto de las dos tarjetas del carrete, el mismo para las dos y para cualquier nota: relleno, la caja del texto (dos
+ * líneas de la letra más grande) y, en vertical, la fila de la distancia debajo. En apaisado la distancia va a un lado.
+ */
+internal fun altoTarjetasCarrete(compacta: Boolean): Dp {
+    val medidas = if (compacta) MEDIDAS_ACTUAL_COMPACTA else MEDIDAS_ACTUAL
+    val texto = altoCajaTexto(medidas.texto.value.dp, medidas.lineas)
+    return medidas.relleno * 2 + texto + if (compacta) 0.dp else HUECO_TEXTO_DISTANCIA + ALTO_FILA_DISTANCIA
+}
+
+/**
+ * Carrete de notas bajo el banner de maniobra (o arriba del todo en modo libre): en una misma fila, la nota actual a
+ * la izquierda (70 %) y la siguiente a la derecha (30 %), del mismo alto y con todo centrado en vertical.
+ *
+ * La actual es una tarjeta de carbón con su icono de roadbook y el texto completo y sin abreviar en cursiva Black
+ * («IZQUIERDA 6 MUY LARGA»), con la distancia («120 m») y los iconos de aviso debajo y la insignia ámbar «!» si pide
+ * cuidado; si ya toca cantarla ([NotaVisible.activa]) lleva el borde ámbar. El texto lleva una letra fija en una caja
+ * de alto fijo (dos líneas, partidas solo entre palabras y sin «…»; ver [TextoNotaFijo]) elegida para la peor nota
+ * posible, así que no cambia de una nota a otra.
+ *
+ * Al cambiar la nota se anima (ver [Carrete]). La siguiente va compacta y sin palabras: su flecha, el grado en cifra
+ * grande y los modificadores y avisos como
+ * iconos pequeños (TalkBack lee la frase completa). Al cantarse la actual, todo el carrete se desliza hacia la
+ * izquierda (la siguiente pasa a ser la actual) como un carrete de fotos. El texto es solo la curva: los avisos unidos
+ * y el puente van como iconos; un aviso suelto (cruce, rasante…) es una nota más. Con [compacta] (pantalla apaisada)
+ * las tarjetas son más bajas y la distancia va a un lado. Solo enseña las notas a 1000 m o menos ([enVentana]); sin
+ * ninguna no pinta nada (ni ocupa pantalla).
  */
 @Composable
 fun CarreteNotas(
     estado: NotasUiState,
     modifier: Modifier = Modifier,
     compacta: Boolean = false,
+    animar: Boolean = rememberAnimarNotas(),
 ) {
     val cercanas = remember(estado) { estado.enVentana() }
     if (cercanas.visibles.isEmpty()) return
     Column(modifier.fillMaxWidth()) {
-        AnimatedContent(
-            targetState = cercanas,
-            modifier = Modifier.fillMaxWidth().clipToBounds().testTag(ETIQUETA_FRANJA_NOTAS),
-            // Solo desliza cuando cambia la nota actual; el resto de cambios (distancia, activa) actualizan sin animar.
-            contentKey = { it.visibles.firstOrNull()?.elemento },
-            transitionSpec = {
-                slideInHorizontally(tween(Movimiento.MEDIA)) { ancho -> ancho } togetherWith
-                    slideOutHorizontally(tween(Movimiento.MEDIA)) { ancho -> -ancho }
-            },
-            label = "carrete-notas",
-        ) { visto ->
-            Carrete(visto, compacta)
+        Box(Modifier.fillMaxWidth().clipToBounds().testTag(ETIQUETA_FRANJA_NOTAS)) {
+            Carrete(cercanas, compacta, animar)
         }
         if (cercanas.enPausa) EtiquetaEnPausa()
     }
@@ -168,42 +165,12 @@ private fun EtiquetaEnPausa() {
 }
 
 @Composable
-private fun Carrete(
-    estado: NotasUiState,
-    compacta: Boolean,
-) {
-    val actual = estado.visibles.first()
-    val siguiente = estado.visibles.getOrNull(1)
-    BoxWithConstraints(Modifier.fillMaxWidth()) {
-        // La siguiente cabe entera a la derecha: la actual cede su ancho (y reduce el texto antes de partirse).
-        val ancho = if (siguiente != null) maxWidth - ANCHO_SIGUIENTE - SEPARACION_SIGUIENTE else maxWidth
-        TarjetaActual(
-            visible = actual,
-            simplificadas = estado.simplificadas,
-            compacta = compacta,
-            modifier = Modifier.width(ancho),
-        )
-        if (siguiente != null) {
-            TarjetaSiguiente(
-                visible = siguiente,
-                simplificadas = estado.simplificadas,
-                compacta = compacta,
-                modifier =
-                    Modifier
-                        .align(Alignment.CenterStart)
-                        .offset(x = ancho + SEPARACION_SIGUIENTE)
-                        .requiredWidth(ANCHO_SIGUIENTE),
-            )
-        }
-    }
-}
-
-@Composable
-private fun TarjetaActual(
+internal fun TarjetaActual(
     visible: NotaVisible,
     simplificadas: Boolean,
     compacta: Boolean,
     modifier: Modifier,
+    grupo: GrupoAvisos? = null,
 ) {
     val medidas = if (compacta) MEDIDAS_ACTUAL_COMPACTA else MEDIDAS_ACTUAL
     val recursos = LocalContext.current.resources
@@ -213,11 +180,12 @@ private fun TarjetaActual(
     val ahora = stringResource(R.string.notas_ahora)
     val notaMal = rememberNotaMal()
     val mensaje = notaMal.mensaje?.let { stringResource(it) }
-    val descripcion = mensaje ?: descripcionNota(recursos, visible, simplificadas)
+    val descripcion = mensaje ?: descripcionNota(recursos, visible, simplificadas, grupo)
     val etiquetaAccion = stringResource(R.string.notas_mal_accion)
     TarjetaWrc(
         modifier =
             modifier
+                .height(altoTarjetasCarrete(compacta))
                 .testTag(ETIQUETA_NOTA_PREFIJO + 0)
                 .anotarNotaMalConPulsacionLarga(notaMal)
                 .semantics(mergeDescendants = true) {
@@ -234,16 +202,17 @@ private fun TarjetaActual(
         opaca = true,
     ) {
         if (mensaje != null) {
-            Text(
-                text = mensaje,
-                color = color,
-                style = estiloRotulo(medidas.texto.value),
-                maxLines = 1,
-                modifier = Modifier.fillMaxWidth().testTag(ETIQUETA_NOTA_MAL_CONFIRMACION),
-                textAlign = TextAlign.Center,
-            )
+            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                Text(
+                    text = mensaje,
+                    color = color,
+                    style = estiloNota(medidas.texto.value.dp, LocalDensity.current, TextAlign.Center),
+                    maxLines = 1,
+                    modifier = Modifier.fillMaxWidth().testTag(ETIQUETA_NOTA_MAL_CONFIRMACION),
+                )
+            }
         } else {
-            ContenidoActual(visible, simplificadas, medidas, compacta)
+            ContenidoActual(visible, simplificadas, medidas, compacta, grupo)
         }
     }
 }
@@ -254,77 +223,118 @@ private fun ContenidoActual(
     simplificadas: Boolean,
     medidas: Medidas,
     compacta: Boolean,
+    grupo: GrupoAvisos?,
 ) {
-    val recursos = LocalContext.current.resources
     val elemento = visible.elemento
-    val cuidado = esCuidado(elemento)
-    val color = colorNota(cuidado, visible.activa)
-    Row(
-        horizontalArrangement = Arrangement.spacedBy(6.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        IconosDeLaNota(elemento, 0, simplificadas, color, medidas)
-        TextoRotulo(
-            texto = textoNota(elemento, simplificadas, medidas.abreviar),
+    val color = colorNota(esCuidado(elemento), visible.activa)
+    val densidad = LocalDensity.current
+    val texto: @Composable (Modifier) -> Unit = {
+        // Compacto: caja fija con el texto centrado. Vertical: sin línea reservada; texto + distancia se centran.
+        TextoNotaFijo(
+            cajaFija = compacta,
+            texto = textoNota(elemento, simplificadas, grupo).text,
             color = color,
-            medidas = medidas,
-            modifier = Modifier.weight(1f),
+            maximo = medidas.texto.value.dp,
+            modifier = it,
+            lineas = medidas.lineas,
+            elipsis = esTextoLibre(elemento),
         )
+    }
+    val distancia: @Composable () -> Unit = {
         Text(
             text = stringResource(R.string.notas_distancia_nota, distanciaRedondeadaM(visible.distanciaM)),
             color = color,
-            style = Rotulo.copy(fontSize = tamanoDistancia(medidas), lineHeight = TextUnit.Unspecified),
+            style = estiloNota(DISTANCIA_DP, densidad),
             maxLines = 1,
             softWrap = false,
             modifier = Modifier.testTag(ETIQUETA_NOTA_DISTANCIA_PREFIJO + 0),
         )
-        if (cuidado) {
-            InsigniaCuidado(
-                lado = if (compacta) LADO_INSIGNIA_COMPACTA else LADO_INSIGNIA,
-                modifier = Modifier.testTag(ETIQUETA_NOTA_CUIDADO_PREFIJO + 0),
-            )
+    }
+    Row(
+        modifier = Modifier.fillMaxSize(),
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icono(iconoElemento(elemento, simplificadas), color, medidas.icono)
+        if (compacta) {
+            texto(Modifier.weight(1f))
+            Column(
+                modifier = Modifier.width(ANCHO_COLUMNA_DERECHA),
+                horizontalAlignment = Alignment.End,
+                verticalArrangement = Arrangement.spacedBy(3.dp, Alignment.CenterVertically),
+            ) {
+                distancia()
+                AvisosDeLaNota(elemento, 0, color, LADO_AVISO_ACTUAL)
+            }
+        } else {
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(HUECO_TEXTO_DISTANCIA, Alignment.CenterVertically),
+            ) {
+                texto(Modifier.fillMaxWidth())
+                Row(
+                    modifier = Modifier.fillMaxWidth().height(ALTO_FILA_DISTANCIA),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    distancia()
+                    AvisosDeLaNota(elemento, 0, color, LADO_AVISO_ACTUAL)
+                }
+            }
         }
     }
 }
 
-/** La distancia cede antes que la nota: más pequeña que ella y sin crecer con la letra grande del sistema. */
+/**
+ * La siguiente nota, compacta y sin palabras: la flecha de la curva, el grado en cifra grande (sin él en la horquilla,
+ * la escuadra, los avisos y las notas simples) y, a un lado, sus modificadores y avisos como iconos. Todo centrado.
+ * TalkBack
+ * lee la frase completa.
+ */
 @Composable
-private fun tamanoDistancia(medidas: Medidas): TextUnit =
-    medidas.texto * FRACCION_DISTANCIA / maxOf(LocalDensity.current.fontScale, 1f)
-
-@Composable
-private fun TarjetaSiguiente(
+internal fun TarjetaSiguiente(
     visible: NotaVisible,
     simplificadas: Boolean,
     compacta: Boolean,
     modifier: Modifier,
+    grupo: GrupoAvisos? = null,
 ) {
     val medidas = if (compacta) MEDIDAS_SIGUIENTE_COMPACTA else MEDIDAS_SIGUIENTE
     val recursos = LocalContext.current.resources
     val elemento = visible.elemento
     val color = colorNota(esCuidado(elemento), false)
-    val descripcion = descripcionNota(recursos, visible, simplificadas)
+    val descripcion = descripcionNota(recursos, visible, simplificadas, grupo)
+    val grado = gradoEnCifra(elemento, simplificadas)
     TarjetaWrc(
         modifier =
-            modifier.testTag(ETIQUETA_NOTA_PREFIJO + 1).semantics(mergeDescendants = true) {
-                contentDescription = descripcion
-            },
+            modifier
+                .height(altoTarjetasCarrete(compacta))
+                .testTag(ETIQUETA_NOTA_PREFIJO + 1)
+                .semantics(mergeDescendants = true) { contentDescription = descripcion },
         variante = VarianteTarjeta.MAPA,
         relleno = medidas.relleno,
         opaca = true,
     ) {
         Row(
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            modifier = Modifier.fillMaxSize(),
+            horizontalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterHorizontally),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            IconosDeLaNota(elemento, 1, simplificadas, color, medidas)
-            TextoRotulo(
-                texto = textoNota(elemento, simplificadas, medidas.abreviar),
-                color = color,
-                medidas = medidas,
-                modifier = Modifier.weight(1f),
-                minimoSp = TEXTO_PREFERIDO_SIGUIENTE_SP,
-            )
+            Icono(iconoElemento(elemento, simplificadas), color, medidas.icono)
+            if (grado != null) {
+                Text(
+                    text = grado,
+                    color = color,
+                    style = estiloNota(GRADO_DP, LocalDensity.current),
+                    maxLines = 1,
+                    softWrap = false,
+                    modifier = Modifier.testTag(ETIQUETA_NOTA_GRADO_PREFIJO + 1),
+                )
+            }
+            IconosCompactosDeLaNota(elemento, 1, color, LADO_ICONO_PEQUENO)
         }
     }
 }
+
+/** El grado en cifra de la tarjeta compacta de la siguiente nota: `notas-grado-1`. */
+const val ETIQUETA_NOTA_GRADO_PREFIJO = "notas-grado-"

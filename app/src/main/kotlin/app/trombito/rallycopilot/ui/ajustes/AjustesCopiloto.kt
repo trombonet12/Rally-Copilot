@@ -27,9 +27,11 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.res.vectorResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import app.trombito.rallycopilot.R
@@ -65,6 +67,7 @@ const val ETIQUETA_AJUSTES_ACTIVAR_COPILOTO = "ajustes-activar-con-copiloto"
 const val ETIQUETA_AJUSTES_AUDIO_CASCO = "ajustes-audio-casco"
 const val ETIQUETA_AJUSTES_ESCUCHA_CASCO = "ajustes-escucha-casco"
 const val ETIQUETA_AJUSTES_EFECTO_WALKIE = "ajustes-efecto-walkie"
+const val ETIQUETA_AJUSTES_OBRAS_PROGRAMADAS = "ajustes-obras-programadas"
 
 /**
  * Copiloto: un interruptor por canal (Alertas, Notas, Ruta) con su icono y lo que dice, y dos atajos: Completo los
@@ -107,7 +110,8 @@ internal fun ControlesCopiloto(
 
 /**
  * Voz: las voces del catálogo con ▶ para oírlas y el volumen propio del copiloto. Sharvard no va en el APK: la fila
- * enseña su tamaño y «Descargar», el progreso o «lista»; hasta que se baja, el ▶ pide descargarla primero.
+ * enseña su tamaño y «Descargar», el progreso o «lista»; hasta que se baja, el ▶ pide descargarla primero. Cierra con
+ * el aviso diario de obras programadas.
  */
 @Composable
 internal fun ControlesVoz(
@@ -115,6 +119,7 @@ internal fun ControlesVoz(
     acciones: AccionesAjustes,
     vozSharvard: EstadoVozDescarga = EstadoVozDescarga(),
     efectoWalkie: Boolean = true,
+    obrasProgramadas: Boolean = true,
 ) {
     Opcion(R.string.copiloto_voz_titulo, R.string.ajustes_voz_detalle) {
         Column(verticalArrangement = Arrangement.spacedBy(Espacio.s)) {
@@ -157,6 +162,24 @@ internal fun ControlesVoz(
         val avisos = AccionesAvisos(acciones.onAvisarRadares, acciones.onAvisarIncidencias, acciones.onAvisarVelocidad)
         InterruptoresAvisos(ajustes.avisarRadares, ajustes.avisarIncidencias, ajustes.avisarVelocidad, avisos)
     }
+    FilaObrasProgramadas(obrasProgramadas, acciones.onObrasProgramadas)
+}
+
+/** «Obras programadas por la mañana»: la notificación diaria de las obras en las carreteras habituales de Joan. */
+@Composable
+private fun FilaObrasProgramadas(
+    marcado: Boolean,
+    onCambio: (Boolean) -> Unit,
+) {
+    FilaInterruptor(
+        titulo = stringResource(R.string.obras_ajuste_titulo),
+        marcado = marcado,
+        onCambio = onCambio,
+        etiqueta = ETIQUETA_AJUSTES_OBRAS_PROGRAMADAS,
+        detalle = stringResource(R.string.obras_ajuste_corto),
+        info = stringResource(R.string.obras_ajuste_descripcion),
+        icono = ImageVector.vectorResource(R.drawable.ic_alerta_obras),
+    )
 }
 
 /** Escucha: activar la palabra «Copiloto» durante la conducción (pide el micrófono antes de activarla). */

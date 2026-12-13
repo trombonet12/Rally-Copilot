@@ -50,6 +50,26 @@ class BufferTexto(
         return this
     }
 
+    /** Deja solo los primeros [nuevoLargo] caracteres. */
+    fun recortar(nuevoLargo: Int): BufferTexto {
+        largo = nuevoLargo.coerceIn(0, largo)
+        return this
+    }
+
+    /** Añade los caracteres de [origen] entre [desde] (incluido) y [hasta] (excluido). */
+    fun anadirRango(
+        origen: BufferTexto,
+        desde: Int,
+        hasta: Int,
+    ): BufferTexto {
+        val n = min(hasta - desde, chars.size - largo)
+        if (n > 0) {
+            System.arraycopy(origen.chars, desde, chars, largo, n)
+            largo += n
+        }
+        return this
+    }
+
     /** Entero con al menos [minDigitos] cifras (ceros a la izquierda); un negativo lleva «-». */
     fun entero(
         valor: Long,

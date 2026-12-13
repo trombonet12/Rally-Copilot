@@ -25,7 +25,6 @@ import app.trombito.rallycopilot.R
 import app.trombito.rallycopilot.domain.ajustes.AjustesConduccion
 import app.trombito.rallycopilot.domain.voz.VelocidadHabla
 import app.trombito.rallycopilot.ui.comun.Iconos
-import app.trombito.rallycopilot.ui.copiloto.IconosVoz
 import app.trombito.rallycopilot.ui.copiloto.nombre
 import app.trombito.rallycopilot.ui.theme.Espacio
 import app.trombito.rallycopilot.ui.theme.EtiquetaIcono
@@ -54,7 +53,7 @@ internal fun PrevistaAvisosYHabla(ajustes: AjustesConduccion) {
         )
         IndicacionPrevista(
             clave = "velocidad",
-            icono = rememberVectorPainter(IconosVoz.Velocimetro),
+            icono = rememberVectorPainter(Iconos.Velocimetro),
             nombre = stringResource(R.string.avisos_velocidad),
             activa = ajustes.avisarVelocidad,
         )
@@ -70,7 +69,7 @@ private fun PrevistaHabla(velocidad: VelocidadHabla) {
         stringResource(
             if (velocidad == VelocidadHabla.RAPIDA) R.string.habla_prevista_rapida else R.string.habla_prevista_normal,
         )
-    val iconoHabla = if (velocidad == VelocidadHabla.RAPIDA) IconosVoz.Rapida else Iconos.Empezar
+    val iconoHabla = if (velocidad == VelocidadHabla.RAPIDA) Iconos.AvanceRapido else Iconos.Empezar
     Column(
         modifier = Modifier.testTag(ETIQUETA_PREVISTA_HABLA).semantics { contentDescription = descripcion },
         horizontalAlignment = Alignment.CenterHorizontally,

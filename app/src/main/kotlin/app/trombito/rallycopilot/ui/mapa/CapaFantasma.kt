@@ -18,9 +18,7 @@ import org.maplibre.geojson.FeatureCollection
 import org.maplibre.geojson.Point
 
 private const val ID_FUENTE = "fantasma-fuente"
-private const val ID_CAPA_ROTULO = "fantasma-rotulo-capa"
 private const val ID_CAPA_CHARLA = "fantasma-charla-capa"
-private const val ID_CAPA_CHARLA_AMIGO = "fantasma-charla-amigo-capa"
 private const val ID_CAPA_CHARLA_SUELTA = "fantasma-charla-suelta-capa"
 private const val ID_IMAGEN_RECORD = "fantasma-icono-record"
 private const val ID_IMAGEN_MEDIA = "fantasma-icono-media"
@@ -49,11 +47,10 @@ internal const val VALOR_TIPO_AMIGO = "amigo"
 internal const val OPACIDAD_FANTASMA = 0.75f
 
 /**
- * Lo que sube el bocadillo sobre el punto del fantasma: por encima del rótulo (una línea el récord y la media, dos el
- * amigo con su nombre). Un bocadillo sin fantasma (la meta) se queda cerca del ancla.
+ * Lo que sube el bocadillo sobre el punto del fantasma: justo por encima de la punta de su flecha (sin rótulo fijo que
+ * esquivar). Un bocadillo sin fantasma (la meta) se queda cerca del ancla.
  */
-private const val SUBIDA_CHARLA_DP = 46f
-private const val SUBIDA_CHARLA_AMIGO_DP = 62f
+private const val SUBIDA_CHARLA_DP = 28f
 private const val SUBIDA_CHARLA_SUELTA_DP = 8f
 
 /**
@@ -61,11 +58,12 @@ private const val SUBIDA_CHARLA_SUELTA_DP = 8f
  * azulada con una «M») y, en la celda de la rejilla en curso, un AMIGO (flecha del color de su miembro con su
  * inicial). Son la misma flecha que la de los coches del grupo (ver [flechaMarcador]), girada según su rumbo y al
  * 75 %; el icono se elige por la propiedad `icono` y el amigo se dibuja sobre el récord y este sobre la media
- * (`symbol-sort-key`). Un poco por encima de cada flecha, un rótulo con la velocidad (derivada de su pasada), la
- * distancia al jugador y, solo en el amigo, su nombre. Cuando un fantasma «habla» (ver [CharlaEnMapa]) su punto lleva
- * además el nombre de la imagen de su bocadillo, que dibuja otra capa encima del rótulo, anclada al punto: se desliza
- * con él. Se instala justo antes de activar la ubicación, así queda por debajo del coche real. Sin fantasmas (sin
- * tramo vivo o sin mejor pasada) la fuente queda vacía y no se ve nada. Una instancia por mapa: recuerda lo dibujado.
+ * (`symbol-sort-key`). Sin rótulo fijo: el nombre, la velocidad (derivada de su pasada) y la distancia al jugador salen
+ * solo al tocar la flecha, en su tarjeta (ver [fichaDe]). Cuando un fantasma «habla» (ver [CharlaEnMapa]) su
+ * punto lleva además el nombre de la imagen de su bocadillo, que dibuja otra capa encima de la flecha, anclada al
+ * punto: se desliza con él. Se instala justo antes de activar la ubicación, así queda por debajo del coche real. Sin
+ * fantasmas (sin tramo vivo o sin mejor pasada) la fuente queda vacía y no se ve nada. Una instancia por mapa:
+ * recuerda lo dibujado.
  *
  * El [reloj] (milisegundos monótonos) sirve para estimar la velocidad entre dos actualizaciones. Al tocar una flecha,
  * ver [IDS_CAPAS_MARCADORES_TOCABLES] y [fichaDeFeature].
@@ -110,7 +108,6 @@ internal class CapaFantasma(
         coro.poner(estilo, contexto, charla?.coro.orEmpty())
         estilo.addSource(GeoJsonSource(ID_FUENTE, fantasmasGeoJson(fantasmas, charla, rotulos)))
         val esMarcador = Expression.has(PROPIEDAD_TIPO_FANTASMA)
-        val esAmigo = Expression.eq(Expression.get(PROPIEDAD_TIPO_FANTASMA), Expression.literal(VALOR_TIPO_AMIGO))
         val habla = Expression.has(PROPIEDAD_CHARLA_FANTASMA)
         val flechas =
             capaFlechas(
@@ -120,11 +117,7 @@ internal class CapaFantasma(
                 filtro = esMarcador,
             ).withProperties(PropertyFactory.symbolSortKey(Expression.get(PROPIEDAD_ORDEN_FANTASMA)))
         estilo.addLayer(flechas)
-        val conRotulo = Expression.has(PROPIEDAD_ROTULO)
-        estilo.addLayer(capaRotulos(ID_CAPA_ROTULO, ID_FUENTE, Expression.literal(1f), conRotulo))
-        val delRecordOMedia = Expression.all(habla, esMarcador, Expression.not(esAmigo))
-        estilo.addLayer(capaCharla(ID_CAPA_CHARLA, SUBIDA_CHARLA_DP, delRecordOMedia))
-        estilo.addLayer(capaCharla(ID_CAPA_CHARLA_AMIGO, SUBIDA_CHARLA_AMIGO_DP, Expression.all(habla, esAmigo)))
+        estilo.addLayer(capaCharla(ID_CAPA_CHARLA, SUBIDA_CHARLA_DP, Expression.all(habla, esMarcador)))
         val suelta = Expression.all(habla, Expression.not(esMarcador))
         estilo.addLayer(capaCharla(ID_CAPA_CHARLA_SUELTA, SUBIDA_CHARLA_SUELTA_DP, suelta))
     }
@@ -146,14 +139,13 @@ internal class CapaFantasma(
         val origen = mostrados
         val imagenAnterior = imagenCharla
         val cambioCharla = charla != charlaVigente
-        // Los rótulos se rehacen con cada cambio de fantasmas o de jugador; la velocidad solo se vuelve a muestrear si
+        // Los datos de la tarjeta se rehacen con cada cambio de fantasmas o de jugador, pero solo los lee la tarjeta
+        // (no hay rótulos que repintar): no obligan a reenviar la fuente. La velocidad solo se vuelve a muestrear si
         // cambian los fantasmas (ver [VelocidadesFantasmas]).
-        val nuevosRotulos = rotulosDe(contexto, fantasmas, jugador)
-        val cambioRotulos = nuevosRotulos != rotulos
-        rotulos = nuevosRotulos
+        rotulos = rotulosDe(contexto, fantasmas, jugador)
         vigentes = fantasmas
-        // Si los fantasmas son los mismos a los que ya se desliza, solo ha cambiado lo que dicen o su rótulo: el
-        // deslizamiento sigue (lee la charla y los rótulos vigentes en cada fotograma) en vez de empezar otro.
+        // Si los fantasmas son los mismos a los que ya se desliza, solo ha cambiado lo que dicen: el deslizamiento
+        // sigue (lee la charla vigente en cada fotograma) en vez de empezar otro.
         val sigueDeslizando = animador?.isRunning == true && destinoAnimacion == fantasmas
         if (!sigueDeslizando) detenerDeslizamiento()
         ponerImagenCharla(estilo, contexto, charla?.principal)
@@ -173,7 +165,7 @@ internal class CapaFantasma(
                     animarHacia(fuente, origen, fantasmas)
                 }
 
-                cambioCharla || cambioRotulos -> {
+                cambioCharla -> {
                     fuente.setGeoJson(fantasmasGeoJson(fantasmas, charla, rotulos))
                 }
             }

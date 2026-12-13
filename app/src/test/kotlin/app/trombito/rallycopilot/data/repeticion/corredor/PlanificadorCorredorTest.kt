@@ -37,4 +37,20 @@ class PlanificadorCorredorTest {
         val plan = PlanificadorCorredor.planificar(ruta, hayPaqueteSatelite = false) { false }
         assertEquals(plan.faltantes.map { it.z }.sorted(), plan.faltantes.map { it.z })
     }
+
+    @Test
+    fun `los momentos destacados piden z19 en circulos de 300 m y el resto no cambia`() {
+        val destacados = listOf(PuntoGeo(39.78, 2.72), PuntoGeo(39.80, 2.75))
+        val sin = PlanificadorCorredor.planificar(ruta, hayPaqueteSatelite = true) { false }
+        val con = PlanificadorCorredor.planificar(ruta, hayPaqueteSatelite = true, destacados = destacados) { false }
+        assertEquals(setOf(18, 19), con.faltantes.map { it.z }.toSet())
+        assertEquals(sin.faltantes.size, con.faltantes.count { it.z == 18 })
+        val z19 = con.faltantes.count { it.z == 19 }
+        assertTrue("z19: $z19", z19 in 100..400)
+        assertEquals(z19, con.porZoom[19])
+        assertTrue(con.bytesEstimados > sin.bytesEstimados)
+        assertEquals(con.faltantes.map { it.z }.sorted(), con.faltantes.map { it.z })
+        val resueltas = con.faltantes.toSet()
+        assertTrue(PlanificadorCorredor.planificar(ruta, true, destacados) { it in resueltas }.vacio)
+    }
 }

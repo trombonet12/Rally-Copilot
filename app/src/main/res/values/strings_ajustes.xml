@@ -43,7 +43,6 @@
     <string name="ajustes_simplificadas_detalle">Dice «media» o «suave» en vez del número de cada curva.</string>
     <string name="ajustes_simplificadas_corto">«Media» o «suave» en vez del número.</string>
     <string name="ajustes_zoom_detalle">Cuánto de cerca ves el mapa al conducir.</string>
-    <string name="ajustes_icono_detalle">El dibujo que te representa en el mapa.</string>
     <string name="ajustes_orientacion_detalle">Rumbo arriba gira el mapa contigo; norte arriba lo deja fijo.</string>
     <string name="ajustes_capa_titulo">Mapa al abrir la app</string>
     <string name="ajustes_capa_detalle">Si el satélite no está descargado, se ve el mapa normal.</string>
@@ -61,10 +60,6 @@
     <string name="ajustes_zoom_corto_normal">Normal</string>
     <string name="ajustes_zoom_corto_cerca">Cerca</string>
     <string name="ajustes_zoom_corto_muy_cerca">Muy cerca</string>
-    <string name="ajustes_icono_corto_flecha">Flecha</string>
-    <string name="ajustes_icono_corto_flecha_wrc">Rally</string>
-    <string name="ajustes_icono_corto_coche">Coche</string>
-    <string name="ajustes_icono_corto_casco">Casco</string>
 
     <!-- Vista previa en vivo -->
     <string name="ajustes_prevista_anticipacion">Te la canta %1$s s antes (a 90 km/h, a %2$d m)</string>

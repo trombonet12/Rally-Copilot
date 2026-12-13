@@ -6,7 +6,6 @@ import androidx.annotation.StringRes
 import androidx.compose.ui.graphics.vector.ImageVector
 import app.trombito.rallycopilot.R
 import app.trombito.rallycopilot.ui.comun.Iconos
-import app.trombito.rallycopilot.ui.comunidad.IconosComunidad
 import kotlinx.serialization.Serializable
 
 const val ETIQUETA_SECCION_PREFIJO = "ajustes-seccion-"
@@ -87,6 +86,6 @@ internal fun SeccionAjustes.icono(): ImageVector =
         SeccionAjustes.COPILOTO -> Iconos.Piloto
         SeccionAjustes.CONDUCCION -> Iconos.Cronometro
         SeccionAjustes.MAPA -> Iconos.Mapa
-        SeccionAjustes.DATOS -> IconosComunidad.Grupo
+        SeccionAjustes.DATOS -> Iconos.Grupo
         SeccionAjustes.AYUDA -> Iconos.Ayuda
     }

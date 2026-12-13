@@ -13,6 +13,9 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.maplibre.geojson.Point
 
+/** La propiedad del antiguo rótulo fijo sobre cada flecha: ya no existe, solo hay tarjeta al tocar. */
+internal const val ROTULO_FIJO_ANTIGUO = "rotulo"
+
 class CapaFantasmaCharlaTest {
     private val record = FantasmaEnCurso(TipoFantasma.RECORD, PosicionFantasma(PuntoGeo(39.70, 2.90), 90.0, 500.0))
     private val media = FantasmaEnCurso(TipoFantasma.MEDIA, PosicionFantasma(PuntoGeo(39.69, 2.89), 90.0, 450.0))
@@ -81,13 +84,13 @@ class CapaFantasmaCharlaTest {
         val rotulos = mapOf(claveFantasma(record) to rotuloRecord, claveFantasma(media) to rotuloMedia)
         val (delRecord, delMedia) = fantasmasGeoJson(listOf(record, media), null, rotulos).features().orEmpty()
         assertEquals("R", delRecord.getStringProperty(PROPIEDAD_INICIAL))
-        assertEquals("62 km/h · +120 m", delRecord.getStringProperty(PROPIEDAD_ROTULO))
+        // No hay rótulo fijo: el nombre, la velocidad y la distancia salen solo al tocar (los datos de la tarjeta).
+        assertFalse(delRecord.hasProperty(ROTULO_FIJO_ANTIGUO))
         assertEquals(62, delRecord.getNumberProperty(PROPIEDAD_KMH).toInt())
         assertEquals(COLOR_FANTASMA_RECORD, delRecord.getNumberProperty(PROPIEDAD_COLOR_MARCADOR).toInt())
         assertEquals("M", delMedia.getStringProperty(PROPIEDAD_INICIAL))
         assertEquals(COLOR_FANTASMA_MEDIA, delMedia.getNumberProperty(PROPIEDAD_COLOR_MARCADOR).toInt())
-        // La media sin datos no escribe rótulo: la capa de rótulos la deja fuera.
-        assertFalse(delMedia.hasProperty(PROPIEDAD_ROTULO))
+        assertFalse(delMedia.hasProperty(ROTULO_FIJO_ANTIGUO))
     }
 
     @Test
@@ -96,7 +99,30 @@ class CapaFantasmaCharlaTest {
         val rotulos = mapOf(claveFantasma(record) to RotuloMarcador("Récord", 1, null, null, "1 km/h", "R"))
         val suelto = fantasmasGeoJson(emptyList(), charla, rotulos).features().orEmpty().single()
         assertFalse(suelto.hasProperty(PROPIEDAD_INICIAL))
-        assertFalse(suelto.hasProperty(PROPIEDAD_ROTULO))
+        assertFalse(suelto.hasProperty(ROTULO_FIJO_ANTIGUO))
+    }
+
+    @Test
+    fun `ningun fantasma lleva rotulo fijo sin tocar ni cuando habla, y la tarjeta sigue teniendo sus datos`() {
+        val amigo = FantasmaEnCurso(TipoFantasma.AMIGO, record.posicion, AmigoFantasma("a", "Pep", 0xFF3366CC.toInt()))
+        val fantasmas = listOf(record, media, amigo)
+        val rotulos =
+            fantasmas.associate {
+                claveFantasma(it) to RotuloMarcador("Título", 62, 120.0, 4.3, "62 km/h · +120 m", "T")
+            }
+        val habla = CharlaEnMapa(TipoFantasma.AMIGO, "¡Vamos! —Pep", autor = "a")
+        for (charla in listOf<CharlaEnMapa?>(null, habla)) {
+            val features = fantasmasGeoJson(fantasmas, charla, rotulos).features().orEmpty()
+            assertEquals(3, features.size)
+            features.forEach {
+                assertFalse(it.hasProperty(ROTULO_FIJO_ANTIGUO))
+                // Lo necesario para la tarjeta que sale al tocar sigue en cada flecha.
+                assertTrue(it.hasProperty(PROPIEDAD_TITULO))
+                assertTrue(it.hasProperty(PROPIEDAD_KMH))
+                assertTrue(it.hasProperty(PROPIEDAD_DISTANCIA_M))
+                assertTrue(it.hasProperty(PROPIEDAD_CLAVE))
+            }
+        }
     }
 
     @Test

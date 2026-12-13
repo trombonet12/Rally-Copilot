@@ -6,6 +6,7 @@ import app.trombito.rallycopilot.motor.geo.PuntoGeo
 import app.trombito.rallycopilot.motor.velocidad.Fijacion
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.emptyFlow
@@ -16,6 +17,7 @@ import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -211,5 +213,32 @@ class PosicionEnVivoTest {
             fuente(roto).posiciones().toList(recibidas)
 
             assertEquals(1, recibidas.size)
+        }
+
+    @Test
+    fun `un consumidor lento no acumula fijaciones viejas ni frena a los demas`() =
+        runTest(UnconfinedTestDispatcher()) {
+            val origen = Origen()
+            val fuente = fuente(origen)
+            val rapido = mutableListOf<Long>()
+            val lento = mutableListOf<Long>()
+            val trabajos =
+                listOf(
+                    launch { fuente.posiciones().collect { rapido.add(it.cruda.tiempoMs) } },
+                    launch {
+                        fuente.posiciones().collect {
+                            lento.add(it.cruda.tiempoMs)
+                            delay(5_000)
+                        }
+                    },
+                )
+
+            repeat(20) { origen.flujo.emit(fijacion(10_000L + it)) }
+            advanceUntilIdle()
+
+            assertEquals("el rapido no espera al lento", 20, rapido.size)
+            assertTrue("el lento no arrastra 63 s de retraso: ${lento.size}", lento.size <= 6)
+            assertEquals("y acaba con la fijacion mas reciente", 10_019L, lento.last())
+            trabajos.forEach { it.cancel() }
         }
 }

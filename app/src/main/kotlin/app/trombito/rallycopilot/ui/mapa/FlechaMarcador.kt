@@ -17,8 +17,8 @@ import kotlin.math.pow
 /*
  * Marcador común de los fantasmas (récord, media, amigo) y de los coches del grupo: una flecha del color de cada uno,
  * girada según su rumbo, con su INICIAL dentro (la letra va en una capa de texto, así no gira con la flecha y se lee
- * siempre), un rótulo un poco por encima con su nombre, velocidad y distancia al jugador, y, al tocarlo, una tarjeta
- * (ver [fichaDeFeature]).
+ * siempre) y, al tocarlo, una tarjeta con su nombre, velocidad y distancia al jugador (ver [fichaDeFeature]); sin
+ * rótulo fijo sobre la flecha.
  *
  * Enganche con el toque (lo hace quien gestione los toques del mapa, ver [IDS_CAPAS_MARCADORES_TOCABLES]): consultar
  * las features renderizadas de esas capas con un margen de ~24 dp alrededor del toque (la flecha mide ~33 dp, menos
@@ -37,7 +37,6 @@ internal const val ID_CAPA_COCHES_GRUPO = "coches-grupo-capa"
 /** Propiedades de cada punto de marcador (las lee [fichaDeFeature] y las usan las expresiones de las capas). */
 internal const val PROPIEDAD_INICIAL = "inicial"
 internal const val PROPIEDAD_COLOR_INICIAL = "colorInicial"
-internal const val PROPIEDAD_ROTULO = "rotulo"
 internal const val PROPIEDAD_TITULO = "titulo"
 internal const val PROPIEDAD_COLOR_MARCADOR = "color"
 internal const val PROPIEDAD_KMH = "kmh"
@@ -59,19 +58,8 @@ private const val GROSOR_HALO = 6.4f
 private const val COLOR_CONTORNO = 0xFF14161A.toInt()
 private const val COLOR_HALO = 0xFFF1F3F6.toInt()
 
-/** Altura a la que queda la punta de la flecha sobre su centro, en dp (para colocar el rótulo justo encima). */
-private const val PUNTA_SOBRE_CENTRO_DP = 22f
-
-private const val COLOR_TEXTO_ROTULO = "#F2EDE0"
-private const val COLOR_HALO_ROTULO = "#0E0F12"
-private const val HALO_ROTULO_DP = 3f
-private const val TEXTO_ROTULO_SP = 13f
 private const val TEXTO_INICIAL_SP = 14f
-private const val ANCHO_MAX_ROTULO_EM = 24f
 private val FUENTE_TEXTO = arrayOf("Noto Sans Medium")
-
-/** Lo que sube el rótulo sobre el centro de la flecha, en «em» del propio rótulo. */
-private const val SUBIDA_ROTULO_EM = (PUNTA_SOBRE_CENTRO_DP + 3f) / TEXTO_ROTULO_SP
 
 /**
  * Por encima de esta luminancia (0..1) la letra de la flecha va en carbón; por debajo, en blanco. Es el punto en que
@@ -190,39 +178,9 @@ internal fun capaFlechas(
 }
 
 /**
- * Capa del rótulo de un marcador (nombre, velocidad y distancia), un poco por encima de su flecha. Texto claro con halo
- * carbón: se lee igual sobre el mapa claro, el oscuro y el satélite.
- */
-internal fun capaRotulos(
-    id: String,
-    fuente: String,
-    opacidad: Expression,
-    filtro: Expression? = null,
-): SymbolLayer {
-    val capa =
-        SymbolLayer(id, fuente).withProperties(
-            PropertyFactory.textField(Expression.get(PROPIEDAD_ROTULO)),
-            PropertyFactory.textFont(FUENTE_TEXTO),
-            PropertyFactory.textSize(TEXTO_ROTULO_SP),
-            PropertyFactory.textColor(COLOR_TEXTO_ROTULO),
-            PropertyFactory.textHaloColor(COLOR_HALO_ROTULO),
-            PropertyFactory.textHaloWidth(HALO_ROTULO_DP),
-            PropertyFactory.textAnchor(Property.TEXT_ANCHOR_BOTTOM),
-            PropertyFactory.textOffset(arrayOf(0f, -SUBIDA_ROTULO_EM)),
-            PropertyFactory.textMaxWidth(ANCHO_MAX_ROTULO_EM),
-            PropertyFactory.textRotationAlignment(Property.TEXT_ROTATION_ALIGNMENT_VIEWPORT),
-            PropertyFactory.textPitchAlignment(Property.TEXT_PITCH_ALIGNMENT_VIEWPORT),
-            PropertyFactory.textOpacity(opacidad),
-            PropertyFactory.textAllowOverlap(true),
-            PropertyFactory.textIgnorePlacement(true),
-        )
-    return if (filtro != null) capa.withFilter(filtro) else capa
-}
-
-/**
  * Añade a la feature lo que comparten todos los marcadores: su [clave], la inicial y su color de letra, el [color] de
- * la flecha, el rótulo y, para la tarjeta, el título, la velocidad, la distancia y la diferencia (solo las que se
- * sepan).
+ * la flecha y, para la tarjeta que sale al tocar, el título, la velocidad, la distancia y la diferencia (solo las
+ * que se sepan). No hay rótulo fijo sobre la flecha: el texto de [RotuloMarcador.texto] ya no se envía al mapa.
  */
 internal fun Feature.conDatosMarcador(
     clave: String,
@@ -234,7 +192,6 @@ internal fun Feature.conDatosMarcador(
     addStringProperty(PROPIEDAD_COLOR_INICIAL, colorTextoInicial(color))
     addNumberProperty(PROPIEDAD_COLOR_MARCADOR, color)
     addStringProperty(PROPIEDAD_TITULO, rotulo.titulo)
-    if (rotulo.texto.isNotEmpty()) addStringProperty(PROPIEDAD_ROTULO, rotulo.texto)
     rotulo.kmh?.let { addNumberProperty(PROPIEDAD_KMH, it) }
     rotulo.distanciaM?.let { addNumberProperty(PROPIEDAD_DISTANCIA_M, it) }
     rotulo.deltaS?.let { addNumberProperty(PROPIEDAD_DELTA_S, it) }

@@ -28,11 +28,11 @@
  2750 m  derecha cinco y  [35° R78 m]
  2820 m  izquierda seis, ciento cincuenta  [21° R180 m]
  3100 m  izquierda cinco y  [35° R76 m]
- 3118 m  cambio de rasante
  3185 m  cuidado, puente, horquilla derecha larga y  [265° R19 m]
+ 3283 m  compresión
  3335 m  izquierda cinco, treinta  [54° R55 m]
  3445 m  cuidado, derecha dos larga cierra y  [131° R84 m]
- 3565 m  compresión, izquierda dos abre, treinta  [125° R22 m]
+ 3565 m  izquierda dos abre, treinta  [125° R22 m]
  3675 m  derecha cuatro cierra, treinta  [78° R27 m]
  3760 m  cuidado, derecha escuadra y  [85° R22 m]
  3810 m  izquierda seis y  [22° R101 m]
@@ -40,11 +40,11 @@
  3975 m  cuidado, horquilla izquierda y  [192° R13 m]
  4060 m  cuidado, horquilla derecha larga y  [207° R79 m]
  4180 m  cuidado, izquierda uno y  [153° R13 m]
+ 4193 m  compresión
  4240 m  derecha cuatro abre y  [69° R109 m]
  4345 m  izquierda cuatro abre y  [76° R33 m]
  4420 m  derecha seis y  [11° R217 m]
  4475 m  izquierda cinco larga, cien  [53° R143 m]
- 4488 m  cambio de rasante
  4720 m  cuidado, horquilla izquierda, setenta  [178° R12 m]
  4865 m  horquilla derecha muy larga y  [192° R148 m]
  5085 m  izquierda cinco y  [30° R117 m]
@@ -88,12 +88,10 @@
  9380 m  izquierda tres larga, cuarenta  [98° R46 m]
  9535 m  derecha cinco y  [44° R61 m]
  9605 m  izquierda cuatro larga abre sobre puente, cincuenta  [69° R102 m]
- 9613 m  cambio de rasante
  9770 m  izquierda seis y  [16° R134 m]
  9810 m  cuidado, derecha uno cierra y  [154° R13 m]
  9875 m  cuidado, horquilla izquierda larga y  [191° R88 m]
 10010 m  derecha seis y  [24° R168 m]
-10047 m  salto
 10100 m  izquierda cinco larga y  [40° R142 m]
 10185 m  túnel
 10215 m  derecha seis y  [15° R139 m]
@@ -124,6 +122,6 @@
 12386 m  cuidado, resalto
 12470 m  izquierda seis y  [20° R114 m]
 12530 m  derecha seis, treinta  [16° R142 m]
-12578 m  cambio de rasante
 12610 m  cuidado, izquierda tres cierra sobre puente y  [95° R36 m]
+12653 m  compresión
 12675 m  derecha cinco  [44° R62 m]

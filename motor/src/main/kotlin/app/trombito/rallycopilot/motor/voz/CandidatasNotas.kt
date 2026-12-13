@@ -74,14 +74,14 @@ object CandidatasNotas {
             }
 
     /**
-     * Frase de un [grupo] de avisos seguidos del mismo tipo: el texto en plural del tipo ([TipoAviso.grupo]) y la
-     * distancia que abarca, del primero al último, con la escala de las notas («grupo de resaltos en trescientos»);
-     * sin distancia si abarca menos de 10 m.
+     * Frase de un [grupo] de avisos seguidos del mismo tipo: cuántos hay y el tipo en plural ([GrupoAvisos.frase]) y la
+     * distancia que abarca, del primero al último, con la escala de las notas tras una coma para que no se confunda con
+     * el número del grupo («cuidado, grupo de tres resaltos, en trescientos»); sin distancia si abarca menos de 10 m.
      */
     fun fraseGrupo(grupo: GrupoAvisos): String {
-        val nombre = checkNotNull(grupo.tipo.grupo) { "El tipo ${grupo.tipo} no se agrupa" }
+        val nombre = grupo.frase
         val distancia = DISTANCIAS_NOTA_M.lastOrNull { it <= grupo.abarcaM }
-        return if (distancia == null) nombre else "$nombre en ${FrasesNota.enPalabras(distancia)}"
+        return if (distancia == null) nombre else "$nombre, en ${FrasesNota.enPalabras(distancia)}"
     }
 
     /** `true` si [elemento] se canta en el modo dado (el simplificado filtra más; la casi recta nunca se canta). */

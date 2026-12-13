@@ -9,6 +9,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import app.trombito.rallycopilot.R
 import app.trombito.rallycopilot.ui.comun.ChipIconoWrc
+import app.trombito.rallycopilot.ui.comun.Iconos
 import app.trombito.rallycopilot.ui.theme.Espacio
 
 const val ETIQUETA_REPETICION_BOTON = "repeticion-boton"
@@ -24,7 +25,7 @@ fun BotonRepeticion(
 ) {
     val descripcion = stringResource(R.string.repeticion_entrada_desc)
     ChipIconoWrc(
-        icono = IconosRepeticion.Claqueta,
+        icono = Iconos.Claqueta,
         texto = stringResource(R.string.repeticion_entrada),
         onClick = onClick,
         modifier =

@@ -4,6 +4,7 @@ import app.trombito.rallycopilot.motor.geo.PuntoGeo
 import app.trombito.rallycopilot.ui.comunidad.EjemploComunidad
 import app.trombito.rallycopilot.ui.comunidad.EjemploSesion
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -127,7 +128,8 @@ class CapaCochesGrupoTest {
         assertEquals(EjemploComunidad.ana.color, f.getNumberProperty(PROPIEDAD_COLOR_MARCADOR).toInt())
         assertEquals(50, f.getNumberProperty(PROPIEDAD_KMH).toInt())
         assertEquals(111.2, f.getNumberProperty(PROPIEDAD_DISTANCIA_M).toDouble(), 1.0)
-        assertEquals("Ana\n50 km/h · +110 m", f.getStringProperty(PROPIEDAD_ROTULO))
+        // Sin rótulo fijo sobre la flecha: lo mismo se ve en la tarjeta al tocarla.
+        assertFalse(f.hasProperty(ROTULO_FIJO_ANTIGUO))
         // La etiqueta de siempre sigue ahí.
         assertEquals("Ana", f.getStringProperty(PROPIEDAD_ETIQUETA_COCHE))
         val ficha = fichaDeFeature(recursos, f)!!
@@ -138,15 +140,33 @@ class CapaCochesGrupoTest {
     fun `sin posicion del jugador el coche solo enseña su velocidad`() {
         val activa = EjemploSesion.activa(coches = listOf(EjemploSesion.coche(EjemploComunidad.luis)))
         val f = cochesGeoJson(cochesParaMapa(activa, recursos)).features().orEmpty().single()
-        assertEquals("Luis\n50 km/h", f.getStringProperty(PROPIEDAD_ROTULO))
+        assertFalse(f.hasProperty(ROTULO_FIJO_ANTIGUO))
+        assertEquals(50, f.getNumberProperty(PROPIEDAD_KMH).toInt())
         assertTrue(!f.hasProperty(PROPIEDAD_DISTANCIA_M))
     }
 
     @Test
-    fun `sin rotulo la flecha lleva la inicial de la etiqueta y esta como rotulo`() {
+    fun `sin rotulo la flecha lleva la inicial de la etiqueta y su tarjeta el nombre`() {
         val f = cochesGeoJson(listOf(coche(etiqueta = "pep"))).features().orEmpty().single()
         assertEquals("P", f.getStringProperty(PROPIEDAD_INICIAL))
-        assertEquals("pep", f.getStringProperty(PROPIEDAD_ROTULO))
+        assertFalse(f.hasProperty(ROTULO_FIJO_ANTIGUO))
+        assertEquals("pep", f.getStringProperty(PROPIEDAD_TITULO))
+    }
+
+    @Test
+    fun `si solo cambian los datos de la tarjeta no hay nada que repintar`() {
+        val antes = listOf(coche("a", 39.60, 2.90, 90f), coche("b", 39.61, 2.91, 10f))
+        val rotulo = RotuloMarcador("x", 50, 100.0, null, "50 km/h", "X")
+        val otrosDatos = antes.map { it.copy(rotulo = rotulo) }
+        assertTrue(mismaImagen(antes, antes))
+        val masDatos = rotulo.copy(kmh = 70, distanciaM = 5.0)
+        assertTrue(mismaImagen(otrosDatos, otrosDatos.map { it.copy(rotulo = masDatos) }))
+        // Lo que sí se ve obliga a repintar: posición, color, etiqueta, atenuado o la inicial.
+        assertFalse(mismaImagen(antes, antes.map { it.copy(posicion = PuntoGeo(39.7, 2.9)) }))
+        assertFalse(mismaImagen(antes, antes.map { it.copy(color = 1) }))
+        assertFalse(mismaImagen(antes, antes.map { it.copy(etiqueta = "otro") }))
+        assertFalse(mismaImagen(antes, antes.map { it.copy(estimada = !it.estimada) }))
+        assertFalse(mismaImagen(otrosDatos, otrosDatos.map { it.copy(rotulo = rotulo.copy(inicial = "Y")) }))
     }
 
     @Test

@@ -53,9 +53,11 @@ class NotasViewModel
                             nivel = preferencias.anticipacion,
                             n = NOTAS_CUADERNO,
                         )
+                    val (agrupadas, grupos) = agruparAvisos(hoja.elementos, delante)
                     NotasUiState(
-                        visibles = delante.take(NOTAS_VISIBLES),
-                        cuaderno = delante,
+                        visibles = agrupadas.take(NOTAS_VISIBLES),
+                        cuaderno = agrupadas,
+                        grupos = grupos,
                         simplificadas = preferencias.notasSimplificadas,
                         enPausa = enPausa,
                     )

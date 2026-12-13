@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -50,6 +51,7 @@ fun AjustesSeccionRoute(
     modifier: Modifier = Modifier,
     onGrupos: () -> Unit = {},
     onZonasPrivadas: () -> Unit = {},
+    onIconoPosicion: () -> Unit = {},
     previa: String? = null,
     ayuda: AccionesAyuda = AccionesAyuda(),
     viewModel: AjustesViewModel = hiltViewModel(),
@@ -59,6 +61,8 @@ fun AjustesSeccionRoute(
     val vozSharvard by viewModel.vozSharvard.collectAsStateWithLifecycle()
     val mapas by viewModel.mapas.collectAsStateWithLifecycle()
     val efectoWalkie by viewModel.efectoWalkie.collectAsStateWithLifecycle()
+    val obrasProgramadas by viewModel.obrasProgramadas.collectAsStateWithLifecycle()
+    val opcionesMarcador by viewModel.opcionesMarcador.collectAsStateWithLifecycle()
     val estadoCopia by copia.estado.collectAsStateWithLifecycle()
     val contexto = LocalContext.current
     val avisos = remember { SnackbarHostState() }
@@ -73,30 +77,34 @@ fun AjustesSeccionRoute(
             if (uri != null) copia.importar { contexto.contentResolver.openInputStream(uri) }
         }
     Box(modifier) {
-        AjustesSeccionScreen(
-            seccion = seccion,
-            previaInicial = previa,
-            ajustes = ajustes,
-            vozSharvard = vozSharvard,
-            mapas = mapas,
-            acciones =
-                accionesDe(viewModel, onVolver).copy(
-                    onMapasOffline = onMapasOffline,
-                    onGrupos = onGrupos,
-                    onZonasPrivadas = onZonasPrivadas,
-                    onVerTutorial = ayuda.onVerTutorial,
-                    onAyudaNotas = ayuda.onNotas,
-                    onAyudaVoz = ayuda.onVoz,
-                    onAcercaDe = ayuda.onAcercaDe,
-                    onExportarCopia = { avisandoExportar = true },
-                    onImportarCopia = { confirmando = true },
-                    onCopiaAutomatica = copia::activarCopiaAutomatica,
-                    onCopiarAhora = copia::copiarAhora,
-                ),
-            copiaEnCurso = estadoCopia is EstadoCopia.Trabajando || estadoCopia is EstadoCopia.Importada,
-            copiaAutomatica = copia.copiaAutomatica.collectAsStateWithLifecycle().value,
-            efectoWalkie = efectoWalkie,
-        )
+        CompositionLocalProvider(LocalOpcionesMarcador provides opcionesMarcador) {
+            AjustesSeccionScreen(
+                seccion = seccion,
+                previaInicial = previa,
+                ajustes = ajustes,
+                vozSharvard = vozSharvard,
+                mapas = mapas,
+                acciones =
+                    accionesDe(viewModel, onVolver).copy(
+                        onMapasOffline = onMapasOffline,
+                        onGrupos = onGrupos,
+                        onZonasPrivadas = onZonasPrivadas,
+                        onIconoPosicion = onIconoPosicion,
+                        onVerTutorial = ayuda.onVerTutorial,
+                        onAyudaNotas = ayuda.onNotas,
+                        onAyudaVoz = ayuda.onVoz,
+                        onAcercaDe = ayuda.onAcercaDe,
+                        onExportarCopia = { avisandoExportar = true },
+                        onImportarCopia = { confirmando = true },
+                        onCopiaAutomatica = copia::activarCopiaAutomatica,
+                        onCopiarAhora = copia::copiarAhora,
+                    ),
+                copiaEnCurso = estadoCopia is EstadoCopia.Trabajando || estadoCopia is EstadoCopia.Importada,
+                copiaAutomatica = copia.copiaAutomatica.collectAsStateWithLifecycle().value,
+                efectoWalkie = efectoWalkie,
+                obrasProgramadas = obrasProgramadas,
+            )
+        }
         SnackbarHost(avisos, Modifier.align(Alignment.BottomCenter).safeDrawingPadding().padding(Espacio.l))
     }
     if (avisandoExportar) {
@@ -144,6 +152,7 @@ private fun accionesDe(
     onCapa = viewModel::onCapa,
     onRelieve = viewModel::onRelieve,
     onEfectoWalkie = viewModel::onEfectoWalkie,
+    onObrasProgramadas = viewModel::onObrasProgramadas,
     onCronometrar = viewModel::onCronometrar,
     onNotasGrandes = viewModel::onNotasGrandes,
     onAvisarCruces = viewModel::onAvisarCruces,

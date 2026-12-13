@@ -174,6 +174,23 @@ abstract class BannerTextoBase {
         alturas.forEach { assertEquals("$contexto: la altura cambia con el texto", alturas.first(), it, 1f) }
     }
 
+    /**
+     * El banner solo cambia de alto entre con calle y sin ella: dentro de cada grupo mide lo mismo, con la frase que
+     * sea, y no hay más de dos grupos.
+     */
+    protected fun alturasPorCalle(
+        contexto: String,
+        casos: List<Caso>,
+        banners: List<SemanticsNode>,
+    ) {
+        assertEquals("$contexto: banners", casos.size, banners.size)
+        val grupos = banners.indices.groupBy { casos[it].calle != null }
+        grupos.forEach { (conCalle, indices) ->
+            alturasIguales("$contexto (con calle=$conCalle)", indices.map { banners[it].size.height.toFloat() })
+        }
+        assertTrue("$contexto: más de dos alturas", grupos.size <= 2)
+    }
+
     /** Nombres reales de vías de Mallorca (OSM, `vias-mallorca`): de los más habituales a los más largos. */
     protected val nombres =
         listOf(

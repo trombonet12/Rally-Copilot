@@ -29,9 +29,9 @@ class RedAndroid(
     private val gestor get() = contexto.getSystemService(ConnectivityManager::class.java)
 
     override fun hayRed(): Boolean {
-        val g = gestor ?: return false
-        val caps = g.getNetworkCapabilities(g.activeNetwork) ?: return false
-        return caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
+        val g = gestor
+        val caps = g?.getNetworkCapabilities(g.activeNetwork)
+        return caps?.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) == true
     }
 
     override fun esMedida(): Boolean = gestor?.isActiveNetworkMetered ?: true
@@ -81,10 +81,27 @@ class DescargadorCorredor(
     /** Satélite z16 de la región instalado (entonces basta con el detalle z18). */
     fun hayPaqueteSatelite(): Boolean = File(carpetaMapa, "pnoa-mallorca-z16.pmtiles").isFile
 
-    fun planificar(ruta: List<PuntoGeo>): PlanCorredor {
+    fun planificar(
+        ruta: List<PuntoGeo>,
+        destacados: List<PuntoGeo> = emptyList(),
+    ): PlanCorredor {
         val resueltas = AlmacenDetalle(archivo, limite).use { it.resueltas() }
-        return PlanificadorCorredor.planificar(ruta, hayPaqueteSatelite()) { AlmacenDetalle.clave(it) in resueltas }
+        return PlanificadorCorredor.planificar(ruta, hayPaqueteSatelite(), destacados) {
+            AlmacenDetalle.clave(it) in resueltas
+        }
     }
+
+    /** Lo que se contesta sin bajar nada (plan vacío, sin red, datos móviles sin confirmar); null si hay que bajar. */
+    private suspend fun previo(
+        plan: PlanCorredor,
+        confirmarTamano: suspend (bytes: Long) -> Boolean,
+    ): ResultadoCorredor? =
+        when {
+            plan.vacio -> ResultadoCorredor.Completo(0, 0)
+            !red.hayRed() -> ResultadoCorredor.SinRed
+            red.esMedida() && !confirmarTamano(plan.bytesEstimados) -> ResultadoCorredor.Rechazado(plan.bytesEstimados)
+            else -> null
+        }
 
     @Suppress("LongParameterList") // plan, política de red, límite de espacio y progreso
     suspend fun descargar(
@@ -94,12 +111,18 @@ class DescargadorCorredor(
         limiteBytes: () -> Long = { Long.MAX_VALUE },
         alProgreso: suspend (hechas: Int, totales: Int) -> Unit = { _, _ -> },
     ): ResultadoCorredor {
-        if (plan.vacio) return ResultadoCorredor.Completo(0, 0)
-        if (!red.hayRed()) return ResultadoCorredor.SinRed
-        if (red.esMedida() && !confirmarTamano(plan.bytesEstimados)) return ResultadoCorredor.Rechazado(plan.bytesEstimados)
+        previo(plan, confirmarTamano)?.let { return it }
         return try {
             AlmacenDetalle(archivo, limite).use { almacen ->
-                when (val r = DescargadorDetalle(almacen, fuente, bytesFuera, limiteBytes).descargar(plan.faltantes, alProgreso)) {
+                when (
+                    val r =
+                        DescargadorDetalle(
+                            almacen,
+                            fuente,
+                            bytesFuera,
+                            limiteBytes,
+                        ).descargar(plan.faltantes, alProgreso)
+                ) {
                     is ResultadoDetalle.Completo -> ResultadoCorredor.Completo(r.descargadas, r.sinCobertura)
                     is ResultadoDetalle.LimiteAlcanzado -> ResultadoCorredor.Limite(r.descargadas)
                 }

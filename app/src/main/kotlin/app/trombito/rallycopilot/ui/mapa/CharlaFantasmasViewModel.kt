@@ -3,7 +3,9 @@ package app.trombito.rallycopilot.ui.mapa
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import app.trombito.rallycopilot.domain.comunidad.AmigoEnCelda
+import app.trombito.rallycopilot.domain.comunidad.MiembrosEnCelda
 import app.trombito.rallycopilot.domain.comunidad.ProveedorFantasmaAmigo
+import app.trombito.rallycopilot.domain.comunidad.ProveedorFantasmasGrupo
 import app.trombito.rallycopilot.domain.tramos.CronoEnCurso
 import app.trombito.rallycopilot.domain.tramos.FantasmaEnCurso
 import app.trombito.rallycopilot.domain.tramos.ProveedorCrono
@@ -12,7 +14,9 @@ import app.trombito.rallycopilot.domain.tramos.TipoFantasma
 import app.trombito.rallycopilot.motor.geo.PuntoGeo
 import app.trombito.rallycopilot.motor.tramos.Charla
 import app.trombito.rallycopilot.motor.tramos.CharlaFantasma
-import app.trombito.rallycopilot.motor.tramos.MotivoCharla
+import app.trombito.rallycopilot.motor.tramos.EstimadorMarcha
+import app.trombito.rallycopilot.motor.tramos.FrasesCharla
+import app.trombito.rallycopilot.motor.tramos.MarchaFantasma
 import app.trombito.rallycopilot.motor.tramos.QuienHabla
 import app.trombito.rallycopilot.motor.tramos.SituacionCharla
 import app.trombito.rallycopilot.motor.tramos.duracionCharlaMs
@@ -67,21 +71,30 @@ private object SinFantasmaAmigo : ProveedorFantasmaAmigo {
     override val amigo: StateFlow<AmigoEnCelda?> = MutableStateFlow(null)
 }
 
-/** El fantasma del amigo «sale» (habla de la salida) si aparece en los primeros metros de la celda. */
-private const val DISTANCIA_SALIDA_M = 300.0
+/** Sin grupo (pruebas y valor por defecto): nunca hay miembros con pasada en la celda. */
+private object SinGrupoParaCharla : ProveedorFantasmasGrupo {
+    override val miembros: StateFlow<MiembrosEnCelda?> = MutableStateFlow(null)
+}
 
 /** Si la celda en curso acaba a menos de esto de su longitud, se da por cruzada la meta (y el amigo habla). */
 private const val METROS_META = 80.0
 
+/** Clave de las anclas del líder o rival cuando su fantasma no trae autor (no debería pasar). */
+private const val SIN_AUTOR = ""
+
 /**
  * Hace «hablar» a los fantasmas del mapa: observa el cronómetro de la conducción, se lo pasa al motor
- * ([CharlaFantasma]) cada vez que cambia y expone el bocadillo vigente en [charla]. Un solo bocadillo a la vez, que se
- * retira solo al acabar su duración (4,5 s más 60 ms por carácter, con tope de 8 s; el siguiente sustituye al
- * anterior). Sin voz: es solo texto en el mapa.
+ * ([CharlaFantasma]) cada vez que cambia y expone el bocadillo vigente en [charla]. Un solo bocadillo a la vez (nunca
+ * se solapan: eso es solo del modo caos), que se retira solo al acabar su duración (4,5 s más 60 ms por carácter, con
+ * tope de 8 s; el siguiente sustituye al anterior). Sin voz: es solo texto en el mapa. Además de salida, meta,
+ * adelantamientos, sectores y relleno, comentan la carretera (curvas, rectas, frenadas fuertes y velocidad, deducidas
+ * de sus posiciones) y que vas un rato por delante o por detrás, con una enorme variedad de frases que no se repiten
+ * en un rato (ver [FrasesCharla]).
  *
- * El fantasma de un amigo (celda de la rejilla en curso, H46) habla con otro motor de las mismas reglas, con su propio
- * reloj (el de la celda), y firma con su nombre corto: «¡Te espero en la meta! —Pep». Si ya hay un bocadillo en el mapa
- * se calla (salvo en la meta).
+ * Los fantasmas de los amigos hablan con otros motores de las mismas reglas y firman con su nombre corto: «¡Te espero
+ * en la meta! —Pep». El del líder o el rival fijado (celda de la rejilla en curso, H46) lleva el reloj de la celda; los
+ * demás miembros del grupo con pasada en la celda, cada uno su motor, ver [CharlaMiembros]. Ninguno pisa un bocadillo
+ * que ya esté en el mapa (salvo en la meta) ni habla justo al retirarse otro.
  */
 @HiltViewModel
 class CharlaFantasmasViewModel(
@@ -89,9 +102,15 @@ class CharlaFantasmasViewModel(
     private val motor: CharlaFantasma,
     amigos: ProveedorFantasmaAmigo = SinFantasmaAmigo,
     private val motorAmigo: CharlaFantasma = CharlaFantasma(),
+    grupo: ProveedorFantasmasGrupo = SinGrupoParaCharla,
+    private val miembros: CharlaMiembros = CharlaMiembros(),
 ) : ViewModel() {
     @Inject
-    constructor(proveedor: ProveedorCrono, amigos: ProveedorFantasmaAmigo) : this(proveedor, CharlaFantasma(), amigos)
+    constructor(
+        proveedor: ProveedorCrono,
+        amigos: ProveedorFantasmaAmigo,
+        grupo: ProveedorFantasmasGrupo,
+    ) : this(proveedor, CharlaFantasma(), amigos, CharlaFantasma(), grupo)
 
     private val _charla = MutableStateFlow<CharlaEnMapa?>(null)
 
@@ -100,17 +119,22 @@ class CharlaFantasmasViewModel(
 
     private var previa: SituacionCharla? = null
     private val ultimas = mutableMapOf<TipoFantasma, PuntoGeo>()
+    private val estimadores = mapOf(TipoFantasma.RECORD to EstimadorMarcha(), TipoFantasma.MEDIA to EstimadorMarcha())
     private var retirada: Job? = null
     private var previaAmigo: SituacionCharla? = null
     private var ultimoAmigo: AmigoEnCelda? = null
+    private val estimadorAmigo = EstimadorMarcha()
+    private val anclasAmigo = mutableMapOf<String, PuntoGeo>()
+    private var autorLider: String? = null
 
     init {
         viewModelScope.launch { proveedor.crono.collect(::alCambiarCrono) }
         viewModelScope.launch { amigos.amigo.collect(::alCambiarAmigo) }
+        viewModelScope.launch { grupo.miembros.collect(::alCambiarGrupo) }
     }
 
     private fun alCambiarCrono(crono: CronoEnCurso?) {
-        val situacion = crono?.let(::situacionDe)
+        val situacion = crono?.comoSituacion()
         if (situacion == null) {
             previa = null
             olvidarDeCrono()
@@ -118,12 +142,11 @@ class CharlaFantasmasViewModel(
             return
         }
         if (previa?.clave != situacion.clave) olvidarDeCrono()
-        crono.segmento
-            ?.fantasmas
-            .orEmpty()
-            .forEach { ultimas[it.tipo] = it.posicion.punto }
-        val dicha = motor.decidir(previa, situacion)
-        previa = situacion
+        val fantasmas = crono.segmento?.fantasmas.orEmpty()
+        fantasmas.forEach { ultimas[it.tipo] = it.posicion.punto }
+        val conMarcha = situacion.conMarcha(fantasmas, estimadores)
+        val dicha = motor.decidir(previa, conMarcha)
+        previa = conMarcha
         if (dicha != null) mostrar(dicha) else anclarPendiente()
     }
 
@@ -131,6 +154,7 @@ class CharlaFantasmasViewModel(
     private fun olvidarDeCrono() {
         ultimas.remove(TipoFantasma.RECORD)
         ultimas.remove(TipoFantasma.MEDIA)
+        estimadores.values.forEach { it.reiniciar() }
     }
 
     private fun mostrar(dicha: Charla) {
@@ -145,15 +169,24 @@ class CharlaFantasmasViewModel(
         color: Int?,
         autor: String?,
     ) {
-        _charla.value = CharlaEnMapa(tipo, texto, ultimas[tipo], color, autor)
+        val ancla = if (tipo == TipoFantasma.AMIGO) anclaDeAmigo(autor) else ultimas[tipo]
+        _charla.value = CharlaEnMapa(tipo, texto, ancla, color, autor)
         retirada?.cancel()
         // Cada bocadillo nuevo cancela la retirada del anterior, así que esta siempre es la del vigente.
         retirada =
             viewModelScope.launch {
                 delay(duracionMs)
                 _charla.value = null
+                miembros.alRetirarseBocadillo()
             }
     }
+
+    /** Dónde se vio por última vez al amigo [autor] (el líder o rival, o un miembro del grupo). */
+    private fun anclaDeAmigo(autor: String?): PuntoGeo? =
+        anclasAmigo[autor ?: SIN_AUTOR] ?: autor?.let { miembros.anclas[it] }
+
+    /** Si hay que callarse: ya hay un bocadillo en el mapa o acaba de retirarse otro. */
+    private val hayQueCallar: Boolean get() = _charla.value != null || miembros.hayRespiro()
 
     /**
      * El amigo de la celda en curso: cada cambio es una situación del motor del amigo. Al desaparecer la celda tras
@@ -162,20 +195,22 @@ class CharlaFantasmasViewModel(
     private fun alCambiarAmigo(amigo: AmigoEnCelda?) {
         val anterior = ultimoAmigo
         ultimoAmigo = amigo
+        autorLider = amigo?.fantasma?.amigo?.autor
         when {
             amigo != null -> {
-                ultimas[TipoFantasma.AMIGO] = amigo.fantasma.posicion.punto
+                anclasAmigo[autorLider ?: SIN_AUTOR] = amigo.fantasma.posicion.punto
                 hablaAmigo(amigo, meta = false)
             }
 
             anterior != null && anterior.distanciaM >= anterior.longitudM - METROS_META -> {
                 hablaAmigo(anterior, meta = true)
-                ultimas.remove(TipoFantasma.AMIGO)
+                anclasAmigo.remove(anterior.fantasma.amigo?.autor ?: SIN_AUTOR)
             }
 
             else -> {
                 previaAmigo = null
-                ultimas.remove(TipoFantasma.AMIGO)
+                estimadorAmigo.reiniciar()
+                anclasAmigo.remove(anterior?.fantasma?.amigo?.autor ?: SIN_AUTOR)
             }
         }
     }
@@ -184,24 +219,24 @@ class CharlaFantasmasViewModel(
         amigo: AmigoEnCelda,
         meta: Boolean,
     ) {
-        val actual = situacionDeAmigo(amigo, meta)
+        val actual = amigo.comoSituacion(meta)
         var anterior = previaAmigo
         val celdaNueva = anterior == null || anterior.clave != actual.clave
+        if (celdaNueva) estimadorAmigo.reiniciar()
         if (celdaNueva && !meta && amigo.distanciaM < DISTANCIA_SALIDA_M) {
             // La celda acaba de empezar: «lista» y luego «en marcha», para que el amigo salude en la salida.
             anterior = actual.copy(enMarcha = false)
             motorAmigo.decidir(null, anterior)
         }
-        val dicha = motorAmigo.decidir(anterior, actual)
+        // Un solo bocadillo a la vez: el amigo no pisa a otro (salvo en la meta) ni habla justo después de uno.
+        val dicha = motorAmigo.decidir(anterior, actual.conMarcha(amigo, estimadorAmigo), silencio = hayQueCallar)
         previaAmigo = if (meta) null else actual
-        // Un solo bocadillo a la vez: el amigo no pisa a otro, salvo en la meta.
-        val calla = dicha == null || (_charla.value != null && dicha.motivo != MotivoCharla.META)
-        if (dicha != null && !calla) {
+        if (dicha != null) {
             val nombre =
                 amigo.fantasma.amigo
                     ?.nombre
                     .orEmpty()
-            val texto = if (nombre.isBlank()) dicha.texto else "${dicha.texto} —$nombre"
+            val texto = conFirma(dicha.texto, nombre)
             mostrar(
                 TipoFantasma.AMIGO,
                 texto,
@@ -212,52 +247,86 @@ class CharlaFantasmasViewModel(
         }
     }
 
-    private fun situacionDeAmigo(
-        amigo: AmigoEnCelda,
-        meta: Boolean,
-    ) = SituacionCharla(
-        clave = amigo.celdaId,
-        enMarcha = true,
-        tiempoMs = amigo.parcialMs,
-        recorridoM = amigo.distanciaM,
-        hayRecord = false,
-        hayMedia = false,
-        deltaRecordMs = null,
-        deltaMediaMs = null,
-        meta = meta,
-        hayAmigo = true,
-        deltaAmigoMs = amigo.deltaMs,
-    )
+    /**
+     * Los demás miembros del grupo con pasada en la celda: cada uno comenta con su propio motor, de uno en uno y sin
+     * pisar el bocadillo del mapa (ver [CharlaMiembros]).
+     */
+    private fun alCambiarGrupo(grupo: MiembrosEnCelda?) {
+        val dicho = miembros.hablar(grupo, autorLider, silencio = hayQueCallar)
+        if (dicho != null) {
+            mostrar(TipoFantasma.AMIGO, dicho.texto, duracionCharlaMs(dicho.texto), dicho.color, dicho.autor)
+        }
+    }
 
     /** Un bocadillo que salió antes de que su fantasma apareciera recibe su ancla en cuanto se le ve. */
     private fun anclarPendiente() {
         val actual = _charla.value ?: return
-        if (actual.ancla == null) ultimas[actual.tipo]?.let { _charla.value = actual.copy(ancla = it) }
+        if (actual.ancla != null) return
+        val ancla = if (actual.tipo == TipoFantasma.AMIGO) anclaDeAmigo(actual.autor) else ultimas[actual.tipo]
+        if (ancla != null) _charla.value = actual.copy(ancla = ancla)
     }
 
     private fun retirarYa() {
         retirada?.cancel()
         _charla.value = null
     }
+}
 
-    private fun situacionDe(crono: CronoEnCurso): SituacionCharla? {
-        val segmento = crono.segmento ?: return null
-        val resultado = crono.resultado
-        return SituacionCharla(
-            clave = crono.tramo?.id ?: CLAVE_SUBTRAMO,
-            enMarcha = crono.enMarcha,
-            tiempoMs = crono.transcurridoMs,
-            recorridoM = segmento.progresoM,
-            hayRecord = segmento.hayReferencia,
-            hayMedia = segmento.hayReferencia && segmento.deltaMediaMs != null,
-            deltaRecordMs = resultado?.deltaMs ?: segmento.deltaMs,
-            deltaMediaMs = segmento.deltaMediaMs,
-            sectoresCerrados = segmento.parciales.count { it.tipo == TipoCorte.SECTOR },
-            meta = resultado != null,
-        )
-    }
+private const val CLAVE_SUBTRAMO = "subtramo"
 
-    private companion object {
-        const val CLAVE_SUBTRAMO = "subtramo"
+/** La [SituacionCharla] del cronómetro (récord y media); null si no hay trozo vivo que comentar. */
+private fun CronoEnCurso.comoSituacion(): SituacionCharla? {
+    val segmento = segmento ?: return null
+    val resultado = resultado
+    return SituacionCharla(
+        clave = tramo?.id ?: CLAVE_SUBTRAMO,
+        enMarcha = enMarcha,
+        tiempoMs = transcurridoMs,
+        recorridoM = segmento.progresoM,
+        hayRecord = segmento.hayReferencia,
+        hayMedia = segmento.hayReferencia && segmento.deltaMediaMs != null,
+        deltaRecordMs = resultado?.deltaMs ?: segmento.deltaMs,
+        deltaMediaMs = segmento.deltaMediaMs,
+        sectoresCerrados = segmento.parciales.count { it.tipo == TipoCorte.SECTOR },
+        meta = resultado != null,
+    )
+}
+
+/** La situación del amigo de la celda en curso, con el reloj de la celda; [meta] si ya se cruzó. */
+private fun AmigoEnCelda.comoSituacion(meta: Boolean) =
+    SituacionCharla(
+        clave = celdaId,
+        enMarcha = true,
+        tiempoMs = parcialMs,
+        recorridoM = distanciaM,
+        hayRecord = false,
+        hayMedia = false,
+        deltaRecordMs = null,
+        deltaMediaMs = null,
+        meta = meta,
+        hayAmigo = true,
+        deltaAmigoMs = deltaMs,
+    )
+
+/** Esta situación con cómo va el amigo (su marcha, estimada por [estimador] con su posición). */
+private fun SituacionCharla.conMarcha(
+    amigo: AmigoEnCelda,
+    estimador: EstimadorMarcha,
+): SituacionCharla {
+    val posicion = amigo.fantasma.posicion
+    return copy(marchaAmigo = estimador.anotar(tiempoMs, posicion.distanciaM, posicion.rumboGrados))
+}
+
+/** Esta situación con cómo van el récord y la media entre los [fantasmas] (sin fantasma, sin marcha). */
+private fun SituacionCharla.conMarcha(
+    fantasmas: List<FantasmaEnCurso>,
+    estimadores: Map<TipoFantasma, EstimadorMarcha>,
+): SituacionCharla {
+    fun marchaDe(tipo: TipoFantasma): MarchaFantasma? {
+        val estimador = estimadores.getValue(tipo)
+        val posicion = fantasmas.firstOrNull { it.tipo == tipo }?.posicion
+        if (posicion == null) estimador.reiniciar()
+        return posicion?.let { estimador.anotar(tiempoMs, it.distanciaM, it.rumboGrados) }
     }
+    return copy(marchaRecord = marchaDe(TipoFantasma.RECORD), marchaMedia = marchaDe(TipoFantasma.MEDIA))
 }

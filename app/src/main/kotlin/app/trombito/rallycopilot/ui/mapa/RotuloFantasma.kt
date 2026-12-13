@@ -27,7 +27,10 @@ internal fun inicialDeFantasma(
         TipoFantasma.AMIGO -> inicialDe(fantasma.amigo?.nombre.orEmpty())
     }
 
-/** El rótulo de un [fantasma] con su velocidad estimada [kmh] y el [jugador] como referencia. */
+/**
+ * Los datos de un [fantasma] con su velocidad estimada [kmh] y el [jugador] como referencia: no se pintan fijos sobre
+ * la flecha, salen en su tarjeta al tocarla (ver [fichaMarcador]).
+ */
 internal fun rotuloDeFantasma(
     recursos: Resources,
     fantasma: FantasmaEnCurso,

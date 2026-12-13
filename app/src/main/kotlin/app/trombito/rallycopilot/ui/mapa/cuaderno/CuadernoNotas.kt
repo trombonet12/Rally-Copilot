@@ -19,7 +19,6 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -35,31 +34,30 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
-import androidx.compose.ui.text.AnnotatedString
-import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import app.trombito.rallycopilot.R
 import app.trombito.rallycopilot.motor.notas.ElementoHoja
+import app.trombito.rallycopilot.motor.notas.GrupoAvisos
 import app.trombito.rallycopilot.motor.notas.NotaVisible
 import app.trombito.rallycopilot.ui.navegacion.guiado.ColoresGuiado
 import app.trombito.rallycopilot.ui.navegacion.notas.Icono
 import app.trombito.rallycopilot.ui.navegacion.notas.IconosDeLaNota
 import app.trombito.rallycopilot.ui.navegacion.notas.Medidas
+import app.trombito.rallycopilot.ui.navegacion.notas.TextoNotaFijo
 import app.trombito.rallycopilot.ui.navegacion.notas.colorNota
 import app.trombito.rallycopilot.ui.navegacion.notas.descripcionNota
 import app.trombito.rallycopilot.ui.navegacion.notas.distanciaRedondeadaM
 import app.trombito.rallycopilot.ui.navegacion.notas.esCuidado
+import app.trombito.rallycopilot.ui.navegacion.notas.esTextoLibre
 import app.trombito.rallycopilot.ui.navegacion.notas.textoNota
 import app.trombito.rallycopilot.ui.theme.LocalColoresRally
 import kotlinx.coroutines.launch
@@ -75,14 +73,11 @@ const val ETIQUETA_CUADERNO_VUELVE = "cuaderno-vuelve"
 private val FORMA_HOJA = RoundedCornerShape(14.dp)
 private val ALTO_PIE = 48.dp
 private val RELLENO_SUPERIOR = 4.dp
-private val ANCHO_ESTRECHO = 400.dp
-private val ALTO_DOS_LINEAS = 64.dp
 private val ICONO_MINIMO = 28.dp
 private val ICONO_MAXIMO = 56.dp
 private const val RENGLON_MINIMO_SP = 18f
 private const val TEXTO_MAXIMO_SP = 32f
-private const val FRACCION_TEXTO_DE_ALTO = 0.42f
-private const val TEXTO_MINIMO_SP = 10f
+private const val FRACCION_TEXTO_DE_ALTO = 0.32f
 private const val FRACCION_DISTANCIA = 0.55f
 private const val OPACIDAD_HECHA = 0.5f
 
@@ -99,8 +94,12 @@ internal fun CuadernoNotas(
     ventana: List<NotaVisible>,
     simplificadas: Boolean,
     modifier: Modifier = Modifier,
+    grupos: Map<ElementoHoja, GrupoAvisos> = emptyMap(),
 ) {
     val acumulador = remember { AcumuladorCuaderno() }
+    // Los grupos de avisos de lo ya visto se conservan: el renglón de un grupo ya pasado sigue diciendo «3 resaltos».
+    val gruposVistos = remember { HashMap<ElementoHoja, GrupoAvisos>() }
+    gruposVistos.putAll(grupos)
     // La fusión es idempotente: repetirla con la misma ventana da el mismo cuaderno.
     val elementos = remember(ventana) { acumulador.fusionar(ventana) }
     val entradas = remember(elementos, ventana) { entradasCuaderno(elementos, ventana) }
@@ -113,8 +112,9 @@ internal fun CuadernoNotas(
         val ajuste =
             AjusteHoja(
                 indiceActual = entradas.indexOfFirst { it.actual },
-                medidas = medidasRenglon((maxHeight - ALTO_PIE - RELLENO_SUPERIOR) / RENGLONES_POR_PAGINA, maxWidth),
+                medidas = medidasRenglon((maxHeight - ALTO_PIE - RELLENO_SUPERIOR) / RENGLONES_POR_PAGINA),
                 simplificadas = simplificadas,
+                grupos = gruposVistos,
             )
         Column(
             Modifier
@@ -179,16 +179,14 @@ private class AjusteHoja(
     val indiceActual: Int,
     val medidas: Medidas,
     val simplificadas: Boolean,
+    val grupos: Map<ElementoHoja, GrupoAvisos>,
 )
 
 /**
  * Medidas de un renglón según el alto que le toca: el icono y el texto crecen hasta un tope y se encogen si no
- * caben. El texto de la nota puede ir en dos líneas y, con alto para ello (≥ [ALTO_DOS_LINEAS]), en tres.
+ * caben. El texto de la nota va completo, en dos líneas fijas partidas solo entre palabras ([TextoNotaFijo]).
  */
-private fun medidasRenglon(
-    alto: Dp,
-    ancho: Dp,
-): Medidas {
+private fun medidasRenglon(alto: Dp): Medidas {
     val icono = (alto - 14.dp).coerceIn(ICONO_MINIMO, ICONO_MAXIMO)
     val texto = (alto.value * FRACCION_TEXTO_DE_ALTO).coerceIn(RENGLON_MINIMO_SP, TEXTO_MAXIMO_SP).sp
     return Medidas(
@@ -197,8 +195,7 @@ private fun medidasRenglon(
         avisoUnido = icono * 0.6f,
         forma = RectangleShape,
         relleno = 8.dp,
-        lineas = if (alto >= ALTO_DOS_LINEAS) 3 else 2,
-        abreviar = ancho < ANCHO_ESTRECHO,
+        lineas = 2,
         distancia = true,
     )
 }
@@ -242,9 +239,9 @@ private fun Renglon(
     val recursos = LocalContext.current.resources
     val descripcion =
         when {
-            visible != null -> descripcionNota(recursos, visible, ajuste.simplificadas)
+            visible != null -> descripcionNota(recursos, visible, ajuste.simplificadas, ajuste.grupos[elemento])
             elemento is ElementoHoja.DeNota -> elemento.frase(ajuste.simplificadas)
-            else -> elemento.frase
+            else -> (elemento as? ElementoHoja.DeAviso)?.let { ajuste.grupos[it]?.frase } ?: elemento.frase
         }
     val ahora = stringResource(R.string.notas_ahora)
     val laton = ColoresGuiado.Laton
@@ -264,49 +261,19 @@ private fun Renglon(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         IconosDeLaNota(elemento, entrada.indice, ajuste.simplificadas, color, medidas)
-        TextoRenglon(
-            texto = textoNota(elemento, ajuste.simplificadas, medidas.abreviar),
+        TextoNotaFijo(
+            texto = textoNota(elemento, ajuste.simplificadas, ajuste.grupos[elemento]).text,
             color = color,
-            medidas = medidas,
+            maximo = medidas.texto.value.dp,
             modifier = Modifier.weight(1f),
+            lineas = medidas.lineas,
+            elipsis = esTextoLibre(elemento),
         )
         if (visible != null) DistanciaRenglon(visible.distanciaM, color, medidas)
         if (cuidado && elemento is ElementoHoja.DeNota) {
             Icono(R.drawable.ic_nota_cuidado, LocalColoresRally.current.aviso, medidas.avisoUnido)
         }
     }
-}
-
-/**
- * El texto de la nota, hasta [Medidas.lineas] líneas: el tamaño se ajusta solo (entre 10 dp y el máximo de las
- * medidas) para que quepa entero, sin cortes ni puntos suspensivos.
- */
-@Composable
-private fun TextoRenglon(
-    texto: AnnotatedString,
-    color: Color,
-    medidas: Medidas,
-    modifier: Modifier = Modifier,
-) {
-    val escala = LocalDensity.current.fontScale
-    Text(
-        text = texto,
-        color = color,
-        style =
-            MaterialTheme.typography.titleLarge.copy(
-                fontWeight = FontWeight.Black,
-                fontStyle = FontStyle.Italic,
-                lineHeight = 1.1.em,
-            ),
-        maxLines = medidas.lineas,
-        autoSize =
-            TextAutoSize.StepBased(
-                minFontSize = (TEXTO_MINIMO_SP / maxOf(escala, 1f)).sp,
-                maxFontSize = medidas.texto,
-                stepSize = 0.5.sp,
-            ),
-        modifier = modifier,
-    )
 }
 
 @Composable

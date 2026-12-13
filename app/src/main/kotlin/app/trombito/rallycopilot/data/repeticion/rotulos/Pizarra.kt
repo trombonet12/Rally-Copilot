@@ -38,6 +38,8 @@ private const val ESCALA_TEXTO_MINIMA = 0.55f
 private const val HOLGURA_AJUSTE = 0.99f
 private const val PASADAS_AJUSTE = 4
 private const val ELIPSIS = "…"
+private const val ALTURA_MAYUSCULA = 0.72f
+private const val INTERLINEA = 1.12f
 private const val PESO_NEGRA = 900
 private const val HUECO_UNIDAD = 0.35f
 private const val ESPACIADO_ETIQUETA = 0.06f
@@ -214,6 +216,45 @@ internal class Pizarra(
         paint.textSize = base
         return ancho
     }
+
+    /**
+     * Dibuja [buf] con el ancla [x] a la letra fija de [paint]: en una línea si cabe en [anchoMax] y, si no, en dos,
+     * partidas por el espacio que deja las dos mitades más parejas (nunca a mitad de palabra y sin «…» salvo que ni
+     * así quepa). La línea (o el par) queda centrada en vertical sobre [centroY]. Destruye [buf] y [aux]. Devuelve el
+     * número de líneas pintadas.
+     */
+    fun textoEnDosLineas(
+        buf: BufferTexto,
+        x: Float,
+        centroY: Float,
+        anchoMax: Float,
+        paint: Paint,
+    ): Int {
+        val alturaLetra = paint.textSize * ALTURA_MAYUSCULA
+        val corte = if (paint.measureText(buf.chars, 0, buf.largo) <= anchoMax) -1 else mejorCorte(buf, paint)
+        if (corte < 0) {
+            texto(buf, x, centroY + alturaLetra / 2f, anchoMax, paint)
+        } else {
+            val interlinea = paint.textSize * INTERLINEA
+            aux.limpiar().anadirRango(buf, corte + 1, buf.largo)
+            buf.recortar(corte)
+            val arriba = centroY - interlinea / 2f + alturaLetra / 2f
+            texto(buf, x, arriba, anchoMax, paint)
+            texto(aux, x, arriba + interlinea, anchoMax, paint)
+        }
+        return if (corte < 0) 1 else 2
+    }
+
+    /** El espacio de [buf] que deja las dos mitades más parejas con [paint]; -1 si no hay ninguno. */
+    private fun mejorCorte(
+        buf: BufferTexto,
+        paint: Paint,
+    ): Int =
+        (1 until buf.largo - 1)
+            .filter { buf.chars[it] == ' ' }
+            .minByOrNull {
+                max(paint.measureText(buf.chars, 0, it), paint.measureText(buf.chars, it + 1, buf.largo - it - 1))
+            } ?: -1
 
     /**
      * Cifra grande con su unidad pequeña a continuación («128 km/h»), a partir de [x] y encajadas juntas en [anchoMax].

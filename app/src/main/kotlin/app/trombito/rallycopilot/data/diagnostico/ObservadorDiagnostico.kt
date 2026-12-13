@@ -40,6 +40,8 @@ class ObservadorDiagnostico(
     private val registro: RegistroDiagnostico,
     private val alcance: CoroutineScope,
     private val relojMonotonicoMs: () -> Long,
+    /** La edad con que el mapa recibe cada lectura (la anota la canalización GPS; se resume con el GPS). */
+    private val edadAlMapa: EdadPosicion = EdadPosicion(),
 ) {
     private val estado = fuentes.estado
     private val anotadorVoz = AnotadorVoz(registro, alcance, fuentes.ajustesVoz)
@@ -147,7 +149,7 @@ class ObservadorDiagnostico(
 
     private suspend fun vigilarConduccion() =
         coroutineScope {
-            val monitor = MonitorGps(registro)
+            val monitor = MonitorGps(registro, alMapa = edadAlMapa)
             launch { fuentes.posiciones().collect { monitor.fijacion(it.cruda, relojMonotonicoMs()) } }
             while (isActive) {
                 delay(TICK_GPS_MS)

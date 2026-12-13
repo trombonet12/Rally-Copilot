@@ -132,8 +132,8 @@ class DatosRotulos(
     val estilo: EstiloRotulos = EstiloRotulos(),
 )
 
-/** Qué baliza es. */
-enum class TipoBaliza { SALIDA, META, PICO_G }
+/** Qué baliza es; [FANTASMA] es la de la mejor pasada previa (su [BalizasPantalla.numeros] es el delta en ms). */
+enum class TipoBaliza { SALIDA, META, PICO_G, FANTASMA }
 
 /**
  * Balizas de un fotograma ya proyectadas a píxeles del vídeo: el render GL las rellena en cada fotograma

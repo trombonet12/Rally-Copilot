@@ -1,9 +1,10 @@
 package app.trombito.rallycopilot.data.repeticion.render
 
+import android.annotation.SuppressLint
 import android.graphics.Bitmap
-import android.util.Half
 import android.opengl.GLES30
 import android.opengl.GLUtils
+import android.util.Half
 import app.trombito.rallycopilot.motor.teselas.DecodificadorImagen
 import app.trombito.rallycopilot.motor.teselas.LectorPmtiles
 import app.trombito.rallycopilot.motor.teselas.MuestreadorTerrarium
@@ -25,7 +26,7 @@ internal class DemGl(
     val lado: Int,
     val minM: Float,
     val maxM: Float,
-    /** Textura RG16F con el gradiente (m por píxel, diferencias centrales) de cada píxel: la normal sale de 1 lectura. */
+    /** Textura RG16F con el gradiente (m por píxel, diferencias centrales) de cada píxel: normal en 1 lectura. */
     val gradiente: Int,
 )
 
@@ -73,6 +74,7 @@ internal class CacheDem(
     }
 
     /** Alturas (m) de la tesela, por filas desde el noroeste; `null` si no existe. */
+    @Suppress("ReturnCount") // cláusulas de guarda: fuera de rango, ya en caché, o decodificar
     private fun alturas(
         z: Int,
         x: Int,
@@ -94,6 +96,7 @@ internal class CacheDem(
         return h
     }
 
+    @Suppress("ReturnCount") // cláusulas de guarda: sin tesela, y la textura R32F
     private fun cargar(
         z: Int,
         x: Int,
@@ -106,25 +109,28 @@ internal class CacheDem(
         val buffer = ByteBuffer.allocateDirect(ancho * ancho * 4).order(ByteOrder.nativeOrder())
         val floats = buffer.asFloatBuffer()
         val relleno = FloatArray(ancho * ancho)
-        var min = Float.MAX_VALUE
-        var max = -Float.MAX_VALUE
         for (j in 0 until ancho) {
             for (i in 0 until ancho) {
                 val h = alturaConBorde(vecinas, lado, i - BORDE, j - BORDE)
                 relleno[j * ancho + i] = h
                 floats.put(h)
-                if (i in BORDE until lado + BORDE && j in BORDE until lado + BORDE) {
-                    if (h < min) min = h
-                    if (h > max) max = h
-                }
             }
         }
+        val (min, max) = rangoInterior(relleno, ancho, lado)
         floats.rewind()
         val id = IntArray(1)
         GLES30.glGenTextures(1, id, 0)
         GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, id[0])
         GLES30.glTexImage2D(
-            GLES30.GL_TEXTURE_2D, 0, GLES30.GL_R32F, ancho, ancho, 0, GLES30.GL_RED, GLES30.GL_FLOAT, floats,
+            GLES30.GL_TEXTURE_2D,
+            0,
+            GLES30.GL_R32F,
+            ancho,
+            ancho,
+            0,
+            GLES30.GL_RED,
+            GLES30.GL_FLOAT,
+            floats,
         )
         // texelFetch no filtra; los parámetros solo evitan una textura «incompleta» en algunos controladores.
         GLES30.glTexParameteri(GLES30.GL_TEXTURE_2D, GLES30.GL_TEXTURE_MIN_FILTER, GLES30.GL_NEAREST)
@@ -132,7 +138,26 @@ internal class CacheDem(
         return DemGl(id[0], lado, min, max, subirGradiente(relleno, ancho))
     }
 
+    /** Altura mínima y máxima de los datos propios de la tesela (sin los píxeles de borde copiados de las vecinas). */
+    private fun rangoInterior(
+        alturas: FloatArray,
+        ancho: Int,
+        lado: Int,
+    ): Pair<Float, Float> {
+        var min = Float.MAX_VALUE
+        var max = -Float.MAX_VALUE
+        for (j in BORDE until lado + BORDE) {
+            for (i in BORDE until lado + BORDE) {
+                val h = alturas[j * ancho + i]
+                min = minOf(min, h)
+                max = maxOf(max, h)
+            }
+        }
+        return min to max
+    }
+
     /** Gradiente por diferencias centrales de las alturas con borde, como RG16F con filtro lineal (normal suave). */
+    @SuppressLint("HalfFloat") // `Half.toHalf` ya devuelve el short con el medio flotante que espera el buffer RG16F
     private fun subirGradiente(
         h: FloatArray,
         ancho: Int,
@@ -153,7 +178,15 @@ internal class CacheDem(
         GLES30.glGenTextures(1, id, 0)
         GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, id[0])
         GLES30.glTexImage2D(
-            GLES30.GL_TEXTURE_2D, 0, GLES30.GL_RG16F, ancho, ancho, 0, GLES30.GL_RG, GLES30.GL_HALF_FLOAT, buffer,
+            GLES30.GL_TEXTURE_2D,
+            0,
+            GLES30.GL_RG16F,
+            ancho,
+            ancho,
+            0,
+            GLES30.GL_RG,
+            GLES30.GL_HALF_FLOAT,
+            buffer,
         )
         GLES30.glTexParameteri(GLES30.GL_TEXTURE_2D, GLES30.GL_TEXTURE_MIN_FILTER, GLES30.GL_LINEAR)
         GLES30.glTexParameteri(GLES30.GL_TEXTURE_2D, GLES30.GL_TEXTURE_MAG_FILTER, GLES30.GL_LINEAR)
@@ -162,15 +195,29 @@ internal class CacheDem(
         return id[0]
     }
 
-    /** Altura del píxel (px, py) de la tesela central; fuera de ella, de la vecina que toque o del borde más cercano. */
+    /** Altura del píxel (px, py) de la tesela central; fuera de ella, de la vecina o del borde más cercano. */
     private fun alturaConBorde(
         vecinas: Array<FloatArray?>,
         lado: Int,
         px: Int,
         py: Int,
     ): Float {
-        val dx = if (px < 0) 0 else if (px >= lado) 2 else 1
-        val dy = if (py < 0) 0 else if (py >= lado) 2 else 1
+        val dx =
+            if (px < 0) {
+                0
+            } else if (px >= lado) {
+                2
+            } else {
+                1
+            }
+        val dy =
+            if (py < 0) {
+                0
+            } else if (py >= lado) {
+                2
+            } else {
+                1
+            }
         val v = vecinas[dy * 3 + dx]
         return if (v != null) {
             v[Math.floorMod(py, lado) * lado + Math.floorMod(px, lado)]
@@ -216,7 +263,7 @@ internal class SatGl(
     var fotograma: Int = 0,
 )
 
-/** Satélite elegido para una tesela de terreno: la textura (de la propia tesela o de una antepasada) y su subrecuadro UV. */
+/** Satélite elegido para una tesela de terreno: la textura (propia o de una antepasada) y su subrecuadro UV. */
 internal class SatResuelto(
     val sat: SatGl,
     val offU: Float,
@@ -238,6 +285,7 @@ internal class CacheSatelite(
     var decodificadas = 0
         private set
 
+    @Suppress("LoopWithTooManyJumpStatements") // recorre antepasadas hasta la primera con textura
     fun resolver(
         z: Int,
         x: Int,
@@ -280,6 +328,7 @@ internal class CacheSatelite(
         return sat
     }
 
+    @Suppress("ReturnCount") // cláusulas de guarda: sin bytes o sin imagen decodificable
     private fun cargar(
         z: Int,
         x: Int,
@@ -301,7 +350,14 @@ internal class CacheSatelite(
         return SatGl(id[0])
     }
 
-    private fun Bitmap.copiaRgba(): Bitmap = if (config == Bitmap.Config.ARGB_8888) this else copy(Bitmap.Config.ARGB_8888, false)
+    private fun Bitmap.copiaRgba(): Bitmap =
+        if (config ==
+            Bitmap.Config.ARGB_8888
+        ) {
+            this
+        } else {
+            copy(Bitmap.Config.ARGB_8888, false)
+        }
 
     fun recortar(fotograma: Int) {
         if (mapa.size <= capacidad) return

@@ -52,7 +52,8 @@ class AjustesVozDescargaTest {
         Dispatchers.resetMain()
     }
 
-    private fun crear() = AjustesViewModel(repositorio, FalsoLocutor(), datos, FalsoPreferenciasRadio())
+    private fun crear() =
+        AjustesViewModel(repositorio, FalsoLocutor(), datos, FalsoPreferenciasRadio(), FalsoAjustesObras())
 
     private fun poner(
         estado: EstadoVozDescarga,

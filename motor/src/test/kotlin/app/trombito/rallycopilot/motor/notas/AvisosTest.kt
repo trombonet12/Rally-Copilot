@@ -12,8 +12,10 @@ import app.trombito.rallycopilot.motor.vias.Via
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import kotlin.math.roundToInt
 
 /** Extracción de avisos sobre una recta hacia el norte (x = 0) con vías falsas y etiquetas a medida. */
+@Suppress("LargeClass") // un solo extractor y sus fixtures compartidos: partirlo obligaría a duplicarlos
 class AvisosTest {
     private val ruta = TrazasDePrueba.recta(600.0)
 
@@ -173,13 +175,20 @@ class AvisosTest {
                 "hump" to TipoAviso.BACHE,
                 "table" to TipoAviso.BACHE,
                 "cushion" to TipoAviso.BACHE,
-                "rumble_strip" to TipoAviso.BACHE,
+                "chicane" to TipoAviso.BACHE,
+                "choker" to TipoAviso.BACHE,
+                "rumble_strip" to TipoAviso.BANDAS_SONORAS,
+                "rumble_strips" to TipoAviso.BANDAS_SONORAS,
                 "dip" to TipoAviso.BADEN,
                 "ford" to TipoAviso.BADEN,
                 "level_crossing" to TipoAviso.PASO_A_NIVEL,
                 "stop" to TipoAviso.STOP,
                 "give_way" to TipoAviso.CEDA,
                 "traffic_signals" to TipoAviso.SEMAFORO,
+                "crossing" to TipoAviso.PASO_PEATONES,
+                "crossing:zebra" to TipoAviso.PASO_PEATONES,
+                "crossing:uncontrolled" to TipoAviso.PASO_PEATONES,
+                "crossing:traffic_signals" to TipoAviso.PASO_PEATONES,
                 "hazard:animal_crossing" to TipoAviso.CUIDADO,
             )
         for ((tipo, aviso) in esperado) {
@@ -189,16 +198,52 @@ class AvisosTest {
     }
 
     @Test
+    fun `un paso de peatones sin marcas o con crossing no se avisa`() {
+        for (tipo in listOf("crossing:no", "crossing:unmarked")) {
+            val r = extraer(contexto(listOf(via(1, 0.0, 600.0)), nodos = listOf(nodoA(tipo))))
+            assertTrue("$tipo no avisa", r.avisos.none { it.tipo == TipoAviso.PASO_PEATONES })
+        }
+    }
+
+    @Test
+    fun `un paso de peatones de una calle lateral no cuenta y el de la ruta si`() {
+        val vias = listOf(via(1, 0.0, 600.0), lateral(9, "residential", p(10.0, 300.0), p(100.0, 300.0)))
+        val lateralNodo = extraer(contexto(vias, nodos = listOf(nodoA("crossing", este = 10.0))))
+        assertTrue(lateralNodo.avisos.none { it.tipo == TipoAviso.PASO_PEATONES })
+        val propio = extraer(contexto(listOf(via(1, 0.0, 600.0)), nodos = listOf(nodoA("crossing"))))
+        assertUno(TipoAviso.PASO_PEATONES, 300.0, propio)
+    }
+
+    @Test
+    fun `dos pasos de peatones a menos de 30 m son un aviso y a mas son dos`() {
+        val vias = listOf(via(1, 0.0, 600.0))
+        val cerca = listOf(nodoA("crossing", 300.0), nodoA("crossing", 320.0))
+        val lejos = listOf(nodoA("crossing", 200.0), nodoA("crossing", 300.0))
+        assertEquals(1, extraer(contexto(vias, nodos = cerca)).avisos.size)
+        assertEquals(2, extraer(contexto(vias, nodos = lejos)).avisos.size)
+    }
+
+    @Test
     fun `un tipo de nodo desconocido se ignora`() {
         val r = extraer(contexto(listOf(via(1, 0.0, 600.0)), nodos = listOf(nodoA("street_lamp"))))
         assertTrue(r.avisos.isEmpty())
     }
 
     @Test
-    fun `un nodo a mas de 12 m de la ruta no cuenta y a menos si`() {
+    fun `un nodo de la via de la ruta a mas de 12 m no cuenta y a menos si`() {
+        // Vértice de la propia vía (una curva de la vía alejada de la ruta): el radio es el de proyección, 12 m.
+        val ancha = lateral(1, "secondary", p(0.0, 0.0), p(0.0, 290.0), p(11.0, 300.0), p(0.0, 310.0), p(0.0, 600.0))
+        val lejana = lateral(2, "secondary", p(0.0, 290.0), p(14.0, 300.0), p(0.0, 310.0))
+        assertUno(TipoAviso.STOP, 300.0, extraer(contexto(listOf(ancha), nodos = listOf(nodoA("stop", este = 11.0)))))
+        val r = extraer(contexto(listOf(via(1, 0.0, 600.0), lejana), nodos = listOf(nodoA("stop", este = 14.0))))
+        assertTrue(r.avisos.none { it.tipo == TipoAviso.STOP })
+    }
+
+    @Test
+    fun `un nodo que no es vertice de ninguna via cuenta pegado a la ruta y no a mas de 6 m`() {
         val vias = listOf(via(1, 0.0, 600.0))
-        assertTrue(extraer(contexto(vias, nodos = listOf(nodoA("stop", este = 14.0)))).avisos.isEmpty())
-        assertUno(TipoAviso.STOP, 300.0, extraer(contexto(vias, nodos = listOf(nodoA("stop", este = 11.0)))))
+        assertUno(TipoAviso.STOP, 300.0, extraer(contexto(vias, nodos = listOf(nodoA("stop", este = 5.0)))))
+        assertTrue(extraer(contexto(vias, nodos = listOf(nodoA("stop", este = 8.0)))).avisos.isEmpty())
     }
 
     @Test
@@ -284,6 +329,18 @@ class AvisosTest {
     fun `los avisos de bache y ceda usan las frases nuevas`() {
         assertEquals("cuidado, resalto", TipoAviso.BACHE.frase)
         assertEquals("ceda el paso", TipoAviso.CEDA.frase)
+    }
+
+    @Test
+    fun `las bandas sonoras tienen aviso propio, sin cuidado y distinto del resalto`() {
+        val t = TipoAviso.BANDAS_SONORAS
+        assertEquals("bandas sonoras", t.frase)
+        assertEquals("bandas sonoras", t.palabra)
+        assertTrue(!t.esCuidado)
+        assertEquals("bandas sonoras", t.plural)
+        val nodos = listOf(nodoA("rumble_strip"), nodoA("bump", 100.0))
+        val r = extraer(contexto(listOf(via(1, 0.0, 600.0)), nodos = nodos))
+        assertEquals(listOf(TipoAviso.BACHE, TipoAviso.BANDAS_SONORAS), r.avisos.map { it.tipo })
     }
 
     @Test
@@ -416,28 +473,90 @@ class AvisosTest {
     private fun rasantes(r: AvisosRuta) = r.avisos.filter { it.tipo == TipoAviso.RASANTE }
 
     @Test
-    fun `una cresta junto a la entrada de un puente o tunel se descarta`() {
+    fun `una cresta junto a la entrada o la salida de un puente o tunel largo se conserva`() {
+        // El puente de 200 m no es corto: su perfil es el de la carretera y la cresta cercana a sus extremos es real.
         assertEquals(1, rasantes(extraer(contextoConCima(null, 25.0))).size)
-        assertTrue(rasantes(extraer(contextoConCima(etiquetas(bridge = "yes"), 25.0))).isEmpty())
-        assertTrue(rasantes(extraer(contextoConCima(etiquetas(tunnel = "yes"), 25.0))).isEmpty())
+        assertEquals(1, rasantes(extraer(contextoConCima(etiquetas(bridge = "yes"), 25.0))).size)
+        assertEquals(1, rasantes(extraer(contextoConCima(etiquetas(tunnel = "yes"), 25.0))).size)
+        assertEquals(1, rasantes(extraer(contextoConCima(etiquetas(bridge = "yes"), 175.0))).size)
+        assertEquals(1, rasantes(extraer(contextoConCima(etiquetas(bridge = "yes"), 40.0))).size)
     }
 
     @Test
-    fun `una cresta junto a la salida de un puente se descarta`() {
-        assertTrue(rasantes(extraer(contextoConCima(etiquetas(bridge = "yes"), 175.0))).isEmpty())
-    }
-
-    @Test
-    fun `una cresta junto a una via con layer se descarta aunque no lleve bridge ni tunnel`() {
+    fun `una cresta junto a una via con layer se conserva si la estructura es larga`() {
         assertEquals(1, rasantes(extraer(contextoConCima(null, 25.0, layerCentral = 0))).size)
-        assertTrue(rasantes(extraer(contextoConCima(null, 25.0, layerCentral = 1))).isEmpty())
-        assertTrue(rasantes(extraer(contextoConCima(null, 175.0, layerCentral = -1))).isEmpty())
+        assertEquals(1, rasantes(extraer(contextoConCima(null, 25.0, layerCentral = 1))).size)
+        assertEquals(1, rasantes(extraer(contextoConCima(null, 175.0, layerCentral = -1))).size)
+    }
+
+    /**
+     * Ruta 0-600 m en tres vías: 0-[desde], el tablero [desde]-[hasta] (con [etiquetasTablero]) y [hasta]-600. [alturaM]
+     * da la altura de la carretera a `s` metros; el perfil del tablero lleva [alturaTablero] en su lugar.
+     */
+    private fun contextoConTablero(
+        desde: Double,
+        hasta: Double,
+        etiquetasTablero: EtiquetasVia?,
+        alturaM: (Double) -> Double,
+        alturaTablero: (Double) -> Double = alturaM,
+    ): ContextoVias {
+        fun perfil(
+            a: Double,
+            b: Double,
+            f: (Double) -> Double,
+        ) = PerfilVia(5.0, (0..((b - a) / 5.0).toInt()).map { f(a + it * 5.0) })
+        val vias = listOf(via(1, 0.0, desde), via(2, desde, hasta), via(3, hasta, 600.0))
+        return contexto(
+            vias,
+            if (etiquetasTablero == null) emptyMap() else mapOf(2L to etiquetasTablero),
+            perfiles =
+                mapOf(
+                    1L to perfil(0.0, desde, alturaM),
+                    2L to perfil(desde, hasta, alturaTablero),
+                    3L to perfil(hasta, 600.0, alturaM),
+                ),
+        )
     }
 
     @Test
-    fun `una cresta a 40 m de la entrada de un puente se descarta`() {
-        // El suavizado gaussiano del detector llega a ±45 m: la junta de 30 m dejaba pasar este artefacto.
-        assertTrue(rasantes(extraer(contextoConCima(etiquetas(bridge = "yes"), 40.0))).isEmpty())
+    fun `una cresta real pegada a un puente corto sale`() {
+        // Sube al 8 % hasta los 170 m y baja; el puente (200-260 m, tablero lineal entre sus orillas) empieza a 30 m
+        // de la cresta. Antes se descartaba por estar a menos de 45 m de la entrada.
+        val carretera = { s: Double -> if (s <= 170.0) 100.0 + 0.08 * s else 113.6 - 0.08 * (s - 170.0) }
+        val tablero = { s: Double -> carretera(200.0) + (carretera(260.0) - carretera(200.0)) * (s - 200.0) / 60.0 }
+        val c = contextoConTablero(200.0, 260.0, etiquetas(bridge = "yes"), carretera, tablero)
+        val r = rasantes(extraer(c))
+        assertEquals(1, r.size)
+        assertEquals(170.0, r.single().posicionM, 15.0)
+    }
+
+    @Test
+    fun `la compresion en el fondo de una bajada a un torrente con puente sale`() {
+        // Baja al 12 %, el puente plano (200-220 m) cruza el torrente y sube al 10 %: la compresión típica de Mallorca.
+        val carretera = { s: Double ->
+            when {
+                s <= 200.0 -> 134.0 - 0.12 * s
+                s <= 220.0 -> 110.0
+                else -> 110.0 + 0.1 * (s - 220.0)
+            }
+        }
+        val c = contextoConTablero(200.0, 220.0, etiquetas(bridge = "yes"), carretera)
+        val compresiones = extraer(c).avisos.filter { it.tipo == TipoAviso.COMPRESION }
+        assertEquals(1, compresiones.size)
+        assertEquals(210.0, compresiones.single().posicionM, 30.0)
+    }
+
+    @Test
+    fun `el perfil de un tablero corto no es el terreno y se interpola entre sus orillas`() {
+        // El tablero (200-240 m) trae 4,4 m de más en su centro (el MDT lee el terreno o el puente de arriba): sin
+        // tablero corto saldrían rasantes; con él, la carretera es una recta.
+        val recta = { s: Double -> 100.0 + 0.02 * s }
+        val joroba = { s: Double -> recta(s) + 4.4 * (1.0 - Math.abs(s - 220.0) / 20.0).coerceAtLeast(0.0) }
+        val tipos = setOf(TipoAviso.RASANTE, TipoAviso.CAMBIO_RASANTE, TipoAviso.SALTO, TipoAviso.COMPRESION)
+        val conPuente = extraer(contextoConTablero(200.0, 240.0, etiquetas(bridge = "yes"), recta, joroba))
+        assertTrue(conPuente.avisos.none { it.tipo in tipos })
+        val sinPuente = extraer(contextoConTablero(200.0, 240.0, null, recta, joroba))
+        assertTrue(sinPuente.avisos.any { it.tipo in tipos })
     }
 
     @Test
@@ -479,5 +598,153 @@ class AvisosTest {
         val r = rasantes(extraer(contextoConCima(etiquetas(bridge = "yes"), 100.0)))
         assertEquals(1, r.size)
         assertEquals(300.0, r.single().posicionM, 10.0)
+    }
+
+    // --- Nodos de aviso: solo cuentan si son de una vía que la ruta sigue en ese tramo (no de otro nivel ni ajena) ---
+
+    private fun nodoEn(
+        tipo: String,
+        este: Double,
+        norte: Double,
+    ) = NodoAviso(p(este, norte), tipo)
+
+    @Test
+    fun `los resaltos de la rotonda elevada no son de la autovia que pasa por debajo si esta se parte bajo ella`() {
+        // Causa del falso «grupo de resaltos» de la Ma-15: la autovía (nivel 0) está partida en dos vías justo bajo el
+        // tablero de la rotonda (nivel 1, dibujado sobre la ruta). Al acabar la primera, la muestra siguiente caía en
+        // la rotonda, más cerca que la continuación, y el seguidor la daba por la vía de la ruta.
+        val autoviaA = lateral(1, "motorway", p(-3.0, 0.0), p(-3.0, 300.0))
+        val autoviaB = lateral(2, "motorway", p(-3.0, 300.0), p(-3.0, 600.0))
+        val rotonda =
+            Via(
+                3,
+                "secondary",
+                null,
+                null,
+                null,
+                SentidoUnico.NO,
+                null,
+                null,
+                listOf(p(0.0, 250.0), p(0.0, 290.0), p(0.0, 310.0), p(0.0, 350.0)),
+                junction = "roundabout",
+                bridge = "yes",
+                layer = 1,
+            )
+        val c =
+            contexto(
+                listOf(autoviaA, autoviaB, rotonda),
+                mapOf(3L to etiquetas(bridge = "yes", junction = "roundabout")),
+                nodos = listOf(nodoEn("table", 0.0, 290.0), nodoEn("table", 0.0, 310.0)),
+            )
+        assertTrue(extraer(c).avisos.isEmpty())
+    }
+
+    @Test
+    fun `los resaltos de una via paralela que la ruta solo toca al principio no se avisan en otro tramo`() {
+        // La ruta empieza por la vía de servicio (x = 8), pasa a la autovía (x = 0) y sigue por ella; los resaltos de
+        // la vía de servicio, a 8 m de la ruta, estaban dentro del radio y la vía figuraba «de la ruta» en todo el
+        // recorrido.
+        val servicio = lateral(9, "residential", p(8.0, 0.0), p(8.0, 300.0), p(8.0, 360.0), p(8.0, 600.0))
+        val autovia = lateral(1, "motorway", p(0.0, 100.0), p(0.0, 600.0))
+        val trazaEmpalme = listOf(p(8.0, 0.0), p(8.0, 80.0), p(0.0, 100.0), p(0.0, 600.0))
+        val bumps = listOf(nodoEn("bump", 8.0, 300.0), nodoEn("bump", 8.0, 360.0))
+        val c = contexto(listOf(servicio, autovia), nodos = bumps)
+        val r = ExtractorAvisos(c).extraer(trazaEmpalme)
+        assertTrue(r.avisos.none { it.tipo == TipoAviso.BACHE })
+    }
+
+    @Test
+    fun `un resalto de la propia via sigue avisandose y tambien el de un vertice entre dos vias de la ruta`() {
+        val vias = listOf(via(1, 0.0, 300.0), via(2, 300.0, 600.0))
+        val r = extraer(contexto(vias, nodos = listOf(nodoEn("table", 0.0, 120.0), nodoEn("bump", 0.0, 300.0))))
+        assertEquals(listOf(TipoAviso.BACHE, TipoAviso.BACHE), r.avisos.map { it.tipo })
+        assertEquals(listOf(120.0, 300.0), r.avisos.map { it.posicionM.roundToInt().toDouble() })
+    }
+
+    @Test
+    fun `un resalto de una via que cruza por debajo no se avisa aunque la ruta pase sobre su vertice`() {
+        // Puente de la ruta (nivel 1) sobre una carretera E-O cuyo vértice cae justo bajo la ruta.
+        val debajo = lateral(5, "secondary", p(-100.0, 300.0), p(0.0, 300.0), p(100.0, 300.0))
+        val tablero = listOf(p(0.0, 200.0), p(0.0, 400.0))
+        val puente =
+            Via(1, "secondary", null, null, null, SentidoUnico.NO, null, null, tablero, bridge = "yes", layer = 1)
+        val c =
+            contexto(
+                listOf(via(2, 0.0, 200.0), puente, via(3, 400.0, 600.0), debajo),
+                mapOf(1L to etiquetas(bridge = "yes")),
+                nodos = listOf(nodoEn("bump", 0.0, 300.0)),
+            )
+        assertTrue(extraer(c).avisos.none { it.tipo == TipoAviso.BACHE })
+    }
+
+    @Test
+    fun `un nodo que no es vertice de ninguna via solo cuenta si esta pegado a la ruta`() {
+        val vias = listOf(via(1, 0.0, 600.0))
+        val pegado = extraer(contexto(vias, nodos = listOf(nodoEn("hump", 4.0, 300.0))))
+        assertEquals(listOf(TipoAviso.BACHE), pegado.avisos.map { it.tipo })
+        val lejos = extraer(contexto(vias, nodos = listOf(nodoEn("hump", 10.0, 300.0))))
+        assertTrue(lejos.avisos.isEmpty())
+    }
+
+    @Test
+    fun `traffic_calming sin valor concreto es un resalto`() {
+        val r = extraer(contexto(listOf(via(1, 0.0, 600.0)), nodos = listOf(nodoA("yes"))))
+        assertEquals(listOf(TipoAviso.BACHE), r.avisos.map { it.tipo })
+    }
+
+    @Test
+    fun `un escalon imposible en el perfil del MDT se interpola y no da rasantes ni compresiones`() {
+        // 5 m de desnivel en una muestra (100 % de pendiente): es un fallo del MDT (hueco, borde de un desmonte), no
+        // una rasante. Antes salían de él una cresta, un cambio de rasante y una compresión; ahora se reparte en rampa.
+        val escalon = PerfilVia(5.0, List(121) { if (it < 60) 100.0 else 105.0 })
+        val liso = PerfilVia(5.0, List(121) { 100.0 + 0.2 * it })
+
+        fun avisos(perfil: PerfilVia) =
+            extraer(contexto(listOf(via(1, 0.0, 600.0)), perfiles = mapOf(1L to perfil))).avisos
+        assertTrue(avisos(escalon).isEmpty())
+        assertTrue(avisos(liso).isEmpty())
+    }
+
+    @Test
+    fun `una compresion real de una vaguada se conserva`() {
+        // Bajada del 10 % que pasa a subida del 5 % en 300 m: 15 puntos de cambio en pocos metros (sin escalones).
+        val vaguada = PerfilVia(5.0, List(121) { if (it <= 60) 130.0 - 0.5 * it else 100.0 + 0.25 * (it - 60) })
+        val r = extraer(contexto(listOf(via(1, 0.0, 600.0)), perfiles = mapOf(1L to vaguada)))
+        assertEquals(listOf(TipoAviso.COMPRESION), r.avisos.map { it.tipo })
+        assertEquals(300.0, r.avisos.single().posicionM, 15.0)
+    }
+
+    @Test
+    fun `un resalto en el anillo de una rotonda que la ruta recorre se avisa`() {
+        val puntos = listOf(p(0.0, 0.0), p(0.0, 300.0), p(0.0, 600.0))
+        val anillo = Via(1, "secondary", null, null, null, SentidoUnico.NO, null, null, puntos, junction = "roundabout")
+        val etiquetasAnillo = mapOf(1L to etiquetas(junction = "roundabout"))
+        val c = contexto(listOf(anillo), etiquetasAnillo, nodos = listOf(nodoEn("table", 0.0, 300.0)))
+        assertTrue(TipoAviso.BACHE in extraer(c).avisos.map { it.tipo })
+    }
+
+    @Test
+    fun `en una doble calzada el resalto de la otra calzada no se avisa y el de la propia si`() {
+        val ida = listOf(p(0.0, 0.0), p(0.0, 150.0), p(0.0, 600.0))
+        val vuelta = listOf(p(-10.0, 0.0), p(-10.0, 400.0), p(-10.0, 600.0))
+        val propia = Via(1, "motorway", null, null, null, SentidoUnico.ADELANTE, null, null, ida)
+        val otra = Via(2, "motorway", null, null, null, SentidoUnico.ATRAS, null, null, vuelta)
+        val nodos = listOf(nodoEn("bump", -10.0, 400.0), nodoEn("bump", 0.0, 150.0))
+        val r = extraer(contexto(listOf(propia, otra), nodos = nodos))
+        val baches = r.avisos.filter { it.tipo == TipoAviso.BACHE }
+        assertEquals(listOf(150.0), baches.map { it.posicionM.roundToInt().toDouble() })
+    }
+
+    @Test
+    fun `un cambio de rasante pegado a un resalto no se canta aparte`() {
+        // Ma-10, 8157/8158: el MDT lee el resalto como cambio de rasante y salían las dos frases a 1 m una de otra.
+        val perfil = PerfilVia(5.0, List(121) { 100.0 + 0.75 * minOf(it, 60) })
+
+        fun avisos(nodos: List<NodoAviso>) =
+            extraer(contexto(listOf(via(1, 0.0, 600.0)), nodos = nodos, perfiles = mapOf(1L to perfil)))
+                .avisos
+                .map { it.tipo }
+        assertTrue(TipoAviso.CAMBIO_RASANTE in avisos(emptyList()))
+        assertEquals(listOf(TipoAviso.BANDAS_SONORAS), avisos(listOf(nodoEn("rumble_strip", 0.0, 300.0))))
     }
 }

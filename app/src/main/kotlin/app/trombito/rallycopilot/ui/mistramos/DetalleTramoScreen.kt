@@ -52,7 +52,6 @@ import app.trombito.rallycopilot.ui.comun.Iconos
 import app.trombito.rallycopilot.ui.comun.ListaEsqueletoWrc
 import app.trombito.rallycopilot.ui.comun.PantallaWrc
 import app.trombito.rallycopilot.ui.comun.TarjetaWrc
-import app.trombito.rallycopilot.ui.repeticion.IconosRepeticion
 import app.trombito.rallycopilot.ui.theme.Ayuda
 import app.trombito.rallycopilot.ui.theme.Espacio
 import app.trombito.rallycopilot.ui.theme.LocalColoresRally
@@ -192,7 +191,7 @@ private fun AccionesCabecera(
         modifier = Modifier.testTag(ETIQUETA_DETALLE_COMPARTIR),
     ) {
         Icon(
-            imageVector = IconoCompartir,
+            imageVector = Iconos.Compartir,
             contentDescription = stringResource(R.string.detalle_compartir),
             tint = MaterialTheme.colorScheme.onSurfaceVariant,
         )
@@ -325,7 +324,7 @@ private fun TarjetaPasada(
             }
             if (onRepeticion != null) {
                 BotonDePasada(
-                    IconosRepeticion.Claqueta,
+                    Iconos.Claqueta,
                     verRepeticion,
                     ETIQUETA_REPETICION_PASADA_PREFIJO + pasada.id,
                     onRepeticion,

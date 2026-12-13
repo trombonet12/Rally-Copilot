@@ -84,7 +84,7 @@ internal fun BotonCompartirBarra(onClick: () -> Unit) {
                 .semantics { contentDescription = descripcion },
     ) {
         Icon(
-            imageVector = IconoCompartir,
+            imageVector = Iconos.Compartir,
             contentDescription = null,
             tint = MaterialTheme.colorScheme.onSurface,
         )
@@ -283,7 +283,7 @@ private fun BotonCompartirMes(
                 .testTag(ETIQUETA_PERFIL_HOJA_BOTON)
                 .semantics { contentDescription = descripcion },
     ) {
-        Icon(IconoCompartir, contentDescription = null)
+        Icon(Iconos.Compartir, contentDescription = null)
         Text(
             text = stringResource(R.string.perfil_mes_compartir),
             style = MaterialTheme.typography.labelLarge,

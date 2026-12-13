@@ -47,7 +47,7 @@ internal fun tituloAviso(
         }
 
         is AvisoAlerta.Incidencia -> {
-            recursos.getString(tituloIncidencia(aviso.tipo))
+            recursos.getString(tituloIncidencia(aviso.tipo, aviso.subtipo))
         }
     }
 
@@ -76,7 +76,8 @@ internal fun textoBocadillo(
         }
 
         is ContenidoBocadillo.Incidencia -> {
-            recursos.getString(tituloIncidencia(contenido.tipo))
+            val titulo = recursos.getString(tituloIncidencia(contenido.tipo, contenido.subtipo))
+            if (contenido.programada) recursos.getString(R.string.alerta_incidencia_programada, titulo) else titulo
         }
 
         is ContenidoBocadillo.RadarTocado,

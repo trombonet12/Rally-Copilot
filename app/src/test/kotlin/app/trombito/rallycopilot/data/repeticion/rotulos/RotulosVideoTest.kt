@@ -179,6 +179,29 @@ class RotulosVideoTest {
     }
 
     @Test
+    fun `las notas completas del copiloto caben sin acortarse, en una o dos lineas`() {
+        val frases =
+            listOf(
+                "izquierda 2 abre" to 2,
+                "derecha 4 larga" to 4,
+                "horquilla derecha" to 1,
+                "izquierda escuadra" to 1,
+                "horquilla izquierda muy larga cierra" to 1,
+                "derecha 1 muy larga abre" to 1,
+            )
+        for (formato in formatos) {
+            for ((frase, grado) in frases) {
+                val rotulos = RotulosVideo(datos(formato))
+                val g = rotulos.geometria
+                val mapa = rotulos.dibujar(fotograma(estado(nota = NotaVisible(frase, grado))))
+                assertEquals("$formato «$frase» se acorto", 0, rotulos.textosAcortados)
+                assertEquals("$formato «$frase» fuera de las cajas", 0, fueraDe(mapa, g.cajasDeJuego()))
+                if (frase.length > 30) guardar(mapa, "nota_larga_${formato.name.lowercase()}")
+            }
+        }
+    }
+
+    @Test
     fun `dibuja la tarjeta final de cada formato y guarda el PNG`() {
         for (formato in formatos) {
             val rotulos = RotulosVideo(datos(formato))
@@ -263,6 +286,8 @@ class RotulosVideoTest {
             balizas.anadir(TipoBaliza.META, z.der - 25f, z.centroY + 150f)
             balizas.anadir(TipoBaliza.PICO_G, z.centroX, z.arriba + 30f, 1, 0.62)
             balizas.anadir(TipoBaliza.PICO_G, z.centroX + 200f, z.abajo - 30f, 12, 1.234)
+            balizas.anadir(TipoBaliza.FANTASMA, z.centroX - 150f, z.centroY, -3_100)
+            balizas.anadir(TipoBaliza.FANTASMA, z.centroX + 150f, z.centroY + 300f, 1_200)
             balizas.anadir(TipoBaliza.PICO_G, Float.NaN, 100f)
             balizas.anadir(TipoBaliza.PICO_G, -500f, 100f)
             val base = rotulos.dibujar(fotograma(estado()))

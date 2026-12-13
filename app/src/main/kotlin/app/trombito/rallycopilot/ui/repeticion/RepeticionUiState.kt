@@ -63,6 +63,8 @@ data class RepeticionUiState(
     val mensaje: MensajeRepeticion? = null,
     val galeriaDisponible: Boolean = true,
     val longitudViajeM: Double? = null,
+    /** Id de la pista de música cuya previa suena ahora, o null. */
+    val pistaSonando: String? = null,
 ) {
     /** Se puede cambiar lo que se genera (no mientras se descarga o se pinta). */
     val editable: Boolean get() = fase is FaseRepeticion.Ajustando || fase is FaseRepeticion.ConfirmandoDatos

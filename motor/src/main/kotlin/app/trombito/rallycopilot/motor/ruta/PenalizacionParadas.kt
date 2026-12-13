@@ -22,7 +22,7 @@ enum class TipoParada(
     /** Ceda el paso: se frena casi siempre y a veces se espera hueco. */
     CEDA(4.0),
 
-    /** Paso de peatones: se frena a veces para ceder. Hoy ningún [TipoAviso] lo produce; queda listo para usarlo. */
+    /** Paso de peatones ([TipoAviso.PASO_PEATONES]): se frena a veces para ceder. */
     PASO_PEATONES(3.0),
 
     /** Rotonda: se frena a la entrada y se cede. */
@@ -85,6 +85,7 @@ object PenalizacionParadas {
             TipoAviso.SEMAFORO -> TipoParada.SEMAFORO
             TipoAviso.STOP -> TipoParada.STOP
             TipoAviso.CEDA -> TipoParada.CEDA
+            TipoAviso.PASO_PEATONES -> TipoParada.PASO_PEATONES
             TipoAviso.ROTONDA -> TipoParada.ROTONDA
             else -> null
         }

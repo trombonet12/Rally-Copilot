@@ -50,6 +50,15 @@ private const val VELOCIDAD_HEURISTICA_KMH = 50.0
 private const val PESO_HEURISTICA = 1.5
 
 /**
+ * Las rutas ya calculadas por las que se acota [ExploracionVisual.explorar]: solo se pasa por vías a [anchoM] metros o
+ * menos de alguna de ellas.
+ */
+class PasilloExploracion(
+    val rutas: List<List<PuntoGeo>>,
+    val anchoM: Double = ExploracionVisual.ANCHO_PASILLO_M,
+)
+
+/**
  * Exploración visual de una ruta («el copiloto prueba caminos») y camino probable en conducción libre. Es solo
  * decoración: una búsqueda tipo A* sobre la red de vías (nodos = coordenadas compartidas, ver [GrafoVias]) que no
  * calcula la ruta de verdad (eso lo hace Valhalla) sino que enseña, en el orden en que se abren, las vías por las que
@@ -107,16 +116,70 @@ class ExploracionVisual(
      * respeta los sentidos únicos y para al llegar a unos [RADIO_LLEGADA_M] del destino, al tocar [maxVias] vías
      * distintas o al alejarse [maxMetros] del origen por la red. Vacío si no hay conectividad usable (la capa solo
      * anima entonces las candidatas), si no hay vía a [RADIO_ORIGEN_M] del origen o con [maxVias] sin valor.
+     * [cancelado] se consulta cada [PASO_CANCELACION] nodos abiertos: si devuelve verdadero la búsqueda se abandona y
+     * no devuelve nada (el resultado ya no hace falta y no debe seguir gastando CPU). Con [pasillo] (las rutas ya
+     * calculadas) la búsqueda solo pasa por vías a [PasilloExploracion.anchoM] o menos de alguna de esas rutas: sale
+     * barata y no se abre por toda la región.
      */
+    @Suppress("LongParameterList") // origen, destino, topes, cancelación y pasillo: cada uno es una entrada distinta
     fun explorar(
         origen: PuntoGeo,
         destino: PuntoGeo,
         maxVias: Int = MAX_VIAS,
         maxMetros: Double = MAX_METROS,
+        cancelado: () -> Boolean = { false },
+        pasillo: PasilloExploracion? = null,
     ): List<SegmentoExploracion> {
         if (maxVias <= 0 || !conectividadUsable) return emptyList()
         val inicio = verticeInicial(origen) ?: return emptyList()
-        return Busqueda(destino, maxVias, maxMetros).ejecutar(inicio)
+        val limite = pasillo?.let { Pasillo(it.rutas, it.anchoM) }
+        return Busqueda(destino, maxVias, maxMetros, cancelado, limite).ejecutar(inicio)
+    }
+
+    /**
+     * Las vías a [anchoM] metros o menos de alguna de las [rutas]: sus puntos, remuestreados cada
+     * [PASO_MUESTRA_PASILLO_M] m, en una rejilla de celdas de [anchoM] (basta mirar las 9 vecinas).
+     */
+    private inner class Pasillo(
+        rutas: List<List<PuntoGeo>>,
+        private val anchoM: Double,
+    ) {
+        private val celdas = HashMap<Long, MutableList<DoubleArray>>()
+
+        init {
+            for (ruta in rutas) {
+                ruta.firstOrNull()?.let { anadir(it) }
+                ruta.zipWithNext { a, b ->
+                    val pasos = maxOf(1, Math.ceil(a.distanciaA(b) / PASO_MUESTRA_PASILLO_M).toInt())
+                    for (k in 1..pasos) {
+                        val f = k.toDouble() / pasos
+                        anadir(PuntoGeo(a.lat + (b.lat - a.lat) * f, a.lon + (b.lon - a.lon) * f))
+                    }
+                }
+            }
+        }
+
+        private fun celdaDe(metros: Double) = floor(metros / anchoM).toInt()
+
+        private fun anadir(p: PuntoGeo) {
+            val x = plano.x(p)
+            val y = plano.y(p)
+            celdas.getOrPut(clave(celdaDe(x), celdaDe(y))) { ArrayList() }.add(doubleArrayOf(x, y))
+        }
+
+        fun contiene(p: PuntoGeo): Boolean {
+            val x = plano.x(p)
+            val y = plano.y(p)
+            val cx = celdaDe(x)
+            val cy = celdaDe(y)
+            for (dx in -1..1) {
+                for (dy in -1..1) {
+                    val cerca = celdas[clave(cx + dx, cy + dy)]?.any { hypot(it[0] - x, it[1] - y) <= anchoM }
+                    if (cerca == true) return true
+                }
+            }
+            return false
+        }
     }
 
     private val seguidor by lazy { SeguidorVia(indice, grafo = grafo) }
@@ -211,6 +274,8 @@ class ExploracionVisual(
         private val destino: PuntoGeo,
         private val maxVias: Int,
         private val maxMetros: Double,
+        private val cancelado: () -> Boolean,
+        private val pasillo: Pasillo?,
     ) {
         private val planoDestino = ProyeccionPlana(destino)
         private val estados = HashMap<Long, Estado>()
@@ -228,6 +293,7 @@ class ExploracionVisual(
                 if (!estado.cerrado && estados[entrada.clave] === estado) {
                     abiertos++
                     terminada = abrir(estado)
+                    if (abiertos % PASO_CANCELACION == 0 && cancelado()) return emptyList()
                 }
             }
             acumulador.cerrar()
@@ -272,7 +338,7 @@ class ExploracionVisual(
                 val via = arista.via
                 for (direccion in intArrayOf(1, -1)) {
                     val j = arista.indice + direccion
-                    if (!permite(via, direccion) || j !in via.puntos.indices) continue
+                    if (!transitable(via, direccion, j)) continue
                     val salto = via.puntos[arista.indice].distanciaA(aqui)
                     val largo = via.puntos[arista.indice].distanciaA(via.puntos[j])
                     val g = estado.g + (salto + largo) / velocidadMs(via.clase)
@@ -280,6 +346,13 @@ class ExploracionVisual(
                 }
             }
         }
+
+        /** El paso de [via] hacia el índice [j] se puede dar: sentido permitido, dentro de la vía y del pasillo. */
+        private fun transitable(
+            via: Via,
+            direccion: Int,
+            j: Int,
+        ): Boolean = permite(via, direccion) && j in via.puntos.indices && pasillo?.contiene(via.puntos[j]) != false
 
         private fun relajar(
             punto: PuntoGeo,
@@ -548,6 +621,14 @@ class ExploracionVisual(
         private const val MUESTRA_VIAS = 2_000
         private const val FRACCION_CONECTADA = 0.5
         private const val MAX_NODOS = 20_000
+
+        /** Anchura (a cada lado de las rutas) del pasillo de la exploración con rutas ya calculadas. */
+        const val ANCHO_PASILLO_M = 1_500.0
+
+        private const val PASO_MUESTRA_PASILLO_M = 250.0
+
+        /** Cada cuántos nodos abiertos la búsqueda mira si la cancelaron. */
+        const val PASO_CANCELACION = 256
         private const val MAX_SALTOS = 12
         private const val LARGO_MIN_UTIL_M = 100.0
         private const val DESVIO_MAX_GRADOS = 60.0

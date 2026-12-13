@@ -29,9 +29,6 @@ private val DERECHA =
         R.drawable.ic_nota_der_6,
     )
 
-/** La escuadra se dibuja siempre con el icono del grado 3. */
-private const val GRADO_ICONO_ESCUADRA = 3
-
 /** Grado que dibuja cada categoría gruesa de las notas simplificadas (la más típica de su grupo). */
 private fun gradoRepresentativo(g: GradoSimplificado): Int =
     when (g) {
@@ -44,7 +41,7 @@ private fun gradoRepresentativo(g: GradoSimplificado): Int =
 
 /**
  * Icono de roadbook de una nota de curva: la forma depende del grado (o de la categoría si va simplificada); la
- * escuadra usa la del grado 3.
+ * escuadra tiene el suyo (ángulo recto a inglete) y la horquilla también.
  */
 @DrawableRes
 internal fun iconoCurva(
@@ -53,15 +50,20 @@ internal fun iconoCurva(
 ): Int {
     val izquierda = nota.direccion == Direccion.IZQUIERDA
     val gradoNota = nota.grado
-    if (gradoNota == null) return if (izquierda) R.drawable.ic_nota_horquilla_izq else R.drawable.ic_nota_horquilla_der
-    val escuadra = Modificador.ESCUADRA in nota.modificadores
-    val grado =
-        when {
-            escuadra -> GRADO_ICONO_ESCUADRA
-            simplificada -> gradoRepresentativo(nota.simplificada())
-            else -> gradoNota
+    return when {
+        gradoNota == null -> {
+            if (izquierda) R.drawable.ic_nota_horquilla_izq else R.drawable.ic_nota_horquilla_der
         }
-    return (if (izquierda) IZQUIERDA else DERECHA)[grado - 1]
+
+        Modificador.ESCUADRA in nota.modificadores -> {
+            if (izquierda) R.drawable.ic_nota_escuadra_izq else R.drawable.ic_nota_escuadra_der
+        }
+
+        else -> {
+            val grado = if (simplificada) gradoRepresentativo(nota.simplificada()) else gradoNota
+            (if (izquierda) IZQUIERDA else DERECHA)[grado - 1]
+        }
+    }
 }
 
 private val ICONOS_AVISO: Map<TipoAviso, Int> =
@@ -72,13 +74,15 @@ private val ICONOS_AVISO: Map<TipoAviso, Int> =
         TipoAviso.ESTRECHA to R.drawable.ic_nota_estrecha,
         TipoAviso.BACHE to R.drawable.ic_nota_bache,
         TipoAviso.BADEN to R.drawable.ic_nota_baden,
+        TipoAviso.BANDAS_SONORAS to R.drawable.ic_nota_bandas,
         TipoAviso.PASO_A_NIVEL to R.drawable.ic_nota_paso_nivel,
         TipoAviso.STOP to R.drawable.ic_nota_stop,
         TipoAviso.CEDA to R.drawable.ic_nota_ceda,
         TipoAviso.SEMAFORO to R.drawable.ic_nota_semaforo,
+        TipoAviso.PASO_PEATONES to R.drawable.ic_nota_paso_peatones,
         TipoAviso.CRUCE to R.drawable.ic_nota_cruce,
         TipoAviso.RASANTE to R.drawable.ic_nota_rasante,
-        TipoAviso.CAMBIO_RASANTE to R.drawable.ic_nota_rasante,
+        TipoAviso.CAMBIO_RASANTE to R.drawable.ic_nota_cambio_rasante,
         TipoAviso.SALTO to R.drawable.ic_nota_salto,
         TipoAviso.COMPRESION to R.drawable.ic_nota_compresion,
         TipoAviso.CUIDADO to R.drawable.ic_nota_cuidado,

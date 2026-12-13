@@ -36,7 +36,9 @@ import app.trombito.rallycopilot.domain.repeticion.ZonaPrivadaGuardada
 import app.trombito.rallycopilot.motor.repeticion.DuracionVideo
 import app.trombito.rallycopilot.motor.repeticion.FormatoVideo
 import app.trombito.rallycopilot.motor.repeticion.OpcionesRepeticion
+import app.trombito.rallycopilot.ui.comun.BotonIcono
 import app.trombito.rallycopilot.ui.comun.ChipIconoWrc
+import app.trombito.rallycopilot.ui.comun.EstadoBotonIcono
 import app.trombito.rallycopilot.ui.comun.Iconos
 import app.trombito.rallycopilot.ui.comun.OpcionSegmento
 import app.trombito.rallycopilot.ui.comun.SelectorSegmentadoWrc
@@ -58,6 +60,8 @@ const val ETIQUETA_REPETICION_RELIEVE = "repeticion-relieve"
 const val ETIQUETA_REPETICION_DESTACADOS = "repeticion-destacados"
 const val ETIQUETA_REPETICION_ORBITAS = "repeticion-orbitas"
 const val ETIQUETA_REPETICION_MUSICA_PREFIJO = "repeticion-musica-"
+const val ETIQUETA_REPETICION_VOZ_COPILOTO = "repeticion-voz-copiloto"
+const val ETIQUETA_REPETICION_PREVIA_PREFIJO = "repeticion-previa-musica-"
 const val ETIQUETA_REPETICION_ZONA_PREFIJO = "repeticion-zona-"
 const val ETIQUETA_REPETICION_EDITAR_ZONAS = "repeticion-editar-zonas"
 
@@ -112,7 +116,7 @@ internal fun OpcionesFormatoDuracion(
     opciones: OpcionesRepeticion,
     acciones: AccionesRepeticion,
 ) {
-    GrupoOpciones(R.string.repeticion_grupo_formato, IconosRepeticion.Claqueta) {
+    GrupoOpciones(R.string.repeticion_grupo_formato, Iconos.Claqueta) {
         SelectorOpcion(
             etiqueta = ETIQUETA_REPETICION_FORMATO,
             opciones =
@@ -155,7 +159,7 @@ internal fun OpcionesRecorte(
     acciones: AccionesRepeticion,
 ) {
     val tope = limiteM?.roundToInt() ?: Int.MAX_VALUE
-    GrupoOpciones(R.string.repeticion_grupo_recorte, IconosRepeticion.Tijeras) {
+    GrupoOpciones(R.string.repeticion_grupo_recorte, Iconos.Tijeras) {
         DeslizadorRecorte(
             titulo = stringResource(R.string.repeticion_recorte_inicio),
             metros = opciones.recorteInicioM,
@@ -339,13 +343,17 @@ private fun PistaMusica.estilo(): Int =
         PistaMusica.HEROIC_CHARGE -> R.string.repeticion_pista_heroic_charge_estilo
     }
 
-/** Las tres pistas CC0 y «Sin música», como opciones de radio de al menos 48 dp. */
+/**
+ * Las tres pistas CC0 y «Sin música», como opciones de radio de al menos 48 dp. Cada pista lleva su ▶/■ para
+ * escuchar un fragmento ([pistaSonando] es la que suena ahora).
+ */
 @Composable
 internal fun OpcionesMusica(
     opciones: OpcionesRepeticion,
     acciones: AccionesRepeticion,
+    pistaSonando: String? = null,
 ) {
-    GrupoOpciones(R.string.repeticion_grupo_musica, IconosRepeticion.Musica) {
+    GrupoOpciones(R.string.repeticion_grupo_musica, Iconos.Musica) {
         Column(Modifier.selectableGroup()) {
             FilaMusica(
                 titulo = stringResource(R.string.repeticion_musica_ninguna),
@@ -361,12 +369,28 @@ internal fun OpcionesMusica(
                     seleccionada = opciones.musicaId == pista.id,
                     onClick = { acciones.onMusica(pista.id) },
                     etiqueta = ETIQUETA_REPETICION_MUSICA_PREFIJO + pista.id,
+                    previa = PrevisualizacionPista(pista.id, stringResource(pista.titulo()), pistaSonando == pista.id),
+                    onPrevia = { acciones.onPrevia(pista.id) },
                 )
             }
         }
+        FilaConmutador(
+            titulo = stringResource(R.string.repeticion_voz_copiloto),
+            marcado = opciones.vozCopiloto,
+            onCambio = acciones.onVozCopiloto,
+            etiqueta = ETIQUETA_REPETICION_VOZ_COPILOTO,
+        )
     }
 }
 
+/** Datos del botón ▶/■ de una pista: su [id] (para la etiqueta de pruebas), su [titulo] y si [sonando]. */
+private class PrevisualizacionPista(
+    val id: String,
+    val titulo: String,
+    val sonando: Boolean,
+)
+
+@Suppress("LongParameterList")
 @Composable
 private fun FilaMusica(
     titulo: String,
@@ -374,21 +398,45 @@ private fun FilaMusica(
     seleccionada: Boolean,
     onClick: () -> Unit,
     etiqueta: String,
+    previa: PrevisualizacionPista? = null,
+    onPrevia: () -> Unit = {},
 ) {
     Row(
-        modifier =
-            Modifier
-                .fillMaxWidth()
-                .defaultMinSize(minHeight = Medidas.zonaTactil)
-                .selectable(selected = seleccionada, role = Role.RadioButton, onClick = onClick)
-                .testTag(etiqueta),
+        modifier = Modifier.fillMaxWidth().defaultMinSize(minHeight = Medidas.zonaTactil),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(Espacio.m),
+        horizontalArrangement = Arrangement.spacedBy(Espacio.s),
     ) {
-        RadioButton(selected = seleccionada, onClick = null)
-        Text(titulo, style = Cuerpo, color = MaterialTheme.colorScheme.onSurface, modifier = Modifier.weight(1f))
-        if (estilo != null) {
-            Text(estilo, style = Ayuda, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        // La selección y el ▶/■ son dos objetivos separados: pulsar el botón escucha, no elige.
+        Row(
+            modifier =
+                Modifier
+                    .weight(1f)
+                    .defaultMinSize(minHeight = Medidas.zonaTactil)
+                    .selectable(selected = seleccionada, role = Role.RadioButton, onClick = onClick)
+                    .testTag(etiqueta),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(Espacio.m),
+        ) {
+            RadioButton(selected = seleccionada, onClick = null)
+            Text(titulo, style = Cuerpo, color = MaterialTheme.colorScheme.onSurface, modifier = Modifier.weight(1f))
+            if (estilo != null) {
+                Text(estilo, style = Ayuda, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        }
+        if (previa != null) {
+            val descripcion =
+                stringResource(
+                    if (previa.sonando) R.string.repeticion_previa_parar else R.string.repeticion_previa_escuchar,
+                    previa.titulo,
+                )
+            BotonIcono(
+                descripcion = descripcion,
+                onClick = onPrevia,
+                modifier = Modifier.testTag(ETIQUETA_REPETICION_PREVIA_PREFIJO + previa.id),
+                estado = EstadoBotonIcono(seleccionado = previa.sonando),
+            ) {
+                Icon(if (previa.sonando) Iconos.Parar else Iconos.Empezar, contentDescription = null)
+            }
         }
     }
 }
@@ -403,7 +451,7 @@ internal fun OpcionesPrivacidad(
     excluidas: Set<String>,
     acciones: AccionesRepeticion,
 ) {
-    GrupoOpciones(R.string.repeticion_grupo_privacidad, IconosRepeticion.Candado) {
+    GrupoOpciones(R.string.repeticion_grupo_privacidad, Iconos.Candado) {
         if (zonas.isEmpty()) {
             Text(
                 text = stringResource(R.string.repeticion_zonas_ninguna),
@@ -440,7 +488,7 @@ private fun ChipZona(
             .semantics(mergeDescendants = true) { stateDescription = estado },
     ) {
         ChipIconoWrc(
-            icono = IconosRepeticion.Candado,
+            icono = Iconos.Candado,
             texto = zona.nombre,
             seleccionado = activa,
             onClick = { onCambio(!activa) },

@@ -90,6 +90,7 @@ data class ZonaPrivada(
  * - [intensidadOrbitas] e [intensidadDestacados] (0–2): 0 las desactiva, 1 es lo normal, 2 el doble de barrido o de
  *   momentos destacados.
  * - [musicaId]: pista elegida o null para ninguna; el guion solo la reenvía.
+ * - [vozCopiloto]: el copiloto canta la nota de las curvas destacadas sobre la música (no afecta a la cámara).
  */
 data class OpcionesRepeticion(
     val formato: FormatoVideo = FormatoVideo.VERTICAL_9_16,
@@ -104,6 +105,7 @@ data class OpcionesRepeticion(
     val intensidadDestacados: Double = 1.0,
     val musicaId: String? = null,
     val logo: Boolean = true,
+    val vozCopiloto: Boolean = true,
 ) {
     init {
         require(fps in FPS_MIN..FPS_MAX) { "fps fuera de $FPS_MIN..$FPS_MAX: $fps" }

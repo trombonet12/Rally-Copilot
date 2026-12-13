@@ -30,6 +30,9 @@
     <string name="repeticion_grupo_pantalla">En pantalla</string>
     <string name="repeticion_velocidad">Velocidad</string>
     <string name="repeticion_logo">Logo</string>
+    <string name="repeticion_voz_copiloto">Voz del copiloto</string>
+    <string name="repeticion_previa_escuchar">Escuchar %1$s</string>
+    <string name="repeticion_previa_parar">Parar la música de %1$s</string>
     <string name="repeticion_grupo_aspecto">Aspecto</string>
     <string name="repeticion_relieve">Relieve</string>
     <string name="repeticion_relieve_1">×1,0</string>

@@ -27,6 +27,8 @@ data class EstadoLlamadas(
     val ultimaCantadaHastaM: Double? = null,
     val vMs: Double = 0.0,
     val nivel: NivelAnticipacion = NivelAnticipacion.NORMAL,
+    /** `true` si la hoja es de una ruta guiada: decide el canal del aviso «rotonda» con salida ([CanalesHoja]). */
+    val guiada: Boolean = false,
 ) {
     /** `max(80 m, v · T_nivel)`: a más velocidad, antes se canta la siguiente llamada. */
     val margenEsperaM: Double get() = max(LlamadasNotas.MARGEN_ESPERA_M, vMs.coerceAtLeast(0.0) * nivel.segundos)
@@ -98,7 +100,9 @@ object LlamadasNotas {
         return (if (bloqueo < 0) activas else activas.take(bloqueo))
             .filterNot { espera(it, estado) }
             .mapNotNull { elemento ->
-                llamadaDe(hoja.elementos, elemento, estado.simplificada)?.let { llamada(it, elemento, idDe) }
+                llamadaDe(hoja.elementos, elemento, estado.simplificada)?.let {
+                    llamada(it, elemento, estado.guiada, idDe)
+                }
             }
     }
 
@@ -126,6 +130,7 @@ object LlamadasNotas {
     private fun llamada(
         grupo: GrupoLlamada,
         primero: ElementoHoja,
+        guiada: Boolean,
         idDe: (ElementoHoja) -> String,
     ): LlamadaNota {
         val ids = grupo.elementos.map(idDe)
@@ -136,10 +141,23 @@ object LlamadasNotas {
                 tipo = TipoFrase.NOTA,
                 puntoM = primero.posicionM,
                 cubre = if (ids.size > 1) ids else emptyList(),
-                // Un aviso suelto (puente, semáforo, resalto…) es de carretera: habla por Alertas aunque sea de la hoja
-                canalPropio = if (grupo.elementos.all { it is ElementoHoja.DeAviso }) CanalVoz.ALERTAS else null,
+                canalPropio = canalPropioDe(grupo, guiada),
             )
         return LlamadaNota(frase, grupo.elementos.last().posicionM)
+    }
+
+    /**
+     * Un aviso suelto (puente, semáforo, resalto…) es de carretera: habla por Alertas aunque sea de la hoja; la salida
+     * de una rotonda guiada, por Ruta ([CanalesHoja.canalDe]). Sin canal propio (`null`) habla por el de su tipo
+     * (Notas).
+     */
+    private fun canalPropioDe(
+        grupo: GrupoLlamada,
+        guiada: Boolean,
+    ): CanalVoz? {
+        val avisos = grupo.elementos.filterIsInstance<ElementoHoja.DeAviso>()
+        if (avisos.isEmpty() || avisos.size != grupo.elementos.size) return null
+        return CanalesHoja.canalDe(avisos.first().aviso, guiada).takeIf { it != CanalVoz.NOTAS }
     }
 
     /** El grupo que abre [elemento], o `null` si no abre ninguno (es de otra llamada o no se canta). */

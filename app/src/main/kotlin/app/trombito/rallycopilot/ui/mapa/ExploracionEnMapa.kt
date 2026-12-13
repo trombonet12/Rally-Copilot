@@ -23,6 +23,8 @@ internal const val ID_CANDIDATA_RECALCULADA = "recalculada"
  * - [candidatas] y [elegida]: las rutas ya calculadas (vacías mientras se calcula) y la que se queda.
  * - [libre]: conducción libre con su [rumbo] y [velocidadMs] (si se conoce); ahí se enseña el camino probable por
  *   delante.
+ * - [animable]: es la vista previa de una ruta (cargando o ya con rutas): ahí, al llegar las rutas, se hace la
+ *   animación de 5 s. Guiando (incluido el recálculo en marcha, que no se anima para no distraer) no es animable.
  */
 internal data class SituacionBusqueda(
     val calculando: Boolean = false,
@@ -33,6 +35,7 @@ internal data class SituacionBusqueda(
     val libre: Boolean = false,
     val rumbo: Double? = null,
     val velocidadMs: Double? = null,
+    val animable: Boolean = false,
 ) {
     /** Hay con qué empezar una búsqueda: un cálculo en curso con origen y destino conocidos. */
     val buscable: Boolean get() = calculando && origen != null && destino != null
@@ -89,7 +92,7 @@ private fun situacionVistaPrevia(
 ): SituacionBusqueda {
     val destino = previa.destino.punto
     val calculando = !previa.sinPosicion && previa.opciones.values.any { it is OpcionRuta.Cargando }
-    if (calculando) return SituacionBusqueda(calculando = true, origen = origen, destino = destino)
+    if (calculando) return SituacionBusqueda(calculando = true, origen = origen, destino = destino, animable = true)
     val rutas = candidatasDe(previa)
     val elegida = previa.rutaElegida?.let { ruta -> rutas.firstOrNull { it.second.esLa(ruta) }?.first?.id }
     return SituacionBusqueda(
@@ -97,6 +100,7 @@ private fun situacionVistaPrevia(
         destino = destino,
         candidatas = rutas.map { it.first },
         elegida = elegida,
+        animable = true,
     )
 }
 

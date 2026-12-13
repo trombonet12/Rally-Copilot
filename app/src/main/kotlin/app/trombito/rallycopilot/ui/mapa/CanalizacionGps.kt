@@ -2,6 +2,7 @@ package app.trombito.rallycopilot.ui.mapa
 
 import android.os.SystemClock
 import app.trombito.rallycopilot.domain.ajustes.RepositorioAjustesConduccion
+import app.trombito.rallycopilot.domain.diagnostico.MedidorEdadPosicion
 import app.trombito.rallycopilot.domain.navegacion.ControlNavegacion
 import app.trombito.rallycopilot.domain.ubicacion.FuenteUbicacion
 import app.trombito.rallycopilot.domain.ubicacion.PosicionEstimada
@@ -48,6 +49,7 @@ data class LecturaMapa(
  * (REN-9). Solo recoge mientras alguien recoge [lecturas].
  */
 @OptIn(ExperimentalCoroutinesApi::class)
+@Suppress("LongParameterList") // cada colaborador llega inyectado y se sustituye por un doble en las pruebas
 class CanalizacionGps internal constructor(
     private val ubicacion: FuenteUbicacion,
     private val vias: ProveedorViaActual,
@@ -55,6 +57,8 @@ class CanalizacionGps internal constructor(
     ajustes: RepositorioAjustesConduccion,
     locutor: Locutor,
     private val reloj: () -> Long,
+    /** Cuánto tarda cada fijación en llegar al mapa (se resume cada minuto en el registro). */
+    private val edad: MedidorEdadPosicion = MedidorEdadPosicion.Nulo,
 ) {
     @Inject
     constructor(
@@ -63,7 +67,8 @@ class CanalizacionGps internal constructor(
         navegacion: ControlNavegacion,
         ajustes: RepositorioAjustesConduccion,
         locutor: Locutor,
-    ) : this(ubicacion, vias, navegacion, ajustes, locutor, SystemClock::elapsedRealtime)
+        edad: MedidorEdadPosicion,
+    ) : this(ubicacion, vias, navegacion, ajustes, locutor, SystemClock::elapsedRealtime, edad)
 
     private val avisador = AvisadorSenalGps(navegacion, ajustes, locutor)
     private val recorrido = EstelaRecorrido()
@@ -166,6 +171,8 @@ class CanalizacionGps internal constructor(
                 ultima = lectura(via)
                 enviar(ultima)
             }
+            // Diagnóstico: lo que ha tardado esta fijación en llegar al mapa (se resume cada minuto en el registro).
+            edad.anotar(reloj() - fijacion.tiempoMs)
             if (posicion.precisa) {
                 recorrido.registrar((ultima.ajustada ?: fijacion).punto, reloj())?.let { estelaMutable.value = it }
             }

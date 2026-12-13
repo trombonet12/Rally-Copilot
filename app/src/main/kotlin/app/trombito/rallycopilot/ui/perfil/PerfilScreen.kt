@@ -42,7 +42,6 @@ import app.trombito.rallycopilot.ui.comun.ListaEsqueletoWrc
 import app.trombito.rallycopilot.ui.comun.PantallaWrc
 import app.trombito.rallycopilot.ui.comun.TarjetaWrc
 import app.trombito.rallycopilot.ui.comun.VarianteVacio
-import app.trombito.rallycopilot.ui.comunidad.IconosComunidad
 import app.trombito.rallycopilot.ui.perfil.vitrina.EstanteResumen
 import app.trombito.rallycopilot.ui.theme.Espacio
 import app.trombito.rallycopilot.ui.theme.EtiquetaIcono
@@ -273,7 +272,7 @@ private fun AccesosPerfil(acciones: AccionesPerfil) {
             Modifier.weight(1f),
         )
         AccesoPerfil(
-            IconosComunidad.Grupo,
+            Iconos.Grupo,
             stringResource(R.string.perfil_acceso_grupos),
             ETIQUETA_PERFIL_VER_GRUPOS,
             acciones.onVerGrupos,
@@ -327,7 +326,7 @@ private fun EnlaceGrupos(
         onClick = onClick,
     ) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Espacio.m)) {
-            Icon(IconosComunidad.Grupo, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+            Icon(Iconos.Grupo, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
             Text(
                 text = stringResource(R.string.comunidad_acceso),
                 style = EtiquetaIcono.copy(fontWeight = FontWeight.Bold, fontSize = 14.sp),

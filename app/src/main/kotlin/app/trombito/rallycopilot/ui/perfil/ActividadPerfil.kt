@@ -159,9 +159,9 @@ private fun ColumnasSemanas(
 
 private fun iconoFranja(franja: Int): ImageVector =
     when (franja) {
-        0 -> IconosPerfil.Amanecer
+        0 -> Iconos.Amanecer
         1 -> Iconos.TemaClaro
-        2 -> IconosPerfil.Atardecer
+        2 -> Iconos.Atardecer
         else -> Iconos.TemaOscuro
     }
 

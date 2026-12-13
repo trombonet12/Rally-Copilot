@@ -390,10 +390,11 @@ internal fun dibujarPildora(
     return imagen
 }
 
-private const val LADO_ICONO_VECTOR = 48f
-private const val PROPORCION_ICONO_RADAR = 0.62f
+private const val LADO_ICONO_VECTOR = 24f
+private const val PROPORCION_ICONO_RADAR = 0.72f
+private const val GROSOR_ICONO_RADAR = 2.5f
 
-/** La cámara del icono de radar (`ic_alerta_radar`, viewport 48) en trazo, centrada y ajustada al alto de [caja]. */
+/** El radar fijo (`radar_fijo`: cajón con lente y flash sobre poste; rejilla de 24, trazo 2,5) al alto de [caja]. */
 private fun dibujarRadar(
     lienzo: Canvas,
     caja: RectF,
@@ -403,7 +404,7 @@ private fun dibujarRadar(
     val trazo =
         Paint(Paint.ANTI_ALIAS_FLAG).apply {
             style = Paint.Style.STROKE
-            strokeWidth = 4f
+            strokeWidth = GROSOR_ICONO_RADAR
             strokeCap = Paint.Cap.ROUND
             strokeJoin = Paint.Join.ROUND
             this.color = color
@@ -415,15 +416,10 @@ private fun dibujarRadar(
         caja.centerY() - LADO_ICONO_VECTOR * escala / 2f,
     )
     lienzo.scale(escala, escala)
-    lienzo.drawRect(6f, 14f, 31f, 34f, trazo)
-    val lente =
-        android.graphics.Path().apply {
-            moveTo(31f, 21f)
-            lineTo(42f, 14f)
-            lineTo(42f, 34f)
-            lineTo(31f, 27f)
-        }
-    lienzo.drawPath(lente, trazo)
-    lienzo.drawCircle(18.5f, 24f, 4.5f, relleno)
+    lienzo.drawRoundRect(4f, 4f, 20f, 14f, 1f, 1f, trazo)
+    lienzo.drawCircle(9.5f, 9f, 2.5f, trazo)
+    lienzo.drawCircle(16f, 7.5f, 1.1f, relleno)
+    lienzo.drawLine(12f, 14f, 12f, 21f, trazo)
+    lienzo.drawLine(8.5f, 21f, 15.5f, 21f, trazo)
     lienzo.restore()
 }

@@ -15,7 +15,10 @@ import app.trombito.rallycopilot.data.db.DatosMapaDao
 import app.trombito.rallycopilot.data.db.archivos
 import app.trombito.rallycopilot.data.detalle.NOMBRE_DETALLE
 import app.trombito.rallycopilot.data.estilo.EstiloRegiones
+import app.trombito.rallycopilot.data.estilo.EstiloSateliteRegiones
 import app.trombito.rallycopilot.data.estilo.RegionesDelMapa
+import app.trombito.rallycopilot.data.estilo.SateliteDeRegion
+import app.trombito.rallycopilot.data.region.SateliteRegionArchivos
 import app.trombito.rallycopilot.domain.datos.AjustesMapas
 import app.trombito.rallycopilot.domain.datos.EstadoDatosMapa
 import app.trombito.rallycopilot.domain.datos.EstilosMapa
@@ -191,7 +194,13 @@ class RepositorioDatosMapaImpl(
             val mapa = config.directorioMapa
             val vectorial = File(mapa, "vectorial.json").takeIf { it.isFile } ?: return@withContext null
             val raizUrl = "file://" + mapa.absolutePath.replace('\\', '/')
-            val satelite = File(mapa, "satelite.json").takeIf { it.isFile && hayTeselasSatelite(mapa) }
+            // Satélite: el de Mallorca de la release (PMTiles) y/o el que cada comunidad bajó bajo demanda (MBTiles).
+            val hayMallorca = hayTeselasSatelite(mapa)
+            val deRegiones =
+                SateliteRegionArchivos.instalados(mapa).map {
+                    SateliteDeRegion(it.id, it.archivo.rutaAbsoluta(), it.nivel.zoomMaximo ?: ZOOM_SATELITE_GENERAL)
+                }
+            val satelite = File(mapa, "satelite.json").takeIf { it.isFile && (hayMallorca || deRegiones.isNotEmpty()) }
             val claro = File(mapa, "vectorial-claro.json").takeIf { it.isFile }
             val hayZ17 = File(mapa, NOMBRE_TESELAS_Z17).isFile
             val detalle = File(mapa, NOMBRE_DETALLE).takeIf { it.isFile }
@@ -215,8 +224,10 @@ class RepositorioDatosMapaImpl(
                         satelite
                             ?.readText()
                             ?.let(conRelieve)
+                            ?.let { if (hayMallorca) it else EstiloSateliteRegiones.sinPnoaDeMallorca(it) }
                             ?.let { if (hayZ17) EstiloSatelite.conZ17(it) else it }
                             ?.let { if (detalle != null) EstiloSatelite.conDetalle(it, detalle.rutaAbsoluta()) else it }
+                            ?.let { EstiloSateliteRegiones.conRegiones(it, deRegiones) }
                             ?.replace(MARCADOR_DIR, raizUrl),
                 )
             val validos =
@@ -314,6 +325,7 @@ class RepositorioDatosMapaImpl(
 
         /** Último zoom que trae el pack base nacional (poco zoom): por encima sus capas se ocultan. */
         const val ZOOM_MAXIMO_BASE = 7
+        const val ZOOM_SATELITE_GENERAL = 14
         const val ETIQUETA_AUTOMATICO = "automatico"
         const val ETIQUETA_MANUAL = "manual"
 

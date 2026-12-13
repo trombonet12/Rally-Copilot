@@ -21,7 +21,6 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
@@ -177,9 +176,8 @@ private fun BotonSalida(onSalida: () -> Unit) {
                 .semantics { contentDescription = descripcion },
     ) {
         Icon(
-            painter = painterResource(R.drawable.ic_salida),
+            imageVector = Iconos.BanderaSalida,
             contentDescription = null,
-            tint = Color.Unspecified,
             modifier = Modifier.size(32.dp),
         )
     }

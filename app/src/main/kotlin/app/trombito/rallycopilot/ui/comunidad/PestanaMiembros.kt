@@ -200,7 +200,7 @@ private fun BotonBloqueo(
                 .testTag(ETIQUETA_GRUPO_BLOQUEAR_PREFIJO + e.miembro.autor)
                 .semantics { contentDescription = descripcion },
     ) {
-        Icon(IconosComunidad.Bloquear, contentDescription = null, modifier = Modifier.size(ICONO_BOTON))
+        Icon(Iconos.Bloquear, contentDescription = null, modifier = Modifier.size(ICONO_BOTON))
         Text(
             text =
                 stringResource(
@@ -239,7 +239,7 @@ private fun TarjetaGestion(
     TarjetaWrc(Modifier.fillMaxWidth()) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
             AccionIcono(
-                IconosComunidad.Compartir,
+                Iconos.Compartir,
                 R.string.comunidad_sincronizar_enviar,
                 R.string.comunidad_corto_enviar,
                 ETIQUETA_GRUPO_ENVIAR,
@@ -255,7 +255,7 @@ private fun TarjetaGestion(
                 onClick = acciones.onRecibir,
             )
             AccionIcono(
-                IconosComunidad.Wifi,
+                Iconos.Wifi,
                 R.string.comunidad_wifi_descripcion,
                 R.string.comunidad_corto_wifi,
                 ETIQUETA_GRUPO_WIFI,
@@ -273,7 +273,7 @@ private fun TarjetaGestion(
             onClick = acciones.onRegenerar,
         )
         BotonGestion(
-            icono = IconosComunidad.Salir,
+            icono = Iconos.Salir,
             texto = R.string.comunidad_salir_grupo,
             etiqueta = ETIQUETA_GRUPO_SALIR,
             habilitado = !estado.ocupado,

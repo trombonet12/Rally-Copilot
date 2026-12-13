@@ -266,6 +266,10 @@ object LectorDatex {
             }
         }
 
+        /** Sin otro matiz, un límite temporal de velocidad es el matiz de la incidencia. */
+        private fun matizDelLimite(limiteKmh: Int?): MatizIncidencia? =
+            if (limiteKmh != null) MatizIncidencia.LIMITE_TEMPORAL else null
+
         /** `null` si no sirve: de prueba, sin registros vigentes, sin id, sin puntos o sin ninguno en la zona. */
         fun aIncidencia(): Incidencia? {
             val vigentes = registros.filter { it.vigente }
@@ -296,6 +300,8 @@ object LectorDatex {
                 carrilesAfectados = extra.carrilesAfectados,
                 limiteTemporalKmh = extra.limiteTemporalKmh,
                 comentario = extra.comentario,
+                subtipo = SubtiposDatex.subtipo(principal, tipo),
+                matiz = SubtiposDatex.matiz(principal) ?: matizDelLimite(extra.limiteTemporalKmh),
             )
         }
     }

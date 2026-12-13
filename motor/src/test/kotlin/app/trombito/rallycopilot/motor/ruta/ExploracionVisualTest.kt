@@ -247,4 +247,40 @@ class ExploracionVisualTest {
         assertEquals(1L, explorador.viaSeguida(p(500.0, 3.0), 90.0)?.id)
         assertEquals(null, explorador.viaSeguida(p(500.0, 500.0), 90.0))
     }
+
+    @Test
+    fun `una busqueda cancelada se abandona pronto y no devuelve nada`() {
+        val explorador = explorador(cuadricula(60))
+        val lejos = p(50_000.0, 50_000.0)
+        var consultas = 0
+        val resultado =
+            explorador.explorar(p(0.0, 0.0), lejos, maxVias = 100_000, cancelado = { ++consultas >= 2 })
+        assertTrue(resultado.isEmpty())
+        assertEquals(2, consultas)
+        // Sin cancelar, la misma busqueda sí da segmentos.
+        assertTrue(explorador.explorar(p(0.0, 0.0), lejos, maxVias = 100_000).isNotEmpty())
+    }
+
+    @Test
+    fun `con pasillo la exploracion no sale de las rutas`() {
+        val explorador = explorador(cuadricula(40))
+        val ruta = listOf(p(0.0, 0.0), p(3_900.0, 0.0))
+        val destino = p(3_900.0, 3_900.0)
+
+        fun norteMax(segmentos: List<SegmentoExploracion>) =
+            segmentos.maxOf { s -> s.puntos.maxOf { (it.lat - 39.6) * metrosPorGradoLat } }
+
+        val libre = explorador.explorar(p(0.0, 0.0), destino, maxVias = 100_000)
+        val acotada =
+            explorador.explorar(
+                p(0.0, 0.0),
+                destino,
+                maxVias = 100_000,
+                pasillo = PasilloExploracion(listOf(ruta), 250.0),
+            )
+
+        assertTrue("sin pasillo se abre hacia el destino: ${norteMax(libre)}", norteMax(libre) > 1_000.0)
+        assertTrue(acotada.isNotEmpty())
+        assertTrue("con pasillo no pasa de ~250 m: ${norteMax(acotada)}", norteMax(acotada) <= 251.0)
+    }
 }

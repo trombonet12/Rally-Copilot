@@ -31,6 +31,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.trombito.rallycopilot.R
+import app.trombito.rallycopilot.ui.comun.Iconos
 
 const val ETIQUETA_AVISO_RECALCULO = "aviso_recalculo"
 
@@ -64,7 +65,7 @@ fun AvisoRecalculo(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Icon(
-            imageVector = IconosGuiado.Recalcular,
+            imageVector = Iconos.Recalcular,
             contentDescription = null,
             tint = ColoresGuiado.Laton,
             modifier = Modifier.size(24.dp).rotate(giro),

@@ -15,6 +15,7 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -160,7 +161,12 @@ private fun ContenidoResumen(
         contentPadding = PaddingValues(Espacio.l),
         verticalArrangement = Arrangement.spacedBy(Espacio.m),
     ) {
-        item(key = "mapa") { ZonaMapa(resumen, estiloMapaJson, mapa, picos, enfocado) }
+        item(key = "mapa") {
+            // Tocar el símbolo de un pico en el mapa enfoca su fila (otro toque en el mismo, lo suelta).
+            CompositionLocalProvider(LocalAlTocarPicoEnMapa provides { i -> enfocado = alternarEnfoque(enfocado, i) }) {
+                ZonaMapa(resumen, estiloMapaJson, mapa, picos, enfocado)
+            }
+        }
         item(key = "cabecera") { CabeceraResumen(resumen) }
         if (resumen.llegada.previstoS != null) {
             item(key = "llegada") { TarjetaLlegada(resumen) }
@@ -172,7 +178,7 @@ private fun ContenidoResumen(
             item(key = "picos") {
                 TarjetaPicos(picos, resumen.tiempoTotalS.toDouble(), enfocado) { i ->
                     val abrir = enfocado != i
-                    enfocado = if (abrir) i else null
+                    enfocado = alternarEnfoque(enfocado, i)
                     // El mapa está arriba: al elegir un pico se sube a él para ver dónde fue.
                     if (abrir) alcance.launch { lista.animateScrollToItem(0) }
                 }
@@ -187,6 +193,12 @@ private fun ContenidoResumen(
         }
     }
 }
+
+/** El pico enfocado tras tocar el [tocado]: ese mismo, o ninguno si ya era el enfocado. */
+internal fun alternarEnfoque(
+    enfocado: Int?,
+    tocado: Int,
+): Int? = if (enfocado == tocado) null else tocado
 
 /**
  * El mapa con los picos numerados, el área de velocidad y la leyenda de velocidad debajo; sin datos de mapa instalados,

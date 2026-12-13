@@ -4,7 +4,9 @@ import app.trombito.rallycopilot.domain.repeticion.AlmacenVideosRepeticion
 import app.trombito.rallycopilot.domain.repeticion.CalidadSatelite
 import app.trombito.rallycopilot.domain.repeticion.GaleriaVideos
 import app.trombito.rallycopilot.domain.repeticion.GeneradorRepeticion
+import app.trombito.rallycopilot.domain.repeticion.PistaMusica
 import app.trombito.rallycopilot.domain.repeticion.Preparacion
+import app.trombito.rallycopilot.domain.repeticion.PreviaMusica
 import app.trombito.rallycopilot.domain.repeticion.ProgresoRepeticion
 import app.trombito.rallycopilot.domain.repeticion.RedDisponible
 import app.trombito.rallycopilot.domain.repeticion.RepositorioZonasPrivadas
@@ -15,7 +17,9 @@ import app.trombito.rallycopilot.motor.repeticion.OpcionesRepeticion
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.transformWhile
 
@@ -73,6 +77,23 @@ class FalsoGeneradorRepeticion(
 
     override fun cancelar() {
         cancelaciones++
+    }
+}
+
+/** [PreviaMusica] de pruebas: guarda qué suena y cuántas veces se paró. */
+class FalsaPreviaMusica : PreviaMusica {
+    private val estado = MutableStateFlow<PistaMusica?>(null)
+    override val sonando: StateFlow<PistaMusica?> = estado.asStateFlow()
+    var paradas = 0
+        private set
+
+    override fun alternar(pista: PistaMusica) {
+        estado.value = if (estado.value == pista) null else pista
+    }
+
+    override fun parar() {
+        paradas++
+        estado.value = null
     }
 }
 

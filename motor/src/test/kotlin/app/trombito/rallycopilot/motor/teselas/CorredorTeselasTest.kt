@@ -220,4 +220,22 @@ class CorredorTeselasTest {
         assertThrows(IllegalArgumentException::class.java) { NivelCorredor(10, -1.0, 1) }
         assertThrows(IllegalArgumentException::class.java) { NivelCorredor(10, 1.0, -1) }
     }
+
+    @Test
+    fun `los destacados piden z19 a 300 m de cada punto, todo a esa distancia y nada fuera`() {
+        val p = PuntoGeo(39.80, 2.75)
+        val seleccion = CorredorTeselas.seleccionarDestacados(listOf(p))
+        assertTrue(seleccion.teselas.isNotEmpty())
+        assertEquals(setOf(19), seleccion.teselasPorZoom.keys)
+        val lado = MercatorTeselas.ladoTeselaM(p.lat, 19)
+        val cx = MercatorTeselas.x(p.lon, 19)
+        val cy = MercatorTeselas.y(p.lat, 19)
+        for (t in seleccion.teselas) {
+            val dx = max(max(t.x - cx, cx - (t.x + 1)), 0.0)
+            val dy = max(max(t.y - cy, cy - (t.y + 1)), 0.0)
+            assertTrue("tesela fuera del circulo: $t", hypot(dx, dy) * lado <= CorredorTeselas.RADIO_DESTACADO_M + 1e-6)
+        }
+        assertTrue(CorredorTeselas.seleccionarDestacados(emptyList()).teselas.isEmpty())
+        assertTrue(seleccion.bytesEstimados > 0)
+    }
 }

@@ -41,6 +41,8 @@ fun RepeticionRoute(
                 onIntensidadDestacados = viewModel::onIntensidadDestacados,
                 onIntensidadOrbitas = viewModel::onIntensidadOrbitas,
                 onMusica = viewModel::onMusica,
+                onVozCopiloto = viewModel::onVozCopiloto,
+                onPrevia = viewModel::onPrevia,
                 onZonaActiva = viewModel::onZonaActiva,
                 onEditarZonas = onEditarZonas,
                 onGenerar = viewModel::onGenerar,

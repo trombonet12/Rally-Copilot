@@ -2,12 +2,14 @@ package app.trombito.rallycopilot.di
 
 import android.content.Context
 import android.os.SystemClock
+import app.trombito.rallycopilot.data.diagnostico.EdadPosicion
 import app.trombito.rallycopilot.data.diagnostico.FuentesDiagnostico
 import app.trombito.rallycopilot.data.diagnostico.ObservadorDiagnostico
 import app.trombito.rallycopilot.data.diagnostico.RegistroDiagnosticoArchivo
 import app.trombito.rallycopilot.data.diagnostico.carpetaExternaPrivada
 import app.trombito.rallycopilot.domain.ajustes.RepositorioAjustesConduccion
 import app.trombito.rallycopilot.domain.copia.CopiaAutomaticaDatos
+import app.trombito.rallycopilot.domain.diagnostico.MedidorEdadPosicion
 import app.trombito.rallycopilot.domain.diagnostico.RegistroDiagnostico
 import app.trombito.rallycopilot.domain.navegacion.ControlNavegacion
 import app.trombito.rallycopilot.domain.tramos.ProveedorCrono
@@ -52,13 +54,20 @@ object DiagnosticoModule {
         fuentes: FuentesDiagnostico,
         registro: RegistroDiagnostico,
         @ApplicationScope alcance: CoroutineScope,
+        edadAlMapa: EdadPosicion,
     ): ObservadorDiagnostico =
         ObservadorDiagnostico(
             fuentes = fuentes,
             registro = registro,
             alcance = alcance,
             relojMonotonicoMs = SystemClock::elapsedRealtime,
+            edadAlMapa = edadAlMapa,
         )
+
+    /** La interfaz de dominio con la que la canalización GPS del mapa anota la edad de las fijaciones. */
+    @Provides
+    @Singleton
+    fun medidorEdadPosicion(edad: EdadPosicion): MedidorEdadPosicion = edad
 
     @Provides
     @Singleton

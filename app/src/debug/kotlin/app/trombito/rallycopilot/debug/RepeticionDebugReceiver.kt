@@ -14,6 +14,10 @@ import android.util.Log
  *  [--ei segundos 10] [--ei png_cada 30] [--ei km 6] [--ei kmh 60] [--es gpx ma-10-soller-lluc.gpx]
  *  [--ei elev 12] [--ei dist 900]   (cámara rasante de prueba: elevación y distancia fijas sobre el mismo guion)`
  *
+ * Con `--el recorrido <id>` en lugar del GPX genera el vídeo de un viaje de Room con el generador real
+ * (`GeneradorRepeticionGl`): `[--es formato vertical|horizontal|ambos] [--es duracion 30|60|120|auto] [--es musica <id>]
+ * [--ez datos true]`; el vídeo queda en `files/repeticion/<id>/` y el progreso en logcat (`RepeticionSpike`, «GL: …»).
+ *
  * El sistema congela los procesos sin componentes en primer plano (y no deja arrancar un servicio en primer plano
  * desde un receptor lanzado por `am broadcast`: `ForegroundServiceStartNotAllowedException`). Por eso el trabajo lo
  * hace [RepeticionDebugService] y **el disparador fiable es** `adb shell am start-foreground-service -n

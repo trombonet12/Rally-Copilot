@@ -34,6 +34,7 @@ import app.trombito.rallycopilot.ui.ajustes.AjustesRoute
 import app.trombito.rallycopilot.ui.ajustes.AjustesSeccionRoute
 import app.trombito.rallycopilot.ui.ajustes.AyudaNotasScreen
 import app.trombito.rallycopilot.ui.ajustes.AyudaVozScreen
+import app.trombito.rallycopilot.ui.ajustes.IconoPosicionRoute
 import app.trombito.rallycopilot.ui.ajustes.ZonasPrivadasRoute
 import app.trombito.rallycopilot.ui.analisis.AnalisisRoute
 import app.trombito.rallycopilot.ui.comun.TransicionesWrc
@@ -420,6 +421,7 @@ private fun NavGraphBuilder.destinosAjustes(
             onVolver = { nav.popBackStack() },
         )
     }
+    composable<RutaIconoPosicion> { IconoPosicionRoute(onVolver = { nav.popBackStack() }) }
     composable<RutaAjustesSeccion> { entrada ->
         // Comparte el ViewModel con la portada: los valores ya están cargados al abrir la subpantalla.
         val portada = remember(entrada) { nav.getBackStackEntry<RutaAjustes>() }
@@ -429,6 +431,7 @@ private fun NavGraphBuilder.destinosAjustes(
             onMapasOffline = { nav.navigate(RutaMapasOffline) },
             onGrupos = { nav.navigate(RutaGrupos) },
             onZonasPrivadas = { nav.navigate(RutaZonasPrivadas) },
+            onIconoPosicion = { nav.navigate(RutaIconoPosicion) },
             onVolver = { nav.popBackStack() },
             ayuda =
                 AccionesAyuda(

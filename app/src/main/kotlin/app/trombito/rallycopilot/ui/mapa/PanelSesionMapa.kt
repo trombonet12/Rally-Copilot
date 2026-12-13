@@ -50,7 +50,6 @@ import app.trombito.rallycopilot.ui.comun.Iconos
 import app.trombito.rallycopilot.ui.comunidad.AccionesRadio
 import app.trombito.rallycopilot.ui.comunidad.ETIQUETA_RADIO_AVISO
 import app.trombito.rallycopilot.ui.comunidad.FlechaMiembro
-import app.trombito.rallycopilot.ui.comunidad.IconosComunidad
 import app.trombito.rallycopilot.ui.comunidad.ParticipanteSesion
 import app.trombito.rallycopilot.ui.comunidad.SalirJuntosUi
 import app.trombito.rallycopilot.ui.comunidad.filaDeSesion
@@ -237,7 +236,7 @@ private fun CederLiderazgo(
                 .testTag(ETIQUETA_PANEL_SESION_CEDER)
                 .semantics { contentDescription = descripcion },
     ) {
-        Icon(IconosComunidad.Grupo, contentDescription = null, modifier = Modifier.size(ICONO_PANEL))
+        Icon(Iconos.Grupo, contentDescription = null, modifier = Modifier.size(ICONO_PANEL))
         Text(
             text = stringResource(R.string.sesion_ceder),
             modifier = Modifier.padding(start = Espacio.s),
@@ -360,7 +359,7 @@ internal fun ChipDeSesion(
         horizontalArrangement = Arrangement.spacedBy(Espacio.xs),
     ) {
         Icon(
-            imageVector = IconosComunidad.Grupo,
+            imageVector = Iconos.Grupo,
             contentDescription = null,
             tint = color,
             modifier = Modifier.size(ICONO_CHIP),

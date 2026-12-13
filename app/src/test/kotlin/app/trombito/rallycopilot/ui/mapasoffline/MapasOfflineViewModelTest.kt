@@ -8,6 +8,9 @@ import app.trombito.rallycopilot.domain.datos.MotivoError
 import app.trombito.rallycopilot.domain.datos.ProgresoDescarga
 import app.trombito.rallycopilot.motor.datos.Complemento
 import app.trombito.rallycopilot.motor.datos.LIMITE_POR_DEFECTO
+import app.trombito.rallycopilot.motor.region.CapaRegion
+import app.trombito.rallycopilot.motor.region.CapasRegion
+import app.trombito.rallycopilot.motor.region.NivelSatelite
 import app.trombito.rallycopilot.ui.comun.FalsoGestorRegiones
 import app.trombito.rallycopilot.ui.comun.FalsoRepositorioDatosMapa
 import app.trombito.rallycopilot.ui.comun.regionCuadrada
@@ -276,6 +279,23 @@ class MapasOfflineViewModelTest {
             vm.onBorrarRegion("es-ib")
             assertEquals(listOf("es-ar"), gestor.descargadas)
             assertEquals(listOf("es-ib"), gestor.borradas)
+        }
+
+    @Test
+    fun `las capas elegidas, las quitadas y la cancelacion llegan al gestor con su id`() =
+        runTest {
+            val gestor = FalsoGestorRegiones()
+            val vm = MapasOfflineViewModel(repositorio, gestorRegiones = gestor)
+            val capas = CapasRegion(relieve = true, satelite = NivelSatelite.GENERAL)
+
+            vm.onDescargarCapas("es-ar", capas)
+            vm.onQuitarCapa("es-ib", CapaRegion.SATELITE)
+            vm.onCancelarRegion("es-an")
+
+            assertEquals(listOf("es-ar" to capas), gestor.capasPedidas)
+            assertEquals(listOf("es-ib" to CapaRegion.SATELITE), gestor.capasQuitadas)
+            assertEquals(listOf("es-an"), gestor.canceladas)
+            assertTrue("elegir capas no es la descarga de siempre", gestor.descargadas.isEmpty())
         }
 
     @Test

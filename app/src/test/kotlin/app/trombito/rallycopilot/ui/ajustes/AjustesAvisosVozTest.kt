@@ -137,7 +137,14 @@ class AvisosVozViewModelsTest {
     }
 
     private fun TestScope.ajustes(): AjustesViewModel {
-        val vm = AjustesViewModel(repositorio, locutor, FalsoRepositorioDatosMapa(), FalsoPreferenciasRadio())
+        val vm =
+            AjustesViewModel(
+                repositorio,
+                locutor,
+                FalsoRepositorioDatosMapa(),
+                FalsoPreferenciasRadio(),
+                FalsoAjustesObras(),
+            )
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { vm.uiState.collect {} }
         return vm
     }

@@ -116,19 +116,19 @@ private fun FilaVideo(
             horizontalArrangement = Arrangement.End,
         ) {
             AccionVideo(
-                IconosRepeticion.Reproducir,
+                Iconos.Empezar,
                 stringResource(R.string.repeticion_video_reproducir, formato),
                 ETIQUETA_REPETICION_REPRODUCIR_PREFIJO + etiqueta,
             ) { acciones.onReproducir(video) }
             if (galeriaDisponible) {
                 AccionVideo(
-                    IconosRepeticion.Galeria,
+                    Iconos.Descarga,
                     stringResource(R.string.repeticion_video_guardar, formato),
                     ETIQUETA_REPETICION_GALERIA_PREFIJO + etiqueta,
                 ) { acciones.onGuardarEnGaleria(video) }
             }
             AccionVideo(
-                IconosRepeticion.Compartir,
+                Iconos.Compartir,
                 stringResource(R.string.repeticion_video_compartir, formato),
                 ETIQUETA_REPETICION_COMPARTIR_PREFIJO + etiqueta,
             ) { acciones.onCompartir(video) }
@@ -142,7 +142,7 @@ private fun FilaVideo(
 }
 
 private fun iconoDe(formato: FormatoRender): ImageVector =
-    if (formato == FormatoRender.VERTICAL_9_16) IconosRepeticion.Vertical else IconosRepeticion.Horizontal
+    if (formato == FormatoRender.VERTICAL_9_16) Iconos.Vertical else Iconos.Horizontal
 
 @Composable
 private fun AccionVideo(

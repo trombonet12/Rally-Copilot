@@ -77,6 +77,9 @@ internal fun bocadilloDeIncidencia(
             completo,
             antiguedadMs,
             marcador.fuente,
+            marcador.subtipo,
+            marcador.matiz,
+            marcador.programada,
         )
     val prefijo = if (completo) "seleccion" else "incidencia"
     return BocadilloMapa("$prefijo-${marcador.id}", marcador.lat, marcador.lon, contenido)

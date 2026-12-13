@@ -371,7 +371,11 @@ class EnrutadorValhalla internal constructor(
         }
     }
 
-    /** Un único cálculo; [excluirTuneles] es la hard exclusion de Valhalla y puede dejar la ruta sin solución. */
+    /**
+     * Un único cálculo; [excluirTuneles] es la hard exclusion de Valhalla y puede dejar la ruta sin solución.
+     * [conRotondas] false se salta el ordinal de las rotondas (el camino por el pack base solo se usa para ver por
+     * dónde cruza de una región a otra y no necesita el grafo de vías).
+     */
     internal suspend fun calcular(
         origen: PuntoGeo,
         destino: PuntoGeo,
@@ -380,6 +384,7 @@ class EnrutadorValhalla internal constructor(
         paradas: List<PuntoGeo> = emptyList(),
         rumbo: Double? = null,
         pasoPor: List<PuntoGeo> = emptyList(),
+        conRotondas: Boolean = true,
     ): ResultadoRuta =
         withContext(dispatcher) {
             siembra.esperar()
@@ -390,7 +395,8 @@ class EnrutadorValhalla internal constructor(
                 val inicio = reloj()
                 try {
                     val json = motorActual().rutaJson(peticion)
-                    val ruta = conOrdinalesDeRotonda(LectorRutaValhalla.leer(json))
+                    val leida = LectorRutaValhalla.leer(json)
+                    val ruta = if (conRotondas) conOrdinalesDeRotonda(leida) else leida
                     ResultadoRuta.Ok(ruta, (reloj() - inicio) / NANOS_POR_MS)
                 } catch (e: ValhallaException) {
                     ResultadoRuta.Error(e.message ?: "Valhalla no pudo calcular la ruta")
@@ -411,9 +417,24 @@ class EnrutadorValhalla internal constructor(
      */
     private suspend fun conOrdinalesDeRotonda(ruta: Ruta): Ruta {
         val hayRotondas = ruta.maniobras.any { it.tipo == TipoManiobra.ROTONDA_ENTRADA }
-        val grafo = if (hayRotondas) vias?.datos()?.grafo else null
+        val grafo = if (hayRotondas) grafoDeLaRuta(ruta) else null
         return if (grafo == null) ruta else CorrectorRotondas.aplicar(ruta, grafo)
     }
+
+    /**
+     * El grafo de las vías del pasillo de [ruta] ([FuenteVias.datosParaRuta]: con varias regiones instaladas solo las
+     * teselas que toca, no todas las regiones en RAM). Causa raíz de los cierres de la 2.4 al buscar una ruta con
+     * rotonda: `datos()` cargaba e indexaba todas las vías instaladas y agotaba el heap de 256 MB (OutOfMemoryError,
+     * que no es `Exception`). Si aun así falta memoria, la ruta sale sin ordinal de rotonda en vez de cerrar la app.
+     */
+    @Suppress("SwallowedException")
+    private suspend fun grafoDeLaRuta(ruta: Ruta) =
+        try {
+            vias?.datosParaRuta(ruta.puntos, MARGEN_ROTONDAS_M)?.grafo
+        } catch (e: OutOfMemoryError) {
+            registro.aviso(ETIQUETA_DIAGNOSTICO, "ruta sin ordinal de rotonda: sin memoria para las vias")
+            null
+        }
 
     /**
      * Cierra el motor y suelta el tar mapeado (otra región pasa a ser la activa). La siguiente petición lo reabre. Va
@@ -443,6 +464,9 @@ class EnrutadorValhalla internal constructor(
     companion object {
         private const val NANOS_POR_MS = 1_000_000L
         internal const val FACTOR_MAXIMO_RODEO = 1.6
+
+        /** Margen (m) a cada lado de la ruta de las vías con las que se numeran las rotondas. */
+        private const val MARGEN_ROTONDAS_M = 300.0
 
         /** Lo máximo que se espera al perfil de ritmo para medir el tiempo personal; pasado, el de partida. */
         private const val ESPERA_PERFIL_MS = 1_500L

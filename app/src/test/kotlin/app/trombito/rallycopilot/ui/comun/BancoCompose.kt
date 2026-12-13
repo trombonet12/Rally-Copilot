@@ -296,6 +296,9 @@ class BancoCompose {
             },
         ) { "No hay botón con el texto $texto" }
 
+    /** Los nodos que cuelgan de [nodo] (sin él). */
+    fun descendientes(nodo: SemanticsNode): List<SemanticsNode> = aplanar(nodo).drop(1)
+
     private fun aplanar(nodo: SemanticsNode): List<SemanticsNode> = listOf(nodo) + nodo.children.flatMap(::aplanar)
 
     private fun buscarRaiz(vista: View): RootForTest? =

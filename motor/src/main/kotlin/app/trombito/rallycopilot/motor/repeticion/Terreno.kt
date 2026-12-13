@@ -36,6 +36,8 @@ internal class Terreno(
     private val proyeccion: ProyeccionPlana,
     private val fuente: FuenteAltura,
     val exageracion: Double,
+    val radioSueloM: Double = RADIO_SUELO_M,
+    val holguraSueloM: Double = HOLGURA_SUELO_M,
 ) {
     private val cache = HashMap<Long, Double>()
 
@@ -81,7 +83,7 @@ internal class Terreno(
     fun maximoEnRadio(
         x: Double,
         y: Double,
-        radio: Double = RADIO_SUELO_M,
+        radio: Double = radioSueloM,
     ): Double {
         var m = altura(x, y)
         for (k in 0 until PUNTOS_ANILLO) {
@@ -129,7 +131,7 @@ internal class Terreno(
         objetivo: Vec3,
         coche: Vec3,
     ): Boolean =
-        camara.z >= maximoEnRadio(camara.x, camara.y) + HOLGURA_SUELO_M &&
+        camara.z >= maximoEnRadio(camara.x, camara.y) + holguraSueloM &&
             despejada(camara, objetivo) &&
             despejada(camara, coche)
 

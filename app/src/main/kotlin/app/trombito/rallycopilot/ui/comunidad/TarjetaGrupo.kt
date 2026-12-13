@@ -66,7 +66,7 @@ internal fun TarjetaGrupo(
             horizontalArrangement = Arrangement.spacedBy(Espacio.m),
         ) {
             Icon(
-                imageVector = IconosComunidad.Grupo,
+                imageVector = Iconos.Grupo,
                 contentDescription = null,
                 tint = MaterialTheme.colorScheme.primary,
                 modifier = Modifier.size(ICONO_TARJETA),

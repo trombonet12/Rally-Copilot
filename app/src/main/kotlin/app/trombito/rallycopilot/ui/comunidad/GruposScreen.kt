@@ -106,7 +106,7 @@ fun GruposScreen(
 
             !estado.normasAceptadas -> {
                 EstadoVacioWrc(
-                    icono = IconosComunidad.Grupo,
+                    icono = Iconos.Grupo,
                     titulo = stringResource(R.string.comunidad_grupos_sin_normas_titulo),
                     texto = stringResource(R.string.comunidad_grupos_sin_normas_texto),
                     etiqueta = ETIQUETA_GRUPOS_SIN_NORMAS,
@@ -156,7 +156,7 @@ private fun ColumnScope.ContenidoGrupos(
 ) {
     if (estado.grupos.isEmpty()) {
         EstadoVacioWrc(
-            icono = IconosComunidad.Grupo,
+            icono = Iconos.Grupo,
             titulo = stringResource(R.string.comunidad_grupos_vacio_titulo),
             texto = stringResource(R.string.comunidad_grupos_vacio_texto),
             etiqueta = ETIQUETA_GRUPOS_VACIO,
@@ -231,7 +231,7 @@ private fun BarraAcciones(
             onClick = onUnirse,
             modifier = Modifier.weight(1f).heightIn(min = Medidas.accionPrincipal).testTag(ETIQUETA_GRUPOS_UNIRSE),
         ) {
-            Icon(IconosComunidad.Qr, contentDescription = null, modifier = Modifier.size(ICONO_BOTON))
+            Icon(Iconos.Qr, contentDescription = null, modifier = Modifier.size(ICONO_BOTON))
             Text(
                 text = stringResource(R.string.comunidad_unirse),
                 style = MaterialTheme.typography.labelLarge,
@@ -310,7 +310,7 @@ private fun DialogoUnirse(
                             .heightIn(min = Medidas.zonaTactil)
                             .testTag(ETIQUETA_UNIRSE_ESCANEAR),
                 ) {
-                    Icon(IconosComunidad.Camara, contentDescription = null, modifier = Modifier.size(ICONO_BOTON))
+                    Icon(Iconos.Camara, contentDescription = null, modifier = Modifier.size(ICONO_BOTON))
                     Text(
                         text = stringResource(R.string.comunidad_unirse_escanear),
                         style = MaterialTheme.typography.labelLarge,

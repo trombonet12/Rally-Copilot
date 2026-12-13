@@ -17,7 +17,6 @@ import org.maplibre.geojson.FeatureCollection
 import org.maplibre.geojson.Point
 
 private const val ID_FUENTE = "coches-grupo-fuente"
-private const val ID_CAPA_ROTULO = "coches-grupo-rotulo-capa"
 private const val PREFIJO_IMAGEN = "coche-grupo-"
 internal const val PROPIEDAD_RUMBO_COCHE = PROPIEDAD_RUMBO_MARCADOR
 internal const val PROPIEDAD_IMAGEN_COCHE = PROPIEDAD_IMAGEN_MARCADOR
@@ -37,9 +36,9 @@ private const val SEGUNDOS_MINUTO = 60
 private const val MS_SEGUNDO = 1_000L
 
 /**
- * Otro coche del grupo listo para pintar: [etiqueta] ya trae su nombre (y «hace N s» si está congelado) y [rotulo] lo
- * que se escribe sobre su flecha (nombre, velocidad y distancia al jugador) con su inicial y los datos de su tarjeta.
- * Sin [rotulo] (pruebas) la flecha lleva solo la etiqueta.
+ * Otro coche del grupo listo para pintar: [etiqueta] ya trae su nombre (y «hace N s» si está congelado) y [rotulo] la
+ * inicial de su flecha y los datos de su tarjeta al tocarlo (nombre, velocidad y distancia al jugador); no se escribe
+ * nada fijo sobre la flecha. Sin [rotulo] (pruebas) la tarjeta lleva solo la etiqueta.
  */
 @Immutable
 data class CocheGrupoMapa(
@@ -122,10 +121,10 @@ internal fun nombreImagenCoche(color: Int): String = PREFIJO_IMAGEN + Integer.to
 
 /**
  * Los otros coches de la sesión: la flecha común de los marcadores ([flechaMarcador]) del color de cada miembro con su
- * inicial dentro, girada según su rumbo en el mapa y atenuada al 50 % si la posición es estimada. Un poco por encima,
- * su rótulo con el nombre, la velocidad y la distancia al jugador. Se desliza suavemente de una posición a la
- * siguiente. Dos `SymbolLayer` por mapa (flechas y rótulos), instaladas justo antes de la ubicación (por debajo del
- * coche propio y del bocadillo). Sin sesión la fuente queda vacía. Una instancia por mapa: recuerda lo dibujado. Al
+ * inicial dentro, girada según su rumbo en el mapa y atenuada al 50 % si la posición es estimada. Sin rótulo fijo: el
+ * nombre, la velocidad y la distancia al jugador salen solo al tocar la flecha. Se desliza suavemente de una posición a
+ * la siguiente. Una `SymbolLayer` por mapa, instalada justo antes de la ubicación (por debajo del coche propio y del
+ * bocadillo). Sin sesión la fuente queda vacía. Una instancia por mapa: recuerda lo dibujado. Al
  * tocar una flecha, ver [IDS_CAPAS_MARCADORES_TOCABLES] y [fichaDeFeature].
  */
 internal class CapaCochesGrupo {
@@ -157,14 +156,13 @@ internal class CapaCochesGrupo {
                 opacidad = opacidadPorEstimada(),
             ),
         )
-        val conRotulo = Expression.has(PROPIEDAD_ROTULO)
-        estilo.addLayer(capaRotulos(ID_CAPA_ROTULO, ID_FUENTE, opacidadPorEstimada(), conRotulo))
     }
 
     /**
-     * Pone los [coches] vigentes. Si solo cambian sus rótulos (la distancia al jugador cambia con cada fijación) las
-     * posiciones no se vuelven a animar: sin deslizamiento en marcha se envía la fuente tal cual y, con uno en marcha
-     * hacia las mismas posiciones, este sigue (en vez de empezar otro de 2 s) y recoge los rótulos nuevos.
+     * Pone los [coches] vigentes. Si solo cambian los datos de su tarjeta (la distancia al jugador cambia con cada
+     * fijación) las posiciones no se vuelven a animar y ni siquiera se reenvía la fuente: no hay rótulos fijos que
+     * repintar (la tarjeta lee los [vigentes]). Con un deslizamiento en marcha hacia las mismas posiciones, este sigue
+     * (en vez de empezar otro de 2 s) y recoge los datos nuevos.
      */
     fun actualizar(
         estilo: Style,
@@ -179,6 +177,10 @@ internal class CapaCochesGrupo {
         when {
             animador?.isRunning == true && destino != null && mismoMovimiento(destino, coches) -> {
                 destinoAnimacion = coches
+            }
+
+            animador?.isRunning != true && origen.isNotEmpty() && mismaImagen(origen, coches) -> {
+                // Solo cambian los datos de la tarjeta: lo dibujado sigue valiendo.
             }
 
             coches.isEmpty() || origen.isEmpty() || mismoMovimiento(origen, coches) -> {
@@ -284,6 +286,20 @@ internal fun mismoMovimiento(
 ): Boolean =
     a.size == b.size &&
         a.zip(b).all { (x, y) -> x.autor == y.autor && x.posicion == y.posicion && x.rumboGrados == y.rumboGrados }
+
+/**
+ * Si lo que se ve de los coches de [b] es igual a lo de [a]: mismo movimiento ([mismoMovimiento]), color, etiqueta y
+ * atenuado. Lo demás (velocidad y distancia de la tarjeta) no se dibuja, así que no obliga a repintar.
+ */
+internal fun mismaImagen(
+    a: List<CocheGrupoMapa>,
+    b: List<CocheGrupoMapa>,
+): Boolean =
+    mismoMovimiento(a, b) &&
+        a.zip(b).all { (x, y) ->
+            x.color == y.color && x.etiqueta == y.etiqueta && x.estimada == y.estimada &&
+                x.rotulo?.inicial == y.rotulo?.inicial
+        }
 
 /**
  * Cada coche de [hasta] a la [fraccion] (0..1) del deslizamiento desde su posición en [desde] (mismo autor):

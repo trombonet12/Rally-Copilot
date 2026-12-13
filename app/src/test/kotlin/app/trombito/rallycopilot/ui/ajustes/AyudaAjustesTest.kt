@@ -85,7 +85,9 @@ class AyudaAjustesTest {
         val modificadores = banco.textos(banco.conEtiqueta(ETIQUETA_AYUDA_NOTAS_MODIFICADORES))
         listOf("LARGA", "MUY LARGA", "CIERRA", "ABRE").forEach { assertTrue("Falta $it", it in modificadores) }
         val avisos = banco.textos(banco.conEtiqueta(ETIQUETA_AYUDA_NOTAS_AVISOS))
-        listOf("Puente", "Rotonda", "Badén", "Cuidado").forEach { assertTrue("Falta $it", it in avisos) }
+        listOf("Puente", "Rotonda", "Resalto", "Badén", "Cambio de rasante", "Paso de peatones", "Cuidado").forEach {
+            assertTrue("Falta $it", it in avisos)
+        }
     }
 
     @Test

@@ -4,10 +4,10 @@ import app.trombito.rallycopilot.motor.geo.PuntoGeo
 import app.trombito.rallycopilot.motor.ruta.SegmentoExploracion
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
-import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
+/** La línea de tiempo de la animación (pura): 5 s, con la geometría aparte y solo cuentas y opacidades. */
 class CapaExploracionTest {
     private fun linea(
         norte: Double,
@@ -23,245 +23,182 @@ class CapaExploracionTest {
             CandidataExploracion("tu-camino", TipoCandidata.TU_CAMINO, linea(3.0)),
         )
 
-    private fun LineaTiempoExploracion.tipos(ahora: Long) = fotograma(ahora).lineas.map { it.tipo }
+    private fun animacion(
+        segmentos: Int = 100,
+        elegida: String? = "rapida",
+    ) = EntradaExploracion(segmentos(segmentos), candidatas, elegida, ocultarRuta = true)
+
+    private fun tiempo(
+        entrada: EntradaExploracion,
+        desde: Long = 0L,
+    ) = LineaTiempoExploracion().also { it.entrar(entrada, desde) }
 
     @Test
     fun `sin nada que enseñar el fotograma esta vacio y quieto`() {
-        val tiempo = LineaTiempoExploracion()
-        tiempo.entrar(EntradaExploracion.VACIA, 0L)
-        val f = tiempo.fotograma(500L)
-        assertTrue(f.lineas.isEmpty())
+        val f = LineaTiempoExploracion().fotograma(0)
+        assertEquals(Fotograma(), f)
         assertFalse(f.animando)
         assertFalse(f.pulsando)
     }
 
     @Test
-    fun `los segmentos aparecen en orden durante el revelado`() {
-        val tiempo = LineaTiempoExploracion()
-        tiempo.entrar(EntradaExploracion(calculando = true, segmentos = segmentos(100)), 1_000L)
-        val alPrincipio = tiempo.fotograma(1_000L + 200L).lineas.map { it.clave }
-        val aMedias = tiempo.fotograma(1_000L + 800L).lineas.map { it.clave }
-        val alFinal = tiempo.fotograma(1_000L + REVELADO_MIN_MS + 100L).lineas.map { it.clave }
-        assertTrue(alPrincipio.size < aMedias.size)
-        assertTrue(aMedias.size < alFinal.size)
-        assertEquals((0 until 100).toList(), alFinal)
-        // Siempre los primeros, nunca saltándose uno.
-        assertEquals((0 until aMedias.size).toList(), aMedias)
+    fun `los segmentos de la exploracion aparecen en orden durante el revelado`() {
+        val t = tiempo(animacion())
+        val inicio = t.fotograma(0)
+        val mitad = t.fotograma(REVELADO_MS / 2)
+        val final = t.fotograma(REVELADO_MS)
+        assertTrue(inicio.reveladas in 1..5)
+        assertTrue("a la mitad, la mitad: ${mitad.reveladas}", mitad.reveladas in 45..55)
+        assertEquals(100, final.reveladas)
+        assertTrue(inicio.animando && mitad.animando)
     }
 
     @Test
-    fun `el revelado dura entre 1,5 y 2,5 segundos`() {
-        val poco = LineaTiempoExploracion()
-        poco.entrar(EntradaExploracion(calculando = true, segmentos = segmentos(5)), 0L)
-        assertEquals(5, poco.fotograma(REVELADO_MIN_MS + 10L).lineas.size)
-        val mucho = LineaTiempoExploracion()
-        mucho.entrar(EntradaExploracion(calculando = true, segmentos = segmentos(900)), 0L)
-        assertTrue(mucho.fotograma(REVELADO_MAX_MS - 100L).lineas.size < 900)
-        assertEquals(900, mucho.fotograma(REVELADO_MAX_MS + 10L).lineas.size)
-    }
-
-    @Test
-    fun `el segmento recien abierto brilla y luego queda tenue`() {
-        val tiempo = LineaTiempoExploracion()
-        tiempo.entrar(EntradaExploracion(calculando = true, segmentos = segmentos(10)), 0L)
-        val primero = 0
-        val recien = tiempo.fotograma(APARECE_SEGMENTO_MS + 10L).lineas.single { it.clave == primero }
-        val despues = tiempo.fotograma(REVELADO_MIN_MS).lineas.single { it.clave == primero }
-        assertTrue(recien.opacidad > despues.opacidad)
-        assertEquals(OPACIDAD_TENUE, despues.opacidad, 0.001f)
-        assertTrue(tiempo.tipos(REVELADO_MIN_MS).all { it == TipoLinea.EXPLORA })
-    }
-
-    @Test
-    fun `terminado el revelado el fotograma queda quieto hasta que llegan las candidatas`() {
-        val tiempo = LineaTiempoExploracion()
-        tiempo.entrar(EntradaExploracion(calculando = true, segmentos = segmentos(20)), 0L)
-        assertTrue(tiempo.fotograma(500L).animando)
-        assertFalse(tiempo.fotograma(REVELADO_MIN_MS + FRENTE_MS + 10L).animando)
-    }
-
-    @Test
-    fun `una misma entrada repetida no reinicia la animacion`() {
-        val tiempo = LineaTiempoExploracion()
-        val entrada = EntradaExploracion(calculando = true, segmentos = segmentos(20))
-        tiempo.entrar(entrada, 0L)
-        tiempo.entrar(entrada.copy(), 900L)
-        assertEquals(20, tiempo.fotograma(REVELADO_MIN_MS + 10L).lineas.size)
-    }
-
-    @Test
-    fun `sin conectividad no hay exploracion y las candidatas entran solas`() {
-        val tiempo = LineaTiempoExploracion()
-        tiempo.entrar(EntradaExploracion(calculando = true), 0L)
-        assertTrue(tiempo.fotograma(1_000L).lineas.isEmpty())
-        tiempo.entrar(EntradaExploracion(candidatas = candidatas), 1_000L)
-        val f = tiempo.fotograma(1_000L + 2 * ESCALON_CANDIDATA_MS + APARECE_CANDIDATA_MS)
-        assertEquals(3, f.lineas.size)
-        assertTrue(f.lineas.all { it.tipo == TipoLinea.CANDIDATA })
-        assertEquals(candidatas.map { it.tipo.color }, f.lineas.map { it.color })
+    fun `solo brillan los ultimos segmentos abiertos y los demas quedan tenues`() {
+        val t = tiempo(animacion())
+        val f = t.fotograma(REVELADO_MS / 2)
+        assertTrue(f.desdeFrente < f.reveladas)
+        assertTrue("el frente es una ventana corta: ${f.reveladas - f.desdeFrente}", f.reveladas - f.desdeFrente <= 25)
+        // Al acabar el revelado ya no brilla ninguno.
+        assertEquals(100, t.fotograma(REVELADO_MS).desdeFrente)
     }
 
     @Test
     fun `las candidatas no salen antes de acabar el revelado y la exploracion se desvanece`() {
-        val tiempo = LineaTiempoExploracion()
-        tiempo.entrar(EntradaExploracion(calculando = true, segmentos = segmentos(50)), 0L)
-        // Valhalla contesta a los 300 ms: las candidatas esperan al final del revelado (1,5 s).
-        tiempo.entrar(EntradaExploracion(segmentos = segmentos(50), candidatas = candidatas), 300L)
-        assertTrue(tiempo.tipos(1_000L).none { it == TipoLinea.CANDIDATA })
-        val entrando = tiempo.fotograma(REVELADO_MIN_MS + ESCALON_CANDIDATA_MS + 50L)
-        assertTrue(entrando.lineas.any { it.tipo == TipoLinea.CANDIDATA })
-        assertTrue(entrando.lineas.any { it.tipo == TipoLinea.EXPLORA })
-        val despues = tiempo.fotograma(REVELADO_MIN_MS + DESVANECE_EXPLORACION_MS + 10L)
-        assertTrue(despues.lineas.none { it.tipo == TipoLinea.EXPLORA })
+        val t = tiempo(animacion())
+        assertEquals(0, t.fotograma(REVELADO_MS - 1).candidatasVisibles)
+        assertEquals(1f, t.fotograma(REVELADO_MS - 1).opacidadExploracion, 1e-6f)
+        assertEquals(1, t.fotograma(REVELADO_MS).candidatasVisibles)
+        assertEquals(2, t.fotograma(REVELADO_MS + ESCALON_CANDIDATA_MS).candidatasVisibles)
+        assertEquals(3, t.fotograma(REVELADO_MS + 2 * ESCALON_CANDIDATA_MS).candidatasVisibles)
+        val desvanecida = t.fotograma(REVELADO_MS + DESVANECE_EXPLORACION_MS)
+        assertEquals(0f, desvanecida.opacidadExploracion, 1e-6f)
     }
 
     @Test
-    fun `la elegida pasa al rojo de ruta y el resto se desvanece en 600 ms`() {
-        val tiempo = LineaTiempoExploracion()
-        tiempo.entrar(EntradaExploracion(candidatas = candidatas), 0L)
-        tiempo.entrar(EntradaExploracion(candidatas = candidatas, elegida = "curvas"), 100L)
-        val inicio = ESPERA_ELECCION_MS
-        // Antes de decidir todas se ven con su color.
-        val antes = tiempo.fotograma(inicio - 10L)
-        assertEquals(3, antes.lineas.size)
-        assertTrue(antes.lineas.none { it.tipo == TipoLinea.ELEGIDA })
-        // A mitad del desvanecimiento las demás ya son más tenues y la elegida va a su rojo.
-        val aMedias = tiempo.fotograma(inicio + DESVANECE_RESTO_MS / 2)
-        val elegida = aMedias.lineas.single { it.tipo == TipoLinea.ELEGIDA }
-        assertEquals(COLOR_RUTA, elegida.color)
-        assertEquals(candidatas[1].puntos, elegida.puntos)
-        assertEquals(elegida, aMedias.lineas.last())
-        assertTrue(aMedias.lineas.filter { it.tipo == TipoLinea.CANDIDATA }.all { it.opacidad < OPACIDAD_CANDIDATA })
-        assertTrue(aMedias.animando)
-        // Pasados los 600 ms solo queda la elegida, a plena opacidad, y todo está quieto.
-        val fin = tiempo.fotograma(inicio + DESVANECE_RESTO_MS + 10L)
-        assertEquals(listOf(TipoLinea.ELEGIDA), fin.lineas.map { it.tipo })
-        assertEquals(1f, fin.lineas.single().opacidad, 0.001f)
-        assertFalse(fin.animando)
+    fun `la elegida pasa al rojo de ruta y las demas se desvanecen y despues queda quieta`() {
+        val t = tiempo(animacion())
+        val antes = t.fotograma(REVELADO_MS + ESPERA_ELECCION_MS - 1)
+        assertEquals(0f, antes.opacidadElegida, 1e-6f)
+        assertTrue(antes.opacidadCandidatas > 0.5f)
+
+        val fin = t.fotograma(REVELADO_MS + ESPERA_ELECCION_MS + DESVANECE_RESTO_MS)
+        assertEquals(1f, fin.opacidadElegida, 1e-6f)
+        assertEquals(0f, fin.opacidadCandidatas, 1e-6f)
+        assertFalse("quieta: no hace falta seguir pidiendo fotogramas", fin.animando)
+    }
+
+    @Test
+    fun `la animacion entera cabe en los 5 segundos y despues no hay fotogramas`() {
+        val t = tiempo(animacion())
+        assertEquals(5_000L, DURACION_BUSQUEDA_MS)
+        assertTrue(t.fotograma(DURACION_BUSQUEDA_MS - 1).let { !it.animando })
+        // Hasta el último instante en que algo cambia, sí pide fotogramas.
+        assertTrue(t.fotograma(REVELADO_MS + ESPERA_ELECCION_MS).animando)
+    }
+
+    @Test
+    fun `una misma entrada repetida no reinicia la animacion`() {
+        val t = tiempo(animacion())
+        val antes = t.fotograma(1_000)
+        t.entrar(animacion(), 4_000)
+        assertEquals(antes, t.fotograma(1_000))
+    }
+
+    @Test
+    fun `un cambio de elegida o de candidatas con la animacion en marcha no la reinicia`() {
+        val t = tiempo(animacion())
+        val avance = t.fotograma(1_500).reveladas
+        t.entrar(animacion(elegida = "curvas"), 1_500)
+        assertEquals(avance, t.fotograma(1_500).reveladas)
+    }
+
+    @Test
+    fun `sin conectividad no hay exploracion y las candidatas entran solas desde el principio`() {
+        val t = tiempo(EntradaExploracion(candidatas = candidatas, elegida = "rapida", ocultarRuta = true))
+        val f = t.fotograma(0)
+        assertEquals(0, f.reveladas)
+        assertEquals(1, f.candidatasVisibles)
+        assertEquals(0f, f.opacidadExploracion, 1e-6f)
     }
 
     @Test
     fun `una elegida que no esta entre las candidatas no las borra`() {
-        val tiempo = LineaTiempoExploracion()
-        tiempo.entrar(EntradaExploracion(candidatas = candidatas, elegida = "otra"), 0L)
-        val f = tiempo.fotograma(ESPERA_ELECCION_MS + DESVANECE_RESTO_MS + 100L)
-        assertEquals(3, f.lineas.size)
-        assertTrue(f.lineas.none { it.tipo == TipoLinea.ELEGIDA })
+        val t = tiempo(animacion(elegida = "no-existe"))
+        val f = t.fotograma(REVELADO_MS + ESPERA_ELECCION_MS + DESVANECE_RESTO_MS)
+        assertEquals(0f, f.opacidadElegida, 1e-6f)
+        assertTrue(f.opacidadCandidatas > 0.5f)
     }
 
     @Test
     fun `al volver a la entrada vacia se limpia todo`() {
-        val tiempo = LineaTiempoExploracion()
-        tiempo.entrar(EntradaExploracion(calculando = true, segmentos = segmentos(10)), 0L)
-        tiempo.entrar(EntradaExploracion(candidatas = candidatas, elegida = "rapida"), 100L)
-        tiempo.entrar(EntradaExploracion.VACIA, 5_000L)
-        val f = tiempo.fotograma(5_100L)
-        assertTrue(f.lineas.isEmpty())
-        assertFalse(f.animando)
+        val t = tiempo(animacion())
+        t.fotograma(1_000)
+        t.entrar(EntradaExploracion.VACIA, 2_000)
+        assertEquals(Fotograma(), t.fotograma(2_000))
     }
 
     @Test
-    fun `un recalculo vuelve a empezar la exploracion`() {
-        val tiempo = LineaTiempoExploracion()
-        tiempo.entrar(EntradaExploracion(candidatas = candidatas, elegida = "rapida"), 0L)
-        tiempo.entrar(EntradaExploracion(calculando = true, segmentos = segmentos(30)), 10_000L)
-        val f = tiempo.fotograma(10_000L + 100L)
-        assertTrue(f.lineas.all { it.tipo == TipoLinea.EXPLORA })
-        assertTrue(f.lineas.isNotEmpty())
+    fun `preparando la animacion la linea esta oculta pero no se ve nada animandose`() {
+        val entrada = EntradaExploracion(ocultarRuta = true)
+        assertTrue(entrada.activa)
+        assertEquals(Fotograma(), tiempo(entrada).fotograma(0))
     }
 
     @Test
     fun `en libre el camino probable es una linea y pulsa`() {
-        val tiempo = LineaTiempoExploracion()
-        val camino = linea(5.0, largo = 6)
-        tiempo.entrar(EntradaExploracion(caminoProbable = camino), 0L)
-        val f = tiempo.fotograma(100L)
-        val unica = f.lineas.single()
-        assertEquals(TipoLinea.PROBABLE, unica.tipo)
-        assertEquals(camino, unica.puntos)
+        val camino = linea(0.0, 5)
+        val t = tiempo(EntradaExploracion(caminoProbable = camino))
+        val f = t.fotograma(0)
         assertTrue(f.pulsando)
         assertFalse(f.animando)
-        // Un camino de un solo punto no se dibuja.
-        tiempo.entrar(EntradaExploracion(caminoProbable = camino.take(1)), 200L)
-        assertTrue(tiempo.fotograma(300L).lineas.isEmpty())
+        assertEquals(1, exploracionGeoJson(EntradaExploracion(caminoProbable = camino)).features()!!.size)
     }
 
     @Test
-    fun `el camino probable se oculta mientras se calcula una ruta`() {
-        val tiempo = LineaTiempoExploracion()
-        tiempo.entrar(EntradaExploracion(calculando = true, caminoProbable = linea(5.0, 6)), 0L)
-        assertTrue(tiempo.fotograma(100L).lineas.isEmpty())
+    fun `el camino probable se oculta con la animacion`() {
+        val t = tiempo(EntradaExploracion(candidatas = candidatas, caminoProbable = linea(0.0, 5), ocultarRuta = true))
+        assertFalse(t.fotograma(0).pulsando)
     }
 
     @Test
     fun `el pulso queda entre sus limites y varia`() {
-        val valores = (0L until PERIODO_PULSO_MS step 100L).map { opacidadPulso(it) }
-        assertTrue(valores.all { it in (PULSO_MIN - 0.001f)..(PULSO_MAX + 0.001f) })
-        assertTrue(valores.max() > valores.min() + 0.2f)
-        assertEquals(opacidadPulso(0L), opacidadPulso(PERIODO_PULSO_MS), 0.001f)
-    }
-
-    private fun fotogramaCon(
-        clave: Int,
-        opacidad: Float,
-    ) = Fotograma(listOf(LineaVisual(clave, TipoLinea.EXPLORA, COLOR_EXPLORA, opacidad, linea(0.0))), false, false)
-
-    @Test
-    fun `la huella cambia con las lineas y su opacidad`() {
-        val a = fotogramaCon(1, 0.4f)
-        assertEquals(a.huella, fotogramaCon(1, 0.41f).huella)
-        assertNotEquals(a.huella, fotogramaCon(1, 0.6f).huella)
-        assertNotEquals(a.huella, fotogramaCon(2, 0.4f).huella)
+        val valores = (0 until 36).map { opacidadPulso(it * 50L) }
+        assertTrue(valores.all { it in PULSO_MIN..PULSO_MAX })
+        assertTrue(valores.max() - valores.min() > 0.2f)
     }
 
     @Test
-    fun `un camino probable nuevo cambia la huella aunque tenga la misma clave y opacidad`() {
-        val tiempo = LineaTiempoExploracion()
-        tiempo.entrar(EntradaExploracion(caminoProbable = linea(5.0, largo = 6)), 0L)
-        val antes = tiempo.fotograma(100L)
-        // El coche avanza: otro camino, con los mismos puntos de largo y la misma clave y opacidad.
-        tiempo.entrar(EntradaExploracion(caminoProbable = linea(5.0005, largo = 6)), 1_100L)
-        val despues = tiempo.fotograma(1_200L)
-        assertEquals(antes.lineas.single().clave, despues.lineas.single().clave)
-        assertEquals(antes.lineas.single().opacidad, despues.lineas.single().opacidad, 0f)
-        assertNotEquals(antes.huella, despues.huella)
+    fun `la geometria se manda entera una vez con orden e indice y la elegida repetida`() {
+        val entrada = animacion(segmentos = 4)
+        val features = exploracionGeoJson(entrada).features()!!
+        // 4 segmentos + 3 candidatas + la elegida repetida.
+        assertEquals(8, features.size)
+        val exploracion = features.filter { it.getStringProperty(PROPIEDAD_TIPO_LINEA) == "exp" }
+        assertEquals(listOf(0, 1, 2, 3), exploracion.map { it.getNumberProperty(PROPIEDAD_ORDEN_LINEA).toInt() })
+        val elegida = features.single { it.getStringProperty(PROPIEDAD_TIPO_LINEA) == "eleg" }
+        assertEquals(0, elegida.getNumberProperty(PROPIEDAD_INDICE_LINEA).toInt())
+        assertEquals("#E5AB46", exploracion.first().getStringProperty(PROPIEDAD_COLOR_LINEA))
     }
 
     @Test
-    fun `una candidata con el mismo id pero otro trazo cambia la huella`() {
-        val a = listOf(CandidataExploracion("rapida", TipoCandidata.RAPIDA, linea(1.0)))
-        val b = listOf(CandidataExploracion("rapida", TipoCandidata.RAPIDA, linea(1.5)))
-        val tiempo = LineaTiempoExploracion()
-        tiempo.entrar(EntradaExploracion(candidatas = a), 0L)
-        val antes = tiempo.fotograma(1_000L)
-        tiempo.entrar(EntradaExploracion(candidatas = b), 1_100L)
-        assertNotEquals(antes.huella, tiempo.fotograma(1_200L).huella)
+    fun `el geojson descarta lineas de un punto`() {
+        val entrada = EntradaExploracion(listOf(SegmentoExploracion(0, 1, linea(0.0, 1))), ocultarRuta = true)
+        assertTrue(exploracionGeoJson(entrada).features()!!.isEmpty())
     }
-
-    @Test
-    fun `el geojson lleva tipo color y opacidad y descarta lineas de un punto`() {
-        val lineas =
-            listOf(
-                LineaVisual(1, TipoLinea.CANDIDATA, 0xFF7CC4FF.toInt(), 0.5f, linea(0.0)),
-                LineaVisual(2, TipoLinea.ELEGIDA, COLOR_RUTA, 1f, linea(1.0)),
-                LineaVisual(3, TipoLinea.EXPLORA, COLOR_EXPLORA, 1f, linea(2.0).take(1)),
-            )
-        val features = exploracionGeoJson(lineas).features().orEmpty()
-        assertEquals(2, features.size)
-        assertEquals("cand", features[0].getStringProperty(PROPIEDAD_TIPO_LINEA))
-        assertEquals("#7CC4FF", features[0].getStringProperty(PROPIEDAD_COLOR_LINEA))
-        assertEquals(0.5f, features[0].getNumberProperty(PROPIEDAD_OPACIDAD_LINEA).toFloat(), 0.001f)
-        assertEquals("eleg", features[1].getStringProperty(PROPIEDAD_TIPO_LINEA))
-        assertEquals(hex(COLOR_RUTA), features[1].getStringProperty(PROPIEDAD_COLOR_LINEA))
-    }
-
-    private fun hex(color: Int): String = "#%06X".format(color and 0xFFFFFF)
 
     @Test
     fun `la entrada vacia no esta activa`() {
         assertFalse(EntradaExploracion.VACIA.activa)
-        assertTrue(EntradaExploracion(calculando = true).activa)
-        assertTrue(EntradaExploracion(caminoProbable = linea(0.0)).activa)
-        assertFalse(EntradaExploracion(caminoProbable = linea(0.0).take(1)).activa)
+        assertFalse(EntradaExploracion.VACIA.ocultarRuta)
+    }
+
+    @Test
+    fun `el calculo de un fotograma con mil segmentos es barato`() {
+        val t = tiempo(animacion(segmentos = 1_000))
+        val inicio = System.nanoTime()
+        repeat(150) { t.fotograma(it * 33L) } // los 5 s a ~30 fps
+        val medioUs = (System.nanoTime() - inicio) / 150 / 1_000
+        assertTrue("fotograma medio ${medioUs}us", medioUs < 2_000)
     }
 }

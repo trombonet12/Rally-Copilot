@@ -46,7 +46,7 @@ internal class RotuloBalizas(
                 when (tipo) {
                     TipoBaliza.SALIDA -> Paleta.VERDE
                     TipoBaliza.META -> Paleta.BLANCO
-                    TipoBaliza.PICO_G -> Paleta.AMBAR
+                    TipoBaliza.PICO_G, TipoBaliza.FANTASMA -> Paleta.AMBAR
                 }
             escribir(tipo, balizas.numeros[i], balizas.gs[i])
             etiqueta(x, y, color)
@@ -71,6 +71,13 @@ internal class RotuloBalizas(
 
             TipoBaliza.META -> {
                 p.buf.anadir(textos.meta)
+            }
+
+            TipoBaliza.FANTASMA -> {
+                p.buf
+                    .anadir(textos.record)
+                    .anadir(' ')
+                    .delta(numero.toLong())
             }
 
             TipoBaliza.PICO_G -> {

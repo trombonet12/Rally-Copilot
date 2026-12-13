@@ -38,7 +38,6 @@ import app.trombito.rallycopilot.ui.copiloto.CopilotoUiState
 import app.trombito.rallycopilot.ui.copiloto.ETIQUETA_AVISAR_INCIDENCIAS
 import app.trombito.rallycopilot.ui.copiloto.ETIQUETA_AVISAR_RADARES
 import app.trombito.rallycopilot.ui.copiloto.ETIQUETA_AVISAR_VELOCIDAD
-import app.trombito.rallycopilot.ui.copiloto.IconosVoz
 import app.trombito.rallycopilot.ui.navegacion.notas.iconoAviso
 import app.trombito.rallycopilot.ui.theme.Espacio
 import app.trombito.rallycopilot.ui.theme.EtiquetaIcono
@@ -91,7 +90,7 @@ internal fun nombreChip(tipo: TipoAviso): String =
     tipo.palabra.ifBlank { tipo.frase }.replaceFirstChar { it.uppercase() }
 
 /**
- * Los chips de «Qué canta», en este orden: los 16 tipos de aviso con el icono que lleva cada uno en el mapa, la salida
+ * Los chips de «Qué canta», en este orden: los 17 tipos de aviso con el icono que lleva cada uno en el mapa, la salida
  * de autopista, los tres avisos por voz (radares e incidencias, que además ocultan su capa del mapa, y velocidad) y la
  * animación «buscando camino».
  * Cruces, puentes, resaltos, rasantes y rotondas siguen con sus interruptores de siempre; el resto de tipos se
@@ -198,7 +197,7 @@ private fun chipsDeFamilias(
         ),
         ChipQueCanta(
             etiqueta = ETIQUETA_AVISAR_VELOCIDAD,
-            icono = IconoChip(vector = IconosVoz.Velocimetro),
+            icono = IconoChip(vector = Iconos.Velocimetro),
             nombre = stringResource(R.string.avisos_velocidad),
             descripcion = stringResource(R.string.avisos_velocidad_descripcion),
             activo = estado.avisarVelocidad,
@@ -207,7 +206,7 @@ private fun chipsDeFamilias(
         // La animación «buscando camino» del mapa: no es un aviso, pero se apaga junto a ellos.
         ChipQueCanta(
             etiqueta = ETIQUETA_MOSTRAR_EXPLORACION,
-            icono = IconoChip(vector = Iconos.Direcciones),
+            icono = IconoChip(vector = Iconos.Explorar),
             nombre = stringResource(R.string.conduccion_exploracion),
             descripcion = stringResource(R.string.conduccion_exploracion_descripcion),
             activo = estado.mostrarExploracion,

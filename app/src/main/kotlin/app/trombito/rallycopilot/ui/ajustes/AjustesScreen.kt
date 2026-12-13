@@ -58,6 +58,8 @@ data class AccionesAjustes(
     val onGrupos: () -> Unit = {},
     val onNivelZoom: (Int) -> Unit = {},
     val onIcono: (IconoPosicion) -> Unit = {},
+    /** Ajustes > Mapa > Icono de posición: la pantalla donde se elige y se personaliza el marcador. */
+    val onIconoPosicion: () -> Unit = {},
     val onOrientacion: (Orientacion) -> Unit = {},
     val onAnticipacion: (NivelAnticipacion) -> Unit = {},
     val onNotasSimplificadas: (Boolean) -> Unit = {},
@@ -74,6 +76,7 @@ data class AccionesAjustes(
     val onCapa: (CapaMapa) -> Unit = {},
     val onRelieve: (Boolean) -> Unit = {},
     val onEfectoWalkie: (Boolean) -> Unit = {},
+    val onObrasProgramadas: (Boolean) -> Unit = {},
     val onCronometrar: (Boolean) -> Unit = {},
     val onNotasGrandes: (Boolean) -> Unit = {},
     val onAvisarCruces: (Boolean) -> Unit = {},

@@ -60,20 +60,18 @@
  6390 m  derecha seis larga, cien  [13° R621 m]
  6640 m  derecha cinco y  [33° R80 m]
  6705 m  izquierda cinco, cincuenta  [47° R55 m]
- 6708 m  cambio de rasante
  6820 m  derecha seis y  [25° R142 m]
  6915 m  cuidado, izquierda cuatro, cien  [69° R40 m]
  7090 m  cuidado, derecha uno muy larga, cincuenta  [163° R82 m]
  7415 m  izquierda seis, ciento cincuenta  [17° R159 m]
- 7578 m  cuidado, resalto
+ 7578 m  bandas sonoras
  7675 m  izquierda cuatro, treinta  [80° R44 m]
- 7762 m  cuidado, resalto
+ 7762 m  bandas sonoras
  7805 m  cuidado, derecha uno larga cierra y  [179° R28 m]
  7876 m  stop
- 7955 m  cuidado, resalto, izquierda seis y  [22° R137 m]
+ 7955 m  bandas sonoras, izquierda seis y  [22° R137 m]
  8040 m  cuidado, derecha cuatro cierra, cincuenta  [86° R40 m]
- 8157 m  cuidado, resalto
- 8158 m  cambio de rasante
+ 8157 m  bandas sonoras
  8180 m  derecha seis y  [13° R197 m]
  8250 m  cuidado, izquierda cuatro, ochenta  [81° R41 m]
  8430 m  izquierda cinco, ciento cincuenta  [45° R75 m]
@@ -81,7 +79,7 @@
  8825 m  derecha cuatro larga, cuarenta  [71° R78 m]
  9010 m  derecha tres larga y  [120° R34 m]
  9135 m  izquierda cinco, doscientos cincuenta  [46° R73 m]
- 9465 m  cambio de rasante
+ 9468 m  cambio de rasante
  9515 m  derecha seis y  [18° R151 m]
  9535 m  túnel
  9590 m  izquierda cinco, ciento veinte  [35° R86 m]
@@ -125,7 +123,7 @@
 15210 m  derecha seis, ciento cincuenta  [17° R156 m]
 15440 m  izquierda cuatro, trescientos  [85° R33 m]
 15490 m  túnel
-15875 m  izquierda tres abre, veinte  [91° R36 m]
+15875 m  cuidado, rasante, izquierda tres abre, veinte  [91° R36 m]
 15980 m  derecha seis, trescientos  [30° R92 m]
 16370 m  izquierda seis, ciento cincuenta  [10° R383 m]
 16650 m  izquierda seis larga, cuarenta  [18° R258 m]
@@ -133,6 +131,7 @@
 16975 m  izquierda seis, ochenta  [17° R150 m]
 17125 m  cuidado, derecha dos larga, cien  [147° R29 m]
 17340 m  izquierda cinco larga y  [53° R411 m]
+17443 m  compresión
 17510 m  derecha cinco sobre rasante y  [31° R71 m]
 17570 m  izquierda cuatro abre, cien  [89° R30 m]
 17750 m  derecha seis larga, ochenta  [13° R846 m]
@@ -175,6 +174,7 @@
 23631 m  cruce
 23698 m  cruce
 23795 m  izquierda tres muy larga abre sobre puente y  [117° R209 m]
+23908 m  cambio de rasante
 24005 m  derecha cinco, ciento veinte  [43° R81 m]
 24033 m  cambio de rasante
 24210 m  cuidado, izquierda tres larga abre, ochenta  [118° R43 m]
@@ -185,8 +185,9 @@
 24700 m  izquierda tres larga y  [111° R121 m]
 24905 m  derecha cinco y  [40° R62 m]
 24975 m  izquierda cuatro cierra y  [61° R74 m]
+25028 m  cambio de rasante
 25060 m  cuidado, derecha escuadra y  [82° R21 m]
-25110 m  salto, izquierda seis y  [14° R142 m]
+25110 m  izquierda seis y  [14° R142 m]
 25155 m  cuidado, derecha cuatro larga abre, ciento veinte  [65° R168 m]
 25455 m  izquierda seis, treinta  [17° R121 m]
 25540 m  izquierda seis y  [13° R202 m]

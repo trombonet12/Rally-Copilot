@@ -107,6 +107,8 @@ data class Fotograma(
     val rumboCocheGrados: Double,
     val plano: TipoPlano,
     val rotulos: EstadoRotulos,
+    /** Dónde iría ahora la mejor pasada previa del tramo en curso; null fuera de un tramo con pasada previa. */
+    val fantasma: Vec3? = null,
 )
 
 /** Punto de la ruta ya limpia, para pintar la cinta: coordenadas locales, distancia, instante y velocidad. */
@@ -141,6 +143,31 @@ class GuionRepeticion(
     val fotogramas: List<Fotograma>,
     val omitidoPorZonasM: Double = 0.0,
 ) {
+    /**
+     * Dónde está el coche en cada momento destacado con plano propio (pico G, velocidad máxima, cumbre, curva
+     * cerrada): el punto del fotograma central de cada tramo seguido de fotogramas con el mismo destacado. Las salidas
+     * y metas de tramo no cuentan (ya llevan su arco).
+     */
+    fun puntosDestacados(): List<Vec3> {
+        val puntos = ArrayList<Vec3>()
+        var inicio = -1
+        var actual: Destacado? = null
+
+        fun cerrar(fin: Int) {
+            if (actual != null && inicio >= 0) puntos += fotogramas[(inicio + fin) / 2].coche
+        }
+        for ((i, f) in fotogramas.withIndex()) {
+            val d = f.rotulos.destacado?.takeIf { it.tipo !in TRAMO_SIN_PLANO }
+            if (d != actual) {
+                cerrar(i - 1)
+                actual = d
+                inicio = i
+            }
+        }
+        cerrar(fotogramas.lastIndex)
+        return puntos
+    }
+
     val formato: FormatoRender get() = especificacion.formato
     val fps: Int get() = especificacion.fps
     val duracionS: Int get() = especificacion.duracionS
@@ -157,6 +184,7 @@ class GuionRepeticion(
     override fun hashCode(): Int = fotogramas.hashCode() * HASH_PRIMO + especificacion.hashCode()
 
     private companion object {
+        val TRAMO_SIN_PLANO = setOf(TipoDestacado.SALIDA_TRAMO, TipoDestacado.META_TRAMO)
         const val HASH_PRIMO = 31
     }
 }

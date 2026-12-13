@@ -4,6 +4,7 @@ import android.app.Application
 import android.content.ComponentCallbacks2
 import androidx.hilt.work.HiltWorkerFactory
 import androidx.work.Configuration
+import app.trombito.rallycopilot.data.alertas.ProgramadorObras
 import app.trombito.rallycopilot.data.datosmapa.EsperaDatosSembrados
 import app.trombito.rallycopilot.data.diagnostico.ManejadorCrashes
 import app.trombito.rallycopilot.data.diagnostico.ObservadorDiagnostico
@@ -52,6 +53,8 @@ class RallyCopilotApplication :
     @Inject lateinit var radio: Lazy<RadioGrupo>
 
     @Inject lateinit var regiones: GestorRegiones
+
+    @Inject lateinit var programadorObras: ProgramadorObras
 
     @Inject lateinit var registro: RegistroDiagnostico
 
@@ -108,6 +111,8 @@ class RallyCopilotApplication :
         }
         // Radio del grupo (H47): vigila la salida en vivo para recibir notas de voz aunque el mapa no esté abierto.
         segundoPlano.launch(dispatcherIo) { radio.get().arrancar() }
+        // Obras programadas (v2.5): revisión diaria en segundo plano (idempotente, no reinicia el trabajo).
+        segundoPlano.launch(dispatcherIo) { programadorObras.programar() }
         // La biblioteca nativa del mapa se carga ya, fuera del hilo principal (el primer mapa no la espera).
         segundoPlano.launch(dispatcherIo) { precargarBibliotecaMapa() }
     }

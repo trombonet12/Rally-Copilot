@@ -36,7 +36,7 @@ internal const val ZOOM_MIN_RADARES = 10f
 /** El segmento de un tramo de radar se ve desde este zoom. */
 internal const val ZOOM_MIN_TRAMOS_RADAR = 11f
 private const val ZOOM_CERCA = 15
-private const val TAMANO_LEJOS = 0.6f
+private const val TAMANO_LEJOS = 0.75f
 private const val TAMANO_CERCA = 1f
 private const val ANCHO_TRAMO_LEJOS = 2.5f
 private const val ANCHO_TRAMO_CERCA = 5f
@@ -45,8 +45,9 @@ private const val HUECO_TRAMO = 1.5f
 internal const val PROPIEDAD_RADAR_ICONO = "icono"
 
 /**
- * Radares siempre visibles en el mapa: insignia redonda (carbón, borde ámbar) con el icono de la clase (fijo, móvil,
- * tramo) y, para cada radar de tramo, el segmento entrada→salida en ámbar discontinuo (sobre la vía si hay geometría).
+ * Radares siempre visibles en el mapa: placa cuadrada ámbar ([placaRadar]) con el icono de la clase (fijo, móvil,
+ * tramo) en carbón y, para cada radar de tramo, el segmento entrada→salida en ámbar discontinuo (sobre la vía si hay
+ * geometría).
  * Las dos fuentes siempre existen (vacías sin datos) y cambiar los radares solo cambia sus datos; se vuelve a instalar
  * al cargar cada estilo. Los marcadores quedan sobre el segmento y debajo de las incidencias (que se instalan después).
  */
@@ -57,7 +58,7 @@ internal object CapaRadares {
         radares: RadaresUi,
     ) {
         val ambar = RallyOscuro.aviso.toArgb()
-        ClaseRadar.entries.forEach { estilo.addImage(imagenRadar(it), insignia(contexto, iconoRadar(it), ambar)) }
+        ClaseRadar.entries.forEach { estilo.addImage(imagenRadar(it), placaRadar(contexto, iconoRadar(it))) }
         estilo.addSource(GeoJsonSource(ID_FUENTE_TRAMOS, featuresTramos(radares.tramos)))
         val tramos =
             LineLayer(ID_CAPA_TRAMOS, ID_FUENTE_TRAMOS).withProperties(

@@ -48,7 +48,8 @@ data class RutaEnMapa(
 internal const val ID_FUENTE_RUTA = "ruta-fuente"
 internal const val ID_LINEA_RUTA = "ruta-linea"
 private const val ID_FUENTE = ID_FUENTE_RUTA
-private const val ID_BORDE = "ruta-borde"
+internal const val ID_BORDE_RUTA = "ruta-borde"
+private const val ID_BORDE = ID_BORDE_RUTA
 private const val ID_LINEA = ID_LINEA_RUTA
 private const val ID_FUENTE_DESTINO = "ruta-destino-fuente"
 private const val ID_DESTINO_HALO = "ruta-destino-halo"

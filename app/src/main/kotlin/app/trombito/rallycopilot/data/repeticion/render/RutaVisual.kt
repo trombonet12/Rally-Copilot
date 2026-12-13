@@ -28,9 +28,11 @@ class PerfilRutaVia(
     val alturasM: List<Double>,
     val tipos: FloatArray,
 ) {
-    fun alturaEn(s: Double): Double? = alturasM.getOrNull((s / PASO_M).roundToInt().coerceIn(0, (alturasM.size - 1).coerceAtLeast(0)))
+    fun alturaEn(s: Double): Double? =
+        alturasM.getOrNull((s / PASO_M).roundToInt().coerceIn(0, (alturasM.size - 1).coerceAtLeast(0)))
 
-    fun tipoEn(s: Double): Float = if (tipos.isEmpty()) TipoCinta.NORMAL else tipos[(s / PASO_M).roundToInt().coerceIn(0, tipos.lastIndex)]
+    fun tipoEn(s: Double): Float =
+        if (tipos.isEmpty()) TipoCinta.NORMAL else tipos[(s / PASO_M).roundToInt().coerceIn(0, tipos.lastIndex)]
 
     companion object {
         const val PASO_M = AlturasRuta.PASO_M
@@ -48,8 +50,16 @@ class PerfilRutaVia(
             val notas = File(carpetaMapa, "vias-notas-$region.tsv.gz")
             if (!vias.isFile || !notas.isFile || ruta.size < 2) return null
             return try {
-                val lectura = GZIPInputStream(vias.inputStream().buffered()).bufferedReader().use { LectorVias.leer(it.lineSequence()) }
-                val perfiles = GZIPInputStream(notas.inputStream().buffered()).bufferedReader().use { LectorViasNotas.leer(it.lineSequence()) }.perfiles
+                val lectura =
+                    GZIPInputStream(
+                        vias.inputStream().buffered(),
+                    ).bufferedReader().use { LectorVias.leer(it.lineSequence()) }
+                val perfiles =
+                    GZIPInputStream(notas.inputStream().buffered())
+                        .bufferedReader()
+                        .use {
+                            LectorViasNotas.leer(it.lineSequence())
+                        }.perfiles
                 calcular(IndiceVias(lectura.vias), perfiles, ruta)
             } catch (_: java.io.IOException) {
                 null
@@ -112,6 +122,7 @@ class PerfilRutaVia(
 }
 
 /** La ruta del guion lista para pintar: posiciones locales, distancia de arco, velocidad y tipo de calzada. */
+@Suppress("LongParameterList")
 internal class RutaVisual(
     val x: DoubleArray,
     val y: DoubleArray,
@@ -134,6 +145,22 @@ internal class RutaVisual(
          * Pasa [guion] a ruta visual. Con [perfil], en puentes y túneles la cinta sigue la altura de la vía (`× exag`):
          * en los puentes nunca baja del terreno y en los túneles queda bajo la montaña (se pinta discontinua).
          */
+        private fun ajustarAlPerfil(
+            i: Int,
+            distanciaM: Double,
+            perfil: PerfilRutaVia,
+            exageracion: Double,
+            z: DoubleArray,
+            tipo: FloatArray,
+        ) {
+            val t = perfil.tipoEn(distanciaM)
+            val h = perfil.alturaEn(distanciaM)
+            if (t == TipoCinta.NORMAL || h == null) return
+            val zVia = h * exageracion + ELEVACION_CINTA_M
+            z[i] = if (t == TipoCinta.PUENTE) maxOf(z[i], zVia) else zVia
+            tipo[i] = t
+        }
+
         fun de(
             guion: GuionRepeticion,
             exageracion: Double,
@@ -143,17 +170,7 @@ internal class RutaVisual(
             val n = r.size
             val z = DoubleArray(n) { r[it].z }
             val tipo = FloatArray(n)
-            if (perfil != null) {
-                for (i in 0 until n) {
-                    val t = perfil.tipoEn(r[i].distanciaM)
-                    val h = perfil.alturaEn(r[i].distanciaM)
-                    if (t != TipoCinta.NORMAL && h != null) {
-                        val zVia = h * exageracion + ELEVACION_CINTA_M
-                        z[i] = if (t == TipoCinta.PUENTE) maxOf(z[i], zVia) else zVia
-                        tipo[i] = t
-                    }
-                }
-            }
+            if (perfil != null) for (i in 0 until n) ajustarAlPerfil(i, r[i].distanciaM, perfil, exageracion, z, tipo)
             val vel = FloatArray(n) { r[it].velocidadMs.toFloat() }
             val orden = vel.sortedArray()
             val vMin = orden[((n - 1) * PERCENTIL_BAJO).toInt()]

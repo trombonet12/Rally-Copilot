@@ -135,4 +135,29 @@ class PlanificadorTest {
             }
         }
     }
+
+    @Test
+    fun `los cortes de plano caen en un golpe de la musica a menos de 0,4 s`() {
+        val golpes = List(200) { 0.37 + it * 0.5 }
+        val sin = planificar()
+        val con = Planificador(escena, reparto, OpcionesRepeticion(), Random(5), golpes).planificar(destacados)
+        assertEquals(sin.map { it.plano }, con.map { it.plano }, "alinear no cambia los planos")
+        val cortes = con.flatMap { listOf(it.desde, it.hasta) }.filter { it > 1e-9 && it < 100.0 - 1e-9 }
+        for (c in cortes) assertTrue(golpes.any { abs(it - c) < 1e-9 }, "el corte $c no cae en un golpe")
+        for ((a, b) in sin.zip(con)) {
+            assertTrue(abs(a.desde - b.desde) <= 0.4 + 1e-9 && abs(a.hasta - b.hasta) <= 0.4 + 1e-9)
+        }
+        assertTrue(con.zipWithNext().all { (a, b) -> a.hasta <= b.desde + 1e-9 }, "sin solapes")
+        for (o in con.filter { it.plano == TipoPlano.ORBITA }) {
+            assertTrue(o.barrido <= BARRIDO_MAX_POR_S * (o.hasta - o.desde) + 1e-9)
+        }
+    }
+
+    @Test
+    fun `sin golpes cercanos los cortes no se mueven`() {
+        val lejos = listOf(0.01)
+        val con = Planificador(escena, reparto, OpcionesRepeticion(), Random(5), lejos).planificar(destacados)
+        val sin = planificar()
+        assertEquals(sin.map { it.desde to it.hasta }, con.map { it.desde to it.hasta })
+    }
 }

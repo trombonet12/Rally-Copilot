@@ -20,6 +20,7 @@ import app.trombito.rallycopilot.motor.voz.ConfianzaPosicion
 import app.trombito.rallycopilot.motor.voz.EstadoLlamadas
 import app.trombito.rallycopilot.motor.voz.Frase
 import app.trombito.rallycopilot.motor.voz.HojaFiltrada
+import app.trombito.rallycopilot.motor.voz.HojaPorCanales
 import app.trombito.rallycopilot.motor.voz.IdsEstablesNotas
 import app.trombito.rallycopilot.motor.voz.LlamadaNota
 import app.trombito.rallycopilot.motor.voz.LlamadasNotas
@@ -79,6 +80,7 @@ class CopilotoVoz(
 ) {
     private val selector = SelectorNotas()
     private val hojaFiltrada = HojaFiltrada()
+    private val hojaPorCanales = HojaPorCanales()
     private val planificador = PlanificadorFrases(locutor::duracionEstimadaS, reloj)
     private val ids = IdsEstablesNotas()
 
@@ -279,10 +281,10 @@ class CopilotoVoz(
         a: AjustesConduccion,
         idDe: (ElementoHoja) -> String,
     ) {
-        val hoja = hojaFiltrada.de(notas.hoja, a.filtroIndicaciones)
+        val hoja = hojaDe(notas, a)
         hoja.elementos.filter { it.posicionM < posicionM }.forEach { planificador.marcarResuelta(idDe(it)) }
         val siguiente = pendientesTrasResincronizar(hoja, posicionM, vMs, a.anticipacion)
-        val llamada = siguiente?.let { llamadaSuelta(hoja, it, posicionM, a, idDe) }
+        val llamada = siguiente?.let { llamadaSuelta(hoja, it, posicionM, a, notas.origen == OrigenNotas.GUIADO, idDe) }
         // Si no esta resuelta, el flujo normal la canta; solo se relee la que se descarto sin sonar.
         if (llamada != null && llamada.frase.id !in cantadas && planificador.resuelta(llamada.frase.id)) {
             relecturas++
@@ -298,6 +300,7 @@ class CopilotoVoz(
         elemento: ElementoHoja,
         posicionM: Double,
         a: AjustesConduccion,
+        guiada: Boolean,
         idDe: (ElementoHoja) -> String,
     ): LlamadaNota? {
         val visible = NotaVisible(elemento, elemento.posicionM - posicionM, activa = true)
@@ -305,7 +308,7 @@ class CopilotoVoz(
             .de(
                 hoja,
                 listOf(visible),
-                EstadoLlamadas(posicionM, a.notasSimplificadas),
+                EstadoLlamadas(posicionM, a.notasSimplificadas, guiada = guiada),
                 idDe,
             ).firstOrNull()
             ?: CandidatasNotas
@@ -323,7 +326,7 @@ class CopilotoVoz(
         val notas = contexto.notas
         val a = contexto.ajustes
         if (notas == null || visibles.isEmpty()) return emptyList()
-        val hoja = hojaFiltrada.de(notas.hoja, a.filtroIndicaciones)
+        val hoja = hojaDe(notas, a)
         val estado =
             EstadoLlamadas(
                 notas.posicionM,
@@ -331,9 +334,25 @@ class CopilotoVoz(
                 if (conEspera) ultimaCantadaHastaM else null,
                 contexto.vMs,
                 a.anticipacion,
+                notas.origen == OrigenNotas.GUIADO,
             )
         return LlamadasNotas.de(hoja, visibles, estado, contexto.idDe)
     }
+
+    /**
+     * La hoja de [notas] con solo lo que dejan decir los ajustes: sin las indicaciones que se apagan y sin los avisos
+     * de los canales de voz que están apagados (en la frase de una curva tampoco: con solo Notas no hay «resalto» ni
+     * «rotonda, tercera salida» de una ruta guiada), ver [app.trombito.rallycopilot.motor.voz.CanalesHoja].
+     */
+    private fun hojaDe(
+        notas: NotasEnCurso,
+        a: AjustesConduccion,
+    ): HojaNotas =
+        hojaPorCanales.de(
+            hojaFiltrada.de(notas.hoja, a.filtroIndicaciones),
+            a.modoCopiloto,
+            notas.origen == OrigenNotas.GUIADO,
+        )
 
     /** Pasa al locutor la voz, el volumen y la velocidad de habla de los ajustes cuando cambian. */
     private fun sincronizarLocutor(
@@ -415,7 +434,7 @@ class CopilotoVoz(
     ): List<NotaVisible> =
         notas
             ?.let {
-                val hoja = hojaFiltrada.de(it.hoja, a.filtroIndicaciones)
+                val hoja = hojaDe(it, a)
                 selector.siguientes(hoja, it.posicionM, vMs, a.anticipacion, NOTAS_CONSIDERADAS)
             }.orEmpty()
 

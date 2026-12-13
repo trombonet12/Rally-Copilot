@@ -26,20 +26,24 @@ object GeneradorGuion {
 
     /**
      * Un guion por formato concreto de [OpcionesRepeticion.formato] (uno o dos). La lista está vacía si la traza
-     * no da una ruta utilizable tras el recorte y las zonas privadas (menos de 50 m).
+     * no da una ruta utilizable tras el recorte y las zonas privadas (menos de 50 m). [golpesMusicaS] son los golpes de
+     * la música en tiempo de vídeo: los cortes de plano se alinean con el más cercano (±0,4 s).
      */
     fun generar(
         datos: DatosViaje,
         opciones: OpcionesRepeticion,
         relieve: FuenteAltura,
+        golpesMusicaS: List<Double> = emptyList(),
     ): List<GuionRepeticion> =
-        LimpiezaTraza.limpiar(datos.puntos, opciones)?.let { generar(datos, opciones, relieve, it) } ?: emptyList()
+        LimpiezaTraza.limpiar(datos.puntos, opciones)?.let { generar(datos, opciones, relieve, it, golpesMusicaS) }
+            ?: emptyList()
 
     private fun generar(
         datos: DatosViaje,
         opciones: OpcionesRepeticion,
         relieve: FuenteAltura,
         traza: TrazaLimpia,
+        golpesMusicaS: List<Double>,
     ): List<GuionRepeticion> {
         val escena = Escena.crear(traza.ruta, relieve, opciones)
         val ruta = escena.ruta
@@ -48,7 +52,7 @@ object GeneradorGuion {
         val destacados = Destacados.elegir(escena, datos, tramos, opciones, duracion)
         val pesos = PesosTiempo.calcular(ruta, tramos, destacados, opciones.intensidadDestacados)
         val reparto = RepartoTiempo.crear(ruta.s, pesos.peso, duracion.toDouble())
-        val ventanas = Planificador(escena, reparto, opciones, Random(datos.id)).planificar(destacados)
+        val ventanas = Planificador(escena, reparto, opciones, Random(datos.id), golpesMusicaS).planificar(destacados)
         val plan = PlanGuion(reparto, pesos, ventanas)
         val puntosRuta = puntosRuta(escena)
         val rotulos = ConstructorRotulos(escena, reparto, tramos, destacados, datos.notas, opciones)
@@ -60,7 +64,13 @@ object GeneradorGuion {
                 especificacion = EspecificacionVideo(formato, opciones.fps, duracion, opciones.musicaId),
                 proyeccion = ruta.proyeccion,
                 ruta = puntosRuta,
-                fotogramas = fotogramas(trayectoria, rotulos.construir(trayectoria), ruta),
+                fotogramas =
+                    fotogramas(
+                        trayectoria,
+                        rotulos.construir(trayectoria),
+                        ruta,
+                        rotulos.fantasmas(trayectoria),
+                    ),
                 omitidoPorZonasM = traza.omitidoPorZonasM,
             )
         }
@@ -84,6 +94,7 @@ object GeneradorGuion {
         t: Trayectoria,
         estados: List<EstadoRotulos>,
         ruta: RutaLimpia,
+        fantasmas: List<Vec3?>,
     ): List<Fotograma> =
         List(t.s.size) {
             Fotograma(
@@ -95,6 +106,7 @@ object GeneradorGuion {
                 rumboCocheGrados = ruta.rumboEn(t.s[it]),
                 plano = t.planos[it],
                 rotulos = estados[it],
+                fantasma = fantasmas[it],
             )
         }
 }

@@ -71,6 +71,22 @@ object CorredorTeselas {
             NivelCorredor(zoom = 18, radioM = 400.0, bytesPorTesela = 17_000),
         )
 
+    /** Radio (m) de los círculos de z19 alrededor de los momentos destacados del vídeo. */
+    const val RADIO_DESTACADO_M = 300.0
+
+    /** Nivel de los círculos de los momentos destacados: z19 a [RADIO_DESTACADO_M] de cada punto. */
+    val NIVEL_DESTACADOS = NivelCorredor(zoom = 19, radioM = RADIO_DESTACADO_M, bytesPorTesela = 30_000)
+
+    /**
+     * Teselas z19 a [RADIO_DESTACADO_M] metros o menos de cada uno de los [puntos] (los momentos destacados del
+     * vídeo): el satélite más nítido solo donde la cámara se acerca. Vacía sin puntos.
+     */
+    fun seleccionarDestacados(puntos: List<PuntoGeo>): SeleccionCorredor {
+        val teselas = LinkedHashSet<Tesela>()
+        for (p in puntos) teselas += teselasDelNivel(listOf(p), NIVEL_DESTACADOS)
+        return SeleccionCorredor(teselas, mapOf(NIVEL_DESTACADOS.zoom to NIVEL_DESTACADOS.bytesPorTesela))
+    }
+
     /** Longitud máxima de un tramo, en lados de tesela, antes de subdividirlo (acota el recuadro de búsqueda). */
     private const val TRAMO_MAX_TESELAS = 4.0
 

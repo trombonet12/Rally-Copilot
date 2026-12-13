@@ -15,7 +15,10 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -31,6 +34,7 @@ import app.trombito.rallycopilot.R
 import app.trombito.rallycopilot.ui.comun.Iconos
 import app.trombito.rallycopilot.ui.theme.Radios
 import app.trombito.rallycopilot.ui.theme.SobreMapa
+import kotlinx.coroutines.delay
 
 const val ETIQUETA_MARCADOR_FICHA = "marcador-ficha"
 const val ETIQUETA_MARCADOR_FICHA_TITULO = "marcador-ficha-titulo"
@@ -41,11 +45,36 @@ private val ANCHO_MAXIMO = 360.dp
 private val LADO_INSIGNIA = 36.dp
 private val LADO_CERRAR = 48.dp
 
+/** Lo que se queda la tarjeta de un fantasma o un coche tocado antes de cerrarse sola. */
+const val DURACION_FICHA_MARCADOR_MS = 4_000L
+
+/**
+ * Cierra sola la tarjeta [ficha] pasados [duracionMs] desde que se abre ([onCerrar]). El tiempo cuenta por marcador (su
+ * [FichaMarcador.clave]): la tarjeta se rehace cada segundo con datos nuevos y eso no reinicia la cuenta; abrir la de
+ * otro marcador sí. Sin tarjeta no hace nada. No dibuja nada.
+ */
+@Composable
+fun CierreAutomaticoFicha(
+    ficha: FichaMarcador?,
+    onCerrar: () -> Unit,
+    duracionMs: Long = DURACION_FICHA_MARCADOR_MS,
+) {
+    val cerrar by rememberUpdatedState(onCerrar)
+    val abierta = ficha != null
+    LaunchedEffect(ficha?.clave, abierta) {
+        if (abierta) {
+            delay(duracionMs)
+            cerrar()
+        }
+    }
+}
+
 /**
  * Tarjeta pequeña de un fantasma o de un coche del grupo tocado en el mapa (ver [fichaDeFeature]): arriba su insignia
  * con la inicial en el color de su flecha y su nombre; debajo, una fila por dato conocido (distancia en metros,
- * diferencia en segundos y velocidad). Sigue el tema claro u oscuro como las demás tarjetas sobre el mapa. Se cierra
- * con la X o tocando otra cosa del mapa.
+ * diferencia en segundos y velocidad). Sigue el tema claro u oscuro como las demás tarjetas sobre el mapa. Es la única
+ * forma de ver el nombre, la velocidad y la distancia de un fantasma o coche (no hay rótulo fijo en el mapa). Se cierra
+ * con la X, tocando otra cosa del mapa o sola a los [DURACION_FICHA_MARCADOR_MS] (ver [CierreAutomaticoFicha]).
  */
 @Composable
 fun TarjetaMarcadorMapa(

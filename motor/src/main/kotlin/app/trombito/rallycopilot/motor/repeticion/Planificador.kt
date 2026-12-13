@@ -22,6 +22,9 @@ private const val VENTANA_MIN_S = 1.5
 private const val HUECO_GENERAL_MIN_S = 3.5
 private const val HOLGURA_GENERAL_S = 0.25
 
+/** Lo más que se mueve un corte para caer en un golpe de la música (s). */
+private const val ALINEAR_MAX_S = 0.4
+
 private const val BARRIDO_ORBITA = 150.0
 private const val BARRIDO_CUMBRE = 90.0
 private const val BARRIDO_LLEGADA = 270.0
@@ -49,6 +52,20 @@ internal class Ventana(
     val barrido: Double,
     val distanciaM: Double,
 ) {
+    /** La misma ventana con otro intervalo; una órbita más corta recorta su barrido a la velocidad angular máxima. */
+    fun conIntervalo(
+        desde: Double,
+        hasta: Double,
+    ): Ventana =
+        Ventana(
+            plano,
+            desde..hasta,
+            sCentro,
+            signo,
+            if (plano == TipoPlano.ORBITA) min(barrido, BARRIDO_MAX_POR_S * (hasta - desde)) else barrido,
+            distanciaM,
+        )
+
     val desde: Double get() = intervalo.start
     val hasta: Double get() = intervalo.endInclusive
 
@@ -66,6 +83,7 @@ internal class Planificador(
     private val reparto: RepartoTiempo,
     private val opciones: OpcionesRepeticion,
     private val azar: Random,
+    private val golpesS: List<Double> = emptyList(),
 ) {
     private val d = reparto.duracionS
     private val tDespegue = (DESPEGUE_FRACCION * d).coerceIn(DESPEGUE_MIN_S, DESPEGUE_MAX_S)
@@ -86,7 +104,7 @@ internal class Planificador(
         val largo = escena.ruta.largoM
         val signo = signoBajo(largo, barrido, DISTANCIA_ORBITA_M)
         ventanas += Ventana(TipoPlano.LLEGADA, (d - tLlegada)..d, largo, signo, barrido, 0.0)
-        return conGenerales(ventanas)
+        return alinearConGolpes(conGenerales(ventanas))
     }
 
     private fun planoDe(
@@ -195,6 +213,45 @@ internal class Planificador(
             else -> -1
         }
     }
+
+    /**
+     * Cortes al compás: cada inicio y fin de ventana (menos el 0 y el final del vídeo) se mueve al golpe de la música
+     * más cercano si cae a menos de [ALINEAR_MAX_S], sin romper el orden, la duración mínima ni el hueco que exigen dos
+     * planos cerrados seguidos. Una órbita acortada recorta su barrido para no pasar de la velocidad angular máxima.
+     */
+    private fun alinearConGolpes(ventanas: List<Ventana>): List<Ventana> {
+        if (golpesS.isEmpty()) return ventanas
+        val resultado = ArrayList<Ventana>(ventanas.size)
+        for ((i, w) in ventanas.withIndex()) {
+            val previa = resultado.lastOrNull()
+            val siguiente = ventanas.getOrNull(i + 1)
+            val cerrada = w.plano in CERRADOS
+            val huecoPrevio = if (previa != null && previa.plano in CERRADOS && cerrada) HUECO_GENERAL_MIN_S else 0.0
+            val siguienteCerrada = siguiente != null && siguiente.plano in CERRADOS
+            val huecoSiguiente = if (siguienteCerrada && cerrada) HUECO_GENERAL_MIN_S else 0.0
+            var desde = w.desde
+            var hasta = w.hasta
+            if (previa != null) {
+                val minimo = previa.hasta + huecoPrevio
+                desde = golpeCercano(desde, max(minimo, 0.0), hasta - VENTANA_MIN_S)
+            }
+            if (siguiente != null) {
+                hasta = golpeCercano(hasta, desde + VENTANA_MIN_S, siguiente.desde - huecoSiguiente)
+            }
+            resultado += if (desde == w.desde && hasta == w.hasta) w else w.conIntervalo(desde, hasta)
+        }
+        return resultado
+    }
+
+    /** El golpe más cercano a [t] dentro de ±[ALINEAR_MAX_S] y de [minimo]..[maximo]; [t] si no hay ninguno. */
+    private fun golpeCercano(
+        t: Double,
+        minimo: Double,
+        maximo: Double,
+    ): Double =
+        golpesS
+            .filter { it in minimo..maximo && abs(it - t) <= ALINEAR_MAX_S }
+            .minByOrNull { abs(it - t) } ?: t
 
     /** Mete un plano general entre dos planos cerrados (todos dejan hueco para ello). */
     private fun conGenerales(ventanas: List<Ventana>): List<Ventana> {

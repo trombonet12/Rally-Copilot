@@ -3,7 +3,6 @@ package app.trombito.rallycopilot.ui.ajustes
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -28,7 +27,6 @@ import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
@@ -40,7 +38,6 @@ import app.trombito.rallycopilot.domain.ajustes.Orientacion
 import app.trombito.rallycopilot.domain.datos.CapaMapa
 import app.trombito.rallycopilot.ui.comun.Iconos
 import app.trombito.rallycopilot.ui.comun.nombre
-import app.trombito.rallycopilot.ui.comun.recurso
 import app.trombito.rallycopilot.ui.theme.AmbarSobreCarbon
 import app.trombito.rallycopilot.ui.theme.CarbonOpaco
 import app.trombito.rallycopilot.ui.theme.EtiquetaIcono
@@ -99,12 +96,11 @@ internal fun PrevistaMapa(ajustes: AjustesConduccion) {
                 scaleY = escala
             },
         )
-        Image(
-            painter = painterResource(ajustes.icono.recurso()),
-            contentDescription = null,
+        ImagenMarcador(
+            icono = ajustes.icono,
+            opciones = LocalOpcionesMarcador.current,
             modifier =
                 Modifier
-                    .size(56.dp)
                     .graphicsLayer { rotationZ = giroIcono }
                     .testTag(ETIQUETA_PREVISTA_MAPA_ICONO + ajustes.icono.name.lowercase()),
         )

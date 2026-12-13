@@ -66,8 +66,10 @@ class BannerManiobraTest {
         assertEquals(listOf("Ma-2141"), banco.textos(placa))
         assertEquals("carretera Ma-2141", banco.descripcion(placa))
         assertEquals(listOf("cruce, izquierda"), banco.textos(banco.conEtiqueta(ETIQUETA_BANNER_FRASE)))
+        val distancia = banco.conEtiqueta(ETIQUETA_BANNER_DISTANCIA).boundsInRoot
         val frase = banco.conEtiqueta(ETIQUETA_BANNER_FRASE).boundsInRoot
-        assertTrue("la placa va a la derecha de la frase", placa.boundsInRoot.left >= frase.right - 1)
+        assertTrue("la placa va a la derecha de la distancia", placa.boundsInRoot.left >= distancia.right - 1)
+        assertTrue("la placa va en la fila de la distancia", placa.boundsInRoot.bottom <= frase.top + 1)
     }
 
     @Test
@@ -127,9 +129,8 @@ class BannerManiobraTest {
     fun `el banner es compacto y sus textos no bajan de 12 sp`() {
         poner(352.0, siguiente = TipoManiobra.DERECHA to "derecha")
         val alto = banco.conEtiqueta(ETIQUETA_BANNER).boundsInRoot.height
-        // Caja de altura fija (no crece con el texto): relleno 16 + distancia 30 + frase de 2 líneas 36 + calle 18 +
-        // ficha «Luego» 42 + huecos 6 = ~148 dp; 160 dp deja margen para el borde.
-        assertTrue("el banner con maniobra siguiente mide ${alto / 3} dp", alto <= 160 * 3f)
+        // Compacto: relleno 16 + fila de la distancia ~45 + frase 18 + huecos 10 + ficha «Luego» 30 = ~120 dp.
+        assertTrue("el banner con maniobra siguiente mide ${alto / 3} dp", alto <= 130 * 3f)
         val disposiciones = mutableListOf<TextLayoutResult>()
         banco.nodos().forEach {
             it.config

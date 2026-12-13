@@ -71,7 +71,15 @@ fun NotaEnorme(
     ) {
         val icono = @Composable { IconoEnorme(elemento, simplificadas, color, medidas) }
         val distancia = @Composable { DistanciaEnorme(visible.distanciaM, color, horizontal, esCuidado(elemento)) }
-        TextoAjustado(texto, color, medidas, Modifier.fillMaxWidth(), TextAlign.Center)
+        TextoNotaFijo(
+            texto = texto.text,
+            color = color,
+            maximo = medidas.texto.value.dp,
+            modifier = Modifier.fillMaxWidth(),
+            lineas = medidas.lineas,
+            elipsis = esTextoLibre(elemento),
+            alineacion = TextAlign.Center,
+        )
         if (horizontal) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(RELLENO)) {
                 icono()

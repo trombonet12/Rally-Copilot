@@ -29,7 +29,6 @@ class SolViaje(
  * para dar color al cielo; no sirve para nada astronómico.
  */
 object AmbienteSolar {
-    private const val GRADOS_VUELTA = 360.0
     private const val DIAS_ANIO = 365.0
     private const val DIA_EQUINOCCIO = 81.0
     private const val OBLICUIDAD = 23.44
@@ -61,7 +60,16 @@ object AmbienteSolar {
         return SolViaje(
             floatArrayOf((cos(el) * sin(acimut)).toFloat(), (cos(el) * cos(acimut)).toFloat(), sin(el).toFloat()),
             calidez = if (noche) 1f else (1.0 - elevacion / ELEVACION_CALIDA).coerceIn(0.0, 1.0).toFloat(),
-            brillo = if (noche) BRILLO_MIN.toFloat() else (BRILLO_MIN + elevacion / ELEVACION_BRILLO).coerceIn(BRILLO_MIN, 1.0).toFloat(),
+            brillo =
+                if (noche) {
+                    BRILLO_MIN.toFloat()
+                } else {
+                    (BRILLO_MIN + elevacion / ELEVACION_BRILLO)
+                        .coerceIn(
+                            BRILLO_MIN,
+                            1.0,
+                        ).toFloat()
+                },
         )
     }
 }

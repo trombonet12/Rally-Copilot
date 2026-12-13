@@ -45,7 +45,6 @@ import app.trombito.rallycopilot.ui.comun.FormatoEs
 import app.trombito.rallycopilot.ui.comun.Iconos
 import app.trombito.rallycopilot.ui.comun.PantallaWrc
 import app.trombito.rallycopilot.ui.comun.TarjetaWrc
-import app.trombito.rallycopilot.ui.repeticion.IconosRepeticion
 import app.trombito.rallycopilot.ui.theme.Ayuda
 import app.trombito.rallycopilot.ui.theme.Cuerpo
 import app.trombito.rallycopilot.ui.theme.Espacio
@@ -106,7 +105,7 @@ fun ZonasPrivadasScreen(
             if (estado.zonas.isEmpty()) {
                 item(key = "vacio") {
                     EstadoVacioWrc(
-                        icono = IconosRepeticion.Candado,
+                        icono = Iconos.Candado,
                         titulo = stringResource(R.string.zonas_vacio_titulo),
                         texto = stringResource(R.string.zonas_vacio_texto),
                         etiqueta = ETIQUETA_ZONAS_VACIO,
@@ -205,7 +204,7 @@ private fun FilaZona(
         )
     TarjetaWrc(modifier = Modifier.fillMaxWidth().testTag(ETIQUETA_ZONA_PREFIJO + zona.id), relleno = Espacio.m) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Espacio.m)) {
-            Icon(IconosRepeticion.Candado, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+            Icon(Iconos.Candado, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
             Column(Modifier.weight(1f)) {
                 Text(zona.nombre, style = Cuerpo, color = MaterialTheme.colorScheme.onSurface)
                 Text(detalle, style = Ayuda, color = MaterialTheme.colorScheme.onSurfaceVariant)

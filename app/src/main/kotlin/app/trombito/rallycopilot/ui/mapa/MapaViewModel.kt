@@ -5,6 +5,8 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import app.trombito.rallycopilot.domain.ajustes.AjustesConduccion
 import app.trombito.rallycopilot.domain.ajustes.Orientacion
+import app.trombito.rallycopilot.domain.ajustes.PreferenciasMarcador
+import app.trombito.rallycopilot.domain.ajustes.PreferenciasMarcadorMemoria
 import app.trombito.rallycopilot.domain.ajustes.RepositorioAjustesConduccion
 import app.trombito.rallycopilot.domain.datos.CapaMapa
 import app.trombito.rallycopilot.domain.datos.PrecargaDetalle
@@ -13,6 +15,7 @@ import app.trombito.rallycopilot.domain.navegacion.ControlNavegacion
 import app.trombito.rallycopilot.domain.navegacion.EstadoNavegacion
 import app.trombito.rallycopilot.domain.notas.NotasEnCurso
 import app.trombito.rallycopilot.domain.notas.ProveedorNotas
+import app.trombito.rallycopilot.domain.region.GestorRegiones
 import app.trombito.rallycopilot.motor.datos.Complemento
 import app.trombito.rallycopilot.motor.geo.PuntoGeo
 import app.trombito.rallycopilot.motor.mapa.ContextoZoom
@@ -50,6 +53,8 @@ class MapaViewModel
         private val guardado: SavedStateHandle,
         precarga: PrecargaDetalle = PrecargaDetalle.Ninguna,
         notas: ProveedorNotas = SinNotas,
+        regiones: GestorRegiones = GestorRegiones.Ninguno,
+        marcador: PreferenciasMarcador = PreferenciasMarcadorMemoria(),
     ) : ViewModel() {
         private val zoomAutomatico = ZoomAutomatico()
 
@@ -78,12 +83,17 @@ class MapaViewModel
         val gestos: StateFlow<Int?> = gestosMutable
 
         private val estilos =
-            // Se recarga el estilo al cambiar lo instalado o al aparecer/desaparecer el detalle (no con cada tesela).
+            // Se recarga el estilo al cambiar lo instalado, al aparecer/desaparecer el detalle (no con cada tesela)
+            // o al terminar de bajar el relieve o el satélite de una comunidad.
             combine(
                 repositorio.estado.map { it.instalados },
                 precarga.estado.map { it.teselas > 0 },
-            ) { datos, detalle ->
-                datos to detalle
+                regiones.estado
+                    .map { estado ->
+                        estado.regiones.map { Triple(it.id, it.relieveInstalado, it.sateliteInstalado) }
+                    }.distinctUntilChanged(),
+            ) { datos, detalle, capasRegiones ->
+                Triple(datos, detalle, capasRegiones)
             }.distinctUntilChanged()
                 .map { repositorio.estilos() }
 
@@ -117,8 +127,9 @@ class MapaViewModel
                     estiloManiobras = pref.estiloManiobras,
                 )
             }.let { base ->
-                combine(base, contextoZoom, preferencias) { estado, contexto, pref ->
+                combine(base, contextoZoom, preferencias, marcador.opciones) { estado, contexto, pref, opciones ->
                     estado.copy(
+                        opcionesMarcador = opciones,
                         zoomObjetivo =
                             zoomAutomatico.actualizar(
                                 estado.velocidadKmh,

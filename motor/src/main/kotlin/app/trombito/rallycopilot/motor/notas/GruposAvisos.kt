@@ -1,9 +1,9 @@
 package app.trombito.rallycopilot.motor.notas
 
 /**
- * Avisos sueltos consecutivos del mismo tipo ([TipoAviso.grupo] no nulo) y seguidos (ver [GruposAvisos]) que el
- * copiloto canta de una vez («grupo de semáforos en ciento veinte»). Siempre hay al menos dos [avisos]; el grupo se
- * canta en el punto del primero y [abarcaM] es la distancia hasta el último.
+ * Avisos sueltos consecutivos del mismo tipo ([TipoAviso.plural] no nulo) y seguidos (ver [GruposAvisos]) que el
+ * copiloto canta de una vez («grupo de tres semáforos en ciento veinte»). Siempre hay al menos dos [avisos]; el
+ * grupo se canta en el punto del primero y [abarcaM] es la distancia hasta el último.
  */
 class GrupoAvisos internal constructor(
     val avisos: List<ElementoHoja.DeAviso>,
@@ -21,6 +21,24 @@ class GrupoAvisos internal constructor(
 
     /** Metros desde el primer aviso hasta el último. */
     val abarcaM: Double get() = avisos.last().posicionM - posicionM
+
+    /** Cuántos avisos tiene el grupo (2 o más). */
+    val cantidad: Int get() = avisos.size
+
+    private val plural: String get() = checkNotNull(tipo.plural) { "El tipo $tipo no se agrupa" }
+
+    /**
+     * Lo que se canta: el número en palabras y el tipo en plural («grupo de tres semáforos»). Los resaltos, badenes y
+     * bandas sonoras llevan «cuidado» delante, como el resalto suelto («cuidado, grupo de tres resaltos»).
+     */
+    val frase: String
+        get() {
+            val grupo = "grupo de ${FrasesNota.enPalabras(cantidad)} $plural"
+            return if (tipo.esCuidado || tipo == TipoAviso.BANDAS_SONORAS) "cuidado, $grupo" else grupo
+        }
+
+    /** La forma corta para pantalla («3 resaltos»). */
+    val fraseCorta: String get() = "$cantidad $plural"
 }
 
 /**
@@ -51,7 +69,7 @@ object GruposAvisos {
         for (elemento in elementos) {
             val aviso = elemento as? ElementoHoja.DeAviso
             if (aviso == null || !sigue(actual, aviso)) cerrar()
-            if (aviso != null && aviso.aviso.tipo.grupo != null) actual.add(aviso)
+            if (aviso != null && aviso.aviso.tipo.plural != null) actual.add(aviso)
         }
         cerrar()
         return grupos
@@ -66,7 +84,7 @@ object GruposAvisos {
         aviso: ElementoHoja.DeAviso,
     ): GrupoAvisos? {
         val indice = indiceDe(elementos, aviso)
-        if (indice < 0 || aviso.aviso.tipo.grupo == null) return null
+        if (indice < 0 || aviso.aviso.tipo.plural == null) return null
         var desde = indice
         while (desde > 0 && contiguo(elementos[desde - 1], elementos[desde])) desde--
         var hasta = indice
@@ -94,7 +112,7 @@ object GruposAvisos {
         a is ElementoHoja.DeAviso &&
             b is ElementoHoja.DeAviso &&
             a.aviso.tipo == b.aviso.tipo &&
-            a.aviso.tipo.grupo != null &&
+            a.aviso.tipo.plural != null &&
             b.posicionM - a.posicionM <= SEPARACION_MAX_M
 
     /** Índice de [aviso] en [elementos] (ordenados por posición), o −1 si no está. */

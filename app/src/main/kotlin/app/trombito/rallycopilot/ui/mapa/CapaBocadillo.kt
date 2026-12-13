@@ -1,3 +1,5 @@
+@file:Suppress("TooManyFunctions") // una primitiva de dibujo del bocadillo por función, sin estado compartido
+
 package app.trombito.rallycopilot.ui.mapa
 
 import android.content.Context
@@ -14,10 +16,13 @@ import android.text.TextUtils
 import android.util.TypedValue
 import androidx.compose.ui.graphics.toArgb
 import androidx.core.content.ContextCompat
+import app.trombito.rallycopilot.motor.alertas.MatizIncidencia
 import app.trombito.rallycopilot.ui.alertas.BocadilloMapa
 import app.trombito.rallycopilot.ui.alertas.ContenidoBocadillo
 import app.trombito.rallycopilot.ui.alertas.iconoBocadillo
+import app.trombito.rallycopilot.ui.alertas.iconoMatiz
 import app.trombito.rallycopilot.ui.alertas.lineasDetalleBocadillo
+import app.trombito.rallycopilot.ui.alertas.matizDelBocadillo
 import app.trombito.rallycopilot.ui.alertas.textoBocadillo
 import app.trombito.rallycopilot.ui.theme.RallyOscuro
 import org.maplibre.android.maps.Style
@@ -41,6 +46,8 @@ private const val ALTO_DP = 38f
 private const val RELLENO_DP = 10f
 private const val RELLENO_TITULO_DP = 8f
 private const val ICONO_DP = 22f
+private const val TEXTO_LIMITE_DP = 8.5f
+private const val BASE_TEXTO_LIMITE = 0.35f
 private const val HUECO_DP = 8f
 private const val PICO_DP = 9f
 private const val BORDE_DP = 2f
@@ -216,7 +223,9 @@ private fun medirGlobo(
     val metricas = contexto.resources.displayMetrics
     val dp = metricas.density
     val anchoTexto = (anchoMaximoPx(dp, entorno) - RELLENO_DP * 2 * dp).toInt()
-    val anchoTitulo = anchoTexto - ((ICONO_DP + HUECO_DP) * dp).toInt()
+    // Con matiz (carril cortado, circulación alterna…) el título cede un hueco a su icono, a la derecha.
+    val huecoMatiz = if (matizDelBocadillo(contenido) != null) (ICONO_DP + HUECO_DP) * dp else 0f
+    val anchoTitulo = anchoTexto - ((ICONO_DP + HUECO_DP) * dp).toInt() - huecoMatiz.toInt()
     val pincelTitulo =
         TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
             color = colorTexto(contenido)
@@ -226,7 +235,7 @@ private fun medirGlobo(
     val texto = textoBocadillo(contexto.resources, contenido)
     val titulo = capaDeTexto(texto, pincelTitulo, anchoTitulo, LINEAS_TITULO)
     val detalle = capasDeDetalle(contexto, contenido, anchoTexto)
-    val anchoDeTitulo = (RELLENO_DP * 2 + ICONO_DP + HUECO_DP) * dp + titulo.anchoUtil()
+    val anchoDeTitulo = (RELLENO_DP * 2 + ICONO_DP + HUECO_DP) * dp + titulo.anchoUtil() + huecoMatiz
     val anchoDeDetalle = RELLENO_DP * 2 * dp + (detalle.maxOfOrNull { it.anchoUtil() } ?: 0f)
     val altoTitulo = maxOf(ALTO_DP * dp, titulo.height + RELLENO_TITULO_DP * 2 * dp)
     val alto = if (detalle.isEmpty()) altoTitulo else altoTitulo - HUECO_TITULO_DP * dp + altoDetalle(detalle, dp)
@@ -258,6 +267,10 @@ private fun imagenDe(
         icono.setTint(RallyOscuro.aviso.toArgb())
         icono.draw(lienzo)
     }
+    matizDelBocadillo(contenido)?.let {
+        val limite = (contenido as? ContenidoBocadillo.Incidencia)?.detalle?.limiteKmh
+        dibujarMatiz(contexto, lienzo, MatizConLimite(it, limite), medidas.ancho - RELLENO_DP * dp, centro)
+    }
     lienzo.save()
     lienzo.translate((RELLENO_DP + ICONO_DP + HUECO_DP) * dp, centro - medidas.titulo.height / 2f)
     medidas.titulo.draw(lienzo)
@@ -271,6 +284,45 @@ private fun imagenDe(
         arriba += capa.height + HUECO_LINEAS_DP * dp
     }
     return bitmap
+}
+
+/** El matiz de la incidencia y su límite temporal de velocidad (el número que va dentro del aro), si lo hay. */
+private class MatizConLimite(
+    val matiz: MatizIncidencia,
+    val limiteKmh: Int?,
+)
+
+/**
+ * El icono del [matiz] pegado al borde derecho ([derechaPx]) de la fila del título, en ámbar. El del límite temporal
+ * lleva dentro del aro el número real de la incidencia (el dibujo vectorial no puede llevar texto).
+ */
+private fun dibujarMatiz(
+    contexto: Context,
+    lienzo: Canvas,
+    matiz: MatizConLimite,
+    derechaPx: Float,
+    centroY: Float,
+) {
+    val dp = contexto.resources.displayMetrics.density
+    val lado = (ICONO_DP * dp).toInt()
+    val x = (derechaPx - lado).toInt()
+    val y = (centroY - lado / 2).toInt()
+    ContextCompat.getDrawable(contexto, iconoMatiz(matiz.matiz))?.mutate()?.let { icono ->
+        icono.setBounds(x, y, x + lado, y + lado)
+        icono.setTint(RallyOscuro.aviso.toArgb())
+        icono.draw(lienzo)
+    }
+    val limite = matiz.limiteKmh
+    if (matiz.matiz == MatizIncidencia.LIMITE_TEMPORAL && limite != null) {
+        val pincel =
+            Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = RallyOscuro.aviso.toArgb()
+                textAlign = Paint.Align.CENTER
+                typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+                textSize = TEXTO_LIMITE_DP * dp
+            }
+        lienzo.drawText(limite.toString(), x + lado / 2f, centroY + pincel.textSize * BASE_TEXTO_LIMITE, pincel)
+    }
 }
 
 /** Alto de las líneas de detalle con sus huecos y el relleno de abajo. */

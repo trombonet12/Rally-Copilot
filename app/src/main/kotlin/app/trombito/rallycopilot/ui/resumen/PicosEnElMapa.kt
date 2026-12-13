@@ -9,6 +9,7 @@ import app.trombito.rallycopilot.motor.fuerzas.PicoG
 import app.trombito.rallycopilot.motor.geo.PuntoGeo
 import app.trombito.rallycopilot.ui.analisis.ComplementoMapa
 import app.trombito.rallycopilot.ui.mapa.limitesDe
+import app.trombito.rallycopilot.ui.mapa.masCercano
 import org.maplibre.android.camera.CameraUpdateFactory
 import org.maplibre.android.geometry.LatLng
 import org.maplibre.android.maps.MapLibreMap
@@ -40,6 +41,9 @@ private const val TEXTO_DP = 13f
 private const val FACTOR_BASELINE = 0.35f
 private const val DOS = 2
 
+/** Hasta dónde cuenta un toque como «en el pico»: el radio del círculo más un margen para el dedo. */
+private const val TOQUE_DP = RADIO_DP + 13f
+
 private val ROJO_MAYOR = 0xFFE02A32.toInt()
 private val LATON = 0xFFE5AB46.toInt()
 private val BLANCO = 0xFFFFFFFF.toInt()
@@ -64,6 +68,19 @@ internal fun marcasDePicos(
     }
 
 /**
+ * El pico de [picos] más cercano al toque ([x], [y], px) a no más de [margenPx], por su índice; [proyectar] da su
+ * posición en pantalla. Con dos igual de cerca gana el mayor (el índice menor, el que se dibuja encima). Null si
+ * ningún pico queda al alcance.
+ */
+internal fun picoTocado(
+    picos: List<PicoG>,
+    x: Float,
+    y: Float,
+    margenPx: Float,
+    proyectar: (PicoG) -> Pair<Float, Float>?,
+): Int? = masCercano(picos.indices.toList(), x, y, margenPx) { proyectar(picos[it]) }
+
+/**
  * Los picos de G sobre el mapa del resumen: un símbolo numerado por pico (el mayor en rojo, el resto en latón) y, si se
  * enfoca uno, la cámara lo centra y su marcador crece. Se engancha al mapa como complemento: las capas se instalan cada
  * vez que se (re)carga el estilo.
@@ -77,6 +94,9 @@ internal class PicosEnElMapa(
     private var enfocado: Int? = null
     private var recorrido: List<PuntoGeo> = emptyList()
 
+    /** Qué se hace al tocar el símbolo del pico de ese índice (en la pantalla: enfocar su fila). */
+    var alTocarPico: (Int) -> Unit = {}
+
     /** Hay un pico enfocado que centrar en cuanto el mapa acabe de encuadrar la traza entera. */
     private var centrarAlEncuadrar = false
 
@@ -86,6 +106,21 @@ internal class PicosEnElMapa(
     ) {
         this.mapa = mapa
         mapa.addOnCameraIdleListener(::alQuedarseQuieta)
+        mapa.addOnMapClickListener { punto -> alTocarElMapa(mapa, punto) }
+    }
+
+    /** Un toque en el mapa: si cae en un símbolo de pico, avisa de cuál; si no, lo deja pasar. */
+    private fun alTocarElMapa(
+        m: MapLibreMap,
+        punto: LatLng,
+    ): Boolean {
+        val toque = m.projection.toScreenLocation(punto)
+        val indice =
+            picoTocado(picos, toque.x, toque.y, TOQUE_DP * densidad) {
+                m.projection.toScreenLocation(LatLng(it.lat, it.lon)).let { p -> p.x to p.y }
+            }
+        indice?.let(alTocarPico)
+        return indice != null
     }
 
     override fun alCargarEstilo(estilo: Style) {

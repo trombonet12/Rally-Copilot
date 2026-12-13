@@ -13,7 +13,8 @@ import java.io.File
 const val NOMBRE_DETALLE = "satelite-detalle.mbtiles"
 
 /**
- * MBTiles escribible con las teselas PNOA de z18–19. Esquema estándar (`tiles` con `tile_row` TMS y `metadata`) más
+ * MBTiles escribible con las teselas PNOA de z18–19 (o de los zooms que se pidan: el satélite bajo demanda de una
+ * comunidad usa el mismo almacén con z8–14 o z8–16). Esquema estándar (`tiles` con `tile_row` TMS y `metadata`) más
  * `sin_cobertura`, donde se anotan las teselas de mar que el IGN sirve como PNG transparente para no pedirlas otra vez
  * (MapLibre solo lee `tiles` y `metadata`). Guardar es idempotente: una tesela repetida no cambia nada. Una sola
  * instancia escribe cada vez; las lecturas de estadísticas pueden abrir otra.
@@ -22,6 +23,10 @@ class AlmacenDetalle(
     val archivo: File,
     /** Recuadro de los metadatos `bounds`: el de la región activa (Mallorca por defecto). */
     private val limite: Rectangulo = TeselasPrecarga.MALLORCA,
+    /** Metadatos `name`, `minzoom` y `maxzoom`: los del detalle z18–19 de Mallorca salvo que se pidan otros. */
+    private val nombre: String = "PNOA Mallorca detalle",
+    private val zoomMinimo: Int = TeselasPrecarga.ZOOM_MIN_ZONA,
+    private val zoomMaximo: Int = TeselasPrecarga.ZOOM_MAX_ZONA,
 ) : Closeable {
     private val base: SQLiteDatabase
 
@@ -44,18 +49,18 @@ class AlmacenDetalle(
         val b = limite
         val metadatos =
             mapOf(
-                "name" to "PNOA Mallorca detalle",
+                "name" to nombre,
                 "format" to "jpg",
                 "type" to "baselayer",
-                "minzoom" to TeselasPrecarga.ZOOM_MIN_ZONA.toString(),
-                "maxzoom" to TeselasPrecarga.ZOOM_MAX_ZONA.toString(),
+                "minzoom" to zoomMinimo.toString(),
+                "maxzoom" to zoomMaximo.toString(),
                 "bounds" to "${b.oeste},${b.sur},${b.este},${b.norte}",
                 "attribution" to "PNOA CC-BY 4.0 scne.es",
             )
         base.beginTransaction()
         try {
-            metadatos.forEach { (nombre, valor) ->
-                base.execSQL("INSERT OR REPLACE INTO metadata VALUES (?, ?)", arrayOf(nombre, valor))
+            metadatos.forEach { (clave, valor) ->
+                base.execSQL("INSERT OR REPLACE INTO metadata VALUES (?, ?)", arrayOf(clave, valor))
             }
             base.setTransactionSuccessful()
         } finally {

@@ -300,7 +300,7 @@ internal fun BarraGenerar(
                     .testTag(ETIQUETA_REPETICION_GENERAR)
                     .semantics { contentDescription = generar },
         ) {
-            Icon(IconosRepeticion.Claqueta, contentDescription = null)
+            Icon(Iconos.Claqueta, contentDescription = null)
             Text(
                 text = stringResource(R.string.repeticion_generar),
                 style = MaterialTheme.typography.titleMedium,

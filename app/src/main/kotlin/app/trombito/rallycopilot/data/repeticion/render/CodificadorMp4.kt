@@ -30,12 +30,18 @@ internal class ContextoEgl(
         check(EGL14.eglInitialize(display, version, 0, version, 1)) { "eglInitialize falló" }
         val atributos =
             intArrayOf(
-                EGL14.EGL_RED_SIZE, 8,
-                EGL14.EGL_GREEN_SIZE, 8,
-                EGL14.EGL_BLUE_SIZE, 8,
-                EGL14.EGL_ALPHA_SIZE, 8,
-                EGL14.EGL_RENDERABLE_TYPE, EGLExt.EGL_OPENGL_ES3_BIT_KHR,
-                EGLExt.EGL_RECORDABLE_ANDROID, 1,
+                EGL14.EGL_RED_SIZE,
+                8,
+                EGL14.EGL_GREEN_SIZE,
+                8,
+                EGL14.EGL_BLUE_SIZE,
+                8,
+                EGL14.EGL_ALPHA_SIZE,
+                8,
+                EGL14.EGL_RENDERABLE_TYPE,
+                EGLExt.EGL_OPENGL_ES3_BIT_KHR,
+                EGLExt.EGL_RECORDABLE_ANDROID,
+                1,
                 EGL14.EGL_NONE,
             )
         val configs = arrayOfNulls<EGLConfig>(1)
@@ -62,7 +68,8 @@ internal class ContextoEgl(
         EGLExt.eglPresentationTimeANDROID(display, ventana, nanos)
     }
 
-    fun intercambiar() = check(EGL14.eglSwapBuffers(display, ventana)) { "eglSwapBuffers falló: ${EGL14.eglGetError()}" }
+    fun intercambiar() =
+        check(EGL14.eglSwapBuffers(display, ventana)) { "eglSwapBuffers falló: ${EGL14.eglGetError()}" }
 
     fun liberar() {
         if (display != EGL14.EGL_NO_DISPLAY) {

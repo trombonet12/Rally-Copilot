@@ -6,6 +6,7 @@ import app.trombito.rallycopilot.R
 import app.trombito.rallycopilot.motor.notas.Direccion
 import app.trombito.rallycopilot.motor.notas.ElementoHoja
 import app.trombito.rallycopilot.motor.notas.FrasesNota
+import app.trombito.rallycopilot.motor.notas.GrupoAvisos
 import app.trombito.rallycopilot.motor.notas.Modificador
 import app.trombito.rallycopilot.motor.notas.Nota
 import app.trombito.rallycopilot.motor.notas.NotaVisible
@@ -26,29 +27,21 @@ internal fun distanciaRedondeadaM(distanciaM: Double): Int {
 }
 
 /**
- * Texto visible en mayúsculas: solo la curva con el grado en cifra («IZQUIERDA 3 CIERRA», «HORQUILLA DERECHA MUY
- * LARGA»). La distancia a la siguiente nota ya solo se canta por voz; en pantalla queda únicamente lo que falta para
- * la curva (la cifra de la tarjeta). El cuidado, los avisos unidos y el puente de la curva van como iconos, no en el
- * texto. Un aviso suelto lleva su palabra («PUENTE», «CEDA EL PASO»). Con [abreviar] (tarjetas pequeñas): IZQ, DER,
- * HORQ y «MUY CERR.».
+ * Texto visible en mayúsculas, completo y sin abreviar, como lo canta el copiloto: solo la curva con el grado en cifra
+ * («IZQUIERDA 3 CIERRA», «HORQUILLA DERECHA MUY LARGA»). La distancia a la siguiente nota ya solo se canta por voz; en
+ * pantalla queda únicamente lo que falta para la curva (la cifra de la tarjeta). El cuidado, los avisos unidos y el
+ * puente de la curva van como iconos, no en el texto. Un aviso suelto lleva su palabra («PUENTE», «CEDA EL PASO») y un
+ * [grupo] de avisos su forma corta («3 RESALTOS»).
  */
 internal fun textoNota(
     elemento: ElementoHoja,
     simplificada: Boolean,
-    abreviar: Boolean = false,
-): AnnotatedString {
-    val frase = fraseVisible(elemento, simplificada).uppercase()
-    val texto = if (abreviar && elemento is ElementoHoja.DeNota) abreviaturas(frase) else frase
-    return AnnotatedString(texto)
-}
+    grupo: GrupoAvisos? = null,
+): AnnotatedString = AnnotatedString((grupo?.fraseCorta ?: fraseVisible(elemento, simplificada)).uppercase())
 
-/** Abreviaturas de roadbook para las tarjetas pequeñas. */
-private fun abreviaturas(frase: String): String =
-    frase
-        .replace("IZQUIERDA", "IZQ")
-        .replace("DERECHA", "DER")
-        .replace("HORQUILLA", "HORQ")
-        .replace("MUY CERRADA", "MUY CERR.")
+/** La nota lleva el texto libre de Joan: no se puede acotar, así que es la única que puede acabar en «…». */
+internal fun esTextoLibre(elemento: ElementoHoja): Boolean =
+    elemento is ElementoHoja.DeNota && elemento.nota.textoPropio != null
 
 /** La curva sin «cuidado», avisos, puente ni distancia; un aviso suelto, su palabra. */
 private fun fraseVisible(
@@ -88,10 +81,11 @@ internal fun descripcionNota(
     recursos: Resources,
     visible: NotaVisible,
     simplificada: Boolean,
+    grupo: GrupoAvisos? = null,
 ): String {
     val hablada =
         when (val elemento = visible.elemento) {
-            is ElementoHoja.DeAviso -> elemento.frase
+            is ElementoHoja.DeAviso -> grupo?.frase ?: elemento.frase
             is ElementoHoja.DeNota -> elemento.frase(simplificada)
         }
     val metros = (visible.distanciaM.coerceAtLeast(0.0) / PASO_DISTANCIA_M).roundToInt() * PASO_DISTANCIA_M

@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Vertido o firme deslizante: gota y charco. Icono monocromo de trazo (rejilla de 24, trazo 2,5): se tiñe en la interfaz. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <path android:pathData="M12 3c2 2.6 3.2 4.3 3.2 6a3.2 3.2 0 0 1 -6.4 0c0 -1.7 1.2 -3.4 3.2 -6z" android:strokeColor="#FFFFFF" android:strokeWidth="2.5" android:strokeLineCap="round" android:strokeLineJoin="round" />
+    <path android:pathData="M4 18.5c0 -1.4 3.6 -2.5 8 -2.5s8 1.1 8 2.5s-3.6 2.5 -8 2.5s-8 -1.1 -8 -2.5z" android:strokeColor="#FFFFFF" android:strokeWidth="2.5" android:strokeLineCap="round" android:strokeLineJoin="round" />
+</vector>

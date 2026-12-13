@@ -137,7 +137,7 @@ class NotasGrandesVerticalTest : NotasGrandesBase() {
         assertFalse(banco.hay(ETIQUETA_MAPA_FALSO))
         assertFalse(banco.hay(ETIQUETA_FRANJA_NOTAS))
         val actual = banco.textos(banco.conEtiqueta(ETIQUETA_CUADERNO_RENGLON_PREFIJO + 0))
-        assertTrue("DER 4" in actual.joinToString(" ").replace(' ', ' '))
+        assertTrue("DERECHA 4" in actual.joinToString(" ").replace(' ', ' '))
         assertEquals(3, banco.etiquetas(ETIQUETA_CUADERNO_RENGLON_PREFIJO).size)
     }
 

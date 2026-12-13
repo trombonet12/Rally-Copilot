@@ -3,6 +3,8 @@ package app.trombito.rallycopilot.ui.tutorial
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -57,8 +59,10 @@ private val ICONOS_DERECHA =
 
 /**
  * Página 1: una carretera que se dibuja con dos curvas a derechas, el coche que la recorre y la nota «DERECHA 4» que
- * aparece al llegar a la segunda; debajo, la escala del 6 (suave) al 1 (la más cerrada), la escuadra y la horquilla.
+ * aparece al llegar a la segunda; debajo, la escala del 6 (suave) al 1 (la más cerrada), la escuadra, la horquilla y
+ * dos avisos del camino (cambio de rasante y paso de peatones).
  */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun IlustracionNotas() {
     val progreso = rememberProgreso(DURACION_NOTAS_MS)
@@ -68,9 +72,15 @@ internal fun IlustracionNotas() {
             NotaQueAparece(progreso, Modifier.align(BiasAlignment(-0.1f, 0.7f)))
         }
         EscalaNotas()
-        Row(horizontalArrangement = Arrangement.spacedBy(Espacio.s), modifier = Modifier.fillMaxWidth()) {
-            ChipNota(R.drawable.ic_nota_der_3, R.string.tutorial_notas_escuadra)
+        FlowRow(
+            horizontalArrangement = Arrangement.spacedBy(Espacio.s),
+            verticalArrangement = Arrangement.spacedBy(Espacio.s),
+            modifier = Modifier.fillMaxWidth(),
+        ) {
+            ChipNota(R.drawable.ic_nota_escuadra_der, R.string.tutorial_notas_escuadra)
             ChipNota(R.drawable.ic_nota_horquilla_der, R.string.tutorial_notas_horquilla)
+            ChipNota(R.drawable.ic_nota_cambio_rasante, R.string.tutorial_notas_cambio_rasante)
+            ChipNota(R.drawable.ic_nota_paso_peatones, R.string.tutorial_notas_peatones)
         }
     }
 }

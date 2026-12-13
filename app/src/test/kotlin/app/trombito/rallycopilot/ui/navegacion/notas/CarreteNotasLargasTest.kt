@@ -7,8 +7,11 @@ import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.Density
+import app.trombito.rallycopilot.motor.notas.Aviso
 import app.trombito.rallycopilot.motor.notas.Direccion
 import app.trombito.rallycopilot.motor.notas.ElementoHoja
+import app.trombito.rallycopilot.motor.notas.GrupoAvisos
+import app.trombito.rallycopilot.motor.notas.GruposAvisos
 import app.trombito.rallycopilot.motor.notas.Modificador
 import app.trombito.rallycopilot.motor.notas.NotaVisible
 import app.trombito.rallycopilot.motor.notas.TipoAviso
@@ -24,9 +27,10 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
 /**
- * Las notas del carrete (la actual sola o con la siguiente debajo de la franja) nunca se cortan ni llevan «…»: se
- * encogen. A 392 dp y 440 dpi (el móvil de Joan), con letra normal y grande (1,3), en oscuro y en claro, con las
- * notas más largas posibles.
+ * Las notas del carrete (la actual sola o con la siguiente debajo) nunca parten una palabra ni llevan «…», salvo el
+ * texto libre que escribió Joan, que no se puede acotar: ese corta entre palabras y acaba en «…». A 392 dp y 440 dpi
+ * (el móvil de Joan), con letra normal y grande (1,3), en oscuro y en claro, con las notas más largas posibles.
+ * `NotasPeorCasoTest` recorre todas las notas posibles.
  */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -35,6 +39,14 @@ class CarreteNotasLargasTest {
     @get:Rule val limpieza = LimpiezaCompose()
 
     private val banco = BancoCompose()
+
+    private val libresMayusculas = setOf("IZQUIERDA TRES LARGA NO CORTES CUIDADO RASANTE")
+
+    /** Cuatro semáforos seguidos: el carrete los enseña como «4 SEMÁFOROS» (forma corta del grupo). */
+    private val semaforos =
+        GruposAvisos
+            .de(List(4) { ElementoHoja.DeAviso(Aviso(1000.0 + 10.0 * it, TipoAviso.SEMAFORO)) })
+            .single()
 
     private fun libre(texto: String): ElementoHoja =
         deNota(nota(3, Direccion.IZQUIERDA, cuidado = true).copy(textoLibre = texto), TipoAviso.PUENTE)
@@ -49,7 +61,7 @@ class CarreteNotasLargasTest {
     private val dos =
         listOf(
             visible(libre("izquierda tres larga no cortes cuidado rasante"), 900.0),
-            visible(libre("grupo de semáforos en ciento veinte"), 950.0),
+            visible(semaforos.primero, 950.0),
         )
     private val dosDeMotor = listOf(visible(largaDeMotor, 950.0), visible(largaDeMotor, 990.0))
 
@@ -61,7 +73,16 @@ class CarreteNotasLargasTest {
     ) = banco.poner {
         val densidad = LocalDensity.current
         CompositionLocalProvider(LocalDensity provides Density(densidad.density, fontScale = letra)) {
-            RallyCopilotTheme(darkTheme = oscuro) { CarreteNotas(NotasUiState(notas), compacta = compacta) }
+            RallyCopilotTheme(darkTheme = oscuro) {
+                CarreteNotas(
+                    NotasUiState(
+                        notas,
+                        grupos =
+                            mapOf<ElementoHoja, GrupoAvisos>(semaforos.primero to semaforos),
+                    ),
+                    compacta = compacta,
+                )
+            }
         }
     }
 
@@ -77,13 +98,19 @@ class CarreteNotasLargasTest {
     private fun descendientes(nodo: SemanticsNode): List<SemanticsNode> =
         nodo.children.flatMap { listOf(it) + descendientes(it) }
 
-    private fun problemas(d: TextLayoutResult): List<String> {
+    private fun problemas(
+        d: TextLayoutResult,
+        libre: Boolean,
+    ): List<String> {
         val fallos = mutableListOf<String>()
-        if (d.multiParagraph.didExceedMaxLines) fallos += "pierde líneas"
+        val texto = d.layoutInput.text.text
+        if (d.lineCount > 2) fallos += "${d.lineCount} líneas"
+        if (!libre && d.multiParagraph.didExceedMaxLines) fallos += "pierde líneas"
         if (d.size.height < d.multiParagraph.height - 1f) fallos += "altura recortada ${d.size}"
         for (i in 0 until d.lineCount) {
             if (d.getLineRight(i) > d.size.width + 1f) fallos += "la línea $i sale por la derecha"
-            if (d.isLineEllipsized(i)) fallos += "elipsis en la línea $i"
+            if (!libre && d.isLineEllipsized(i)) fallos += "elipsis en la línea $i"
+            if (i > 0 && texto[d.getLineStart(i) - 1] != ' ') fallos += "parte una palabra en la línea $i"
         }
         return fallos
     }
@@ -93,7 +120,8 @@ class CarreteNotasLargasTest {
         val textos = descendientes(banco.conEtiqueta(ETIQUETA_FRANJA_NOTAS)).filter { disposiciones(it).isNotEmpty() }
         assertTrue("$contexto: no hay textos medidos", textos.isNotEmpty())
         textos.forEach { nodo ->
-            val fallos = disposiciones(nodo).flatMap { problemas(it) }
+            val fallos =
+                disposiciones(nodo).flatMap { problemas(it, libre = it.layoutInput.text.text in libresMayusculas) }
             assertTrue("$contexto: «${banco.textos(nodo)}» se corta: $fallos", fallos.isEmpty())
             assertTrue(
                 "$contexto: «${banco.textos(nodo)}» se sale de la franja: ${nodo.boundsInRoot} vs $franja",
@@ -125,4 +153,13 @@ class CarreteNotasLargasTest {
 
     @Test
     fun `en la franja compacta tampoco se corta nada`() = recorrer(dos, compacta = true)
+
+    @Test
+    fun `un grupo de avisos sale con su forma corta, sin partir palabras ni elipsis`() {
+        poner(listOf(visible(semaforos.primero, 900.0), visible(largaDeMotor, 950.0)), oscuro = true, letra = 1f)
+        val textos = descendientes(banco.conEtiqueta(ETIQUETA_FRANJA_NOTAS)).flatMap { disposiciones(it) }
+        assertTrue("falta «4 SEMÁFOROS»", textos.any { it.layoutInput.text.text == "4 SEMÁFOROS" })
+        val descripcion = banco.descripcion(banco.conEtiqueta(ETIQUETA_NOTA_PREFIJO + 0))!!
+        assertTrue(descripcion, descripcion.startsWith("grupo de cuatro semáforos"))
+    }
 }

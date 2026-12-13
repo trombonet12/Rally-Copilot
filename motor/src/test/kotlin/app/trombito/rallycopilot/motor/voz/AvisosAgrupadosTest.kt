@@ -36,7 +36,7 @@ class AvisosAgrupadosTest {
                 aviso(560.0, TipoAviso.SEMAFORO),
                 aviso(620.0, TipoAviso.SEMAFORO),
             ).single()
-        assertEquals("grupo de semáforos en ciento veinte", llamada.frase.texto)
+        assertEquals("grupo de tres semáforos, en ciento veinte", llamada.frase.texto)
         assertEquals("nota-500.0", llamada.frase.id)
         assertEquals(500.0, requireNotNull(llamada.frase.puntoM), 0.0)
         assertEquals(listOf("nota-500.0", "nota-560.0", "nota-620.0"), llamada.frase.cubre)
@@ -44,9 +44,16 @@ class AvisosAgrupadosTest {
     }
 
     @Test
+    fun `un paso de peatones suelto se canta con su frase y varios seguidos como grupo`() {
+        assertEquals("paso de peatones", llamadas(aviso(300.0, TipoAviso.PASO_PEATONES)).single().frase.texto)
+        val grupo = llamadas(aviso(300.0, TipoAviso.PASO_PEATONES), aviso(400.0, TipoAviso.PASO_PEATONES)).single()
+        assertEquals("grupo de dos pasos de peatones, en cien", grupo.frase.texto)
+    }
+
+    @Test
     fun `cuatro resaltos a 100 m dicen la distancia que abarcan`() {
         val llamada = llamadas(*(1..4).map { aviso(it * 100.0, TipoAviso.BACHE) }.toTypedArray()).single()
-        assertEquals("grupo de resaltos en trescientos", llamada.frase.texto)
+        assertEquals("cuidado, grupo de cuatro resaltos, en trescientos", llamada.frase.texto)
         assertEquals(4, llamada.frase.cubre.size)
     }
 
@@ -79,7 +86,7 @@ class AvisosAgrupadosTest {
     fun `el grupo tambien se canta en el modo simplificado`() {
         val salen =
             llamadas(aviso(100.0, TipoAviso.SEMAFORO), aviso(160.0, TipoAviso.SEMAFORO), simplificada = true)
-        assertEquals(listOf("grupo de semáforos en sesenta"), salen.map { it.frase.texto })
+        assertEquals(listOf("grupo de dos semáforos, en sesenta"), salen.map { it.frase.texto })
     }
 
     @Test
@@ -102,6 +109,6 @@ class AvisosAgrupadosTest {
     fun `fraseGrupo sin distancia si abarca menos de 10 m`() {
         val grupo =
             GruposAvisos.de(listOf(aviso(100.0, TipoAviso.CRUCE), aviso(105.0, TipoAviso.CRUCE))).single()
-        assertEquals("varios cruces", CandidatasNotas.fraseGrupo(grupo))
+        assertEquals("grupo de dos cruces", CandidatasNotas.fraseGrupo(grupo))
     }
 }

@@ -9,6 +9,7 @@ private const val DESPUES_DESTACADO_S = 2.0
 private const val NOTA_ANTES_S = 0.5
 private const val NOTA_DESPUES_S = 1.0
 private const val GRADO_NOTA_VISIBLE = 3
+private const val ALTURA_FANTASMA_M = 2.0
 
 /** Paso del guion que decide qué rótulos salen en cada fotograma (crono, delta, nota, destacado, velocidad). */
 internal class ConstructorRotulos(
@@ -41,6 +42,46 @@ internal class ConstructorRotulos(
                 destacado = destacadoPorFotograma[i],
                 mostrarLogo = opciones.logo,
             )
+        }
+    }
+
+    /**
+     * El fantasma de la mejor pasada previa por fotograma: dentro de un tramo con [TramoViaje.fantasma], el punto de
+     * la ruta por el que iba esa pasada al mismo tiempo de tramo. Nunca se sale del tramo (null fuera de él).
+     */
+    fun fantasmas(trayectoria: Trayectoria): List<Vec3?> =
+        List(trayectoria.s.size) { i ->
+            val s = trayectoria.s[i]
+            val activo = tramos.firstOrNull { s >= it.sDesde && s <= it.sHasta && it.tramo.fantasma.size >= 2 }
+            activo?.let {
+                val enTramoMs = max(0.0, ruta.tiempoEn(s) - it.tramo.desdeMs)
+                val sFantasma = it.sDesde + fraccionFantasma(it.tramo.fantasma, enTramoMs) * (it.sHasta - it.sDesde)
+                val x = ruta.xEn(sFantasma)
+                val y = ruta.yEn(sFantasma)
+                Vec3(x, y, terreno.altura(x, y) + ALTURA_FANTASMA_M)
+            }
+        }
+
+    /** Fracción del tramo recorrida por el fantasma a [tiempoMs] de la salida (interpolación; 1 pasado el final). */
+    private fun fraccionFantasma(
+        muestras: List<MuestraFantasma>,
+        tiempoMs: Double,
+    ): Double {
+        val m = muestras.sortedBy { it.tiempoMs }
+        val i = m.indexOfLast { it.tiempoMs <= tiempoMs }
+        return when {
+            i < 0 -> {
+                0.0
+            }
+
+            i == m.lastIndex -> {
+                m[i].fraccion.coerceIn(0.0, 1.0)
+            }
+
+            else -> {
+                val u = (tiempoMs - m[i].tiempoMs) / (m[i + 1].tiempoMs - m[i].tiempoMs).coerceAtLeast(1L)
+                (m[i].fraccion + (m[i + 1].fraccion - m[i].fraccion) * u).coerceIn(0.0, 1.0)
+            }
         }
     }
 

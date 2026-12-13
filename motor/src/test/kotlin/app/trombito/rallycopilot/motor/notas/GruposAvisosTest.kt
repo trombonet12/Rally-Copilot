@@ -28,6 +28,51 @@ class GruposAvisosTest {
     }
 
     @Test
+    fun `pasos de peatones a 120 m forman un grupo y a 300 m no`() {
+        val juntos = listOf(100.0, 220.0, 340.0).map { aviso(it, TipoAviso.PASO_PEATONES) }
+        val grupo = GruposAvisos.de(juntos).single()
+        assertEquals(TipoAviso.PASO_PEATONES, grupo.tipo)
+        assertEquals(240.0, grupo.abarcaM, 0.0)
+        assertEquals("grupo de tres pasos de peatones", grupo.frase)
+        assertEquals("3 pasos de peatones", grupo.fraseCorta)
+        val lejos = listOf(aviso(100.0, TipoAviso.PASO_PEATONES), aviso(400.0, TipoAviso.PASO_PEATONES))
+        assertTrue(GruposAvisos.de(lejos).isEmpty())
+    }
+
+    @Test
+    fun `todo tipo que se agrupa dice cuantos hay en palabras y en forma corta`() {
+        val esperado =
+            mapOf(
+                TipoAviso.BACHE to ("resaltos"),
+                TipoAviso.BADEN to "badenes",
+                TipoAviso.BANDAS_SONORAS to "bandas sonoras",
+                TipoAviso.SEMAFORO to "semáforos",
+                TipoAviso.PASO_PEATONES to "pasos de peatones",
+                TipoAviso.CRUCE to "cruces",
+            )
+        val conCuidado = setOf(TipoAviso.BACHE, TipoAviso.BADEN, TipoAviso.BANDAS_SONORAS)
+        assertEquals(esperado.keys, TipoAviso.entries.filter { it.plural != null }.toSet())
+        for ((tipo, plural) in esperado) {
+            val dos = GruposAvisos.de(listOf(aviso(0.0, tipo), aviso(50.0, tipo))).single()
+            val cuidado = if (tipo in conCuidado) "cuidado, " else ""
+            assertEquals("${cuidado}grupo de dos $plural", dos.frase)
+            assertEquals("2 $plural", dos.fraseCorta)
+            val cuatro = GruposAvisos.de((0..3).map { aviso(it * 60.0, tipo) }).single()
+            assertEquals("${cuidado}grupo de cuatro $plural", cuatro.frase)
+            assertEquals("4 $plural", cuatro.fraseCorta)
+            assertEquals(4, cuatro.cantidad)
+        }
+    }
+
+    @Test
+    fun `las rasantes y los cambios de rasante nunca se agrupan`() {
+        for (tipo in listOf(TipoAviso.RASANTE, TipoAviso.CAMBIO_RASANTE)) {
+            assertNull(tipo.plural)
+            assertTrue(GruposAvisos.de(listOf(aviso(0.0, tipo), aviso(50.0, tipo), aviso(100.0, tipo))).isEmpty())
+        }
+    }
+
+    @Test
     fun `dos resaltos a 300 m no se agrupan`() {
         val hoja = listOf(aviso(300.0, TipoAviso.BACHE), aviso(600.0, TipoAviso.BACHE))
         assertTrue(GruposAvisos.de(hoja).isEmpty())

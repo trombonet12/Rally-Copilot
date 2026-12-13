@@ -201,4 +201,18 @@ class CargadorViasRegionesTest {
             assertEquals(listOf(1L), datos.vias.map { it.id })
             assertEquals(0, c.lecturas)
         }
+
+    @Test
+    fun `una consulta con radio menor no borra la zona de seguir la via`() =
+        runTest(UnconfinedTestDispatcher()) {
+            dosRegiones()
+            val c = ambas()
+            // A ~2 km del borde del lote: 4 km toca dos lotes y 1,5 km solo uno.
+            val cercaDelBorde = PuntoGeo(39.5802, 2.653)
+
+            val siguiendo = checkNotNull(c.datosParaSeguir(cercaDelBorde))
+            c.datosCerca(cercaDelBorde, 1_500.0)
+
+            assertSame(siguiendo, c.datosParaSeguir(cercaDelBorde))
+        }
 }

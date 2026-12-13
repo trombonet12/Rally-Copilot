@@ -114,12 +114,13 @@ class HudEscalaFuenteTest {
     }
 
     @Test
-    fun `la ficha de luego mide al menos 40 dp, sus textos caben dentro y no bajan de 12 sp`() {
+    fun `la ficha de luego mide 30 dp fijos con cualquier letra, sus textos caben dentro y no bajan de 12 dp`() {
         ESCALAS.forEach { escala ->
             banner(escala)
             val nodo = banco.conEtiqueta(ETIQUETA_BANNER_SIGUIENTE)
             val ficha = nodo.boundsInRoot
-            assertTrue("con $escala la ficha mide ${nodo.size.height}", nodo.size.height >= 40 * DENSIDAD - 1)
+            // Alto fijo de 30 dp (una sola línea de letra fija): no depende de la escala de la letra del sistema.
+            assertEquals("con $escala la ficha mide ${nodo.size.height}", 30 * DENSIDAD, nodo.size.height.toFloat(), 1f)
             // Robolectric mide el texto con anchos de mentira: se comprueba el reparto, no si «cabe» la frase.
             hojas(nodo).filter { it.children.isEmpty() && banco.textos(it).isNotEmpty() }.forEach {
                 val b = it.boundsInRoot
@@ -141,8 +142,9 @@ class HudEscalaFuenteTest {
             }
             assertTrue(disposiciones.isNotEmpty())
             disposiciones.forEach {
-                val sp = it.layoutInput.style.fontSize
-                assertTrue("con $escala el texto baja de 12 sp: $sp", sp.value >= 12f)
+                // La letra de la ficha es de 12 dp reales (no escala): en sp son 12 / escala.
+                val dp = it.layoutInput.style.fontSize.value * escala
+                assertTrue("con $escala el texto baja de 12 dp: $dp", dp >= 11.5f)
             }
         }
     }

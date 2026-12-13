@@ -13,8 +13,11 @@ import kotlin.test.assertFailsWith
 class AlertasRadarTest {
     private val ruta = GeoPruebas.rutaNorte()
 
-    /** 120 km/h: aviso a 500 m. */
+    /** 120 km/h: ventana de tramos y zonas de 200 m. */
     private val v120 = 33.34
+
+    /** 60 km/h (16,67 m/s): el aviso de un radar fijo es a 500 m (30 s). */
+    private val v60 = 16.67
 
     @Suppress("LongParameterList")
     private fun radar(
@@ -32,14 +35,14 @@ class AlertasRadarTest {
     private fun textos(
         alertas: AlertasRadar,
         posicionM: Double,
-        vMs: Double = v120,
+        vMs: Double = v60,
     ) = alertas.candidatas(posicionM, vMs).map { it.texto }
 
     // ---- Fijos en ruta ----
 
     @Test
     fun `un radar fijo a la distancia de aviso suena con distancia y limite`() {
-        val frase = enRuta(radar()).candidatas(4510.0, v120).single()
+        val frase = enRuta(radar()).candidatas(4510.0, v60).single()
         assertEquals("radar a quinientos, ochenta", frase.texto)
         assertEquals("radar-r1", frase.id)
         assertEquals(TipoFrase.ALERTA, frase.tipo)
@@ -57,19 +60,34 @@ class AlertasRadarTest {
     }
 
     @Test
-    fun `la distancia de aviso es v por 15 s acotada a 200-800 y redondeada a cien`() {
+    fun `la distancia de aviso es v por 30 s acotada a 300-1200 y redondeada a cien`() {
         val a = enRuta(radar())
-        // Parado: 200 m.
-        assertEquals(listOf("radar a doscientos, ochenta"), textos(a, 4810.0, 0.0))
-        assertEquals(emptyList<String>(), textos(a, 4790.0, 0.0))
-        // 10 m/s = 150 m, acotado a 200.
-        assertEquals(emptyList<String>(), textos(a, 4790.0, 10.0))
-        // 60 m/s = 900 m, acotado a 800.
-        assertEquals(listOf("radar a ochocientos, ochenta"), textos(a, 4210.0, 60.0))
-        assertEquals(emptyList<String>(), textos(a, 4190.0, 60.0))
-        // 100 km/h = 27,78 m/s = 416,7 m → 400.
-        assertEquals(listOf("radar a cuatrocientos, ochenta"), textos(a, 4610.0, 100 / 3.6))
-        assertEquals(emptyList<String>(), textos(a, 4590.0, 100 / 3.6))
+        // Parado o lento: mínimo de 300 m.
+        assertEquals(listOf("radar a trescientos, ochenta"), textos(a, 4710.0, 0.0))
+        assertEquals(emptyList<String>(), textos(a, 4690.0, 0.0))
+        assertEquals(emptyList<String>(), textos(a, 4690.0, 5.0))
+        // 50 km/h = 13,89 m/s = 416,7 m -> 400.
+        assertEquals(listOf("radar a cuatrocientos, ochenta"), textos(a, 4610.0, 50 / 3.6))
+        assertEquals(emptyList<String>(), textos(a, 4590.0, 50 / 3.6))
+        // 90 km/h = 25 m/s = 750 m -> 800.
+        assertEquals(listOf("radar a ochocientos, ochenta"), textos(a, 4210.0, 90 / 3.6))
+        assertEquals(emptyList<String>(), textos(a, 4190.0, 90 / 3.6))
+        // 120 km/h = 1000 m.
+        assertEquals(listOf("radar a mil, ochenta"), textos(a, 4010.0, 120 / 3.6))
+        assertEquals(emptyList<String>(), textos(a, 3990.0, 120 / 3.6))
+        // Más de 144 km/h: tope de 1200 m.
+        assertEquals(listOf("radar a mil doscientos, ochenta"), textos(a, 3810.0, 60.0))
+        assertEquals(emptyList<String>(), textos(a, 3790.0, 60.0))
+    }
+
+    @Test
+    fun `el aviso largo es una sola frase con id fijo y luego solo el recordatorio corto`() {
+        val a = enRuta(radar())
+        val v = 120 / 3.6
+        val primeras = listOf(4010.0, 4300.0, 4700.0, 4850.0).map { a.candidatas(it, v).single() }
+        assertEquals(setOf("radar-r1"), primeras.map { it.id }.toSet())
+        assertEquals("radar, ochenta", a.candidatas(4950.0, v).single().texto)
+        assertEquals("radar-r1-cerca", a.candidatas(4950.0, v).single().id)
     }
 
     @Test
@@ -88,14 +106,14 @@ class AlertasRadarTest {
 
     @Test
     fun `solo se cuentan los radares a 30 m o menos del camino`() {
-        assertEquals(1, enRuta(radar(esteM = 29.0)).candidatas(4510.0, v120).size)
-        assertEquals(0, enRuta(radar(esteM = 31.0)).candidatas(4510.0, v120).size)
-        assertEquals(0, enRuta(radar(esteM = -100.0)).candidatas(4510.0, v120).size)
+        assertEquals(1, enRuta(radar(esteM = 29.0)).candidatas(4510.0, v60).size)
+        assertEquals(0, enRuta(radar(esteM = 31.0)).candidatas(4510.0, v60).size)
+        assertEquals(0, enRuta(radar(esteM = -100.0)).candidatas(4510.0, v60).size)
     }
 
     @Test
     fun `un radar de un solo sentido solo cuenta si el rumbo de marcha difiere menos de 45 grados`() {
-        fun cuenta(rumbo: Double?) = enRuta(radar(rumbo = rumbo)).candidatas(4510.0, v120).size
+        fun cuenta(rumbo: Double?) = enRuta(radar(rumbo = rumbo)).candidatas(4510.0, v60).size
         assertEquals(1, cuenta(null))
         assertEquals(1, cuenta(0.0))
         assertEquals(1, cuenta(44.0))
@@ -115,23 +133,23 @@ class AlertasRadarTest {
         val alRadar = punto(2000.0, 1000.0)
         val haciaEste = Radar("e", TipoRadar.FIJO, alRadar, 90.0, 50, null, null)
         val haciaNorte = Radar("n", TipoRadar.FIJO, alRadar, 0.0, 50, null, null)
-        val textos = AlertasRadar(listOf(haciaEste), enL).candidatas(2510.0, v120).map { it.texto }
+        val textos = AlertasRadar(listOf(haciaEste), enL).candidatas(2510.0, v60).map { it.texto }
         assertEquals(listOf("radar a quinientos, cincuenta"), textos)
-        assertEquals(0, AlertasRadar(listOf(haciaNorte), enL).candidatas(2510.0, v120).size)
+        assertEquals(0, AlertasRadar(listOf(haciaNorte), enL).candidatas(2510.0, v60).size)
     }
 
     @Test
     fun `varios radares salen en orden de ruta con ids propios`() {
         val a =
             enRuta(radar("lejos", norteM = 5400.0), radar("cerca", norteM = 5100.0), radar("fuera", norteM = 9000.0))
-        val frases = a.candidatas(4950.0, v120)
+        val frases = a.candidatas(4950.0, v60)
         assertEquals(listOf("radar-cerca", "radar-lejos"), frases.map { it.id })
     }
 
     @Test
     fun `el id es estable aunque cambie la posicion o la velocidad`() {
         val a = enRuta(radar())
-        assertEquals(a.candidatas(4510.0, v120).single().id, a.candidatas(4800.0, 20.0).single().id)
+        assertEquals(a.candidatas(4510.0, v60).single().id, a.candidatas(4800.0, 20.0).single().id)
     }
 
     // ---- Segundo aviso y sentido contrario ----
@@ -139,14 +157,14 @@ class AlertasRadarTest {
     @Test
     fun `a 100 m o menos suena el segundo aviso con otro id y el primero deja de sonar`() {
         val a = enRuta(radar())
-        val lejos = a.candidatas(4860.0, v120).single() // 140 m: primero
+        val lejos = a.candidatas(4860.0, v60).single() // 140 m: primero
         assertEquals("radar-r1", lejos.id)
         assertEquals("radar a cien, ochenta", lejos.texto)
-        val cerca = a.candidatas(4905.0, v120).single() // 95 m: segundo
+        val cerca = a.candidatas(4905.0, v60).single() // 95 m: segundo
         assertEquals("radar-r1-cerca", cerca.id)
         assertEquals("radar, ochenta", cerca.texto)
         assertEquals(5000.0, cerca.puntoM!!, 0.5)
-        assertEquals("radar-r1-cerca", a.candidatas(4990.0, v120).single().id)
+        assertEquals("radar-r1-cerca", a.candidatas(4990.0, v60).single().id)
     }
 
     @Test
@@ -157,19 +175,19 @@ class AlertasRadarTest {
     @Test
     fun `un fijo del sentido contrario se avisa como radar sentido contrario con su id`() {
         val a = enRuta(radar(rumbo = 180.0))
-        val frase = a.candidatas(4510.0, v120).single()
+        val frase = a.candidatas(4510.0, v60).single()
         assertEquals("radar, sentido contrario", frase.texto)
         assertEquals("radar-r1-contra", frase.id)
         assertEquals(TipoFrase.ALERTA, frase.tipo)
         // Una sola frase (un solo id) hasta pasarlo: no hay segundo aviso a 100 m.
-        assertEquals("radar-r1-contra", a.candidatas(4950.0, v120).single().id)
+        assertEquals("radar-r1-contra", a.candidatas(4950.0, v60).single().id)
         assertEquals(emptyList<String>(), textos(a, 4480.0))
         assertEquals(emptyList<String>(), textos(a, 5010.0))
     }
 
     @Test
     fun `un fijo de lado o un tramo o zona del otro sentido no se avisa`() {
-        assertEquals(0, enRuta(radar(rumbo = 90.0)).candidatas(4510.0, v120).size)
+        assertEquals(0, enRuta(radar(rumbo = 90.0)).candidatas(4510.0, v60).size)
         assertEquals(0, enRuta(radar(tipo = TipoRadar.ZONA_MOVIL, rumbo = 180.0)).candidatas(4900.0, 10.0).size)
         val tramo = radar("t", TipoRadar.TRAMO_INICIO, rumbo = 180.0, tramo = "t")
         assertEquals(0, enRuta(tramo).candidatas(4900.0, 10.0).size)
@@ -197,7 +215,7 @@ class AlertasRadarTest {
     @Test
     fun `en libre un fijo opuesto por delante se avisa como sentido contrario`() {
         val a = AlertasRadar(listOf(radar(norteM = 400.0, rumbo = 180.0)))
-        val frase = a.candidatasLibre(punto(0.0), 0.0, v120).single()
+        val frase = a.candidatasLibre(punto(0.0), 0.0, v60).single()
         assertEquals("radar-r1-contra", frase.id)
         assertEquals("radar, sentido contrario", frase.texto)
     }
@@ -334,8 +352,8 @@ class AlertasRadarTest {
     @Test
     fun `en libre la ventana depende de la velocidad`() {
         assertEquals(0, libre(0.0, v = 0.0).size) // 400 m > 300 m
-        assertEquals(0, libre(0.0, v = 0.0, pos = punto(150.0)).size) // 250 m > 200 m
-        assertEquals(1, libre(0.0, v = 0.0, pos = punto(250.0)).size) // 150 m
+        assertEquals(0, libre(0.0, v = 0.0, pos = punto(50.0)).size) // 350 m > 300 m
+        assertEquals(1, libre(0.0, v = 0.0, pos = punto(150.0)).size) // 250 m
     }
 
     @Test
