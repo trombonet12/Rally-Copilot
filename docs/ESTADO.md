@@ -9,9 +9,9 @@
 | Último commit | ver `git log -1` |
 
 ## Próxima acción
-1. **v2.6** según ROADMAP § v2.6 (restos menores) y lo que Joan traiga tras conducir con la 2.5.
+1. **v2.6** según ROADMAP § v2.6: recoge el feedback de Joan tras conducir con la 2.5 (ya hecho) y los restos menores; la lleva otro worker.
 2. Tests inestables en Windows: `InstaladorDatosTest`, `HojaConduccionTest` «mantener pulsados los km», `UncaughtExceptionsBeforeTest` (excepción de corrutina que se cuela entre tests); `test-hooks.sh` falla con `MSYS_NO_PATHCONV=1` exportado.
-3. Entorno: desde el 2026-12-18 se trabaja en **Orca IDE** (guía `c:\Github\APPS\GUIA-ORCA.md`, `orca.yaml` en la raíz, reglas comunes en `~/.claude/CLAUDE.md`). PR y alertas de Dependabot sin tocar por decisión de Joan.
+3. Entorno: desde el 2026-12-18 se trabaja en **Orca IDE** (guía `c:\Github\APPS\GUIA-ORCA.md`, `orca.yaml` en la raíz, reglas comunes en `~/.claude/CLAUDE.md`). `.github/dependabot.yml` repuesto (semanal, minor+patch agrupados) y el PR del grupo Gradle (compileSdk 37.1) listo para fusionar.
 
 ## Completado
 - 2026-12-18 · Paso a Orca IDE: repos al día, worktrees viejos retirados, capturas v2.2 en `.gitignore`, capa global `~/.claude/CLAUDE.md` y `orca.yaml`.
@@ -162,17 +162,16 @@
 - `adb shell input text` no teclea acentos (buscar «Soller»).
 - `Log.w` se conserva en release: no registrar nunca coordenadas ni URLs (solo el tipo de excepción).
 ## Decisiones recientes
-- Ver [DECISIONES.md](DECISIONES.md) § v2.2: tras usar la 2.1 (2026-12-06) y § v2.0.
+- Ver [DECISIONES.md](DECISIONES.md) § v2.5 (tras conducir con la 2.4, 2026-12-13) y § Entorno (Orca, 2026-12-18).
 
 ## Dudas abiertas
-- [QUESTIONS.md](../QUESTIONS.md): ninguna bloqueante; la v2.2 espera el visto bueno de Joan en el emulador.
+- [QUESTIONS.md](../QUESTIONS.md): ninguna abierta (todas cerradas el 2026-12-18).
 
 ## Pendiente del usuario
-- Probar la 2.2 en el coche.
-- Permiso explícito para quitar el bot de dependencias y reescribir el historial.
+- Nada por ahora. Su feedback de la 2.5 (conducir) ya está recogido en la v2.6.
 
 ## Archivos importantes
 `CLAUDE.md` · `ROADMAP.md` · `QUESTIONS.md` · `docs/DECISIONES.md` · `docs/HERENCIA.md` · `docs/MEMORIA.md` · `docs/investigacion/` · `app/build.gradle.kts` · `.github/workflows/android.yml`
 
 ## Próxima acción exacta
-- **Agente:** v2.2.0 publicada; vigilar el run de las 19 regiones (punto 1) y esperar lo que salga de la prueba de Joan en el coche.
+- **Agente:** v2.5.0 publicada; seguir con ROADMAP § v2.6 (en curso en otro worker) y fusionar el PR de Dependabot del grupo Gradle una vez el principal lo suba.

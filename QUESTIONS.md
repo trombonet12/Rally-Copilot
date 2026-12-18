@@ -1,12 +1,12 @@
 # Preguntas abiertas
 
-> Propósito: dudas de producto, interfaz o alcance que decide Joan · Audiencia: Joan · Actualizado: 2026-11-14 · Relacionado: [ROADMAP.md](ROADMAP.md), [docs/DECISIONES.md](docs/DECISIONES.md)
+> Propósito: dudas de producto, interfaz o alcance que decide Joan · Audiencia: Joan · Actualizado: 2026-12-18 · Relacionado: [ROADMAP.md](ROADMAP.md), [docs/DECISIONES.md](docs/DECISIONES.md)
 
 Cada pregunta: contexto, opciones y **recomendación**. Mientras no hay respuesta se sigue con lo que no depende de
 ella. Las preguntas se hacen en el chat de 4 en 4 hasta acabarlas; la respuesta pasa a DECISIONES.md y la pregunta
 se marca como respondida. Ordenadas por el hito que bloquean.
 
-Estado: **2 abiertas** (tras la v2.0) · todas respondidas en el chat (2026-10-28, 2026-10-31, 2026-11-01, 2026-11-07, 2026-11-08 y 2026-11-14). Las respuestas están en [docs/DECISIONES.md](docs/DECISIONES.md#respuestas-de-joan-a-questionsmd-2026-10-28).
+Estado: **0 abiertas** (2026-12-18) · todas respondidas en el chat (2026-10-28, 2026-10-31, 2026-11-01, 2026-11-07, 2026-11-08 y 2026-11-14). Las respuestas están en [docs/DECISIONES.md](docs/DECISIONES.md#respuestas-de-joan-a-questionsmd-2026-10-28).
 
 ## Respondidas tras usar la v1.5.0 (2026-11-14, en el chat)
 Van a H22–H25 (ver [ROADMAP.md](ROADMAP.md)).
@@ -384,11 +384,13 @@ Contexto y opciones en [docs/auditoria/2026-11.md](docs/auditoria/2026-11.md). T
   - «DGT hace X min» en el bocadillo.
   - Entrada «Mis carreteras».
 
-## Pendientes tras la v2.0 (2026-12-03, noche desatendida)
+## Respondidas y cerradas (2026-12-18)
+Las cuatro que seguían abiertas tras la v2.0 y la v2.2 ya se resolvieron (ver [ROADMAP.md](ROADMAP.md) y [docs/DECISIONES.md](docs/DECISIONES.md)).
 - ~~**Play · Seguridad de los datos y UGC**~~ — resuelto el 2026-12-03: Joan actualizó Play Console y la 2.0.1 (versionCode 528) se promocionó a la alpha; `PLAY_PISTA_CERRADA=alpha` de nuevo.
-- **Grupos · ¿expulsar o bloquear miembros?** La política de Play para contenido generado por usuarios pide poder bloquear o denunciar. Hoy solo se puede salir del grupo; la clave del grupo no cambia. Opciones: (a) nada, porque los grupos son privados y por invitación; (b) «Bloquear» a un miembro (se ocultan sus tiempos y su posición solo en tu móvil); (c) «Regenerar la invitación» (grupo nuevo con los que quieras). **Recomendación: b + c.**
-- **Rutas entre comunidades:** Valhalla solo carga un paquete de teselas, así que una ruta que cruce de una comunidad a otra no se calcula (aviso claro). Solución técnica en investigación: teselas nacionales en una carpeta común. **Recomendación:** hito propio tras probar la 2.0.
+- ~~**Grupos · ¿expulsar o bloquear miembros?**~~ — resuelta en la v2.2 (ROADMAP § v2.2): **bloquear** a un miembro (se ocultan sus tiempos y su posición solo en tu móvil) y **regenerar la invitación**.
+- ~~**Rutas entre comunidades**~~ — resuelta en la v2.5 (ROADMAP § v2.5, DECISIONES § v2.5): Valhalla encadena las regiones y busca el cruce con el paquete base.
+- ~~**Ruta a casa por otro camino del habitual**~~ — resuelta en la v2.3 (DECISIONES § v2.3): «Tu camino», opción (a), con ≥ 3 viajes al mismo destino por el mismo camino.
+- ~~**Avisos seguidos: ¿100 m o más?**~~ — resuelta en la v2.3 (DECISIONES § v2.3): se agrupan hasta **250 m** (Joan, a la vista de los datos) y hay enfriamiento de 15 s del mismo aviso suelto.
 
-## Tras la v2.2 (2026-12-09)
-- **Ruta a casa por otro camino del habitual.** Valhalla elige la más rápida según sus velocidades por tipo de vía; Joan suele ir por otro lado. Opciones: (a) «ruta habitual»: si hay ≥ 3 viajes guardados al mismo destino por un mismo camino, ofrecerlo como primera opción; (b) que el factor personal por tramo de vía (tiempos reales) pese en el coste de Valhalla; (c) dejarlo y elegir a mano entre alternativas. **Recomendación: a**, sencilla y basada en sus viajes; necesita saber si Joan quiere que la app aprenda sus caminos. Datos (09-12): en 2 de los viajes a casa Joan se desvió de la ruta en el mismo punto (a ~7 km del destino) y siguió el mismo camino; la ruta propuesta era ~2 km más larga que la suya.
-- **Avisos seguidos: ¿100 m o más?** En los datos los semáforos seguidos están a 56–268 m (5 de 10 a más de 100 m), así que con 100 m muchos no se agrupan. Se añadió además un enfriamiento de 15 s para no repetir el mismo aviso suelto. Opciones: (a) dejar 100 m + enfriamiento; (b) subir a 250 m. **Recomendación: a**, y ajustar tras conducir.
+## Decidido para la v2.6 (2026-12-18)
+- **Paso de peatones también en el cuaderno impreso:** sí, el aviso de paso de peatones sale en la hoja de conducción impresa (ROADMAP § v2.6).
