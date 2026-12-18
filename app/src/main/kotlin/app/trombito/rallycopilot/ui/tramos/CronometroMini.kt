@@ -87,7 +87,7 @@ fun CronometroMini(
             escala,
             if (conBoton) Modifier.weight(1f, fill = false) else Modifier,
         )
-        if (conBoton && onSalida != null) BotonSalida(onSalida)
+        if (conBoton) BotonSalida(onSalida)
     }
 }
 
@@ -103,13 +103,15 @@ private fun Cifras(
     modifier: Modifier = Modifier,
 ) {
     val grande = escala == EscalaCronoMini.GRANDE
+    // El compacto (guiando) comparte fila con el pie de la ruta: menos margen y las cifras ceden si no caben.
+    val compacto = escala == EscalaCronoMini.COMPACTO
     Row(
         modifier =
             modifier
-                .padding(horizontal = 8.dp, vertical = 2.dp)
+                .padding(horizontal = if (compacto) 4.dp else 8.dp, vertical = 2.dp)
                 .testTag(ETIQUETA_CRONO_MINI)
                 .clearAndSetSemantics { contentDescription = descripcion() },
-        horizontalArrangement = Arrangement.spacedBy(6.dp),
+        horizontalArrangement = Arrangement.spacedBy(if (compacto) 4.dp else 6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Icon(
@@ -149,10 +151,10 @@ private fun Cifras(
             maxLines = 1,
             softWrap = false,
             autoSize =
-                if (listo && grande) {
-                    TextAutoSize.StepBased(minFontSize = 18.sp, maxFontSize = 40.sp, stepSize = 1.sp)
-                } else {
-                    null
+                when {
+                    listo && grande -> TextAutoSize.StepBased(minFontSize = 18.sp, maxFontSize = 40.sp, stepSize = 1.sp)
+                    compacto -> TextAutoSize.StepBased(minFontSize = 14.sp, maxFontSize = 20.sp, stepSize = 1.sp)
+                    else -> null
                 },
             modifier = Modifier.alpha(alfa).testTag(ETIQUETA_CRONO_TIEMPO),
         )

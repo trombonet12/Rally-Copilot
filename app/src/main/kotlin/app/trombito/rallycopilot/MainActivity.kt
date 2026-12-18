@@ -8,6 +8,7 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
 import androidx.compose.material3.Surface
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -16,6 +17,7 @@ import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.lifecycle.lifecycleScope
 import app.trombito.rallycopilot.data.comunidad.ProveedorInvitacionEntrante
 import app.trombito.rallycopilot.domain.ajustes.RepositorioAjustesConduccion
+import app.trombito.rallycopilot.domain.ajustes.TamanoTextoConduccion
 import app.trombito.rallycopilot.domain.ajustes.Tema
 import app.trombito.rallycopilot.domain.alertas.RepositorioIncidencias
 import app.trombito.rallycopilot.ui.ActualizacionDatosViewModel
@@ -24,6 +26,7 @@ import app.trombito.rallycopilot.ui.comunidad.UnirseViewModel
 import app.trombito.rallycopilot.ui.comunidad.textoDeEnlaceWeb
 import app.trombito.rallycopilot.ui.mistramos.ImportarViewModel
 import app.trombito.rallycopilot.ui.mistramos.uriDeImportacion
+import app.trombito.rallycopilot.ui.theme.LocalTamanoTextoConduccion
 import app.trombito.rallycopilot.ui.theme.RallyCopilotTheme
 import app.trombito.rallycopilot.ui.theme.oscuroAhora
 import app.trombito.rallycopilot.ui.widget.ActualizadorWidget
@@ -58,6 +61,9 @@ class MainActivity : ComponentActivity() {
      */
     private var tema by mutableStateOf<Tema?>(null)
 
+    /** Tamaño del texto de conducción elegido en Ajustes (cartel de maniobra y notas); `LocalTamanoTextoConduccion`. */
+    private var tamanoTexto by mutableStateOf(TamanoTextoConduccion.PREDETERMINADO)
+
     override fun onCreate(savedInstanceState: Bundle?) {
         installSplashScreen().setKeepOnScreenCondition { tema == null }
         super.onCreate(savedInstanceState)
@@ -71,6 +77,12 @@ class MainActivity : ComponentActivity() {
                     tema = it
                     arranque.edit().putString(CLAVE_TEMA, it.name).apply()
                 }
+        }
+        lifecycleScope.launch {
+            ajustes.ajustes
+                .map { it.tamanoTexto }
+                .distinctUntilChanged()
+                .collect { tamanoTexto = it }
         }
         actualizacion.comprobarActualizacion()
         // Al recrear la actividad (giro) el intent llega otra vez: ya se importó.
@@ -89,7 +101,9 @@ class MainActivity : ComponentActivity() {
                 onDispose {}
             }
             RallyCopilotTheme(darkTheme = oscuro) {
-                Surface { AppNavHost(importacion = importar, unirse = unirse) }
+                CompositionLocalProvider(LocalTamanoTextoConduccion provides tamanoTexto) {
+                    Surface { AppNavHost(importacion = importar, unirse = unirse) }
+                }
             }
         }
     }

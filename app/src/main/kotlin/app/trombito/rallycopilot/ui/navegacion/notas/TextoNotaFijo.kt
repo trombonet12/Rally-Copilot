@@ -16,7 +16,6 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -28,6 +27,7 @@ import app.trombito.rallycopilot.motor.notas.GruposAvisos
 import app.trombito.rallycopilot.motor.notas.Modificador
 import app.trombito.rallycopilot.motor.notas.Nota
 import app.trombito.rallycopilot.motor.notas.TipoAviso
+import app.trombito.rallycopilot.ui.comun.cabeSinPartir
 import app.trombito.rallycopilot.ui.comun.sinSaltoEnGuion
 import app.trombito.rallycopilot.ui.theme.Rotulo
 
@@ -122,19 +122,6 @@ internal fun estiloNota(
             textAlign = alineacion,
         )
     }
-
-/** Cabe en [lineas] líneas y ninguna empieza a media palabra: el salto de línea solo vale tras un espacio. */
-private fun cabeSinPartir(
-    medidor: TextMeasurer,
-    texto: String,
-    estilo: TextStyle,
-    anchoPx: Int,
-    lineas: Int,
-): Boolean {
-    val d = medidor.measure(texto, estilo, constraints = Constraints(maxWidth = anchoPx), maxLines = lineas + 1)
-    if (d.lineCount > lineas) return false
-    return (1 until d.lineCount).all { texto[d.getLineStart(it) - 1] == ' ' }
-}
 
 /**
  * El tamaño (dp) más grande entre [minimo] y [maximo] con el que la peor frase posible cabe en [lineas] líneas de

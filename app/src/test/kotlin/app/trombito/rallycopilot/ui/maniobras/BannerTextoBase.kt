@@ -14,6 +14,7 @@ import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
+import app.trombito.rallycopilot.domain.ajustes.TamanoTextoConduccion
 import app.trombito.rallycopilot.motor.ruta.FrasesManiobra
 import app.trombito.rallycopilot.motor.ruta.Maniobra
 import app.trombito.rallycopilot.motor.ruta.TipoManiobra
@@ -23,6 +24,7 @@ import app.trombito.rallycopilot.ui.navegacion.guiado.abreviarVias
 import app.trombito.rallycopilot.ui.navegacion.guiado.calleDeFrase
 import app.trombito.rallycopilot.ui.navegacion.guiado.quitarCalle
 import app.trombito.rallycopilot.ui.navegacion.guiado.separarViaDeFrase
+import app.trombito.rallycopilot.ui.theme.LocalTamanoTextoConduccion
 import app.trombito.rallycopilot.ui.theme.RallyCopilotTheme
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -88,15 +90,20 @@ abstract class BannerTextoBase {
 
     protected val corta = Caso(TipoManiobra.RECTO, "recto", null, "recto")
 
+    @Suppress("LongParameterList") // un parámetro por eje de la matriz de pruebas (letra, ancho, tema, tamaño)
     protected fun montar(
         casos: List<Caso>,
         oscuro: Boolean,
         letra: Float,
         anchoDp: Int,
         compacto: Boolean = false,
+        tamano: TamanoTextoConduccion = TamanoTextoConduccion.PREDETERMINADO,
     ) = banco.poner {
         val densidad = LocalDensity.current
-        CompositionLocalProvider(LocalDensity provides Density(densidad.density, fontScale = letra)) {
+        CompositionLocalProvider(
+            LocalDensity provides Density(densidad.density, fontScale = letra),
+            LocalTamanoTextoConduccion provides tamano,
+        ) {
             RallyCopilotTheme(darkTheme = oscuro) {
                 Column(Modifier.width(anchoDp.dp).verticalScroll(rememberScrollState())) {
                     casos.forEach {
@@ -132,7 +139,10 @@ abstract class BannerTextoBase {
         return lista.firstOrNull()
     }
 
-    /** Cabe partido solo entre palabras: letra normal, hasta [maxLineas] líneas, sin «…» ni palabras cortadas. */
+    /**
+     * Cabe partido solo entre palabras: letra normal, hasta [maxLineas] líneas, sin «…» ni palabras cortadas. La frase
+     * del banner vertical va en [LINEAS_FRASE] líneas; la del apaisado y la ficha «Luego», en una.
+     */
     protected fun problemasDeAjuste(
         d: TextLayoutResult,
         maxLineas: Int,
@@ -144,7 +154,11 @@ abstract class BannerTextoBase {
         // Se mira si faltan líneas (didExceedMaxLines) o se recorta en vertical; el ancho lo cubren las líneas.
         val m = d.multiParagraph
         if (m.didExceedMaxLines) fallos += "no caben las líneas (caja ${m.width} px, ${m.lineCount} líneas)"
-        if (d.size.height < m.height - 1f) fallos += "altura recortada ${d.size} de ${m.height}"
+        if (d.size.height < m.height - 1f) {
+            val e = d.layoutInput.style
+            fallos += "altura recortada ${d.size} de ${m.height} (${d.lineCount} líneas, letra ${e.fontSize}, " +
+                "alto de línea ${e.lineHeight}, escala ${d.layoutInput.density.fontScale})"
+        }
         fallos += problemasComunes(d)
         return fallos
     }

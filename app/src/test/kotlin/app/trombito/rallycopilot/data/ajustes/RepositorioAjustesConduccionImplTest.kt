@@ -9,6 +9,7 @@ import app.trombito.rallycopilot.domain.ajustes.AjustesConduccion
 import app.trombito.rallycopilot.domain.ajustes.EstiloManiobras
 import app.trombito.rallycopilot.domain.ajustes.IconoPosicion
 import app.trombito.rallycopilot.domain.ajustes.Orientacion
+import app.trombito.rallycopilot.domain.ajustes.TamanoTextoConduccion
 import app.trombito.rallycopilot.domain.ajustes.Tema
 import app.trombito.rallycopilot.domain.ajustes.fijarMostrarExploracion
 import app.trombito.rallycopilot.domain.ajustes.fijarOcultarIncidenciasMapa
@@ -649,4 +650,33 @@ class RepositorioAjustesConduccionImplTest {
         val oculto = AjustesConduccion().conAvisoVisible(TipoAviso.PUENTE, false)
         assertEquals(false, oculto.avisoVisible(TipoAviso.PUENTE))
     }
+
+    @Test
+    fun `el tamano del texto de conduccion es Grande por defecto y se guarda y se lee en cada paso`() =
+        runBlocking {
+            assertEquals(TamanoTextoConduccion.GRANDE, repositorio.ajustes.first().tamanoTexto)
+            assertEquals(TamanoTextoConduccion.PREDETERMINADO, AjustesConduccion().tamanoTexto)
+
+            TamanoTextoConduccion.entries.forEach { paso ->
+                repositorio.guardar(AjustesConduccion(tamanoTexto = paso))
+                assertEquals(paso, repositorio.ajustes.first().tamanoTexto)
+                assertEquals(AjustesConduccion(tamanoTexto = paso), repositorio.ajustes.first())
+            }
+        }
+
+    @Test
+    fun `un tamano del texto desconocido, de una copia danada, vale el por defecto`() =
+        runBlocking {
+            val fila = AjustesConduccionEntity(1, 0, "FLECHA", "RUMBO", "VECTORIAL", false)
+            assertEquals("GRANDE", fila.tamanoTextoConduccion)
+            assertEquals(TamanoTextoConduccion.GRANDE, fila.aDominio().tamanoTexto)
+            assertEquals(
+                TamanoTextoConduccion.GRANDE,
+                fila.copy(tamanoTextoConduccion = "ENORME").aDominio().tamanoTexto,
+            )
+            assertEquals(
+                TamanoTextoConduccion.NORMAL,
+                fila.copy(tamanoTextoConduccion = "NORMAL").aDominio().tamanoTexto,
+            )
+        }
 }

@@ -219,6 +219,10 @@ private fun ControlesDe(
         PrevistaAjustes.TEMA -> {
             ControlesTema(ajustes.tema, acciones.onTema)
         }
+
+        PrevistaAjustes.TEXTO -> {
+            ControlesTexto(ajustes.tamanoTexto, acciones.onTamanoTexto)
+        }
     }
 }
 

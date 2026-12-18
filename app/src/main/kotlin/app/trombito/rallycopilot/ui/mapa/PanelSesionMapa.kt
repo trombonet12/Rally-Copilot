@@ -86,8 +86,8 @@ const val ETIQUETA_PANEL_RADIO_FALLO = "mapa-radio-fallo"
 private val ALTO_MAX_LISTA_VERTICAL = 96.dp
 private val ALTO_MAX_LISTA_APAISADO = 96.dp
 private val ANCHO_MAX_NOMBRE_GRUPO = 72.dp
-private val ICONO_CHIP = 14.dp
-private val ICONO_PANEL = 18.dp
+private val ICONO_CHIP = 17.dp
+private val ICONO_PANEL = 22.dp
 private const val OPACIDAD_CHIP = 0.18f
 
 /** Callbacks del panel de la salida. */

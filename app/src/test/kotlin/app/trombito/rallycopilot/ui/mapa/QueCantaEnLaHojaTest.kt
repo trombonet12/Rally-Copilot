@@ -217,7 +217,8 @@ class QueCantaEnPantallaBajaTest : QueCantaEnLaHojaBase() {
         banco.desplazarAlFinal()
         val hoja = bounds(ETIQUETA_HOJA)
         val raiz = banco.raiz().boundsInRoot
-        val ultimo = bounds(ETIQUETA_AVISAR_VELOCIDAD)
+        // El último chip de «Qué canta» es la animación de búsqueda (grupo «Mapa»); la velocidad va en el primer grupo.
+        val ultimo = bounds(ETIQUETA_MOSTRAR_EXPLORACION)
         assertTrue("dentro de la hoja: $ultimo vs $hoja", hoja.contains(ultimo.center))
         assertTrue("dentro de la pantalla: $ultimo vs $raiz", ultimo.bottom <= raiz.bottom && ultimo.top >= raiz.top)
     }
@@ -235,7 +236,8 @@ class QueCantaApaisadoTest : QueCantaEnLaHojaBase() {
         banco.desplazarAlFinal()
         val hoja = bounds(ETIQUETA_HOJA)
         val raiz = banco.raiz().boundsInRoot
-        val ultimo = bounds(ETIQUETA_AVISAR_VELOCIDAD)
+        // El último chip de «Qué canta» es la animación de búsqueda (grupo «Mapa»); la velocidad va en el primer grupo.
+        val ultimo = bounds(ETIQUETA_MOSTRAR_EXPLORACION)
         assertTrue("dentro de la hoja: $ultimo vs $hoja", hoja.contains(ultimo.center))
         assertTrue("dentro de la pantalla: $ultimo vs $raiz", ultimo.bottom <= raiz.bottom && ultimo.top >= raiz.top)
     }

@@ -332,6 +332,54 @@ abstract class CuadernoNotasBase {
         ventana = largas.mapIndexed { i, e -> visible(e, 1_250.0 + 100.0 * i, activa = i == 0) }
     }
 
+    /**
+     * Una página con pasos de peatones: uno suelto entre curvas, un grupo de tres (que se enseña en una sola nota, como
+     * en directo) y otro suelto; el resto, curvas.
+     */
+    private fun usarPeatones() {
+        val grupo =
+            GruposAvisos
+                .de(List(3) { ElementoHoja.DeAviso(Aviso(400.0 + 60.0 * it, TipoAviso.PASO_PEATONES)) })
+                .single()
+        gruposDelCuaderno = mapOf<ElementoHoja, GrupoAvisos>(grupo.primero to grupo)
+        val curva = { i: Int -> deNota(nota(grado = 3, posicionM = 100.0 * (i + 1))) }
+        val elementos: List<ElementoHoja> =
+            listOf(
+                curva(0),
+                ElementoHoja.DeAviso(Aviso(150.0, TipoAviso.PASO_PEATONES)),
+                curva(2),
+                grupo.primero,
+                curva(4),
+                ElementoHoja.DeAviso(Aviso(900.0, TipoAviso.PASO_PEATONES)),
+            )
+        ventana = elementos.mapIndexed { i, e -> visible(e, 1_250.0 + 100.0 * i, activa = i == 0) }
+    }
+
+    private fun textosDelRenglon(indice: Int) = banco.textos(banco.conEtiqueta(renglon(indice))).joinToString(" ")
+
+    @Test
+    fun `un paso de peatones sale en el cuaderno con el texto completo y su icono, solo o en grupo`() {
+        usarPeatones()
+        poner(horizontal())
+        assertTrue(textosDelRenglon(1), textosDelRenglon(1).contains("PASO DE PEATONES"))
+        assertTrue(textosDelRenglon(3), textosDelRenglon(3).contains("3 PASOS DE PEATONES"))
+        assertTrue(textosDelRenglon(5), textosDelRenglon(5).contains("PASO DE PEATONES"))
+        // Los renglones de peatones llevan la distancia como cualquier nota y no se cortan.
+        listOf(1, 3, 5).forEach { assertTrue(textosDelRenglon(it), textosDelRenglon(it).contains("m")) }
+        comprobarSinCortes("peatones")
+    }
+
+    @Test
+    fun `los pasos de peatones del cuaderno no se cortan a 440 dpi con letra grande, en oscuro y en claro`() {
+        usarPeatones()
+        listOf(1f, 1.3f).forEach { letra ->
+            listOf(true, false).forEach { oscuro ->
+                poner(horizontal(), oscuro = oscuro, letra = letra)
+                comprobarSinCortes("peatones letra=$letra oscuro=$oscuro")
+            }
+        }
+    }
+
     /** Con [libres] (texto libre de Joan, que no se puede acotar) vale acabar en «…», pero nunca partir una palabra. */
     private fun comprobarSinCortes(
         etiqueta: String,

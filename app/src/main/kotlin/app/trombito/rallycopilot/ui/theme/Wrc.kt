@@ -122,6 +122,9 @@ object Medidas {
 
     /** Todos los botones redondos de la columna del mapa (capas, notas grandes, micrófono, modo, silencio, brújula). */
     val botonMapa = 56.dp
+
+    /** Icono dentro de los botones redondos de la conducción (antes 24 dp, el de lista): ≈ ×1,25 como el HUD. */
+    val iconoBotonMapa = 30.dp
     val indicadorCarga = 32.dp
     val senalLimite = 30.dp
     val bordeActivo = 1.5.dp

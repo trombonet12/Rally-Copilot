@@ -115,6 +115,15 @@ internal class ZonaInferiorMedida {
      * lo usa la cámara. 0 = sin medir (o en vertical, donde vale [medidaPx]).
      */
     val izquierdaPx = mutableIntStateOf(0)
+
+    /** Borde de abajo (px, en la ventana) de la cabecera del mapa en modo libre: notas, alertas y cronómetro. */
+    val cabeceraPx = mutableIntStateOf(0)
+
+    /** Borde de abajo (px, en la ventana) del banner, las notas y las alertas del guiado; 0 = sin guiar. */
+    val panelPx = mutableIntStateOf(0)
+
+    /** Lo más abajo que llega lo que va arriba del mapa (el carrete de notas incluido); 0 = sin medir. */
+    fun topeSuperiorPx(): Int = maxOf(cabeceraPx.intValue, panelPx.intValue)
 }
 
 /** La zona inferior de la pantalla del mapa; null fuera de ella (el mapa usa entonces la altura de siempre). */

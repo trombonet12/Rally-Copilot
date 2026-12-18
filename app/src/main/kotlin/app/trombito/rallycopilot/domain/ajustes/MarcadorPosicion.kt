@@ -75,17 +75,35 @@ enum class ContornoMarcador {
     }
 }
 
-/** Alto del icono en el mapa, en dp (sin el margen del halo y la sombra): 40, 48 (por defecto) o 56. */
+/**
+ * Alto del icono en el mapa, en dp (sin el margen del halo y la sombra): 56, 68 (por defecto), 80 o 96. Desde la 2.6
+ * el mínimo es el que antes era «grande» (56): los tamaños antiguos 40, 48 y 56 se guardaban como `tamano_dp` y se
+ * leen con [desdeDpAntiguo] (PEQUENO, NORMAL y GRANDE, que ahora son más grandes).
+ */
 enum class TamanoMarcador(
     val dp: Int,
 ) {
-    PEQUENO(40),
-    NORMAL(48),
-    GRANDE(56),
+    PEQUENO(56),
+    NORMAL(68),
+    GRANDE(80),
+    ENORME(96),
     ;
 
     companion object {
         fun desdeDp(dp: Int): TamanoMarcador? = entries.firstOrNull { it.dp == dp }
+
+        /** El tamaño que se guardaba antes de la 2.6 como dp (40, 48 o 56); `null` si no es uno de ellos. */
+        fun desdeDpAntiguo(dp: Int): TamanoMarcador? =
+            when (dp) {
+                DP_ANTIGUO_PEQUENO -> PEQUENO
+                DP_ANTIGUO_NORMAL -> NORMAL
+                DP_ANTIGUO_GRANDE -> GRANDE
+                else -> null
+            }
+
+        private const val DP_ANTIGUO_PEQUENO = 40
+        private const val DP_ANTIGUO_NORMAL = 48
+        private const val DP_ANTIGUO_GRANDE = 56
     }
 }
 

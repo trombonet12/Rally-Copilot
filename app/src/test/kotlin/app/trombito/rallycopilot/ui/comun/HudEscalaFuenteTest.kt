@@ -5,14 +5,17 @@ import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.text.TextLayoutResult
+import app.trombito.rallycopilot.domain.ajustes.TamanoTextoConduccion
 import app.trombito.rallycopilot.motor.ruta.TipoManiobra
 import app.trombito.rallycopilot.ui.maniobras.BannerManiobra
 import app.trombito.rallycopilot.ui.maniobras.ETIQUETA_BANNER
 import app.trombito.rallycopilot.ui.maniobras.ETIQUETA_BANNER_DISTANCIA
 import app.trombito.rallycopilot.ui.maniobras.ETIQUETA_BANNER_SIGUIENTE
+import app.trombito.rallycopilot.ui.maniobras.altoFichaSiguiente
 import app.trombito.rallycopilot.ui.theme.ESCALA_FUENTE_MAXIMA_HUD
 import app.trombito.rallycopilot.ui.theme.RallyCopilotTheme
 import app.trombito.rallycopilot.ui.theme.escalaFuenteHud
+import app.trombito.rallycopilot.ui.theme.factorCartel
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -114,13 +117,15 @@ class HudEscalaFuenteTest {
     }
 
     @Test
-    fun `la ficha de luego mide 30 dp fijos con cualquier letra, sus textos caben dentro y no bajan de 12 dp`() {
+    fun `la ficha de luego mide lo mismo con cualquier letra, sus textos caben dentro y no bajan de 12 dp`() {
         ESCALAS.forEach { escala ->
             banner(escala)
             val nodo = banco.conEtiqueta(ETIQUETA_BANNER_SIGUIENTE)
             val ficha = nodo.boundsInRoot
-            // Alto fijo de 30 dp (una sola línea de letra fija): no depende de la escala de la letra del sistema.
-            assertEquals("con $escala la ficha mide ${nodo.size.height}", 30 * DENSIDAD, nodo.size.height.toFloat(), 1f)
+            // Alto fijo (30 dp × el factor de la ficha del tamaño por defecto; una sola línea de letra fija): no
+            // depende de la escala de la letra del sistema.
+            val esperado = altoFichaSiguiente(TamanoTextoConduccion.PREDETERMINADO.factorCartel()).value * DENSIDAD
+            assertEquals("con $escala la ficha mide ${nodo.size.height}", esperado, nodo.size.height.toFloat(), 1f)
             // Robolectric mide el texto con anchos de mentira: se comprueba el reparto, no si «cabe» la frase.
             hojas(nodo).filter { it.children.isEmpty() && banco.textos(it).isNotEmpty() }.forEach {
                 val b = it.boundsInRoot

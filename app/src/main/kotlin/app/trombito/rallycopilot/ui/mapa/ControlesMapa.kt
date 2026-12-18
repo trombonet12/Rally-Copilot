@@ -4,6 +4,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Surface
@@ -25,6 +26,7 @@ import app.trombito.rallycopilot.ui.comun.EstadoBotonIcono
 import app.trombito.rallycopilot.ui.comun.Iconos
 import app.trombito.rallycopilot.ui.comun.TemaSobrePanel
 import app.trombito.rallycopilot.ui.theme.Espacio
+import app.trombito.rallycopilot.ui.theme.Medidas
 import app.trombito.rallycopilot.ui.theme.SobreMapa
 
 const val ETIQUETA_CAPAS_BOTON = "mapa-capas-boton"
@@ -52,7 +54,7 @@ internal fun BotonCapas(
         onClick = onClick,
         modifier = modifier.testTag(ETIQUETA_CAPAS_BOTON),
         activo = abierto,
-    ) { Icon(Iconos.Capas, contentDescription = null) }
+    ) { IconoControl(Iconos.Capas) }
 }
 
 /**
@@ -115,7 +117,7 @@ private fun BotonCapa(
                 descripcionEstado = textoEstado,
                 rol = Role.RadioButton,
             ),
-    ) { Icon(if (satelite) Iconos.Satelite else Iconos.Mapa, contentDescription = null) }
+    ) { IconoControl(if (satelite) Iconos.Satelite else Iconos.Mapa) }
 }
 
 @Composable
@@ -134,7 +136,7 @@ private fun BotonRelieve(
                     stringResource(if (activo) R.string.mapa_estado_activado else R.string.mapa_estado_desactivado),
                 rol = Role.Switch,
             ),
-    ) { Icon(Iconos.Relieve, contentDescription = null) }
+    ) { IconoControl(Iconos.Relieve) }
 }
 
 @Composable
@@ -153,7 +155,7 @@ private fun BotonCalor(
                     stringResource(if (activo) R.string.mapa_estado_activado else R.string.mapa_estado_desactivado),
                 rol = Role.Switch,
             ),
-    ) { Icon(Iconos.Calor, contentDescription = null) }
+    ) { IconoControl(Iconos.Calor) }
 }
 
 /** Uno de los dos modos de la capa de calor; sin la capa encendida se ven apagados y no se pueden cambiar. */
@@ -176,7 +178,13 @@ private fun BotonModoCalor(
                 descripcionEstado = if (elegido) stringResource(R.string.mapa_estado_seleccionado) else null,
                 rol = Role.RadioButton,
             ),
-    ) { Icon(if (velocidad) Iconos.Velocimetro else Iconos.Repetir, contentDescription = null) }
+    ) { IconoControl(if (velocidad) Iconos.Velocimetro else Iconos.Repetir) }
+}
+
+/** El icono de un botón de control del mapa, a [Medidas.iconoBotonMapa] (antes 24 dp). */
+@Composable
+private fun IconoControl(icono: ImageVector) {
+    Icon(icono, contentDescription = null, modifier = Modifier.size(Medidas.iconoBotonMapa))
 }
 
 /**
@@ -196,7 +204,7 @@ internal fun BotonOrientacion(
             descripcion = stringResource(R.string.mapa_recentrar),
             onClick = onRecentrar,
             modifier = modifier.testTag(ETIQUETA_RECENTRAR),
-        ) { Icon(Iconos.MiUbicacion, contentDescription = null) }
+        ) { IconoControl(Iconos.MiUbicacion) }
         return
     }
     val rumbo = orientacion == Orientacion.RUMBO
@@ -205,5 +213,5 @@ internal fun BotonOrientacion(
         descripcion = stringResource(if (rumbo) R.string.mapa_orientacion_rumbo else R.string.mapa_orientacion_norte),
         onClick = { onOrientacion(if (rumbo) Orientacion.NORTE else Orientacion.RUMBO) },
         modifier = modifier.testTag(ETIQUETA_ORIENTACION),
-    ) { Icon(icono, contentDescription = null) }
+    ) { IconoControl(icono) }
 }

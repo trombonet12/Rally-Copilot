@@ -473,26 +473,50 @@ private fun rutaParaMapa(navegacion: NavegacionUiState): RutaEnMapa? {
     val paradas = navegacion.marcadoresParada
     val elegido = navegacion.puntoElegido?.punto
     val vacia = listOf(ruta, destino, elegido).all { it == null } && paradas.isEmpty()
-    val recorrido = recorridoDeLaRuta(navegacion.control)
+    val recorte = remember { RecorteRuta() }
+    val recorrido = recorte.recorridoDe(navegacion.control)
     return remember(ruta, destino, encuadrar, paradas, elegido, recorrido) {
         if (vacia) null else RutaEnMapa(ruta?.puntos.orEmpty(), encuadrar, destino, paradas, elegido, recorrido)
     }
 }
 
 /**
- * Metros recorridos de la ruta guiada, en escalones de [ESCALON_RECORRIDO_M] para no redibujar la línea con cada
- * fijación; 0 sin guiado o mientras se recalcula (el progreso aún es el de la ruta anterior).
+ * Metros de ruta ya recorridos hasta [progreso], en escalones de [ESCALON_RECORRIDO_M] (hacia atrás) para no redibujar
+ * la línea con cada fijación; 0 sin guiado o mientras se recalcula (el progreso aún es el de la ruta anterior).
  */
-internal fun recorridoDeLaRuta(control: EstadoNavegacion): Double {
-    val guiando = control as? EstadoNavegacion.Guiando
-    val progreso = guiando?.progreso?.progresoM
-    return if (guiando == null || progreso == null || guiando.recalculando) {
-        0.0
-    } else {
-        floor(progreso / ESCALON_RECORRIDO_M) * ESCALON_RECORRIDO_M
+internal fun recorridoDeLaRuta(control: EstadoNavegacion): Double = RecorteRuta().recorridoDe(control)
+
+/**
+ * Dónde se recorta la línea roja de la ruta. El progreso sale de la última fijación, pero el icono del coche (el
+ * `LocationComponent`) la alcanza animado durante el intervalo hasta la siguiente: en cada instante está entre la
+ * fijación anterior y la última. Recortar en la última lo adelanta (la línea se borraba por delante del icono, más
+ * cuanto más rápido o más lento va el emulador); se recorta en la ANTERIOR, que el icono ya ha dejado atrás, así queda
+ * justo bajo él y nunca por delante. Con estado (la fijación anterior): una instancia por composición. Es idempotente:
+ * repetir el mismo estado no mueve la referencia.
+ */
+internal class RecorteRuta {
+    private var ultimoM: Double? = null
+    private var previoM: Double? = null
+
+    fun recorridoDe(control: EstadoNavegacion): Double {
+        val guiando = control as? EstadoNavegacion.Guiando
+        val progreso = guiando?.progreso?.progresoM
+        if (guiando == null || progreso == null || guiando.recalculando) {
+            ultimoM = null
+            previoM = null
+            return 0.0
+        }
+        if (ultimoM == null) {
+            ultimoM = progreso
+        } else if (progreso != ultimoM) {
+            previoM = ultimoM
+            ultimoM = progreso
+        }
+        val corte = minOf(progreso, previoM ?: progreso)
+        return floor(corte / ESCALON_RECORRIDO_M) * ESCALON_RECORRIDO_M
     }
 }
 
 private val MARGEN_AVISO_REGION_INICIO = 16.dp
 private val MARGEN_AVISO_REGION_FIN = 84.dp
-private const val ESCALON_RECORRIDO_M = 20.0
+private const val ESCALON_RECORRIDO_M = 5.0

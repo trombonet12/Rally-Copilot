@@ -23,7 +23,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
@@ -37,9 +36,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.asImageBitmap
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -60,6 +57,7 @@ import app.trombito.rallycopilot.ui.comun.BotonIcono
 import app.trombito.rallycopilot.ui.comun.FondoWrc
 import app.trombito.rallycopilot.ui.comun.nombre
 import app.trombito.rallycopilot.ui.mapa.bitmapMarcador
+import app.trombito.rallycopilot.ui.mapa.ladoBitmapMarcadorDp
 import app.trombito.rallycopilot.ui.theme.Ayuda
 import app.trombito.rallycopilot.ui.theme.Cuerpo
 import app.trombito.rallycopilot.ui.theme.Espacio
@@ -69,6 +67,7 @@ const val ETIQUETA_COLOR_ACENTO_PREFIJO = "icono-posicion-acento-"
 const val ETIQUETA_CONTORNO_PREFIJO = "icono-posicion-contorno-"
 const val ETIQUETA_HALO_PREFIJO = "icono-posicion-halo-"
 const val ETIQUETA_TAMANO_PREFIJO = "icono-posicion-tamano-"
+const val ETIQUETA_TAMANO_SIMBOLO_PREFIJO = "icono-posicion-simbolo-de-tamano-"
 const val ETIQUETA_DORSAL = "icono-posicion-dorsal"
 const val ETIQUETA_RESTABLECER = "icono-posicion-restablecer"
 
@@ -89,6 +88,10 @@ private val LADO_TACTIL = 48.dp
 private val LADO_ICONO_REJILLA = 44.dp
 private val LADO_MUESTRA = 32.dp
 private val LADO_SIMBOLO = 28.dp
+
+/** Lo que mide, como mucho, el dibujo del tamaño más grande dentro de su botón (el resto, en proporción). */
+private const val LADO_MAXIMO_SIMBOLO_TAMANO_DP = 40f
+private val ESCALA_SIMBOLO_TAMANO = LADO_MAXIMO_SIMBOLO_TAMANO_DP / ladoBitmapMarcadorDp(TamanoMarcador.ENORME)
 
 /** Con menos ancho que esto por botón, la rejilla baja una columna (cada botón es un objetivo de 48 dp). */
 private val ANCHO_MINIMO_COLUMNA = 52.dp
@@ -175,7 +178,7 @@ private fun Controles(
             }
             BloqueContorno(opciones.contorno, acciones.onContorno)
             BloqueHalo(opciones.halo, acciones.onHalo)
-            BloqueTamano(opciones.tamano, acciones.onTamano)
+            BloqueTamano(icono, opciones, acciones.onTamano)
             if (icono.admiteDorsal) BloqueDorsal(icono, opciones.dorsal, acciones.onDorsal)
             PieAjuste(acciones.onRestablecer)
         }
@@ -373,43 +376,45 @@ private fun SimboloHalo(conHalo: Boolean) {
 
 @Composable
 private fun BloqueTamano(
-    actual: TamanoMarcador,
+    icono: IconoPosicion,
+    opciones: OpcionesMarcador,
     onTamano: (TamanoMarcador) -> Unit,
 ) {
     Bloque(stringResource(R.string.icono_posicion_tamano)) {
         FilaBotones {
-            TamanoMarcador.entries.forEachIndexed { indice, tamano ->
+            TamanoMarcador.entries.forEach { tamano ->
                 BotonIcono(
                     descripcion = stringResource(R.string.icono_posicion_tamano_dp, tamano.dp),
                     onClick = { onTamano(tamano) },
                     modifier = Modifier.testTag(ETIQUETA_TAMANO_PREFIJO + tamano.dp),
-                    estado = estadoSeleccion(tamano == actual),
-                ) { SimboloTamano(indice) }
+                    estado = estadoSeleccion(tamano == opciones.tamano),
+                ) { SimboloTamano(icono, opciones, tamano) }
             }
         }
     }
 }
 
-/** Una punta de flecha que crece con el tamaño ([indice] 0, 1 o 2). */
+/**
+ * El icono elegido, con sus colores y su contorno, a la escala del [tamano] del botón: los cuatro botones llevan el
+ * mismo dibujo y crecen en proporción a su tamaño real (sin halo ni dorsal, que a esta escala no se leen).
+ */
 @Composable
-private fun SimboloTamano(indice: Int) {
-    val color = LocalContentColor.current
-    Canvas(Modifier.size(LADO_SIMBOLO)) {
-        val mitad = size.width / 2
-        val alto = size.height * (0.46f + 0.18f * indice)
-        val ancho = size.width * (0.20f + 0.07f * indice)
-        val arriba = (size.height - alto) / 2
-        val flecha =
-            Path().apply {
-                moveTo(mitad, arriba)
-                lineTo(mitad + ancho, arriba + alto)
-                lineTo(mitad, arriba + alto * 0.78f)
-                lineTo(mitad - ancho, arriba + alto)
-                close()
-            }
-        drawPath(flecha, color)
-        drawPath(flecha, color, style = Stroke(width = 1.dp.toPx()))
-    }
+private fun SimboloTamano(
+    icono: IconoPosicion,
+    opciones: OpcionesMarcador,
+    tamano: TamanoMarcador,
+) {
+    val densidad = LocalDensity.current.density
+    val propias = remember(opciones, tamano) { opciones.copy(tamano = tamano, halo = false, dorsal = "") }
+    val imagen = remember(icono, propias, densidad) { bitmapMarcador(icono, propias, densidad).asImageBitmap() }
+    Image(
+        bitmap = imagen,
+        contentDescription = null,
+        modifier =
+            Modifier
+                .testTag(ETIQUETA_TAMANO_SIMBOLO_PREFIJO + tamano.dp)
+                .size((ladoBitmapMarcadorDp(tamano) * ESCALA_SIMBOLO_TAMANO).dp),
+    )
 }
 
 @Composable

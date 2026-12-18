@@ -17,6 +17,7 @@ import app.trombito.rallycopilot.motor.ruta.Maniobra
 import app.trombito.rallycopilot.motor.ruta.Ruta
 import app.trombito.rallycopilot.motor.ruta.TipoManiobra
 import app.trombito.rallycopilot.ui.comun.BancoCompose
+import app.trombito.rallycopilot.ui.comun.ConEscalaDeFuente
 import app.trombito.rallycopilot.ui.comun.LimpiezaCompose
 import app.trombito.rallycopilot.ui.comunidad.AccionesRadio
 import app.trombito.rallycopilot.ui.comunidad.EjemploComunidad
@@ -26,6 +27,7 @@ import app.trombito.rallycopilot.ui.comunidad.SalirJuntosUi
 import app.trombito.rallycopilot.ui.maniobras.ETIQUETA_BANNER
 import app.trombito.rallycopilot.ui.navegacion.NavegacionEnMapa
 import app.trombito.rallycopilot.ui.navegacion.NavegacionUiState
+import app.trombito.rallycopilot.ui.navegacion.notas.ETIQUETA_FRANJA_NOTAS
 import app.trombito.rallycopilot.ui.navegacion.notas.NotasUiState
 import app.trombito.rallycopilot.ui.navegacion.notas.deNota
 import app.trombito.rallycopilot.ui.navegacion.notas.nota
@@ -100,6 +102,7 @@ abstract class MapaScreenSolapesBase {
         conSesion: Boolean = true,
         navegacion: NavegacionUiState = guiando,
         conGrupos: Boolean = false,
+        escala: Float = 1f,
     ) {
         val sesion =
             SesionEnMapa(
@@ -113,22 +116,24 @@ abstract class MapaScreenSolapesBase {
             )
         banco.poner {
             RallyCopilotTheme(darkTheme = true) {
-                MapaScreen(
-                    estado =
-                        MapaUiState(
-                            cargando = false,
-                            datos = datos,
-                            estilos = EstilosMapa("{}", null),
-                            velocidadKmh = if (enMarcha) 63 else 0,
-                        ),
-                    vista = EstadoVistaMapa(),
-                    acciones = AccionesMapa(),
-                    mapa = { _, m -> Box(m.fillMaxSize().testTag("mapa-falso")) },
-                    navegacion = NavegacionEnMapa(navegacion, panelGuiado = panelGuiadoMapa(), notas = notas),
-                    crono = crono,
-                    enMarcha = enMarcha,
-                    sesion = sesion,
-                )
+                ConEscalaDeFuente(escala) {
+                    MapaScreen(
+                        estado =
+                            MapaUiState(
+                                cargando = false,
+                                datos = datos,
+                                estilos = EstilosMapa("{}", null),
+                                velocidadKmh = if (enMarcha) 63 else 0,
+                            ),
+                        vista = EstadoVistaMapa(),
+                        acciones = AccionesMapa(),
+                        mapa = { _, m -> Box(m.fillMaxSize().testTag("mapa-falso")) },
+                        navegacion = NavegacionEnMapa(navegacion, panelGuiado = panelGuiadoMapa(), notas = notas),
+                        crono = crono,
+                        enMarcha = enMarcha,
+                        sesion = sesion,
+                    )
+                }
             }
         }
     }
@@ -163,7 +168,8 @@ abstract class MapaScreenSolapesBase {
         val propios = listOf(ETIQUETA_CRONO_COLUMNA, ETIQUETA_VELOCIDAD)
         // Con la hoja subida (con Qué canta no cabe junto a ella) la columna de la derecha se esconde: solo si está.
         val columna = listOf(ETIQUETA_COLUMNA_BOTONES).filter { banco.hay(it) }
-        val resto = listOf(ETIQUETA_BANNER, ETIQUETA_HOJA) + columna
+        // Con la hoja casi arriba del todo el banner se funde (ya lo tapa): solo si está.
+        val resto = listOf(ETIQUETA_BANNER).filter { banco.hay(it) } + ETIQUETA_HOJA + columna
         val raiz = banco.raiz().boundsInRoot
         if (panel == null) {
             assertFalse("no hay tarjeta de la salida flotando", banco.hay(ETIQUETA_PANEL_SESION))
@@ -316,5 +322,49 @@ class MapaScreenSolapesHorizontalTest : MapaScreenSolapesBase() {
         assertFalse(boton.overlaps(bounds(ETIQUETA_VELOCIDAD)))
         assertTrue("el boton esta en la hoja que sube", bounds(ETIQUETA_HOJA).contains(boton.center))
         comprobarSinSolapes(ETIQUETA_DESPLEGABLE)
+    }
+}
+
+/**
+ * Con la letra del sistema a 1,3 (el móvil de Joan en grande), en vertical a 440 dpi: con la hoja a media altura los
+ * botones de la derecha no suben sobre el banner ni el carrete de notas, y con la hoja arriba del todo la píldora de
+ * velocidad no recorta el cartel de la ruta (que se funde mientras tanto y vuelve al plegarla).
+ */
+@RunWith(RobolectricTestRunner::class)
+@Config(qualifiers = "w392dp-h851dp-440dpi")
+class MapaScreenSolapesFuenteGrandeTest : MapaScreenSolapesBase() {
+    private fun asa() = banco.conEtiqueta(ETIQUETA_DESPLEGABLE_ASA)
+
+    private fun noTapanLoDeArriba() {
+        if (!banco.hay(ETIQUETA_COLUMNA_BOTONES)) return
+        val columna = bounds(ETIQUETA_COLUMNA_BOTONES)
+        listOf(ETIQUETA_BANNER, ETIQUETA_FRANJA_NOTAS).filter { banco.hay(it) }.forEach {
+            assertFalse("los botones tapan $it: $columna vs ${bounds(it)}", columna.overlaps(bounds(it)))
+        }
+    }
+
+    @Test
+    fun `plegada y a media altura los botones no tapan el banner ni el carrete`() {
+        poner(escala = 1.3f, conSesion = false, conGrupos = true)
+        assertTrue("plegada la columna está", banco.hay(ETIQUETA_COLUMNA_BOTONES))
+        noTapanLoDeArriba()
+        abrirDesplegable()
+        noTapanLoDeArriba()
+    }
+
+    @Test
+    fun `con la hoja arriba del todo la velocidad no pisa el cartel y al plegarla vuelve`() {
+        poner(escala = 1.3f)
+        val raiz = banco.raiz().boundsInRoot
+        banco.deslizarVertical(asa(), -raiz.height)
+        val velocidad = bounds(ETIQUETA_VELOCIDAD)
+        assertTrue("la velocidad sigue a la vista: $velocidad", velocidad.top >= raiz.top - 1f)
+        if (banco.hay(ETIQUETA_BANNER)) {
+            assertFalse("la velocidad recorta el cartel", velocidad.overlaps(bounds(ETIQUETA_BANNER)))
+        }
+        assertFalse("sin cartel bajo la velocidad", banco.hay(ETIQUETA_BANNER))
+        banco.deslizarVertical(asa(), raiz.height)
+        assertTrue("al plegarla el cartel vuelve", banco.hay(ETIQUETA_BANNER))
+        noTapanLoDeArriba()
     }
 }

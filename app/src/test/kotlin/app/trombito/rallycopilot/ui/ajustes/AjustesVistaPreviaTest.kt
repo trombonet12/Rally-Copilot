@@ -24,6 +24,12 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
+/**
+ * La subpantalla Mapa lleva desde la 2.6 el grupo «Texto de conducción», cuya vista previa (cartel y nota) mide 252 dp:
+ * la vista previa fija de la sección es la mayor de sus grupos, así que Mapa y Tema miden eso y no 200 dp.
+ */
+private const val ALTO_CON_TEXTO_DP = 252
+
 /** Vista previa fija de cada subpantalla de Ajustes: cambia en vivo al tocar la opción. */
 @RunWith(RobolectricTestRunner::class)
 @Config(qualifiers = "w411dp-h891dp-xxhdpi")
@@ -55,11 +61,12 @@ class AjustesVistaPreviaTest {
     private fun comprobarVistaPrevia(
         seccion: SeccionAjustes,
         clave: String = seccion.clave,
+        maxDp: Int = 200,
     ) {
         banco.ponerAjustes(seccion = seccion, previa = clave)
         val previa = banco.conEtiqueta(ETIQUETA_SECCION_PREVISTA_PREFIJO + clave)
         val alto = previa.size.height
-        assertTrue("$clave mide $alto px", alto in (160 * 3)..(200 * 3))
+        assertTrue("$clave mide $alto px", alto in (160 * 3)..(maxDp * 3))
         val desplazable = banco.nodos().first { it.config.contains(SemanticsProperties.VerticalScrollAxisRange) }
         assertFalse(
             "La vista previa de $clave se desplaza",
@@ -95,7 +102,7 @@ class AjustesVistaPreviaTest {
 
     @Test
     fun `la vista previa de mapa va arriba, fija y mide entre 160 y 200 dp`() =
-        comprobarVistaPrevia(SeccionAjustes.MAPA)
+        comprobarVistaPrevia(SeccionAjustes.MAPA, maxDp = ALTO_CON_TEXTO_DP)
 
     @Test
     fun `la vista previa de escucha va arriba, fija y mide entre 160 y 200 dp`() =
@@ -103,7 +110,7 @@ class AjustesVistaPreviaTest {
 
     @Test
     fun `la vista previa de tema va arriba, fija y mide entre 160 y 200 dp`() =
-        comprobarVistaPrevia(SeccionAjustes.MAPA, "tema")
+        comprobarVistaPrevia(SeccionAjustes.MAPA, "tema", maxDp = ALTO_CON_TEXTO_DP)
 
     @Test
     fun `datos no tiene vista previa`() {

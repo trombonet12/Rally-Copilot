@@ -27,6 +27,7 @@ private const val DENSIDAD = 3f
 private const val CALIDAD_PNG = 100
 private const val MINIMO_OPACOS = 300
 private const val MARGEN_UNIDADES = 6f
+private const val UNIDADES_POR_ICONO = 48f
 
 /**
  * Pinta de verdad el marcador de posición (los once iconos, estilo «Miniatura») y comprueba su tamaño, que lleva
@@ -89,8 +90,8 @@ class MarcadorPosicionTest {
             assertEquals("alto de ${tamano.dp} dp", esperado, mapa.height)
             assertEquals(ladoBitmapMarcadorDp(tamano) * DENSIDAD, mapa.width.toFloat(), 1f)
         }
-        // 48 dp -> 60 dp de bitmap: 6 dp de margen por lado.
-        assertEquals(60f, ladoBitmapMarcadorDp(TamanoMarcador.NORMAL), 0.001f)
+        // 68 dp -> 85 dp de bitmap: 8,5 dp de margen por lado.
+        assertEquals(85f, ladoBitmapMarcadorDp(TamanoMarcador.NORMAL), 0.001f)
     }
 
     @Test
@@ -156,8 +157,10 @@ class MarcadorPosicionTest {
         val verde = bitmapMarcador(IconoPosicion.DELTA, OpcionesMarcador(principal = ColorMarcador.VERDE), DENSIDAD)
         assertNotEquals(pixeles(fabrica).toList(), pixeles(verde).toList())
         // Un punto del ala izquierda de la delta (unidad 21, 12; sin sombra ni acento) es el color principal.
-        val px = ((21f + MARGEN_UNIDADES) * DENSIDAD).toInt()
-        val py = ((12f + MARGEN_UNIDADES) * DENSIDAD).toInt()
+        // Desde la 2.6 el tamaño por defecto es de 68 dp y una unidad del dibujo (48 por icono) mide dp / 48 dp.
+        val unidadPx = OpcionesMarcador().tamano.dp * DENSIDAD / UNIDADES_POR_ICONO
+        val px = ((21f + MARGEN_UNIDADES) * unidadPx).toInt()
+        val py = ((12f + MARGEN_UNIDADES) * unidadPx).toInt()
         val ala = verde.getPixel(px, py)
         assertTrue("principal verde: ${Integer.toHexString(ala)}", casi(ala, ColorMarcador.VERDE))
         val alaFabrica = fabrica.getPixel(px, py)

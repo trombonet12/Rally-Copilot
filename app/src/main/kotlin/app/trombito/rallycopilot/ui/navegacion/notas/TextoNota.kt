@@ -1,7 +1,15 @@
 package app.trombito.rallycopilot.ui.navegacion.notas
 
 import android.content.res.Resources
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.unit.Dp
 import app.trombito.rallycopilot.R
 import app.trombito.rallycopilot.motor.notas.Direccion
 import app.trombito.rallycopilot.motor.notas.ElementoHoja
@@ -90,4 +98,21 @@ internal fun descripcionNota(
         }
     val metros = (visible.distanciaM.coerceAtLeast(0.0) / PASO_DISTANCIA_M).roundToInt() * PASO_DISTANCIA_M
     return recursos.getString(R.string.notas_descripcion, hablada, metros)
+}
+
+/** La distancia («120 m») de la nota actual, en una línea, con la letra de [tamano] dp reales. */
+@Composable
+internal fun DistanciaNotaActual(
+    distanciaM: Double,
+    color: Color,
+    tamano: Dp,
+) {
+    Text(
+        text = stringResource(R.string.notas_distancia_nota, distanciaRedondeadaM(distanciaM)),
+        color = color,
+        style = estiloNota(tamano, LocalDensity.current),
+        maxLines = 1,
+        softWrap = false,
+        modifier = Modifier.testTag(ETIQUETA_NOTA_DISTANCIA_PREFIJO + 0),
+    )
 }

@@ -149,6 +149,7 @@ private fun accionesDe(
     onEscuchaCascoSiempre = viewModel::onEscuchaCascoSiempre,
     onEscucharEjemplo = viewModel::onEscucharEjemplo,
     onTema = viewModel::onTema,
+    onTamanoTexto = viewModel::onTamanoTexto,
     onCapa = viewModel::onCapa,
     onRelieve = viewModel::onRelieve,
     onEfectoWalkie = viewModel::onEfectoWalkie,

@@ -85,10 +85,11 @@ class CocheSobreZonaInferiorTest {
             "el icono del coche (hasta $bordeInferiorIcono) tapa la píldora (desde $techoPildora)",
             bordeInferiorIcono + MARGEN_SOBRE_ZONA_DP * DENSIDAD_XHDPI <= techoPildora + 1f,
         )
-        // Y no queda mucho más arriba: «un pelillo» sobre la píldora (la reserva del icono más alto, 60 dp).
+        // Y no queda mucho más arriba: «un pelillo» sobre la píldora (la reserva del icono más alto, 60 dp). La flecha
+        // del exceso (30 dp desde la 2.6) sobresale 3 dp de la píldora y la zona medida la incluye: de ahí el +3.
         assertTrue(
             "el coche queda demasiado alto: $bordeInferiorIcono frente a $techoPildora",
-            techoPildora - bordeInferiorIcono <= (MARGEN_SOBRE_ZONA_DP + 2) * DENSIDAD_XHDPI + 1f || fraccion >= 0.79,
+            techoPildora - bordeInferiorIcono <= (MARGEN_SOBRE_ZONA_DP + 3) * DENSIDAD_XHDPI + 1f || fraccion >= 0.79,
         )
     }
 

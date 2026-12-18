@@ -3,6 +3,12 @@
     <!-- v2.2: desplegable del panel inferior de conducción (notas, salir juntos, radio, buscar y «Qué canta»). -->
     <string name="desplegable_que_canta">Qué canta</string>
     <string name="desplegable_notas">Notas</string>
+    <!-- Grupos de «Qué canta»: títulos cortos sobre cada rejilla de chips. -->
+    <string name="conduccion_grupo_vigilancia">Vigilancia</string>
+    <string name="conduccion_grupo_carretera">Carretera</string>
+    <string name="conduccion_grupo_senales">Señales</string>
+    <string name="conduccion_grupo_firme">Firme y relieve</string>
+    <string name="conduccion_grupo_mapa">Mapa</string>
     <string name="desplegable_salir_juntos">Salir juntos</string>
     <string name="desplegable_descripcion">Acciones de conducción</string>
     <string name="desplegable_descripcion_silencio">Acciones de conducción, copiloto en silencio</string>

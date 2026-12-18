@@ -36,7 +36,6 @@ import app.trombito.rallycopilot.ui.comun.rememberLectorPantallaActivo
 import app.trombito.rallycopilot.ui.theme.Espacio
 import app.trombito.rallycopilot.ui.theme.LimitarEscalaHud
 import app.trombito.rallycopilot.ui.theme.LocalColoresRally
-import app.trombito.rallycopilot.ui.theme.Medidas
 import app.trombito.rallycopilot.ui.theme.SobreMapa
 
 /** La píldora de velocidad (la velocidad actual, con o sin límite). */
@@ -51,9 +50,19 @@ const val ETIQUETA_EXCESO = "panel-exceso"
 /** Media del radar de tramo, a la derecha de la píldora. */
 const val ETIQUETA_MEDIA = "panel-media"
 
-private val ANCHO_MEDIA = 68.dp
+private val ANCHO_MEDIA = 78.dp
 private val RADIO_MEDIA = 10.dp
 private val BORDE_MEDIA = 2.dp
+
+/** La flecha ▲ del exceso (antes 24 dp): más grande, a la altura de la cifra de la píldora. */
+private val ICONO_EXCESO = 30.dp
+
+/**
+ * Letras de la media del tramo (antes 11 y 18 sp). Con la fuente al 130 % (tope del HUD) la media no puede ser más alta
+ * que la píldora (30 sp de cifra): por eso suben ≈ ×1,1 y no más.
+ */
+private val LETRA_ETIQUETA_MEDIA = 12.sp
+private val LETRA_CIFRA_MEDIA = 20.sp
 
 /**
  * Píldora de velocidad y límite de la conducción, con la media del radar de tramo a su derecha si hay uno en curso.
@@ -103,7 +112,7 @@ internal fun PildoraConduccion(
                 imageVector = Iconos.FlechaArriba,
                 contentDescription = null,
                 tint = MaterialTheme.colorScheme.tertiary,
-                modifier = Modifier.size(Medidas.iconoLista),
+                modifier = Modifier.size(ICONO_EXCESO),
             )
         }
         // Con el mismo tope de fuente que la píldora, para no sobresalir de ella (el coche queda sobre su borde).
@@ -145,13 +154,21 @@ private fun MediaTramo(tramo: MediaTramoUi) {
     ) {
         Text(
             text = stringResource(etiqueta),
-            style = MaterialTheme.typography.labelSmall.copy(fontSize = 11.sp, lineHeight = 11.sp),
+            style =
+                MaterialTheme.typography.labelSmall.copy(
+                    fontSize = LETRA_ETIQUETA_MEDIA,
+                    lineHeight = LETRA_ETIQUETA_MEDIA,
+                ),
             fontWeight = FontWeight.Black,
             color = color,
         )
         Text(
             text = media?.toString() ?: stringResource(R.string.panel_media_vacia),
-            style = MaterialTheme.typography.titleLarge.copy(fontSize = 18.sp, lineHeight = 18.sp),
+            style =
+                MaterialTheme.typography.titleLarge.copy(
+                    fontSize = LETRA_CIFRA_MEDIA,
+                    lineHeight = LETRA_CIFRA_MEDIA,
+                ),
             fontWeight = FontWeight.Black,
             color = if (tramo.supera) colores.deltaPeor else textoMedia,
         )

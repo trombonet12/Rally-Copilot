@@ -37,7 +37,8 @@ class PreferenciasMarcadorPreferencias
                 .putString(CLAVE_ACENTO, opciones.acento?.name)
                 .putString(CLAVE_CONTORNO, opciones.contorno.name)
                 .putBoolean(CLAVE_HALO, opciones.halo)
-                .putInt(CLAVE_TAMANO_DP, opciones.tamano.dp)
+                .putString(CLAVE_TAMANO, opciones.tamano.name)
+                .remove(CLAVE_TAMANO_DP)
                 .putString(CLAVE_DORSAL, opciones.dorsal)
                 .apply()
         }
@@ -48,6 +49,9 @@ class PreferenciasMarcadorPreferencias
             const val CLAVE_ACENTO = "acento"
             const val CLAVE_CONTORNO = "contorno"
             const val CLAVE_HALO = "halo"
+            const val CLAVE_TAMANO = "tamano"
+
+            /** Clave de antes de la 2.6 (40, 48 o 56 dp): se lee si falta [CLAVE_TAMANO] y se borra al guardar. */
             const val CLAVE_TAMANO_DP = "tamano_dp"
             const val CLAVE_DORSAL = "dorsal"
 
@@ -60,11 +64,24 @@ class PreferenciasMarcadorPreferencias
                         ContornoMarcador.desdeCodigo(preferencias.getString(CLAVE_CONTORNO, null))
                             ?: defecto.contorno,
                     halo = preferencias.getBoolean(CLAVE_HALO, defecto.halo),
-                    tamano =
-                        TamanoMarcador.desdeDp(preferencias.getInt(CLAVE_TAMANO_DP, defecto.tamano.dp))
-                            ?: defecto.tamano,
+                    tamano = leerTamano(preferencias) ?: defecto.tamano,
                     dorsal = OpcionesMarcador.limpiarDorsal(preferencias.getString(CLAVE_DORSAL, "").orEmpty()),
                 )
             }
+
+            fun leerTamano(preferencias: SharedPreferences): TamanoMarcador? =
+                when {
+                    preferencias.contains(CLAVE_TAMANO) -> {
+                        TamanoMarcador.entries.firstOrNull { it.name == preferencias.getString(CLAVE_TAMANO, null) }
+                    }
+
+                    preferencias.contains(CLAVE_TAMANO_DP) -> {
+                        TamanoMarcador.desdeDpAntiguo(preferencias.getInt(CLAVE_TAMANO_DP, 0))
+                    }
+
+                    else -> {
+                        null
+                    }
+                }
         }
     }

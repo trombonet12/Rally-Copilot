@@ -15,6 +15,25 @@ import kotlinx.coroutines.flow.first
 /** Estilo gráfico de los iconos de maniobra del guiado: chevron latón, placa roja inclinada o nota de rally. */
 enum class EstiloManiobras { CHEVRON, PLACA, NOTA }
 
+/**
+ * Tamaño del texto de conducción (v31 de Room): cuánto crecen el cartel de la próxima maniobra y las notas del HUD.
+ * [NORMAL] es el tamaño de la 2.5; [GRANDE] (por defecto desde la 2.6) y [MUY_GRANDE] lo suben. Los factores concretos
+ * son de presentación (`ui/theme/TamanoTextoConduccion.kt`).
+ */
+enum class TamanoTextoConduccion {
+    NORMAL,
+    GRANDE,
+    MUY_GRANDE,
+    ;
+
+    companion object {
+        val PREDETERMINADO = GRANDE
+
+        /** El paso que se guardó con ese nombre, o `null` si no existe (copia dañada o de otra versión). */
+        fun desdeCodigo(codigo: String?): TamanoTextoConduccion? = entries.firstOrNull { it.name == codigo }
+    }
+}
+
 /** Orientación del mapa al conducir: rumbo arriba (gira con el coche) o norte arriba. */
 enum class Orientacion { RUMBO, NORTE }
 
@@ -44,7 +63,9 @@ enum class Orientacion { RUMBO, NORTE }
  * `fijarAvisoVisible` y se consulta con [avisoVisible]. [ocultarRadaresMapa] y [ocultarIncidenciasMapa] apagan esas dos
  * capas del mapa (que no son un [TipoAviso]); la voz de radares e incidencias sigue en [avisarRadares] y
  * [avisarIncidencias]. [mostrarExploracion] enseña la animación «buscando camino» (líneas que exploran las vías al
- * calcular una ruta y el camino probable en libre); activada por defecto.
+ * calcular una ruta y el camino probable en libre); activada por defecto. [tamanoTexto] es el tamaño del cartel de
+ * maniobra y de las notas del HUD (v31; [TamanoTextoConduccion.GRANDE] por defecto, también para quien ya usaba la
+ * app).
  */
 data class AjustesConduccion(
     val nivelZoom: Int = 0,
@@ -80,6 +101,7 @@ data class AjustesConduccion(
     val ocultarRadaresMapa: Boolean = false,
     val ocultarIncidenciasMapa: Boolean = false,
     val mostrarExploracion: Boolean = true,
+    val tamanoTexto: TamanoTextoConduccion = TamanoTextoConduccion.PREDETERMINADO,
 ) {
     init {
         require(nivelZoom in NIVEL_MIN..NIVEL_MAX) { "nivelZoom fuera de rango: $nivelZoom" }

@@ -3,7 +3,7 @@
    35 m  cuidado, derecha cuatro abre, doscientos  [65° R23 m]
    51 m  cruce
   114 m  cruce
-  295 m  derecha tres cierra sobre puente y  [115° R22 m]
+  295 m  derecha tres cierra y  [115° R22 m]
   298 m  cruce
   322 m  ceda el paso
   365 m  izquierda seis y  [27° R102 m]
@@ -12,7 +12,6 @@
   605 m  izquierda cinco, trescientos  [60° R52 m]
   629 m  cruce
   633 m  ceda el paso
-  745 m  puente
   927 m  cruce
   990 m  ceda el paso, izquierda cinco, cien  [46° R33 m]
  1024 m  paso a nivel
@@ -157,7 +156,7 @@
 20220 m  derecha seis y  [10° R306 m]
 20310 m  derecha seis, ciento veinte  [26° R117 m]
 20505 m  cuidado, izquierda cuatro muy larga, sesenta  [73° R216 m]
-20810 m  derecha cuatro sobre puente, ciento veinte  [62° R54 m]
+20810 m  derecha cuatro, ciento veinte  [62° R54 m]
 21025 m  derecha seis muy larga, doscientos  [18° R1423 m]
 21540 m  izquierda seis muy larga y  [23° R841 m]
 21755 m  derecha seis larga y  [19° R327 m]

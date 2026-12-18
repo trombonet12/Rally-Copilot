@@ -77,6 +77,39 @@ class PreferenciasMarcadorPreferenciasTest {
         assertEquals("12", leidas.dorsal)
     }
 
+    @Test
+    fun `un tamano nuevo desconocido vale el de por defecto`() {
+        contexto
+            .getSharedPreferences(ARCHIVO, Context.MODE_PRIVATE)
+            .edit()
+            .putString("tamano", "GIGANTE")
+            .commit()
+        assertEquals(TamanoMarcador.NORMAL, PreferenciasMarcadorPreferencias(contexto).opciones.value.tamano)
+    }
+
+    @Test
+    fun `los tamanos guardados antes de la 2_6 en dp siguen valiendo su escalon`() {
+        val esperados = mapOf(40 to TamanoMarcador.PEQUENO, 48 to TamanoMarcador.NORMAL, 56 to TamanoMarcador.GRANDE)
+        esperados.forEach { (dp, tamano) ->
+            contexto
+                .getSharedPreferences(ARCHIVO, Context.MODE_PRIVATE)
+                .edit()
+                .clear()
+                .putInt("tamano_dp", dp)
+                .commit()
+            assertEquals(tamano, PreferenciasMarcadorPreferencias(contexto).opciones.value.tamano)
+        }
+    }
+
+    @Test
+    fun `al guardar se borra la clave antigua y manda la nueva`() {
+        val ajustes = contexto.getSharedPreferences(ARCHIVO, Context.MODE_PRIVATE)
+        ajustes.edit().putInt("tamano_dp", 56).commit()
+        PreferenciasMarcadorPreferencias(contexto).guardar(OpcionesMarcador(tamano = TamanoMarcador.ENORME))
+        assertEquals(false, ajustes.contains("tamano_dp"))
+        assertEquals(TamanoMarcador.ENORME, PreferenciasMarcadorPreferencias(contexto).opciones.value.tamano)
+    }
+
     private companion object {
         const val ARCHIVO = "marcador_posicion"
     }

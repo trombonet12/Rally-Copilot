@@ -8,8 +8,11 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -33,6 +36,7 @@ import app.trombito.rallycopilot.ui.mapa.LocalZonaInferior
 import app.trombito.rallycopilot.ui.navegacion.notas.CarreteNotas
 import app.trombito.rallycopilot.ui.navegacion.notas.NotasUiState
 import app.trombito.rallycopilot.ui.tramos.CronoSuperior
+import kotlin.math.roundToInt
 
 const val ETIQUETA_PANEL_GUIADO = "panel_guiado"
 
@@ -164,7 +168,11 @@ private fun HuecoDelTramo(
     val medidaPx = (if (horizontal) zona?.izquierdaPx else zona?.medidaPx)?.intValue ?: 0
     val densidad = LocalDensity.current
     val reserva = with(densidad) { medidaPx.toDp() }
-    Box(modifier) {
+    // Donde acaban el banner, las notas y las alertas (aquí empieza el hueco): los botones no suben más arriba.
+    DisposableEffect(zona) { onDispose { zona?.panelPx?.intValue = 0 } }
+    Box(
+        modifier.onGloballyPositioned { zona?.panelPx?.intValue = it.positionInRoot().y.roundToInt() },
+    ) {
         Box(Modifier.padding(bottom = reserva)) { CronoSuperior(crono, compacto = horizontal) }
     }
 }

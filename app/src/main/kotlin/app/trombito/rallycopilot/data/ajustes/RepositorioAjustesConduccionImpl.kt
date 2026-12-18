@@ -7,6 +7,7 @@ import app.trombito.rallycopilot.domain.ajustes.EstiloManiobras
 import app.trombito.rallycopilot.domain.ajustes.IconoPosicion
 import app.trombito.rallycopilot.domain.ajustes.Orientacion
 import app.trombito.rallycopilot.domain.ajustes.RepositorioAjustesConduccion
+import app.trombito.rallycopilot.domain.ajustes.TamanoTextoConduccion
 import app.trombito.rallycopilot.domain.ajustes.Tema
 import app.trombito.rallycopilot.domain.datos.CapaMapa
 import app.trombito.rallycopilot.domain.voz.VelocidadHabla
@@ -105,6 +106,7 @@ internal fun AjustesConduccionEntity.aDominio(): AjustesConduccion {
         ocultarRadaresMapa = ocultarRadaresMapa,
         ocultarIncidenciasMapa = ocultarIncidenciasMapa,
         mostrarExploracion = mostrarExploracion,
+        tamanoTexto = TamanoTextoConduccion.desdeCodigo(tamanoTextoConduccion) ?: defecto.tamanoTexto,
     )
 }
 
@@ -170,6 +172,7 @@ internal fun AjustesConduccion.aEntidad() =
         ocultarRadaresMapa = ocultarRadaresMapa,
         ocultarIncidenciasMapa = ocultarIncidenciasMapa,
         mostrarExploracion = mostrarExploracion,
+        tamanoTextoConduccion = tamanoTexto.name,
     )
 
 private inline fun <reified E : Enum<E>> enumOrNull(nombre: String): E? =

@@ -37,6 +37,7 @@ import app.trombito.rallycopilot.ui.mapa.cuaderno.CuadernoNotas
 import app.trombito.rallycopilot.ui.mapa.cuaderno.ManiobraRoadbook
 import app.trombito.rallycopilot.ui.navegacion.notas.NotasUiState
 import app.trombito.rallycopilot.ui.theme.Espacio
+import app.trombito.rallycopilot.ui.theme.Medidas
 
 const val ETIQUETA_NOTAS_GRANDES_BOTON = "mapa-notas-grandes-boton"
 const val ETIQUETA_ROADBOOK = "mapa-roadbook"
@@ -63,7 +64,7 @@ internal fun BotonNotasGrandes(
         activo = activo,
         etiqueta = etiqueta,
         descripcionEstado = stringResource(estadoBoton),
-    ) { Icon(Iconos.NotasGrandes, contentDescription = null) }
+    ) { Icon(Iconos.NotasGrandes, contentDescription = null, modifier = Modifier.size(Medidas.iconoBotonMapa)) }
 }
 
 /**

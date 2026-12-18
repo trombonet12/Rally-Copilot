@@ -129,8 +129,9 @@ class BannerManiobraTest {
     fun `el banner es compacto y sus textos no bajan de 12 sp`() {
         poner(352.0, siguiente = TipoManiobra.DERECHA to "derecha")
         val alto = banco.conEtiqueta(ETIQUETA_BANNER).boundsInRoot.height
-        // Compacto: relleno 16 + fila de la distancia ~45 + frase 18 + huecos 10 + ficha «Luego» 30 = ~120 dp.
-        assertTrue("el banner con maniobra siguiente mide ${alto / 3} dp", alto <= 130 * 3f)
+        // Con el tamaño por defecto (Grande, ×1,4): relleno 16 + fila de la distancia ~42 + frase en dos líneas ~52 +
+        // huecos 10 + ficha «Luego» ~35 = ~155 dp.
+        assertTrue("el banner con maniobra siguiente mide ${alto / 3} dp", alto <= 165 * 3f)
         val disposiciones = mutableListOf<TextLayoutResult>()
         banco.nodos().forEach {
             it.config

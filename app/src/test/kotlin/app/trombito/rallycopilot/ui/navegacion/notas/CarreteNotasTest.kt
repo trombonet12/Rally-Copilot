@@ -119,7 +119,9 @@ class CarreteNotasTest : CarreteNotasBase() {
         assertEquals("centradas entre sí", actual.center.y, siguiente.center.y, 1f)
         assertEquals("la actual ocupa el 70 % de la fila", 0.7f, actual.width / (actual.width + siguiente.width), 0.01f)
         assertTrue("la siguiente no se sale: $siguiente vs $franja", siguiente.right <= franja.right + 1f)
-        assertTrue("la actual mide unos 89 dp: ${actual.height}", actual.height in 80 * 3f..96 * 3f)
+        // Tamaño por defecto (Grande, ×1,17): relleno 20 + caja de dos líneas de la letra elegida (30 a 56) + distancia
+        // ~24 = 75 a 100 dp, según la letra que quepa.
+        assertTrue("la actual mide ${actual.height / 3} dp", actual.height in 72 * 3f..104 * 3f)
     }
 
     @Test
@@ -334,6 +336,7 @@ class CarreteNotasHorizontalTest : CarreteNotasBase() {
         assertTrue("la siguiente cabe entera: $segunda vs $franja", segunda.right <= franja.right + 1f)
         assertTrue("la siguiente mide su ancho entero: ${segunda.width}", segunda.width >= 120 * 3f)
         assertTrue("alineadas en vertical", kotlin.math.abs(primera.center.y - segunda.center.y) < 8 * 3f)
-        assertTrue("más baja que la vertical: $primera", primera.height < 60 * 3f)
+        // Menos de 66 dp: los 60 de la 2.5 con el tamaño por defecto de la 2.6 (letra de las notas ×1,17).
+        assertTrue("más baja que la vertical: $primera", primera.height < 66 * 3f)
     }
 }

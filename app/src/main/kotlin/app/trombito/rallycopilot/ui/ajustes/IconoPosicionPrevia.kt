@@ -10,7 +10,7 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
@@ -37,10 +37,12 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import app.trombito.rallycopilot.R
 import app.trombito.rallycopilot.domain.ajustes.IconoPosicion
 import app.trombito.rallycopilot.domain.ajustes.OpcionesMarcador
+import app.trombito.rallycopilot.domain.ajustes.TamanoMarcador
 import app.trombito.rallycopilot.ui.comun.nombre
 import app.trombito.rallycopilot.ui.mapa.bitmapMarcador
 import app.trombito.rallycopilot.ui.mapa.ladoBitmapMarcadorDp
@@ -54,6 +56,24 @@ internal val LocalOpcionesMarcador = staticCompositionLocalOf { OpcionesMarcador
 private const val VUELTA_MS = 14_000
 private const val GRADOS_VUELTA = 360f
 private val ESQUINA_BALDOSA = 10.dp
+
+/** Lado del dibujo del marcador (unidades del dibujo); abajo, lo que llega de su centro al punto más lejano. */
+private const val UNIDADES_ICONO = 48f
+private const val RADIO_MARCADOR_UNIDADES = 29f
+private val MARGEN_BALDOSA = 4.dp
+
+/**
+ * Cuánto hay que encoger el marcador de [tamano] para que, girando, no se corte en una baldosa de [lado] dp: 1 si cabe
+ * (con un margen de [MARGEN_BALDOSA]) y menos si no (el tamaño enorme es más grande que la baldosa de un móvil).
+ */
+internal fun escalaPreviaMarcador(
+    lado: Dp,
+    tamano: TamanoMarcador,
+): Float {
+    val radioDp = RADIO_MARCADOR_UNIDADES * tamano.dp / UNIDADES_ICONO
+    val libreDp = lado.value / 2f - MARGEN_BALDOSA.value
+    return (libreDp / radioDp).coerceIn(0f, 1f)
+}
 
 /** Los tres mapas de la vista previa: lo que hay debajo del marcador. [clave] va en la etiqueta de pruebas. */
 private enum class FondoPrevia(
@@ -135,7 +155,7 @@ private fun BaldosaMapa(
             stringResource(icono.nombre()),
             stringResource(fondo.descripcion),
         )
-    Box(
+    BoxWithConstraints(
         modifier =
             modifier
                 .clip(RoundedCornerShape(ESQUINA_BALDOSA))
@@ -143,11 +163,16 @@ private fun BaldosaMapa(
                 .semantics { contentDescription = descripcion },
         contentAlignment = Alignment.Center,
     ) {
+        val escala = escalaPreviaMarcador(minOf(maxWidth, maxHeight), opciones.tamano)
         Canvas(Modifier.fillMaxSize()) { dibujarMapa(fondo) }
         ImagenMarcador(
             icono,
             opciones,
-            Modifier.graphicsLayer { rotationZ = grados },
+            Modifier.graphicsLayer {
+                rotationZ = grados
+                scaleX = escala
+                scaleY = escala
+            },
         )
     }
 }

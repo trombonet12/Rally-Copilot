@@ -65,6 +65,7 @@ class ObservadorDiagnosticoTest {
         val texto = registro.lineas.joinToString("\n")
         assertTrue(texto, "navegacion inicio modo=guiado perfil=SINUOSA" in texto)
         assertTrue(texto, "ruta calculada km=12.34 maniobras=" in texto)
+        assertTrue(texto, "navegacion maniobra_siguiente ninguna" in texto)
         assertTrue(texto, "recalculo iniciado" in texto)
         assertTrue(texto, "ruta recalculada km=9.00" in texto)
         assertTrue(texto, "navegacion llegada" in texto)

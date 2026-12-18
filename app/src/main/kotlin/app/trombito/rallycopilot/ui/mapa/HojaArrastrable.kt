@@ -15,6 +15,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -25,6 +26,8 @@ import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.layoutId
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Velocity
@@ -287,13 +290,20 @@ internal class PiezasZonaInferior(
  * La hoja puede llegar hasta debajo de la píldora, que siempre queda a la vista; la columna y los avisos se esconden
  * cuando no caben. [pildoraModifier] va en el contenedor de la píldora (la pantalla mide con él el alto de la zona).
  * El medidor G ampliado, si lo hay, se coloca centrado justo sobre la hoja.
+ *
+ * [topeColumnaPx] da el borde de abajo (px, en la ventana) de lo que se pinta arriba del mapa (banner, carrete de
+ * notas, alertas); la columna de botones solo se coloca si, subida la hoja, queda entera por debajo de ese borde: si
+ * no, se esconde antes que tapar las notas. 0 = sin medir (la columna siempre cabe).
  */
 @Composable
 internal fun ZonaInferiorElastica(
     piezas: PiezasZonaInferior,
     modifier: Modifier = Modifier,
     pildoraModifier: Modifier = Modifier,
+    topeColumnaPx: () -> Int = { 0 },
 ) {
+    // Borde de abajo de la zona en la ventana: no depende de su alto (va pegada abajo), así que no oscila al esconder.
+    var fondoPx by remember { mutableIntStateOf(0) }
     Layout(
         content = {
             Column(Modifier.layoutId(ID_AVISOS), verticalArrangement = Arrangement.spacedBy(Espacio.s)) {
@@ -304,23 +314,28 @@ internal fun ZonaInferiorElastica(
             Box(Modifier.layoutId(ID_HOJA)) { piezas.hoja() }
             piezas.medidor?.let { medidor -> Box(Modifier.layoutId(ID_MEDIDOR)) { medidor() } }
         },
-        modifier = modifier,
+        modifier =
+            modifier.onGloballyPositioned { fondoPx = (it.positionInRoot().y + it.size.height).roundToInt() },
     ) { medibles, restricciones ->
         val s = Espacio.s.roundToPx()
         val ancho = restricciones.maxWidth
         val altoMax = if (restricciones.hasBoundedHeight) restricciones.maxHeight else Int.MAX_VALUE / 2
         val sueltas = Constraints(maxWidth = (ancho - 2 * s).coerceAtLeast(0))
-        val columna = medibles.firstOrNull { it.layoutId == ID_COLUMNA }?.measure(sueltas)
-        val anchoPildora = (sueltas.maxWidth - (columna?.let { it.width + s } ?: 0)).coerceAtLeast(0)
+        val columnaMedida = medibles.firstOrNull { it.layoutId == ID_COLUMNA }?.measure(sueltas)
+        val anchoPildora = (sueltas.maxWidth - (columnaMedida?.let { it.width + s } ?: 0)).coerceAtLeast(0)
         val pildora = medibles.first { it.layoutId == ID_PILDORA }.measure(Constraints(maxWidth = anchoPildora))
         val avisos = medibles.first { it.layoutId == ID_AVISOS }.measure(sueltas)
-        val bloque = maxOf(pildora.height, columna?.height ?: 0)
         val huecoAvisos = if (avisos.height > 0) s else 0
         val topeHoja = (altoMax - pildora.height - s).coerceAtLeast(0)
         val hoja =
             medibles
                 .first { it.layoutId == ID_HOJA }
                 .measure(Constraints(minWidth = ancho, maxWidth = ancho, maxHeight = topeHoja))
+        // La columna se queda si, sobre el borde de la hoja, no sube por encima de lo que hay arriba del mapa.
+        val tope = topeColumnaPx()
+        val columna =
+            columnaMedida?.takeIf { fondoPx <= 0 || tope <= 0 || fondoPx - hoja.height - s - it.height >= tope + s }
+        val bloque = maxOf(pildora.height, columna?.height ?: 0)
         val medidor = medibles.firstOrNull { it.layoutId == ID_MEDIDOR }?.measure(Constraints(maxWidth = ancho))
         val altoMedidor = medidor?.height?.takeIf { it > 0 }?.let { it + s } ?: 0
         val apilado = avisos.height + huecoAvisos + bloque + s + hoja.height

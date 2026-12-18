@@ -571,6 +571,20 @@ val MIGRATION_29_30: Migration =
     }
 
 /**
+ * v30 -> v31 (tamaño del texto de conducción): `ajustes_conduccion` gana `tamanoTextoConduccion` (texto, `'GRANDE'`:
+ * el cartel de maniobra y las notas del HUD suben de tamaño también para quien ya tenía la app). El resto de la fila se
+ * conserva tal cual. El SQL es el `createSql` de `schemas/.../31.json`.
+ */
+val MIGRATION_30_31: Migration =
+    object : Migration(30, 31) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            db.execSQL(
+                "ALTER TABLE `ajustes_conduccion` ADD COLUMN `tamanoTextoConduccion` TEXT NOT NULL DEFAULT 'GRANDE'",
+            )
+        }
+    }
+
+/**
  * Todas las migraciones, en orden, de la v1 a la versión actual de [RallyDatabase]. Es la única lista: la usan la base
  * de producción y los tests; una migración nueva se añade aquí y `MigracionRoomTest` vigila que la cadena no tenga
  * huecos hasta `RallyDatabase.version`.
@@ -606,4 +620,5 @@ val TODAS_LAS_MIGRACIONES: Array<Migration> =
         MIGRATION_27_28,
         MIGRATION_28_29,
         MIGRATION_29_30,
+        MIGRATION_30_31,
     )

@@ -19,7 +19,9 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -29,6 +31,7 @@ import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import app.trombito.rallycopilot.R
 import app.trombito.rallycopilot.motor.notas.TipoAviso
@@ -74,8 +77,9 @@ internal class IconoChip(
 
 /**
  * Un chip de «Qué canta»: el icono de una familia de avisos, su nombre corto y si se canta ([activo]); [onCambio]
- * recibe el valor nuevo.
+ * recibe el valor nuevo. [grupo] es el bloque de la hoja bajo cuyo título se pinta.
  */
+@Suppress("LongParameterList") // datos de presentación de un chip: agruparlos solo movería los campos a otra clase
 internal class ChipQueCanta(
     val etiqueta: String,
     val icono: IconoChip,
@@ -83,6 +87,7 @@ internal class ChipQueCanta(
     val descripcion: String,
     val activo: Boolean,
     val onCambio: (Boolean) -> Unit,
+    val grupo: GrupoQueCanta,
 )
 
 /** El nombre corto de un tipo de aviso: su palabra («resalto», «badén») o, sin ella, su frase; con mayúscula. */
@@ -90,9 +95,10 @@ internal fun nombreChip(tipo: TipoAviso): String =
     tipo.palabra.ifBlank { tipo.frase }.replaceFirstChar { it.uppercase() }
 
 /**
- * Los chips de «Qué canta», en este orden: los 17 tipos de aviso con el icono que lleva cada uno en el mapa, la salida
+ * Los chips de «Qué canta», en este orden: los 18 tipos de aviso con el icono que lleva cada uno en el mapa, la salida
  * de autopista, los tres avisos por voz (radares e incidencias, que además ocultan su capa del mapa, y velocidad) y la
- * animación «buscando camino».
+ * animación «buscando camino». Cada chip lleva su [GrupoQueCanta] (la hoja los pinta agrupados, ver
+ * [GruposQueCanta]).
  * Cruces, puentes, resaltos, rasantes y rotondas siguen con sus interruptores de siempre; el resto de tipos se
  * silencian con [CopilotoUiState.tiposAvisoOcultos].
  */
@@ -112,10 +118,42 @@ internal fun chipsQueCanta(
                 descripcion = stringResource(R.string.conduccion_aviso_descripcion, nombre.lowercase()),
                 activo = activo,
                 onCambio = cambio,
+                grupo = grupoDeTipo(tipo),
             )
         }
     return porTipo + chipsDeFamilias(estado, acciones)
 }
+
+/**
+ * El grupo de la hoja de cada tipo de aviso. El `when` es exhaustivo a propósito: un tipo nuevo no compila hasta que
+ * se le da grupo.
+ */
+internal fun grupoDeTipo(tipo: TipoAviso): GrupoQueCanta =
+    when (tipo) {
+        TipoAviso.PUENTE,
+        TipoAviso.TUNEL,
+        TipoAviso.ROTONDA,
+        TipoAviso.ESTRECHA,
+        TipoAviso.CRUCE,
+        -> GrupoQueCanta.CARRETERA
+
+        TipoAviso.PASO_A_NIVEL,
+        TipoAviso.STOP,
+        TipoAviso.CEDA,
+        TipoAviso.SEMAFORO,
+        TipoAviso.PASO_PEATONES,
+        TipoAviso.CUIDADO,
+        -> GrupoQueCanta.SENALES
+
+        TipoAviso.BACHE,
+        TipoAviso.BADEN,
+        TipoAviso.BANDAS_SONORAS,
+        TipoAviso.RASANTE,
+        TipoAviso.CAMBIO_RASANTE,
+        TipoAviso.SALTO,
+        TipoAviso.COMPRESION,
+        -> GrupoQueCanta.FIRME
+    }
 
 /** Los tipos que el interruptor de rasantes silencia además de la propia rasante (ver el filtro de indicaciones). */
 private val TipoAviso.dependeDeRasantes: Boolean
@@ -171,6 +209,7 @@ private fun chipsDeFamilias(
             descripcion = stringResource(R.string.conduccion_aviso_autopista_descripcion),
             activo = estado.avisarSalidasAutopista,
             onCambio = acciones.onAvisarSalidasAutopista,
+            grupo = GrupoQueCanta.CARRETERA,
         ),
         // Radares e incidencias: la voz y la capa del mapa van juntas.
         ChipQueCanta(
@@ -183,6 +222,7 @@ private fun chipsDeFamilias(
                 acciones.onAvisarRadares(visible)
                 acciones.onOcultarRadaresMapa(!visible)
             },
+            grupo = GrupoQueCanta.VIGILANCIA,
         ),
         ChipQueCanta(
             etiqueta = ETIQUETA_AVISAR_INCIDENCIAS,
@@ -194,6 +234,7 @@ private fun chipsDeFamilias(
                 acciones.onAvisarIncidencias(visible)
                 acciones.onOcultarIncidenciasMapa(!visible)
             },
+            grupo = GrupoQueCanta.VIGILANCIA,
         ),
         ChipQueCanta(
             etiqueta = ETIQUETA_AVISAR_VELOCIDAD,
@@ -202,6 +243,7 @@ private fun chipsDeFamilias(
             descripcion = stringResource(R.string.avisos_velocidad_descripcion),
             activo = estado.avisarVelocidad,
             onCambio = acciones.onAvisarVelocidad,
+            grupo = GrupoQueCanta.VIGILANCIA,
         ),
         // La animación «buscando camino» del mapa: no es un aviso, pero se apaga junto a ellos.
         ChipQueCanta(
@@ -211,8 +253,26 @@ private fun chipsDeFamilias(
             descripcion = stringResource(R.string.conduccion_exploracion_descripcion),
             activo = estado.mostrarExploracion,
             onCambio = acciones.onMostrarExploracion,
+            grupo = GrupoQueCanta.MAPA,
         ),
     )
+}
+
+/** El dibujo o el vector de un [IconoChip] con un [tinte] y un [lado] cuadrado; decorativo (el nombre va aparte). */
+@Composable
+internal fun IconoDeChip(
+    icono: IconoChip,
+    tinte: Color,
+    lado: Dp,
+    modifier: Modifier = Modifier,
+) {
+    val dibujo = icono.dibujo
+    val vector = icono.vector
+    if (dibujo != null) {
+        Icon(painterResource(dibujo), null, modifier.size(lado), tint = tinte)
+    } else if (vector != null) {
+        Icon(vector, null, modifier.size(lado), tint = tinte)
+    }
 }
 
 /**
@@ -225,7 +285,10 @@ internal fun RejillaQueCanta(
     modifier: Modifier = Modifier,
 ) {
     BoxWithConstraints(modifier.fillMaxWidth()) {
-        val columnas = if (maxWidth < ANCHO_HOJA_ESTRECHA) COLUMNAS_ESTRECHO else COLUMNAS_ANCHO
+        // Con la letra del sistema grande los nombres («Incidencias») ya no caben en cuatro columnas sin partirse: el
+        // ancho cuenta dividido por la escala de la letra.
+        val anchoEfectivo = maxWidth / LocalDensity.current.fontScale
+        val columnas = if (anchoEfectivo < ANCHO_HOJA_ESTRECHA) COLUMNAS_ESTRECHO else COLUMNAS_ANCHO
         Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(Espacio.s)) {
             chips.chunked(columnas).forEach { fila ->
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Espacio.s)) {
@@ -276,13 +339,7 @@ private fun ChipDeAviso(
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center,
         ) {
-            val dibujo = chip.icono.dibujo
-            val vector = chip.icono.vector
-            if (dibujo != null) {
-                Icon(painterResource(dibujo), null, Modifier.size(LADO_ICONO_CHIP), tint = tinte)
-            } else if (vector != null) {
-                Icon(vector, null, Modifier.size(LADO_ICONO_CHIP), tint = tinte)
-            }
+            IconoDeChip(chip.icono, tinte, LADO_ICONO_CHIP)
             Text(
                 text = chip.nombre,
                 style = EtiquetaIcono,

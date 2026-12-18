@@ -16,11 +16,12 @@ import kotlin.math.abs
 private const val DENSIDAD = 2.75f
 
 /**
- * Con la hoja subida a media altura, la línea ocupa al menos esta parte del hueco que le queda. «Qué canta» ahora es
- * una rejilla de unos 20 chips: la media llega a su tope (el 55 % de lo que sube la hoja) y el hueco baja a ~90 dp,
- * donde los márgenes fijos de la línea pesan más (algo más de la mitad del hueco).
+ * Con la hoja subida a media altura, el hueco de la línea baja a unos 40 dp: «Qué canta» es una rejilla de unos 20
+ * chips en cinco grupos con título y, desde la 2.6, el cartel de la maniobra mide ×1,4 con el texto por defecto.
+ * Ahí los márgenes fijos de la línea (8 dp por lado) se comen el hueco y la línea puede quedarse en nada: solo se
+ * exige que no pise lo de alrededor y que se acorte respecto a la hoja plegada.
  */
-private const val MINIMO_CON_HOJA = 0.5f
+private const val MINIMO_VISIBLE_PX = 24f
 
 /**
  * La línea del tramo de la ruta guiada dentro de la pantalla del mapa, a 392 dp y 440 dpi: ocupa casi todo el hueco
@@ -38,16 +39,26 @@ abstract class MapaScreenColumnaBase : MapaScreenSolapesBase() {
     protected fun comprobarLineaEnElHueco(
         abajo: List<String>,
         minimo: Float = 0.75f,
+        puedeCerrarse: Boolean = false,
     ) {
         val barra = bounds(ETIQUETA_CRONO_BARRA)
         val arriba = techo()
         val fondo = suelo(abajo)
         val alto = fondo - arriba
         assertTrue("hay hueco: $arriba..$fondo", alto > 0f)
-        assertTrue("la línea cabe en el hueco: $barra vs $arriba..$fondo", barra.top >= arriba && barra.bottom <= fondo)
-        assertTrue("casi todo el hueco: ${barra.height} de $alto", barra.height >= minimo * alto)
-        val descentrado = abs(barra.center.y - (arriba + fondo) / 2)
-        assertTrue("centrada en el hueco: $barra vs $arriba..$fondo", descentrado <= 10 * DENSIDAD)
+        // Con el hueco muy pequeño la línea puede quedarse en nada (sus márgenes fijos se lo comen), pero sin pisar.
+        val cerrada = puedeCerrarse && barra.height < MINIMO_VISIBLE_PX
+        if (!cerrada) {
+            assertTrue(
+                "la línea cabe en el hueco: $barra vs $arriba..$fondo",
+                barra.top >= arriba && barra.bottom <= fondo,
+            )
+        }
+        if (!puedeCerrarse) {
+            assertTrue("casi todo el hueco: ${barra.height} de $alto", barra.height >= minimo * alto)
+            val descentrado = abs(barra.center.y - (arriba + fondo) / 2)
+            assertTrue("centrada en el hueco: $barra vs $arriba..$fondo", descentrado <= 10 * DENSIDAD)
+        }
         val columna: Rect = bounds(ETIQUETA_CRONO_COLUMNA)
         listOf(ETIQUETA_BANNER, ETIQUETA_HOJA, ETIQUETA_VELOCIDAD, ETIQUETA_COLUMNA_BOTONES, ETIQUETA_PANEL_SESION)
             .filter { banco.hay(it) }
@@ -79,7 +90,7 @@ class MapaScreenColumnaVerticalTest : MapaScreenColumnaBase() {
         val plegado = bounds(ETIQUETA_CRONO_BARRA).height
         abrirPanel()
         // Con la hoja a media altura el hueco es pequeño (~120 dp) y los márgenes fijos de la línea pesan más.
-        comprobarLineaEnElHueco(abajoVertical, minimo = MINIMO_CON_HOJA)
+        comprobarLineaEnElHueco(abajoVertical, puedeCerrarse = true)
         val abierto = bounds(ETIQUETA_CRONO_BARRA).height
         assertTrue("el hueco se acorta: $abierto vs $plegado", abierto < plegado)
     }
@@ -90,7 +101,7 @@ class MapaScreenColumnaVerticalTest : MapaScreenColumnaBase() {
         abrirDesplegable()
         comprobarLineaEnElHueco(
             listOf(ETIQUETA_DESPLEGABLE, ETIQUETA_VELOCIDAD, ETIQUETA_HOJA),
-            minimo = MINIMO_CON_HOJA,
+            puedeCerrarse = true,
         )
     }
 }

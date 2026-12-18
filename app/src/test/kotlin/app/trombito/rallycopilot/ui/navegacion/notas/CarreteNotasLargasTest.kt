@@ -122,7 +122,10 @@ class CarreteNotasLargasTest {
         textos.forEach { nodo ->
             val fallos =
                 disposiciones(nodo).flatMap { problemas(it, libre = it.layoutInput.text.text in libresMayusculas) }
-            assertTrue("$contexto: «${banco.textos(nodo)}» se corta: $fallos", fallos.isEmpty())
+            assertTrue(
+                "$contexto: «${banco.textos(nodo)}» se corta: $fallos ${nodo.boundsInRoot} franja $franja",
+                fallos.isEmpty(),
+            )
             assertTrue(
                 "$contexto: «${banco.textos(nodo)}» se sale de la franja: ${nodo.boundsInRoot} vs $franja",
                 nodo.boundsInRoot.left >= franja.left - 1f && nodo.boundsInRoot.right <= franja.right + 1f,

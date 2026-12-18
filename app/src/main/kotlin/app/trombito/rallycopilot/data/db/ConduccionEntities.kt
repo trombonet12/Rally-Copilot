@@ -62,6 +62,8 @@ data class AjustesConduccionEntity(
     @ColumnInfo(defaultValue = "0") val ocultarIncidenciasMapa: Boolean = false,
     // Animación «buscando camino» sobre el mapa (v30); por defecto se ve.
     @ColumnInfo(defaultValue = "1") val mostrarExploracion: Boolean = true,
+    // Tamaño del texto del cartel de maniobra y de las notas del HUD (v31): NORMAL, GRANDE o MUY_GRANDE.
+    @ColumnInfo(defaultValue = "'GRANDE'") val tamanoTextoConduccion: String = "GRANDE",
 )
 
 /**

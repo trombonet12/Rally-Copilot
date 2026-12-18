@@ -111,6 +111,98 @@ class AvisosTest {
         assertUno(TipoAviso.PUENTE, 200.0, extraer(contexto(vias, e)))
     }
 
+    // --- Puentes notorios: la ruta va por el tablero y mide 40 m o más, o cruza agua (por el nombre de la vía) ---
+
+    /** Ruta de 600 m con un único puente (etiquetado `bridge=yes`) entre [desde] y [hasta] metros. */
+    private fun conPuente(
+        desde: Double,
+        hasta: Double,
+        configurar: (Via) -> Via = { it },
+    ): ContextoVias {
+        val vias = listOf(via(1, 0.0, desde), configurar(via(2, desde, hasta)), via(3, hasta, 600.0))
+        return contexto(vias, mapOf(2L to etiquetas(bridge = "yes")))
+    }
+
+    @Test
+    fun `un puente de menos de 40 m no avisa`() {
+        assertTrue(extraer(conPuente(200.0, 230.0)).avisos.isEmpty())
+        assertTrue(extraer(conPuente(200.0, 220.0)).avisos.isEmpty())
+    }
+
+    @Test
+    fun `un puente de 40 m o mas avisa al empezar`() {
+        assertUno(TipoAviso.PUENTE, 200.0, extraer(conPuente(200.0, 260.0)))
+        assertUno(TipoAviso.PUENTE, 200.0, extraer(conPuente(200.0, 245.0)))
+    }
+
+    @Test
+    fun `dos tramos contiguos con puente que suman 40 m o mas son un solo aviso`() {
+        val vias = listOf(via(1, 0.0, 200.0), via(2, 200.0, 225.0), via(3, 225.0, 250.0), via(4, 250.0, 600.0))
+        val e = mapOf(2L to etiquetas(bridge = "yes"), 3L to etiquetas(bridge = "viaduct"))
+        assertUno(TipoAviso.PUENTE, 200.0, extraer(contexto(vias, e)))
+    }
+
+    @Test
+    fun `dos tramos contiguos con puente que suman menos de 40 m no avisan`() {
+        val vias = listOf(via(1, 0.0, 200.0), via(2, 200.0, 215.0), via(3, 215.0, 230.0), via(4, 230.0, 600.0))
+        val e = mapOf(2L to etiquetas(bridge = "yes"), 3L to etiquetas(bridge = "yes"))
+        assertTrue(extraer(contexto(vias, e)).avisos.isEmpty())
+    }
+
+    @Test
+    fun `dos puentes cortos separados por tierra no se suman`() {
+        val vias =
+            listOf(
+                via(1, 0.0, 100.0),
+                via(2, 100.0, 125.0),
+                via(3, 125.0, 300.0),
+                via(4, 300.0, 325.0),
+                via(5, 325.0, 600.0),
+            )
+        val e = mapOf(2L to etiquetas(bridge = "yes"), 4L to etiquetas(bridge = "yes"))
+        assertTrue(extraer(contexto(vias, e)).avisos.isEmpty())
+    }
+
+    @Test
+    fun `la ruta bajo un puente ajeno no avisa de puente`() {
+        // Viaducto largo (nivel 1) justo encima del túnel por el que va la ruta: la ruta no va por el tablero.
+        val tunel = via(2, 200.0, 300.0).copy(tunnel = "yes", layer = -1)
+        val viaducto = via(9, 150.0, 350.0).copy(bridge = "yes", layer = 1)
+        val vias = listOf(via(1, 0.0, 200.0), tunel, via(3, 300.0, 600.0), viaducto)
+        val e = mapOf(2L to etiquetas(tunnel = "yes"), 9L to etiquetas(bridge = "yes"))
+        val r = extraer(contexto(vias, e))
+        assertTrue("avisos: ${r.avisos}", r.avisos.none { it.tipo == TipoAviso.PUENTE })
+    }
+
+    @Test
+    fun `una via con layer negativo no es el puente aunque lleve bridge`() {
+        assertTrue(extraer(conPuente(200.0, 300.0) { it.copy(layer = -1) }).avisos.isEmpty())
+    }
+
+    @Test
+    fun `un puente dibujado a mas de 15 m de la ruta no es por donde va la ruta`() {
+        val aLaVera = lateral(2, "secondary", p(20.0, 200.0), p(20.0, 300.0))
+        val vias = listOf(via(1, 0.0, 200.0), aLaVera, via(3, 300.0, 600.0))
+        assertTrue(extraer(contexto(vias, mapOf(2L to etiquetas(bridge = "yes")))).avisos.isEmpty())
+    }
+
+    @Test
+    fun `un puente corto sobre un torrente avisa por el nombre de la via`() {
+        val r = extraer(conPuente(200.0, 225.0) { it.copy(nombre = "Pont sobre el Torrent de Na Bàrbara") })
+        assertUno(TipoAviso.PUENTE, 200.0, r)
+    }
+
+    @Test
+    fun `un puente corto con un nombre que no es de agua no avisa`() {
+        assertTrue(extraer(conPuente(200.0, 225.0) { it.copy(nombre = "Carretera de Sóller") }).avisos.isEmpty())
+    }
+
+    @Test
+    fun `un puente corto con nombre de agua sin bridge no avisa`() {
+        val sinPuente = via(2, 200.0, 225.0).copy(nombre = "Torrent de Sa Riera")
+        assertTrue(extraer(contexto(listOf(via(1, 0.0, 200.0), sinPuente, via(3, 225.0, 600.0)))).avisos.isEmpty())
+    }
+
     @Test
     fun `un tunel avisa al empezar y una alcantarilla no`() {
         assertUno(TipoAviso.TUNEL, 200.0, extraer(conTramoCentral(etiquetas(tunnel = "yes"))))

@@ -81,10 +81,13 @@ class HojaNotasRealTest {
         assertTrue(horquilla.all { it.cuidado })
         val rasantes = tipos.filterKeys { it in RASANTES }.values.sum()
         assertTrue("sin rasantes", rasantes > 0)
+        // Sin PUENTE a propósito: los puentes de la Ma-2141 en el recorte miden 8–24 m (menos de 40 m, ver
+        // LONGITUD_MINIMA_PUENTE_M) y no cruzan agua por nombre, así que ya no se cantan (decisión 2026-12-18).
         assertTrue(
             "avisos de ${tipos.keys}",
-            tipos.keys.containsAll(listOf(TipoAviso.PUENTE, TipoAviso.TUNEL, TipoAviso.STOP)),
+            tipos.keys.containsAll(listOf(TipoAviso.TUNEL, TipoAviso.STOP)),
         )
+        assertTrue("los puentes cortos no avisan", TipoAviso.PUENTE !in tipos.keys)
     }
 
     @Test

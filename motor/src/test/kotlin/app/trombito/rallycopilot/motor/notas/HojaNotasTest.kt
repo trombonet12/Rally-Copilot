@@ -7,6 +7,7 @@ import app.trombito.rallycopilot.motor.vias.IndiceVias
 import app.trombito.rallycopilot.motor.vias.NodoAviso
 import app.trombito.rallycopilot.motor.vias.SentidoUnico
 import app.trombito.rallycopilot.motor.vias.Via
+import app.trombito.rallycopilot.motor.voz.FiltroIndicaciones
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -445,6 +446,58 @@ class HojaNotasTest {
         assertEquals(2, hoja.elementos.size)
         assertEquals("stop", hoja.elementos[0].frase)
         assertTrue(hoja.elementos[1] is ElementoHoja.DeNota)
+    }
+
+    @Test
+    fun `con contexto un paso de peatones entra en la hoja, suelto y con la misma frase que en directo`() {
+        listOf("crossing", "crossing:zebra").forEach { tipo ->
+            val nodo = NodoAviso(TrazasDePrueba.enPlano(listOf(2.0 to 50.0)).single(), tipo)
+            val hoja = GeneradorHoja(contexto = contextoSobre(listOf(viaDe(1, arco)), listOf(nodo))).generar(arco)
+            val peatones = hoja.elementos.filterIsInstance<ElementoHoja.DeAviso>().single()
+            assertEquals(tipo, TipoAviso.PASO_PEATONES, peatones.aviso.tipo)
+            assertEquals(tipo, "paso de peatones", peatones.frase)
+            assertEquals(tipo, listOf(TipoAviso.PASO_PEATONES), hoja.avisos.map { it.tipo })
+        }
+    }
+
+    @Test
+    fun `un paso de peatones junto a la curva se canta con su nota y sin cuidado`() {
+        val inicio =
+            GeneradorHoja()
+                .generar(arco)
+                .notas
+                .single()
+                .posicionM
+        val nodo = NodoAviso(TrazasDePrueba.enPlano(listOf(2.0 to inicio - 10.0)).single(), "crossing")
+        val hoja = GeneradorHoja(contexto = contextoSobre(listOf(viaDe(1, arco)), listOf(nodo))).generar(arco)
+        val elemento = hoja.elementos.single() as ElementoHoja.DeNota
+        assertEquals(listOf(TipoAviso.PASO_PEATONES), elemento.avisosUnidos.map { it.tipo })
+        assertTrue(elemento.frase, elemento.frase.startsWith("paso de peatones, "))
+        assertFalse(elemento.frase, elemento.frase.startsWith("cuidado"))
+    }
+
+    @Test
+    fun `un cruce sin marcas en el suelo no es un paso de peatones de la hoja`() {
+        listOf("crossing:no", "crossing:unmarked").forEach { tipo ->
+            val nodo = NodoAviso(TrazasDePrueba.enPlano(listOf(2.0 to 50.0)).single(), tipo)
+            val hoja = GeneradorHoja(contexto = contextoSobre(listOf(viaDe(1, arco)), listOf(nodo))).generar(arco)
+            assertTrue(tipo, hoja.avisos.none { it.tipo == TipoAviso.PASO_PEATONES })
+        }
+    }
+
+    @Test
+    fun `si el piloto oculta los pasos de peatones el cuaderno no los enseña y los demas avisos siguen`() {
+        val peatones = NodoAviso(TrazasDePrueba.enPlano(listOf(2.0 to 50.0)).single(), "crossing")
+        val stop = NodoAviso(TrazasDePrueba.enPlano(listOf(2.0 to 120.0)).single(), "stop")
+        val contexto = contextoSobre(listOf(viaDe(1, arco)), listOf(peatones, stop))
+        val hoja = GeneradorHoja(contexto = contexto).generar(arco)
+        assertTrue(hoja.avisos.any { it.tipo == TipoAviso.PASO_PEATONES })
+        val sinPeatones = FiltroIndicaciones(ocultos = setOf(TipoAviso.PASO_PEATONES)).aplicar(hoja)
+        assertTrue(sinPeatones.avisos.none { it.tipo == TipoAviso.PASO_PEATONES })
+        assertTrue(sinPeatones.avisos.any { it.tipo == TipoAviso.STOP })
+        // El filtro por defecto (nada oculto) deja los pasos de peatones: se ven si el piloto no los apaga.
+        assertTrue(FiltroIndicaciones().permite(TipoAviso.PASO_PEATONES))
+        assertTrue(FiltroIndicaciones().aplicar(hoja).avisos.any { it.tipo == TipoAviso.PASO_PEATONES })
     }
 
     @Test

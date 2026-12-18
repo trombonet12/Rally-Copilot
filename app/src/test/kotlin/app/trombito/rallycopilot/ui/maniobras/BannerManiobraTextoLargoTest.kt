@@ -13,8 +13,9 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
 /**
- * El banner de maniobra tiene letra fija y altura fija: la frase se parte solo entre palabras, en dos líneas como
- * máximo, sin «…» ni desplazarse; la calle va aparte y es lo único que puede acabar en «…». Se recorren todas las
+ * El banner de maniobra tiene letra fija y altura fija (con el tamaño de texto por defecto, Grande: ×1,4): la frase se
+ * parte solo entre palabras, en dos líneas como máximo (la caja es de dos), sin «…» ni desplazarse; la calle va aparte
+ * y es lo único que puede acabar en «…». Se recorren todas las
  * frases que genera `FrasesManiobra` (todos los tipos, salidas de rotonda, vías con placa y sin ella, con y sin
  * «cruce»), por el mismo camino que el panel guiado (separar la placa), a 440 dpi, en el ancho más estrecho y en
  * 393 dp, con letra del sistema 1,0 y 1,3, en tema claro y oscuro.
@@ -40,7 +41,7 @@ class BannerManiobraTextoLargoTest : BannerTextoBase() {
                     alturasIguales("$contexto fichas", fichas.map { it.size.height.toFloat() })
                     casos.forEachIndexed { i, caso ->
                         val d = checkNotNull(disposicion(frases[i])) { "$contexto: sin texto de «${caso.frase}»" }
-                        val fallos = problemasDeAjuste(d, maxLineas = 1)
+                        val fallos = problemasDeAjuste(d, maxLineas = LINEAS_FRASE)
                         assertTrue("$contexto: «${caso.frase}» (placa ${caso.via}): $fallos", fallos.isEmpty())
                         val df = checkNotNull(disposicion(textoDeFicha(fichas[i])))
                         val fallosFicha = problemasDeAjuste(df, maxLineas = 1)
@@ -68,7 +69,7 @@ class BannerManiobraTextoLargoTest : BannerTextoBase() {
                     val fichas = etiquetados(ETIQUETA_BANNER_SIGUIENTE)
                     alturasIguales("$contexto fichas", fichas.map { it.size.height.toFloat() })
                     etiquetados(ETIQUETA_BANNER_FRASE).forEachIndexed { i, nodo ->
-                        val fallos = problemasDeAjuste(checkNotNull(disposicion(nodo)), maxLineas = 1)
+                        val fallos = problemasDeAjuste(checkNotNull(disposicion(nodo)), maxLineas = LINEAS_FRASE)
                         assertTrue("$contexto: «${casos[i].frase}»: $fallos", fallos.isEmpty())
                     }
                     val calles = etiquetados(ETIQUETA_BANNER_CALLE)

@@ -3,6 +3,10 @@
 package app.trombito.rallycopilot.ui.mapa
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -35,6 +39,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -47,6 +52,7 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.withFrameMillis
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.layout.positionInRoot
@@ -317,6 +323,9 @@ private fun ZonaConMapa(
     // Sin tarjeta de punto el mapa no reserva nada por abajo.
     val sinPunto = navegacion.estado.puntoElegido == null
     LaunchedEffect(sinPunto) { if (sinPunto) acciones.onReservaInferiorPunto(0) }
+    // La hoja arrastrable vive aquí: con ella casi arriba del todo, lo de arriba del mapa se aparta (ver más abajo).
+    val alcanceHoja = rememberCoroutineScope()
+    val estadoHoja = remember { EstadoHoja(alcanceHoja) }
     Box(modifier.alTocar(barra) { if (buscar) barra.tocar() }) {
         val json = estado.estiloJson
         when {
@@ -334,43 +343,65 @@ private fun ZonaConMapa(
                 DegradadoSuperiorMapa(Modifier.align(Alignment.TopCenter))
             }
         }
-        Box(Modifier.fillMaxSize().windowInsetsPadding(insetsSinTeclado().only(lados)).padding(Espacio.s)) {
-            CabeceraMapa(
-                ContenidoCabecera(estado, acciones, navegacion, contenido.alertas, contenido.crono, contenido.enMarcha),
-                barra,
-                vista.horizontal,
-                Modifier.align(Alignment.TopStart),
-            )
-            if (estado.hayDatos) {
-                (navegacion.estado.control as? EstadoNavegacion.Guiando)?.let {
-                    // En ruta guiada el panel del tramo es la columna mínima del borde izquierdo (no tapa la maniobra).
-                    CompositionLocalProvider(LocalEstiloCrono provides EstiloCrono.GUIADO) {
-                        navegacion.panelGuiado(
-                            this,
-                            it,
-                            vista.horizontal,
-                            navegacion.notas,
-                            contenido.alertas,
-                            contenido.crono,
-                        )
-                    }
-                }
-                // La búsqueda abierta con la lupa tapa el banner de arriba; los menús del panel siguen encima.
-                if (navegacion.estado.buscando) {
-                    BusquedaGuiando(
-                        navegacion.estado,
-                        navegacion.acciones,
-                        vista.horizontal,
-                        Modifier.align(Alignment.TopStart),
-                    )
-                }
-            }
-        }
+        // Con la hoja casi arriba del todo ya tapa el banner y las notas, y la píldora de velocidad (que siempre
+        // queda a la vista) los recortaría: se funden y vuelven al plegarla.
+        AnimatedVisibility(
+            visible = !estadoHoja.compacta,
+            modifier = Modifier.fillMaxSize(),
+            enter = fadeIn(tween(DURACION_FUNDIDO_CABECERA_MS)),
+            exit = fadeOut(tween(DURACION_FUNDIDO_CABECERA_MS)),
+        ) { CapaSuperiorMapa(contenido, barra, lados) }
         // Con la hoja subida, tocar el mapa la pliega (el fondo va bajo la zona de abajo y los menús).
         if (contenido.desplegableAbierto()) FondoQueCierraElDesplegable { contenido.desplegable.onAbrir(false) }
-        ZonaInferior(contenido)
+        ZonaInferior(contenido, estadoHoja)
     }
 }
+
+/** Lo que se pinta arriba del mapa: la cabecera (búsqueda, notas, alertas) y, guiando, el banner y el tramo. */
+@Composable
+private fun CapaSuperiorMapa(
+    contenido: ZonaMapaContenido,
+    barra: EstadoBarraDestino,
+    lados: WindowInsetsSides,
+) {
+    val estado = contenido.estado
+    val navegacion = contenido.navegacion
+    val horizontal = contenido.vista.horizontal
+    Box(Modifier.fillMaxSize().windowInsetsPadding(insetsSinTeclado().only(lados)).padding(Espacio.s)) {
+        CabeceraMapa(
+            ContenidoCabecera(
+                estado,
+                contenido.acciones,
+                navegacion,
+                contenido.alertas,
+                contenido.crono,
+                contenido.enMarcha,
+            ),
+            barra,
+            horizontal,
+            Modifier.align(Alignment.TopStart),
+        )
+        if (estado.hayDatos) {
+            (navegacion.estado.control as? EstadoNavegacion.Guiando)?.let {
+                // En ruta guiada el panel del tramo es la columna mínima del borde izquierdo (no tapa la maniobra).
+                CompositionLocalProvider(LocalEstiloCrono provides EstiloCrono.GUIADO) {
+                    navegacion.panelGuiado(this, it, horizontal, navegacion.notas, contenido.alertas, contenido.crono)
+                }
+            }
+            // La búsqueda abierta con la lupa tapa el banner de arriba; los menús del panel siguen encima.
+            if (navegacion.estado.buscando) {
+                BusquedaGuiando(
+                    navegacion.estado,
+                    navegacion.acciones,
+                    horizontal,
+                    Modifier.align(Alignment.TopStart),
+                )
+            }
+        }
+    }
+}
+
+private const val DURACION_FUNDIDO_CABECERA_MS = 150
 
 /** Hay algo que desplegar: botones de acción, «Qué canta» o una salida en vivo. */
 private fun ZonaMapaContenido.hayDesplegable(): Boolean =
@@ -446,7 +477,10 @@ internal fun hayFaseInferior(nav: NavegacionUiState): Boolean =
  * ocupa el sitio de la hoja; en reposo, antes de la bandera, no hay hoja y la tarjeta es la bandera verde.
  */
 @Composable
-private fun BoxScope.ZonaInferior(contenido: ZonaMapaContenido) {
+private fun BoxScope.ZonaInferior(
+    contenido: ZonaMapaContenido,
+    estadoHoja: EstadoHoja,
+) {
     val vista = contenido.vista
     val estado = contenido.estado
     val nav = contenido.navegacion.estado
@@ -468,8 +502,6 @@ private fun BoxScope.ZonaInferior(contenido: ZonaMapaContenido) {
     val abierto = contenido.desplegableAbierto()
     val control = contenido.desplegable.conAbierto(abierto)
     BackHandler(enabled = abierto) { control.onAbrir(false) }
-    val alcance = rememberCoroutineScope()
-    val estadoHoja = remember { EstadoHoja(alcance) }
     SincronizarHoja(estadoHoja, abierto)
     val desplegable =
         if (hoja && contenido.hayDesplegable()) {
@@ -572,6 +604,7 @@ private fun BoxScope.ZonaInferiorVertical(
     val medida = medidorZonaInferior()
     val bordes = laterales.union(insetsSinTeclado().only(WindowInsetsSides.Top))
     val columna = Modifier.align(Alignment.BottomCenter).fillMaxWidth().windowInsetsPadding(bordes)
+    val zona = LocalZonaInferior.current
     if (hoja) {
         val compacta = partes.estadoHoja.compacta
         val botones: (@Composable () -> Unit)? =
@@ -584,7 +617,13 @@ private fun BoxScope.ZonaInferiorVertical(
                 partes.laHoja,
                 partes.medidor,
             )
-        ZonaInferiorElastica(piezas, columna.then(medida.fondo), medida.pildora)
+        ZonaInferiorElastica(
+            piezas,
+            columna.then(medida.fondo),
+            medida.pildora,
+            // Los botones no suben sobre el banner ni el carrete de notas: si no caben sobre la hoja, se esconden.
+            topeColumnaPx = { zona?.topeSuperiorPx() ?: 0 },
+        )
     } else {
         Column(columna.then(medida.fondo)) {
             Column(Modifier.padding(horizontal = Espacio.s), verticalArrangement = Arrangement.spacedBy(Espacio.s)) {
@@ -802,6 +841,14 @@ private class ContenidoCabecera(
     val enMarcha: Boolean,
 )
 
+/** Publica el borde de abajo de la cabecera ([coordenadas]) en la medida de la zona inferior, si la hay. */
+private fun publicarBorde(
+    zona: ZonaInferiorMedida?,
+    coordenadas: LayoutCoordinates,
+) {
+    zona?.cabeceraPx?.intValue = (coordenadas.positionInRoot().y + coordenadas.size.height).roundToInt()
+}
+
 /**
  * Arriba: en reposo, la barra «¿A dónde?» a todo el ancho con su lista de resultados; debajo, el carrete de notas de
  * la carretera y el banner de alerta (modo libre) y «Seguir a <destino>» si hay un guiado a medias. Mientras se guía,
@@ -833,7 +880,15 @@ private fun CabeceraMapa(
         )
     OcultarBarraTrasInactividad(barra, buscar && barraDestinoCuentaAtras(hayNotas, barra.reclamada, retenida, enMarcha))
     LaunchedEffect(buscar) { if (!buscar) barra.ocultar() }
-    Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(Espacio.s)) {
+    // Lo que llega esta cabecera de abajo se publica: los botones de la derecha no suben sobre ella.
+    val zona = LocalZonaInferior.current
+    DisposableEffect(zona) { onDispose { zona?.cabeceraPx?.intValue = 0 } }
+    Column(
+        modifier
+            .fillMaxWidth()
+            .onGloballyPositioned { publicarBorde(zona, it) },
+        verticalArrangement = Arrangement.spacedBy(Espacio.s),
+    ) {
         if (buscar) {
             if (barraDestinoVisible(hayNotas, barra.reclamada, retenida, enMarcha)) {
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -861,16 +916,25 @@ private fun CabeceraMapa(
             )
             // Sin búsqueda ni vista previa abiertas: lo que importa de la carretera y, si toca, retomar el guiado.
             if (navegacion.estado.busqueda is BusquedaDestino.Inactiva && navegacion.estado.vistaPrevia == null) {
-                CarreteNotas(navegacion.notas, compacta = horizontal)
-                BannerAlerta(contenido.alertas.aviso, contenido.alertas.frescura, compacto = horizontal)
-                CronoSuperior(contenido.crono, compacto = horizontal, estilo = EstiloCrono.LIBRE)
-                BandaSinGps()
+                CarreteLibre(contenido, horizontal)
             }
             navegacion.estado.seguir?.let {
                 TarjetaSeguir(it, navegacion.acciones.onSeguir, navegacion.acciones.onDescartarSeguir)
             }
         }
     }
+}
+
+/** Carrete de notas, alerta, cronómetro y aviso sin GPS de la cabecera en reposo. */
+@Composable
+private fun CarreteLibre(
+    contenido: ContenidoCabecera,
+    horizontal: Boolean,
+) {
+    CarreteNotas(contenido.navegacion.notas, compacta = horizontal)
+    BannerAlerta(contenido.alertas.aviso, contenido.alertas.frescura, compacto = horizontal)
+    CronoSuperior(contenido.crono, compacto = horizontal, estilo = EstiloCrono.LIBRE)
+    BandaSinGps()
 }
 
 /**

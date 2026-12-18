@@ -173,7 +173,9 @@ private fun botonesDeAccion(
                     onClick = navegacion.acciones.onAbrirBusqueda,
                     modifier = Modifier.testTag(ETIQUETA_BUSCAR_GUIANDO),
                     etiqueta = stringResource(R.string.conduccion_buscar),
-                ) { Icon(Iconos.Lupa, contentDescription = null) }
+                ) {
+                    Icon(Iconos.Lupa, contentDescription = null, modifier = Modifier.size(Medidas.iconoBotonMapa))
+                }
             }
         } else {
             null

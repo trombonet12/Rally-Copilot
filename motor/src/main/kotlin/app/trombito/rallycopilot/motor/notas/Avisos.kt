@@ -3,6 +3,7 @@ package app.trombito.rallycopilot.motor.notas
 import app.trombito.rallycopilot.motor.geo.ProyeccionPlana
 import app.trombito.rallycopilot.motor.geo.PuntoGeo
 import app.trombito.rallycopilot.motor.vias.Arista
+import app.trombito.rallycopilot.motor.vias.Coincidencia
 import app.trombito.rallycopilot.motor.vias.DatosNotasVias
 import app.trombito.rallycopilot.motor.vias.EtiquetasVia
 import app.trombito.rallycopilot.motor.vias.GrafoVias
@@ -409,8 +410,10 @@ private class Tramos(
 )
 
 /**
- * Recorre las muestras de la ruta y emite un aviso al empezar cada tramo con puente, túnel, rotonda o vía estrecha,
- * y al empezar un `hazard` de vía. Las muestras sin vía cercana conservan el estado anterior (no cortan el tramo).
+ * Recorre las muestras de la ruta y emite un aviso al empezar cada tramo con túnel, rotonda o vía estrecha, al empezar
+ * un `hazard` de vía y al empezar un puente notorio ([SeguimientoPuente]: la ruta va por su tablero y mide
+ * [LONGITUD_MINIMA_PUENTE_M] o más, o la vía tiene nombre de agua). Las muestras sin vía cercana conservan el estado
+ * anterior (no cortan el tramo).
  */
 private class LectorTramos(
     private val contexto: ContextoVias,
@@ -424,6 +427,7 @@ private class LectorTramos(
     private val estructuraPorMuestra = ArrayList<Boolean>()
     private var peligroPrevio: String? = null
     private var enEstructura = false
+    private val puente = SeguimientoPuente()
 
     fun leer(muestras: List<AlturasRuta.Muestra>): Tramos {
         val seguidor = AlturasRuta.ViaDeMuestras(contexto.indice, grafo = contexto.grafo)
@@ -436,6 +440,11 @@ private class LectorTramos(
                 val banderas = banderas(coincidencia.via, etiquetas)
                 enEstructura = esEstructura(coincidencia.via, banderas)
                 actualizarTramos(s, banderas)
+                // Un puente a más de RADIO_PUENTE_M es un hueco (la ruta no va por él, pero no lo corta): se conserva.
+                if (!puenteLejano(coincidencia, banderas)) {
+                    val enPuente = esPuenteDeLaRuta(coincidencia, banderas)
+                    puente.actualizar(s, enPuente, coincidencia.via.nombre)?.let(avisos::add)
+                }
                 actualizarPeligro(s, etiquetas?.hazard)
             }
             estructuraPorMuestra.add(enEstructura)
@@ -457,7 +466,7 @@ private class LectorTramos(
     ) {
         for (t in TIPOS.indices) {
             if (banderas[t] && !activos[t]) {
-                avisos.add(Aviso(s, TIPOS[t]))
+                if (t != POS_PUENTE) avisos.add(Aviso(s, TIPOS[t])) // el puente avisa por [puente], si es notorio
                 inicios[t] = s
             } else if (!banderas[t] && activos[t] && t == POS_ROTONDA) {
                 rotondas.add(inicios[t]..s)
@@ -474,6 +483,24 @@ private class LectorTramos(
         via: Via,
         banderas: BooleanArray,
     ): Boolean = banderas[POS_PUENTE] || banderas[POS_TUNEL] || (via.layer != null && via.layer != 0)
+
+    /** La vía más cercana lleva `bridge` pero está más allá de [RADIO_PUENTE_M]: ni confirma ni corta el puente. */
+    private fun puenteLejano(
+        coincidencia: Coincidencia,
+        banderas: BooleanArray,
+    ): Boolean =
+        banderas[POS_PUENTE] && (coincidencia.via.layer ?: 0) >= 0 && coincidencia.distanciaMetros > RADIO_PUENTE_M
+
+    /**
+     * La ruta va por el tablero: la vía que sigue lleva `bridge`, no está a un nivel inferior (`layer` negativo:
+     * pasa bajo otra vía) y la ruta va pegada a ella (ver [puenteLejano]), no a la carretera de al lado. La carretera
+     * bajo un puente ajeno no cuenta: el seguidor de muestras ([AlturasRuta.ViaDeMuestras]) la mantiene por
+     * continuidad de nivel y su vía no lleva `bridge`.
+     */
+    private fun esPuenteDeLaRuta(
+        coincidencia: Coincidencia,
+        banderas: BooleanArray,
+    ): Boolean = banderas[POS_PUENTE] && (coincidencia.via.layer ?: 0) >= 0
 
     private fun actualizarPeligro(
         s: Double,

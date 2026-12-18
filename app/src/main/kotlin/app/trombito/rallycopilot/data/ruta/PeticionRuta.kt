@@ -12,16 +12,27 @@ import kotlinx.serialization.json.put
  * Una forma de pedir la ruta a Valhalla, que no tiene coste de curvatura: se prueban varias combinaciones de las
  * opciones de `costing_options.auto` y se elige entre los resultados (ver [SelectorPerfiles]). `null` = valor por
  * defecto de Valhalla (no se envía): [useHighways] y [useTolls] van de 0 a 1 y [topSpeedKmh] de 10 a 252 km/h (evita
- * vías más rápidas).
+ * vías más rápidas); [useDistance] va de 0 (solo tiempo, el valor de Valhalla) a 1 (solo distancia).
  */
 internal data class VarianteRuta(
     val useHighways: Double? = null,
     val useTolls: Double? = null,
     val topSpeedKmh: Int? = null,
+    val useDistance: Double? = null,
 ) {
+    /** Ninguna opción de coste: la petición no lleva `costing_options` (salvo que se excluyan túneles). */
+    val sinOpciones: Boolean get() = this == VarianteRuta()
+
     companion object {
-        /** Sin opciones: la ruta más rápida de Valhalla. */
-        val RAPIDA = VarianteRuta()
+        /**
+         * Peso de la distancia (`use_distance`) en la ruta rápida: solo desempata. Valhalla elige por tiempo y entre
+         * rutas casi empatadas (Ma-15 hacia casa: la salida de siempre frente a la siguiente, 2 km más larga) se iba
+         * a la más larga; con un poco de distancia gana la corta sin dejar de ser la más rápida.
+         */
+        const val USE_DISTANCE_DESEMPATE = 0.2
+
+        /** La ruta más rápida de Valhalla, con la distancia solo para desempatar ([USE_DISTANCE_DESEMPATE]). */
+        val RAPIDA = VarianteRuta(useDistance = USE_DISTANCE_DESEMPATE)
 
         /** Autovías a medio gas (0,3) y sin peajes. */
         val POCAS_AUTOVIAS = VarianteRuta(useHighways = 0.3, useTolls = 0.0)
@@ -122,12 +133,13 @@ internal object PeticionRuta {
         variante: VarianteRuta,
         excluirTuneles: Boolean,
     ): JsonObject? {
-        if (variante == VarianteRuta.RAPIDA && !excluirTuneles) return null
+        if (variante.sinOpciones && !excluirTuneles) return null
         val auto =
             buildJsonObject {
                 variante.useHighways?.let { put("use_highways", it) }
                 variante.useTolls?.let { put("use_tolls", it) }
                 variante.topSpeedKmh?.let { put("top_speed", it) }
+                variante.useDistance?.let { put("use_distance", it) }
                 if (excluirTuneles) put("exclude_tunnels", JsonPrimitive(true))
             }
         return buildJsonObject { put("auto", auto) }

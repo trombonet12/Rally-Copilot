@@ -3,6 +3,7 @@ package app.trombito.rallycopilot.ui.navegacion.notas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -15,6 +16,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -30,6 +33,7 @@ import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.TextUnit
@@ -42,9 +46,11 @@ import app.trombito.rallycopilot.ui.comun.Iconos
 import app.trombito.rallycopilot.ui.comun.TarjetaWrc
 import app.trombito.rallycopilot.ui.comun.VarianteTarjeta
 import app.trombito.rallycopilot.ui.mapa.VENTANA_NOTAS_MAPA_M
+import app.trombito.rallycopilot.ui.theme.LocalTamanoTextoConduccion
 import app.trombito.rallycopilot.ui.theme.Radios
 import app.trombito.rallycopilot.ui.theme.Rotulo
 import app.trombito.rallycopilot.ui.theme.SobreMapa
+import app.trombito.rallycopilot.ui.theme.factorNotas
 
 /** Solo se enseñan en el carrete las notas a [VENTANA_NOTAS_MAPA_M] (1000 m) o menos; las que se están pasando, sí. */
 internal fun NotasUiState.enVentana(ventanaM: Double = VENTANA_NOTAS_MAPA_M): NotasUiState =
@@ -81,20 +87,83 @@ private val DISTANCIA_DP = 14.dp
 private val ALTO_FILA_DISTANCIA = 17.dp
 private val HUECO_TEXTO_DISTANCIA = 4.dp
 private val GRADO_DP = 26.dp
+private val HUECO_ICONO_TEXTO = 6.dp
+private val HUECO_COLUMNA_DERECHA = 3.dp
+private val HOLGURA_ANCHO_TEXTO = 1.dp
 
-private val MEDIDAS_ACTUAL = Medidas(40.dp, 20.sp, 24.dp, Radios.formaTarjeta, 10.dp, 2, true)
-private val MEDIDAS_ACTUAL_COMPACTA = Medidas(32.dp, 18.sp, 20.dp, Radios.formaTarjeta, 6.dp, 2, true)
 private val MEDIDAS_SIGUIENTE = Medidas(28.dp, 16.sp, 16.dp, Radios.formaTarjeta, 6.dp, 2)
 private val MEDIDAS_SIGUIENTE_COMPACTA = Medidas(24.dp, 15.sp, 16.dp, Radios.formaTarjeta, 6.dp, 2)
 
 /**
- * Alto de las dos tarjetas del carrete, el mismo para las dos y para cualquier nota: relleno, la caja del texto (dos
- * líneas de la letra más grande) y, en vertical, la fila de la distancia debajo. En apaisado la distancia va a un lado.
+ * Medidas de la tarjeta de la nota actual para el factor [f] del tamaño de texto ([factorNotas]): el tope de la letra
+ * crece ×[f]. En vertical la flecha no crece: el ancho de la tarjeta es lo que limita la letra (se elige para la peor
+ * nota posible) y cada dp de flecha se lo quita al texto; en apaisado, con ancho de sobra, crece la mitad de lo que
+ * crece la letra. A [f] = 1 son las medidas de la 2.5.
  */
+internal fun medidasActual(
+    compacta: Boolean,
+    f: Float,
+): Medidas {
+    val flecha = 1f + (f - 1f) / 2f
+    return if (compacta) {
+        Medidas((32 * flecha).dp, (18 * f).sp, 20.dp, Radios.formaTarjeta, 6.dp, 2, true)
+    } else {
+        Medidas(40.dp, (20 * f).sp, 24.dp, Radios.formaTarjeta, 10.dp, 2, true)
+    }
+}
+
+/**
+ * La letra (dp reales) de la nota actual elegida para el peor caso en la franja del carrete (ver [LocalLetraCarrete]).
+ * `null` fuera de [CarreteNotas]: cada tarjeta usa entonces el tope de sus [Medidas].
+ */
+internal val LocalLetraCarrete = compositionLocalOf<Dp?> { null }
+
+/**
+ * La letra más grande (hasta el tope de [medidasActual]) con la que la peor nota posible cabe en dos líneas en la
+ * tarjeta de la actual, para una franja de [ancho] dp con la siguiente a su lado (el caso más estrecho). Así la letra
+ * es la misma con o sin siguiente y el alto de las tarjetas se calcula con la letra real, sin reservar la del tope.
+ */
+@Composable
+internal fun rememberLetraCarrete(
+    ancho: Dp,
+    compacta: Boolean,
+    f: Float,
+): Dp {
+    val medidor = rememberTextMeasurer()
+    val densidad = LocalDensity.current
+    return remember(ancho, compacta, f, densidad) {
+        val medidas = medidasActual(compacta, f)
+        val tarjeta = (ancho - SEPARACION_TARJETAS) * PESO_ACTUAL
+        val columnaDerecha = if (compacta) ANCHO_COLUMNA_DERECHA + HUECO_ICONO_TEXTO else 0.dp
+        val texto = tarjeta - medidas.relleno * 2 - medidas.icono - HUECO_ICONO_TEXTO - columnaDerecha
+        val anchoPx = with(densidad) { (texto - HOLGURA_ANCHO_TEXTO).roundToPx() }
+        tamanoParaElPeorCaso(medidor, densidad, anchoPx, medidas.lineas, medidas.texto.value.dp)
+    }
+}
+
+/**
+ * Alto de las dos tarjetas del carrete, el mismo para las dos y para cualquier nota: relleno, la caja del texto (dos
+ * líneas de la [letra] elegida) y, en vertical, la fila de la distancia debajo (que crece con el factor [f]). En
+ * apaisado la distancia va a un lado.
+ */
+internal fun altoTarjetasCarrete(
+    compacta: Boolean,
+    f: Float,
+    letra: Dp,
+): Dp {
+    val medidas = medidasActual(compacta, f)
+    // En apaisado, a la derecha van la distancia y los avisos en columna: la tarjeta no baja de lo que pide.
+    val columnaDerecha = if (compacta) ALTO_FILA_DISTANCIA + HUECO_COLUMNA_DERECHA + LADO_AVISO_ACTUAL else 0.dp
+    val texto = maxOf(altoCajaTexto(letra, medidas.lineas), columnaDerecha)
+    return medidas.relleno * 2 + texto + if (compacta) 0.dp else HUECO_TEXTO_DISTANCIA + ALTO_FILA_DISTANCIA * f
+}
+
+/** El alto de las tarjetas con el tamaño de texto y la letra del carrete en curso. */
+@Composable
 internal fun altoTarjetasCarrete(compacta: Boolean): Dp {
-    val medidas = if (compacta) MEDIDAS_ACTUAL_COMPACTA else MEDIDAS_ACTUAL
-    val texto = altoCajaTexto(medidas.texto.value.dp, medidas.lineas)
-    return medidas.relleno * 2 + texto + if (compacta) 0.dp else HUECO_TEXTO_DISTANCIA + ALTO_FILA_DISTANCIA
+    val f = LocalTamanoTextoConduccion.current.factorNotas()
+    val letra = LocalLetraCarrete.current ?: medidasActual(compacta, f).texto.value.dp
+    return altoTarjetasCarrete(compacta, f, letra)
 }
 
 /**
@@ -124,9 +193,11 @@ fun CarreteNotas(
 ) {
     val cercanas = remember(estado) { estado.enVentana() }
     if (cercanas.visibles.isEmpty()) return
+    val f = LocalTamanoTextoConduccion.current.factorNotas()
     Column(modifier.fillMaxWidth()) {
-        Box(Modifier.fillMaxWidth().clipToBounds().testTag(ETIQUETA_FRANJA_NOTAS)) {
-            Carrete(cercanas, compacta, animar)
+        BoxWithConstraints(Modifier.fillMaxWidth().clipToBounds().testTag(ETIQUETA_FRANJA_NOTAS)) {
+            val letra = rememberLetraCarrete(maxWidth, compacta, f)
+            CompositionLocalProvider(LocalLetraCarrete provides letra) { Carrete(cercanas, compacta, animar) }
         }
         if (cercanas.enPausa) EtiquetaEnPausa()
     }
@@ -172,7 +243,9 @@ internal fun TarjetaActual(
     modifier: Modifier,
     grupo: GrupoAvisos? = null,
 ) {
-    val medidas = if (compacta) MEDIDAS_ACTUAL_COMPACTA else MEDIDAS_ACTUAL
+    val f = LocalTamanoTextoConduccion.current.factorNotas()
+    val medidas = medidasActual(compacta, f)
+    val letra = LocalLetraCarrete.current ?: medidas.texto.value.dp
     val recursos = LocalContext.current.resources
     val elemento = visible.elemento
     val cuidado = esCuidado(elemento)
@@ -206,53 +279,55 @@ internal fun TarjetaActual(
                 Text(
                     text = mensaje,
                     color = color,
-                    style = estiloNota(medidas.texto.value.dp, LocalDensity.current, TextAlign.Center),
+                    style = estiloNota(letra, LocalDensity.current, TextAlign.Center),
                     maxLines = 1,
                     modifier = Modifier.fillMaxWidth().testTag(ETIQUETA_NOTA_MAL_CONFIRMACION),
                 )
             }
         } else {
-            ContenidoActual(visible, simplificadas, medidas, compacta, grupo)
+            ContenidoActual(visible, simplificadas, medidas, compacta, grupo, letra, f)
         }
     }
 }
 
 @Composable
+@Suppress("LongParameterList") // la nota, sus medidas, la letra y el factor del tamaño de texto
 private fun ContenidoActual(
     visible: NotaVisible,
     simplificadas: Boolean,
     medidas: Medidas,
     compacta: Boolean,
     grupo: GrupoAvisos?,
+    letra: Dp,
+    f: Float,
 ) {
     val elemento = visible.elemento
     val color = colorNota(esCuidado(elemento), visible.activa)
-    val densidad = LocalDensity.current
+    // Apaisado: la distancia y los avisos van en una columna de ancho fijo y no crecen; en vertical siguen al factor.
+    val escalaFila = if (compacta) 1f else f
+    val ladoAviso = LADO_AVISO_ACTUAL * escalaFila
     val texto: @Composable (Modifier) -> Unit = {
         // Compacto: caja fija con el texto centrado. Vertical: sin línea reservada; texto + distancia se centran.
         TextoNotaFijo(
             cajaFija = compacta,
             texto = textoNota(elemento, simplificadas, grupo).text,
             color = color,
-            maximo = medidas.texto.value.dp,
+            maximo = letra,
             modifier = it,
             lineas = medidas.lineas,
             elipsis = esTextoLibre(elemento),
         )
     }
     val distancia: @Composable () -> Unit = {
-        Text(
-            text = stringResource(R.string.notas_distancia_nota, distanciaRedondeadaM(visible.distanciaM)),
-            color = color,
-            style = estiloNota(DISTANCIA_DP, densidad),
-            maxLines = 1,
-            softWrap = false,
-            modifier = Modifier.testTag(ETIQUETA_NOTA_DISTANCIA_PREFIJO + 0),
+        DistanciaNotaActual(
+            visible.distanciaM,
+            color,
+            DISTANCIA_DP * escalaFila,
         )
     }
     Row(
         modifier = Modifier.fillMaxSize(),
-        horizontalArrangement = Arrangement.spacedBy(6.dp),
+        horizontalArrangement = Arrangement.spacedBy(HUECO_ICONO_TEXTO),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Icono(iconoElemento(elemento, simplificadas), color, medidas.icono)
@@ -261,10 +336,10 @@ private fun ContenidoActual(
             Column(
                 modifier = Modifier.width(ANCHO_COLUMNA_DERECHA),
                 horizontalAlignment = Alignment.End,
-                verticalArrangement = Arrangement.spacedBy(3.dp, Alignment.CenterVertically),
+                verticalArrangement = Arrangement.spacedBy(HUECO_COLUMNA_DERECHA, Alignment.CenterVertically),
             ) {
                 distancia()
-                AvisosDeLaNota(elemento, 0, color, LADO_AVISO_ACTUAL)
+                AvisosDeLaNota(elemento, 0, color, ladoAviso)
             }
         } else {
             Column(
@@ -273,12 +348,12 @@ private fun ContenidoActual(
             ) {
                 texto(Modifier.fillMaxWidth())
                 Row(
-                    modifier = Modifier.fillMaxWidth().height(ALTO_FILA_DISTANCIA),
+                    modifier = Modifier.fillMaxWidth().height(ALTO_FILA_DISTANCIA * f),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     distancia()
-                    AvisosDeLaNota(elemento, 0, color, LADO_AVISO_ACTUAL)
+                    AvisosDeLaNota(elemento, 0, color, ladoAviso)
                 }
             }
         }

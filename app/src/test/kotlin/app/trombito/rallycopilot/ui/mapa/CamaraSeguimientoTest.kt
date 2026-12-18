@@ -93,12 +93,12 @@ class CamaraSeguimientoTest {
         val ancho = (360 * d).toInt()
         val grande = fraccionMarcador(ancho, alto, zona, d, altoIconoDp(TamanoMarcador.GRANDE))
         val normal = fraccionMarcador(ancho, alto, zona, d, altoIconoDp(TamanoMarcador.NORMAL))
-        assertEquals(56, altoIconoDp(TamanoMarcador.GRANDE))
-        assertEquals(48, altoIconoDp(TamanoMarcador.NORMAL))
-        assertEquals(40, altoIconoDp(TamanoMarcador.PEQUENO))
+        assertEquals(80, altoIconoDp(TamanoMarcador.GRANDE))
+        assertEquals(68, altoIconoDp(TamanoMarcador.NORMAL))
+        assertEquals(56, altoIconoDp(TamanoMarcador.PEQUENO))
         // Borde inferior del icono = centro + mitad; la píldora empieza a 640 - 200 = 440 dp.
-        assertEquals(440.0 - 5.0, grande * 640 + 28, 0.5)
-        assertEquals(440.0 - 5.0, normal * 640 + 24, 0.5)
+        assertEquals(440.0 - 5.0, grande * 640 + 40, 0.5)
+        assertEquals(440.0 - 5.0, normal * 640 + 34, 0.5)
         assertTrue("el icono menor baja más", normal > grande)
     }
 

@@ -4,6 +4,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.unit.dp
 import app.trombito.rallycopilot.domain.ajustes.ColorMarcador
 import app.trombito.rallycopilot.domain.ajustes.ContornoMarcador
 import app.trombito.rallycopilot.domain.ajustes.IconoPosicion
@@ -216,11 +217,11 @@ class IconoPosicionScreenTest {
         )
         assertEquals(3, banco.etiquetas(ETIQUETA_CONTORNO_PREFIJO).size)
         assertEquals(2, banco.etiquetas(ETIQUETA_HALO_PREFIJO).size)
-        assertEquals(3, banco.etiquetas(ETIQUETA_TAMANO_PREFIJO).size)
-        // Por defecto: contorno oscuro, sin halo y 48 dp.
+        assertEquals(4, banco.etiquetas(ETIQUETA_TAMANO_PREFIJO).size)
+        // Por defecto: contorno oscuro, sin halo y 68 dp.
         assertEquals("Seleccionado", banco.descripcionEstado(ETIQUETA_CONTORNO_PREFIJO + "oscuro"))
         assertEquals("Seleccionado", banco.descripcionEstado(ETIQUETA_HALO_PREFIJO + "no"))
-        assertEquals("Seleccionado", banco.descripcionEstado(ETIQUETA_TAMANO_PREFIJO + 48))
+        assertEquals("Seleccionado", banco.descripcionEstado(ETIQUETA_TAMANO_PREFIJO + 68))
         ContornoMarcador.entries.forEach {
             banco.pulsar(banco.conEtiqueta(ETIQUETA_CONTORNO_PREFIJO + it.name.lowercase()))
         }
@@ -230,8 +231,25 @@ class IconoPosicionScreenTest {
         assertEquals(listOf(true), halos)
         assertEquals(TamanoMarcador.entries.toList(), tamanos)
         assertEquals("Seleccionado", banco.descripcionEstado(ETIQUETA_HALO_PREFIJO + "si"))
-        assertEquals("Seleccionado", banco.descripcionEstado(ETIQUETA_TAMANO_PREFIJO + 56))
-        assertEquals("Tamaño 40 dp", banco.descripcion(banco.conEtiqueta(ETIQUETA_TAMANO_PREFIJO + 40)))
+        assertEquals("Seleccionado", banco.descripcionEstado(ETIQUETA_TAMANO_PREFIJO + 96))
+        assertEquals("Tamaño 56 dp", banco.descripcion(banco.conEtiqueta(ETIQUETA_TAMANO_PREFIJO + 56)))
+    }
+
+    @Test
+    fun `los botones de tamano llevan el icono elegido y crecen con el tamano sin salirse del boton`() {
+        IconoPosicion.entries.forEach { icono ->
+            poner(IconoPosicionUiState(icono))
+            val lados =
+                TamanoMarcador.entries.map { tamano ->
+                    val simbolo = banco.conEtiqueta(ETIQUETA_TAMANO_SIMBOLO_PREFIJO + tamano.dp).boundsInRoot
+                    val boton = banco.conEtiqueta(ETIQUETA_TAMANO_PREFIJO + tamano.dp).boundsInRoot
+                    assertTrue("$icono ${tamano.dp}: $simbolo sale de $boton", boton.contains(simbolo.center))
+                    assertTrue("$icono ${tamano.dp}: $simbolo no cabe en $boton", simbolo.width <= boton.width)
+                    simbolo.width
+                }
+            assertEquals("$icono: los cuatro crecen en orden: $lados", lados.sorted(), lados)
+            assertEquals("$icono: sin repetir: $lados", lados.size, lados.distinct().size)
+        }
     }
 
     @Test
@@ -284,6 +302,31 @@ class IconoPosicionScreenTest {
                 sinCortes("${it.name.lowercase()}, oscuro=$oscuro")
             }
         }
+    }
+}
+
+/** El marcador girando no se corta en la baldosa de la vista previa: se encoge solo el tamaño que no cabe. */
+class EscalaPreviaMarcadorTest {
+    private val baldosaMovil = 114.7.dp
+
+    @Test
+    fun `el tamano enorme se encoge y gira dentro de la baldosa con margen`() {
+        val escala = escalaPreviaMarcador(baldosaMovil, TamanoMarcador.ENORME)
+        assertTrue("se encoge: $escala", escala < 1f && escala > 0.8f)
+        val radioDp = 29f * TamanoMarcador.ENORME.dp / 48f * escala
+        assertTrue("cabe girando: $radioDp", radioDp <= baldosaMovil.value / 2f - 4f + 0.01f)
+    }
+
+    @Test
+    fun `los demas tamanos se ven a tamano real`() {
+        TamanoMarcador.entries.filter { it != TamanoMarcador.ENORME }.forEach {
+            assertEquals(it.name, 1f, escalaPreviaMarcador(baldosaMovil, it), 0f)
+        }
+    }
+
+    @Test
+    fun `con una baldosa mayor el enorme tambien cabe a tamano real`() {
+        assertEquals(1f, escalaPreviaMarcador(140.dp, TamanoMarcador.ENORME), 0f)
     }
 }
 

@@ -2,14 +2,19 @@ package app.trombito.rallycopilot.ui.mapa
 
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.unit.Density
 import app.trombito.rallycopilot.domain.datos.DatosInstalados
 import app.trombito.rallycopilot.domain.datos.EstadoDatosMapa
 import app.trombito.rallycopilot.domain.datos.EstilosMapa
@@ -39,8 +44,9 @@ import org.robolectric.annotation.GraphicsMode
 
 /**
  * La rejilla de iconos de «Qué canta» en la hoja subida a 392 dp y 440 dpi (el móvil de Joan): un chip por cada
- * tipo de aviso del cuaderno más autopista, radares, incidencias y velocidad; todos dentro de la hoja, pulsables
- * (48 dp), con nombre y sin textos cortados, en tema oscuro y claro.
+ * tipo de aviso del cuaderno más autopista, radares, incidencias y velocidad, repartidos en grupos con título corto;
+ * todos dentro de la hoja, pulsables (48 dp), con nombre y sin textos cortados, en tema oscuro y claro y con la
+ * letra normal y a 1,3.
  */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -73,17 +79,23 @@ class ChipsQueCantaTest {
             },
         )
 
-    private fun abrir(oscuro: Boolean = true) {
+    private fun abrir(
+        oscuro: Boolean = true,
+        letra: Float = 1f,
+    ) {
         banco.poner {
-            RallyCopilotTheme(darkTheme = oscuro) {
-                MapaScreen(
-                    estado = MapaUiState(cargando = false, datos = datos, estilos = EstilosMapa("{}", null)),
-                    vista = EstadoVistaMapa(),
-                    acciones = AccionesMapa(),
-                    mapa = { _, m -> Box(m.fillMaxSize().testTag("mapa-falso")) },
-                    navegacion = NavegacionEnMapa(NavegacionUiState(control = EstadoNavegacion.Libre(0L, 0.0))),
-                    copiloto = CopilotoEnMapa(copiloto, acciones),
-                )
+            val densidad = LocalDensity.current
+            CompositionLocalProvider(LocalDensity provides Density(densidad.density, fontScale = letra)) {
+                RallyCopilotTheme(darkTheme = oscuro) {
+                    MapaScreen(
+                        estado = MapaUiState(cargando = false, datos = datos, estilos = EstilosMapa("{}", null)),
+                        vista = EstadoVistaMapa(),
+                        acciones = AccionesMapa(),
+                        mapa = { _, m -> Box(m.fillMaxSize().testTag("mapa-falso")) },
+                        navegacion = NavegacionEnMapa(NavegacionUiState(control = EstadoNavegacion.Libre(0L, 0.0))),
+                        copiloto = CopilotoEnMapa(copiloto, acciones),
+                    )
+                }
             }
         }
         banco.pulsar(banco.conEtiqueta(ETIQUETA_DESPLEGABLE_ASA))
@@ -159,6 +171,151 @@ class ChipsQueCantaTest {
             assertTrue("oscuro=$oscuro: fuera de la hoja incluso desplazando: $pendientes", pendientes.isEmpty())
             assertTrue("oscuro=$oscuro: cortados ${textosCortados()}", textosCortados().isEmpty())
             assertTrue(banco.pulsablesSinNombre().isEmpty())
+        }
+    }
+
+    /** Una palabra partida entre dos líneas: la línea no acaba en espacio ni en salto. */
+    private fun partida(t: TextLayoutResult): Boolean {
+        val texto = t.layoutInput.text.text
+        return (0 until t.lineCount - 1).any { texto.getOrNull(t.getLineEnd(it) - 1)?.isWhitespace() == false }
+    }
+
+    private fun palabrasPartidas(): List<String> =
+        banco
+            .nodos()
+            .filter { it.config.contains(SemanticsActions.GetTextLayoutResult) }
+            .filter { nodo ->
+                val resultados = mutableListOf<TextLayoutResult>()
+                nodo.config
+                    .getOrNull(SemanticsActions.GetTextLayoutResult)
+                    ?.action
+                    ?.invoke(resultados)
+                resultados.any { partida(it) }
+            }.map { banco.textos(it).toString() }
+
+    /** Los chips que debe haber bajo cada grupo, con las etiquetas de siempre de cada interruptor. */
+    private fun chipsEsperados(): Map<GrupoQueCanta, List<String>> {
+        fun tipo(t: TipoAviso) = ETIQUETA_AVISO_TIPO_PREFIJO + t.name.lowercase()
+        return mapOf(
+            GrupoQueCanta.VIGILANCIA to
+                listOf(ETIQUETA_AVISAR_RADARES, ETIQUETA_AVISAR_INCIDENCIAS, ETIQUETA_AVISAR_VELOCIDAD),
+            GrupoQueCanta.CARRETERA to
+                listOf(
+                    ETIQUETA_AVISAR_PUENTES,
+                    tipo(TipoAviso.TUNEL),
+                    ETIQUETA_AVISAR_ROTONDAS,
+                    tipo(TipoAviso.ESTRECHA),
+                    ETIQUETA_AVISAR_CRUCES,
+                    ETIQUETA_AVISAR_SALIDAS_AUTOPISTA,
+                ),
+            GrupoQueCanta.SENALES to
+                listOf(
+                    tipo(TipoAviso.PASO_A_NIVEL),
+                    tipo(TipoAviso.STOP),
+                    tipo(TipoAviso.CEDA),
+                    tipo(TipoAviso.SEMAFORO),
+                    tipo(TipoAviso.PASO_PEATONES),
+                    tipo(TipoAviso.CUIDADO),
+                ),
+            GrupoQueCanta.FIRME to
+                listOf(
+                    ETIQUETA_AVISAR_RESALTOS,
+                    tipo(TipoAviso.BADEN),
+                    tipo(TipoAviso.BANDAS_SONORAS),
+                    ETIQUETA_AVISAR_RASANTES,
+                    tipo(TipoAviso.CAMBIO_RASANTE),
+                    tipo(TipoAviso.SALTO),
+                    tipo(TipoAviso.COMPRESION),
+                ),
+            GrupoQueCanta.MAPA to listOf(ETIQUETA_MOSTRAR_EXPLORACION),
+        )
+    }
+
+    private val titulos =
+        mapOf(
+            GrupoQueCanta.VIGILANCIA to "Vigilancia",
+            GrupoQueCanta.CARRETERA to "Carretera",
+            GrupoQueCanta.SENALES to "Señales",
+            GrupoQueCanta.FIRME to "Firme y relieve",
+            GrupoQueCanta.MAPA to "Mapa",
+        )
+
+    /** La caja del nodo sin el recorte de la hoja que se desplaza (`boundsInRoot` solo da lo que se ve ahora). */
+    private fun cajaSinRecortar(nodo: SemanticsNode): Rect =
+        Rect(nodo.positionInRoot, Size(nodo.size.width.toFloat(), nodo.size.height.toFloat()))
+
+    private fun comprobarGrupos(
+        oscuro: Boolean,
+        letra: Float,
+    ) {
+        abrir(oscuro, letra)
+        val esperados = chipsEsperados()
+        val contexto = "oscuro=$oscuro letra=$letra"
+        // Todos los chips están en un grupo, una sola vez, y no sobra ni falta ninguno.
+        assertEquals(contexto, etiquetasDeChips().sorted(), esperados.values.flatten().sorted())
+        assertEquals(contexto, GrupoQueCanta.entries.toSet(), esperados.keys)
+        GrupoQueCanta.entries.forEach { grupo ->
+            assertTrue("$contexto: falta el grupo $grupo", banco.hay(grupo.etiqueta))
+            val caja = cajaSinRecortar(banco.conEtiqueta(grupo.etiqueta))
+            assertTrue(
+                "$contexto: el título de $grupo",
+                titulos.getValue(grupo) in banco.textos(banco.conEtiqueta(grupo.etiqueta)),
+            )
+            esperados.getValue(grupo).forEach { etiqueta ->
+                val centro = cajaSinRecortar(banco.conEtiqueta(etiqueta)).center
+                assertTrue("$contexto: $etiqueta fuera de su grupo $grupo", caja.contains(centro))
+            }
+        }
+        val grupos = GrupoQueCanta.entries.map { cajaSinRecortar(banco.conEtiqueta(it.etiqueta)) }
+        grupos.zipWithNext().forEach { (arriba, abajo) ->
+            assertTrue("$contexto: los grupos se pisan: $arriba vs $abajo", arriba.bottom <= abajo.top + 1f)
+        }
+        val raiz = banco.raiz().boundsInRoot
+        grupos.forEach {
+            assertTrue("$contexto: sale de la pantalla: $it", it.left >= raiz.left && it.right <= raiz.right)
+        }
+        assertTrue("$contexto: cortados ${textosCortados()}", textosCortados().isEmpty())
+        assertTrue("$contexto: palabras partidas ${palabrasPartidas()}", palabrasPartidas().isEmpty())
+        assertTrue(banco.pulsablesSinNombre().isEmpty())
+    }
+
+    @Test
+    fun `cada grupo sale con su titulo y sus chips dentro, en oscuro y claro`() {
+        comprobarGrupos(oscuro = true, letra = 1f)
+        comprobarGrupos(oscuro = false, letra = 1f)
+    }
+
+    @Test
+    fun `con la letra a 1,3 los grupos y sus chips siguen sin cortes en oscuro y claro`() {
+        comprobarGrupos(oscuro = true, letra = 1.3f)
+        comprobarGrupos(oscuro = false, letra = 1.3f)
+    }
+
+    @Test
+    fun `agruparChips respeta el orden de los grupos y descarta los vacios`() {
+        fun chip(
+            etiqueta: String,
+            grupo: GrupoQueCanta,
+        ) = ChipQueCanta(etiqueta, IconoChip(), etiqueta, etiqueta, true, {}, grupo)
+
+        val chips =
+            listOf(
+                chip("a", GrupoQueCanta.MAPA),
+                chip("b", GrupoQueCanta.CARRETERA),
+                chip("c", GrupoQueCanta.VIGILANCIA),
+                chip("d", GrupoQueCanta.CARRETERA),
+            )
+        val grupos = agruparChips(chips)
+        val orden = listOf(GrupoQueCanta.VIGILANCIA, GrupoQueCanta.CARRETERA, GrupoQueCanta.MAPA)
+        assertEquals(orden, grupos.map { it.first })
+        assertEquals(listOf("b", "d"), grupos[1].second.map { it.etiqueta })
+    }
+
+    @Test
+    fun `cada tipo de aviso del cuaderno tiene grupo y ninguno cae en vigilancia ni en mapa`() {
+        TipoAviso.entries.forEach {
+            val grupo = grupoDeTipo(it)
+            assertTrue("$it en $grupo", grupo != GrupoQueCanta.VIGILANCIA && grupo != GrupoQueCanta.MAPA)
         }
     }
 

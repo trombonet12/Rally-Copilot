@@ -93,6 +93,7 @@ class ObservadorDiagnostico(
             is EstadoNavegacion.Guiando -> {
                 registro.info(ETIQUETA, "navegacion inicio modo=guiado perfil=${ahora.perfil.name}")
                 registro.info(ETIQUETA, descripcionRuta("ruta calculada", ahora))
+                registro.info(ETIQUETA, ManiobraEnRegistro.linea(ahora.ruta, ahora.progreso))
                 anotadorVoz.anotar()
             }
 
@@ -111,7 +112,10 @@ class ObservadorDiagnostico(
         ahora: EstadoNavegacion.Guiando,
     ) {
         if (ahora.recalculando && !antes.recalculando) registro.info(ETIQUETA, "navegacion recalculo iniciado")
-        if (ahora.ruta !== antes.ruta) registro.info(ETIQUETA, descripcionRuta("ruta recalculada", ahora))
+        if (ahora.ruta !== antes.ruta) {
+            registro.info(ETIQUETA, descripcionRuta("ruta recalculada", ahora))
+            registro.info(ETIQUETA, ManiobraEnRegistro.linea(ahora.ruta, ahora.progreso))
+        }
         if (ahora.paradasHechas > antes.paradasHechas) {
             registro.info(
                 ETIQUETA,

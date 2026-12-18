@@ -9,6 +9,7 @@ import app.trombito.rallycopilot.domain.ajustes.Orientacion
 import app.trombito.rallycopilot.domain.ajustes.PreferenciasMarcador
 import app.trombito.rallycopilot.domain.ajustes.PreferenciasMarcadorMemoria
 import app.trombito.rallycopilot.domain.ajustes.RepositorioAjustesConduccion
+import app.trombito.rallycopilot.domain.ajustes.TamanoTextoConduccion
 import app.trombito.rallycopilot.domain.ajustes.Tema
 import app.trombito.rallycopilot.domain.alertas.AjustesObrasProgramadas
 import app.trombito.rallycopilot.domain.comunidad.PreferenciasRadio
@@ -153,6 +154,11 @@ class AjustesViewModel
 
         fun onTema(tema: Tema) {
             guardar { it.copy(tema = tema) }
+        }
+
+        /** Tamaño del texto de conducción (cartel de maniobra y notas): vale al instante en el HUD. */
+        fun onTamanoTexto(tamano: TamanoTextoConduccion) {
+            guardar { it.copy(tamanoTexto = tamano) }
         }
 
         /** «Cronometrar trayectos»: vale desde la próxima conducción. */

@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Ajustes > Mapa > Texto de conducción: tamaño del cartel de maniobra y de las notas -->
+    <string name="ajustes_grupo_texto">Texto de conducción</string>
+    <string name="ajustes_texto_titulo">Tamaño del texto de conducción</string>
+    <string name="ajustes_texto_detalle">Cambia el tamaño del cartel de la próxima maniobra y de las notas mientras conduces. Normal es el tamaño de antes; Grande es el de ahora y Muy grande lo sube un poco más. La vista previa de arriba enseña cómo queda.</string>
+    <string name="ajustes_texto_normal">Normal</string>
+    <string name="ajustes_texto_grande">Grande</string>
+    <string name="ajustes_texto_muy_grande">Muy grande</string>
+    <string name="ajustes_texto_prevista_descripcion">Vista previa del cartel de maniobra y de las notas con el tamaño %1$s</string>
+    <string name="ajustes_texto_ejemplo_frase">cruce, izquierda</string>
+</resources>

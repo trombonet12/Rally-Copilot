@@ -324,7 +324,8 @@ private fun CentroGuiado(
 ) {
     val progreso = guiando.progreso
     val adelanta = (datos.crono?.deltaMs ?: 0L) < 0L
-    Row(horizontalArrangement = Arrangement.spacedBy(Espacio.m), verticalAlignment = Alignment.CenterVertically) {
+    // Hueco corto entre el pie y el cronómetro: con la letra a 1,3 cada dp cuenta para que las cifras quepan enteras.
+    Row(horizontalArrangement = Arrangement.spacedBy(Espacio.s), verticalAlignment = Alignment.CenterVertically) {
         if (progreso != null) {
             PieGuiado(progreso, proxima = proximaParada(guiando, progreso), adelanta = adelanta)
         }

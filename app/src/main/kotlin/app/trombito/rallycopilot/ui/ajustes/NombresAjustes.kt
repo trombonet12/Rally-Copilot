@@ -4,6 +4,7 @@ import androidx.annotation.StringRes
 import app.trombito.rallycopilot.R
 import app.trombito.rallycopilot.domain.ajustes.AjustesConduccion
 import app.trombito.rallycopilot.domain.ajustes.Orientacion
+import app.trombito.rallycopilot.domain.ajustes.TamanoTextoConduccion
 import app.trombito.rallycopilot.domain.ajustes.Tema
 import app.trombito.rallycopilot.domain.datos.CapaMapa
 import app.trombito.rallycopilot.domain.voz.VozCopiloto
@@ -23,6 +24,14 @@ internal fun Tema.nombre(): Int =
         Tema.CLARO -> R.string.ajustes_tema_claro
         Tema.SISTEMA -> R.string.ajustes_tema_sistema
         Tema.SOL -> R.string.ajustes_tema_sol
+    }
+
+@StringRes
+internal fun TamanoTextoConduccion.nombre(): Int =
+    when (this) {
+        TamanoTextoConduccion.NORMAL -> R.string.ajustes_texto_normal
+        TamanoTextoConduccion.GRANDE -> R.string.ajustes_texto_grande
+        TamanoTextoConduccion.MUY_GRANDE -> R.string.ajustes_texto_muy_grande
     }
 
 @StringRes

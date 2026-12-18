@@ -27,6 +27,7 @@ import app.trombito.rallycopilot.R
 import app.trombito.rallycopilot.domain.ajustes.AjustesConduccion
 import app.trombito.rallycopilot.domain.ajustes.IconoPosicion
 import app.trombito.rallycopilot.domain.ajustes.Orientacion
+import app.trombito.rallycopilot.domain.ajustes.TamanoTextoConduccion
 import app.trombito.rallycopilot.domain.ajustes.Tema
 import app.trombito.rallycopilot.domain.datos.CapaMapa
 import app.trombito.rallycopilot.domain.voz.VelocidadHabla
@@ -73,6 +74,8 @@ data class AccionesAjustes(
     val onEscuchaCascoSiempre: (Boolean) -> Unit = {},
     val onEscucharEjemplo: () -> Unit = {},
     val onTema: (Tema) -> Unit = {},
+    /** Ajustes > Mapa > Texto de conducción: el tamaño del cartel de maniobra y de las notas. */
+    val onTamanoTexto: (TamanoTextoConduccion) -> Unit = {},
     val onCapa: (CapaMapa) -> Unit = {},
     val onRelieve: (Boolean) -> Unit = {},
     val onEfectoWalkie: (Boolean) -> Unit = {},

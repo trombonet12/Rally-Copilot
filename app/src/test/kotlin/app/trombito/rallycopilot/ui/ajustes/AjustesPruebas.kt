@@ -92,6 +92,10 @@ internal fun BancoCompose.ponerAjustes(
                     ajustes = ajustes.copy(tema = it)
                     acciones.onTema(it)
                 },
+                onTamanoTexto = {
+                    ajustes = ajustes.copy(tamanoTexto = it)
+                    acciones.onTamanoTexto(it)
+                },
                 onCapa = {
                     ajustes = ajustes.copy(capa = it)
                     acciones.onCapa(it)

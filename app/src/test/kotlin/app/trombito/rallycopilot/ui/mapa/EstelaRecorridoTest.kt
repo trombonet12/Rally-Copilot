@@ -180,12 +180,51 @@ class EstelaRecorridoTest {
     }
 
     @Test
-    fun `el recorrido de la ruta va en escalones de 20 m y solo guiando`() {
+    fun `el recorrido de la ruta va en escalones de 5 m y solo guiando`() {
         assertEquals(0.0, recorridoDeLaRuta(EstadoNavegacion.Libre(0, 0.0)), 0.0)
         assertEquals(0.0, recorridoDeLaRuta(guiando()), 0.0)
-        assertEquals(0.0, recorridoDeLaRuta(guiando(19.0)), 0.0)
-        assertEquals(40.0, recorridoDeLaRuta(guiando(59.9)), 0.0)
+        assertEquals(15.0, recorridoDeLaRuta(guiando(19.0)), 0.0)
+        assertEquals(55.0, recorridoDeLaRuta(guiando(59.9)), 0.0)
         assertEquals(0.0, recorridoDeLaRuta(guiando(59.9, recalculando = true)), 0.0)
+    }
+
+    @Test
+    fun `el recorte nunca adelanta al icono que se anima entre la fijacion previa y la nueva`() {
+        // El icono (LocationComponent) recorre de la fijacion anterior a la nueva mientras llega la siguiente: su
+        // posicion esta siempre entre las dos. El recorte no puede pasar de la anterior (si no, la linea se borra
+        // por delante del icono).
+        val recorte = RecorteRuta()
+        recorte.recorridoDe(guiando(100.0))
+        val recorrido = recorte.recorridoDe(guiando(117.0)) // 17 m entre fijaciones (~60 km/h a 1 Hz)
+        assertTrue("el recorte $recorrido pasa de la fijacion previa (100 m)", recorrido <= 100.0)
+        assertTrue("el recorte $recorrido se queda lejos del icono", recorrido >= 95.0)
+    }
+
+    @Test
+    fun `el recorte avanza con las fijaciones y no se adelanta al repetir la misma`() {
+        val recorte = RecorteRuta()
+        recorte.recorridoDe(guiando(100.0))
+        recorte.recorridoDe(guiando(117.0))
+        // Recomponer con el mismo estado no debe desplazar la referencia a la fijacion nueva.
+        assertEquals(100.0, recorte.recorridoDe(guiando(117.0)), 0.0)
+        assertEquals(115.0, recorte.recorridoDe(guiando(134.0)), 0.0)
+    }
+
+    @Test
+    fun `el recorte se reinicia al recalcular y no usa el progreso de la ruta anterior`() {
+        val recorte = RecorteRuta()
+        recorte.recorridoDe(guiando(900.0))
+        recorte.recorridoDe(guiando(917.0))
+        assertEquals(0.0, recorte.recorridoDe(guiando(920.0, recalculando = true)), 0.0)
+        // Ruta nueva: el progreso vuelve a empezar y la fijacion previa era de la ruta vieja.
+        assertEquals(10.0, recorte.recorridoDe(guiando(12.0)), 0.0)
+    }
+
+    @Test
+    fun `el recorte no retrocede si el progreso baja un poco`() {
+        val recorte = RecorteRuta()
+        recorte.recorridoDe(guiando(100.0))
+        assertEquals(95.0, recorte.recorridoDe(guiando(98.0)), 0.0)
     }
 
     @Test

@@ -77,8 +77,35 @@ class PeticionRutaTest {
     }
 
     @Test
-    fun `la más rápida no añade opciones de costing`() {
-        assertNull(json(PerfilRuta.MAS_RAPIDA)["costing_options"])
+    fun `la más rápida solo añade un poco de distancia para desempatar`() {
+        val auto = auto(json(PerfilRuta.MAS_RAPIDA))
+        assertEquals(setOf("use_distance"), auto.keys)
+        assertEquals(0.2, auto.getValue("use_distance").jsonPrimitive.double, 0.0)
+        assertEquals(VarianteRuta.USE_DISTANCE_DESEMPATE, 0.2, 0.0)
+    }
+
+    @Test
+    fun `una variante sin ninguna opción no lleva costing_options y use_distance solo va si se da`() {
+        val sin = VarianteRuta()
+        assertTrue(sin.sinOpciones)
+        assertFalse(VarianteRuta.RAPIDA.sinOpciones)
+        val peticionSin = Json.parseToJsonElement(PeticionRuta.json(palma, soller, sin)).jsonObject
+        assertNull(peticionSin["costing_options"])
+        val conDistancia =
+            Json
+                .parseToJsonElement(PeticionRuta.json(palma, soller, VarianteRuta(useDistance = 0.5)))
+                .jsonObject
+        assertEquals(0.5, auto(conDistancia).getValue("use_distance").jsonPrimitive.double, 0.0)
+    }
+
+    @Test
+    fun `las variantes que fijan use_highways no llevan use_distance`() {
+        listOf(PerfilRuta.EQUILIBRADA, PerfilRuta.SINUOSA).forEach {
+            assertFalse("use_distance" in auto(json(it)))
+        }
+        val muySinuosa =
+            Json.parseToJsonElement(PeticionRuta.json(palma, soller, VarianteRuta.MUY_SINUOSA)).jsonObject
+        assertFalse("use_distance" in auto(muySinuosa))
     }
 
     @Test
@@ -107,7 +134,7 @@ class PeticionRutaTest {
                 ?.jsonObject
                 ?.getValue("auto")
                 ?.jsonObject
-        assertNull(auto(VarianteRuta.RAPIDA))
+        assertEquals(setOf("use_distance"), auto(VarianteRuta.RAPIDA)!!.keys)
         assertEquals(50.0, auto(VarianteRuta.MUY_SINUOSA)!!.getValue("top_speed").jsonPrimitive.double, 0.0)
         assertEquals(setOf("use_highways", "use_tolls"), auto(VarianteRuta.POCAS_AUTOVIAS)!!.keys)
         assertEquals(setOf("use_highways", "use_tolls", "top_speed"), auto(VarianteRuta.SINUOSA)!!.keys)
@@ -130,6 +157,7 @@ class PeticionRutaTest {
                 .toBoolean(),
         )
         assertFalse("use_highways" in rapida)
+        assertTrue("use_distance" in rapida)
     }
 
     private fun locations(rumbo: Double?): List<JsonObject> =

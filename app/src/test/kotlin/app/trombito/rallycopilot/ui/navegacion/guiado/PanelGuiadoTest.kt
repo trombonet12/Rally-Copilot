@@ -247,7 +247,8 @@ class PanelGuiadoTest {
         assertTrue("banner bajo (<= 60 dp): $banner", banner.height <= 60 * 3f)
         assertFalse("sin fila de luego", banco.hay(ETIQUETA_BANNER_SIGUIENTE))
         assertTrue("franja bajo el banner: $franja", franja.top >= banner.bottom)
-        assertTrue("franja de una fila (<= 56 dp): $franja", franja.height <= 56 * 3f)
+        // Una fila: hasta 66 dp, los 56 de la 2.5 con la letra de las notas ×1,17 del tamaño por defecto (2.6).
+        assertTrue("franja de una fila (<= 66 dp): $franja", franja.height <= 66 * 3f)
         assertFalse("sin tercera nota", banco.hay(ETIQUETA_NOTA_PREFIJO + 2))
         assertTrue("banner + franja dejan libre el centro: $franja", franja.bottom < raiz.height * 0.4f)
     }

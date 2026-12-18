@@ -16,6 +16,7 @@ internal enum class PrevistaAjustes(
     MAPA("mapa"),
     ESCUCHA("escucha"),
     TEMA("tema"),
+    TEXTO("texto"),
 }
 
 /**
@@ -70,6 +71,9 @@ private val GRUPO_MAPA =
 private val GRUPO_TEMA =
     GrupoAjustes(PrevistaAjustes.TEMA, R.string.ajustes_seccion_apariencia) { listOf(it.tema) }
 
+private val GRUPO_TEXTO =
+    GrupoAjustes(PrevistaAjustes.TEXTO, R.string.ajustes_grupo_texto) { listOf(it.tamanoTexto) }
+
 /**
  * Los grupos de controles de la subpantalla, en orden; el primero es el de la vista previa al abrirla. Datos y Ayuda
  * no tienen vista previa ni grupos.
@@ -78,6 +82,6 @@ internal fun SeccionAjustes.grupos(): List<GrupoAjustes> =
     when (this) {
         SeccionAjustes.COPILOTO -> listOf(GRUPO_COPILOTO, GRUPO_NOTAS, GRUPO_VOZ, GRUPO_INDICACIONES, GRUPO_ESCUCHA)
         SeccionAjustes.CONDUCCION -> listOf(GRUPO_TRAMOS)
-        SeccionAjustes.MAPA -> listOf(GRUPO_MAPA, GRUPO_TEMA)
+        SeccionAjustes.MAPA -> listOf(GRUPO_MAPA, GRUPO_TEMA, GRUPO_TEXTO)
         SeccionAjustes.DATOS, SeccionAjustes.AYUDA -> emptyList()
     }

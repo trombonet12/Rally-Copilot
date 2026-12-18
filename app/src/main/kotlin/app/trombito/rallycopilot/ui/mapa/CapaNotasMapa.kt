@@ -31,9 +31,9 @@ private const val TEXTO_CERCA_SP = 22f
 private const val HALO_DP = 2.5f
 private const val RELLENO_COLISION_DP = 4f
 
-/** El disco del aviso (28 dp con el dibujo de 19) se ve a tamaño real; solo encoge un poco al alejar. */
-private const val TAMANO_ICONO_LEJOS = 0.85f
-private const val TAMANO_ICONO_CERCA = 1f
+/** El disco del aviso (28 dp con el dibujo de 19): 35 dp cerca y 28 dp lejos (antes 28 y 24). */
+private const val TAMANO_ICONO_LEJOS = 1f
+private const val TAMANO_ICONO_CERCA = 1.25f
 private const val RELLENO_ICONO_COLISION_DP = 2f
 private val FUENTE_TEXTO = arrayOf("Noto Sans Medium")
 

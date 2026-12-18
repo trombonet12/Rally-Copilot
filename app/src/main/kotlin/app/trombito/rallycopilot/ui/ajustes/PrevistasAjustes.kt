@@ -61,6 +61,9 @@ import app.trombito.rallycopilot.ui.theme.RojoAcento
 private val ALTO_COPILOTO = 200.dp
 private val ALTO_NOTAS = 184.dp
 private val ALTO_ESTANDAR = 168.dp
+
+// Lo justo para el paso «Muy grande» (cartel y nota: 224 dp) con el relleno de la tarjeta; Normal queda centrado.
+private val ALTO_TEXTO = 252.dp
 private val ALTO_BARRA = 44.dp
 private val MARGEN_BARRA = 12.dp
 private val ANCHO_ETIQUETA_AVISO = 44.dp
@@ -75,6 +78,7 @@ internal fun altoPrevista(seccion: SeccionAjustes): Dp? =
         when (it.previa) {
             PrevistaAjustes.COPILOTO, PrevistaAjustes.MAPA, PrevistaAjustes.VOZ -> ALTO_COPILOTO
             PrevistaAjustes.NOTAS -> ALTO_NOTAS
+            PrevistaAjustes.TEXTO -> ALTO_TEXTO
             else -> ALTO_ESTANDAR
         }
     }
@@ -109,6 +113,7 @@ internal fun PrevistaDeSeccion(
                 PrevistaAjustes.MAPA -> PrevistaMapa(ajustes)
                 PrevistaAjustes.ESCUCHA -> PrevistaEscucha(ajustes.activarConCopiloto)
                 PrevistaAjustes.TEMA -> PrevistaTema(ajustes.tema)
+                PrevistaAjustes.TEXTO -> PrevistaTexto(ajustes.tamanoTexto)
             }
         }
     }

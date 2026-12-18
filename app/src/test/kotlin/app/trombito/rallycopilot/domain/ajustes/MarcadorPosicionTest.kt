@@ -90,13 +90,31 @@ class MarcadorPosicionTest {
     }
 
     @Test
-    fun `los valores por defecto son contorno oscuro sin halo y 48 dp`() {
+    fun `los valores por defecto son contorno oscuro sin halo y 68 dp`() {
         val defecto = OpcionesMarcador()
         assertEquals(ContornoMarcador.OSCURO, defecto.contorno)
         assertFalse(defecto.halo)
         assertEquals(TamanoMarcador.NORMAL, defecto.tamano)
-        assertEquals(listOf(40, 48, 56), TamanoMarcador.entries.map { it.dp })
+        assertEquals(listOf(56, 68, 80, 96), TamanoMarcador.entries.map { it.dp })
         assertEquals("", defecto.dorsal)
+    }
+
+    @Test
+    fun `los tamanos van de menor a mayor y el minimo es el antiguo grande (56 dp)`() {
+        val dps = TamanoMarcador.entries.map { it.dp }
+        assertEquals(dps.sorted(), dps)
+        assertEquals(dps.distinct(), dps)
+        assertTrue("el mínimo baja del antiguo «grande»", dps.first() >= ANTIGUO_GRANDE_DP)
+        assertTrue("el defecto baja del antiguo «grande»", OpcionesMarcador().tamano.dp >= ANTIGUO_GRANDE_DP)
+        assertTrue("hay un escalón mayor que el antiguo «grande»", dps.last() > ANTIGUO_GRANDE_DP)
+    }
+
+    @Test
+    fun `los tamanos antiguos en dp se leen como el escalon del mismo nombre`() {
+        assertEquals(TamanoMarcador.PEQUENO, TamanoMarcador.desdeDpAntiguo(40))
+        assertEquals(TamanoMarcador.NORMAL, TamanoMarcador.desdeDpAntiguo(48))
+        assertEquals(TamanoMarcador.GRANDE, TamanoMarcador.desdeDpAntiguo(56))
+        assertNull(TamanoMarcador.desdeDpAntiguo(68))
     }
 
     @Test
@@ -107,7 +125,8 @@ class MarcadorPosicionTest {
         assertNull(ContornoMarcador.desdeCodigo("DOBLE"))
         assertEquals(ContornoMarcador.NINGUNO, ContornoMarcador.desdeCodigo("NINGUNO"))
         assertNull(TamanoMarcador.desdeDp(44))
-        assertEquals(TamanoMarcador.GRANDE, TamanoMarcador.desdeDp(56))
+        assertEquals(TamanoMarcador.PEQUENO, TamanoMarcador.desdeDp(56))
+        assertEquals(TamanoMarcador.GRANDE, TamanoMarcador.desdeDp(80))
     }
 
     @Test
@@ -117,5 +136,10 @@ class MarcadorPosicionTest {
         val nuevas = OpcionesMarcador(principal = ColorMarcador.VIOLETA, halo = true, dorsal = "7")
         preferencias.guardar(nuevas)
         assertEquals(nuevas, preferencias.opciones.value)
+    }
+
+    private companion object {
+        /** Alto del tamaño «grande» antes de la 2.6, que es ahora el mínimo. */
+        const val ANTIGUO_GRANDE_DP = 56
     }
 }

@@ -1,6 +1,6 @@
 # Glosario de copiloto (notas de rally)
 
-> Propósito: fijar qué frases genera el motor de notas, cuándo salen y con qué umbral · Audiencia: agente principal, Joan y quien calibre o revise las notas (H3, H11) · Actualizado: 2026-12-06 · Relacionado: docs/DECISIONES.md § Notas de rally, § H33–H47, § v2.0, § v2.2, docs/investigacion/notas-de-rally.md (histórica), docs/arquitectura.md
+> Propósito: fijar qué frases genera el motor de notas, cuándo salen y con qué umbral · Audiencia: agente principal, Joan y quien calibre o revise las notas (H3, H11) · Actualizado: 2026-12-18 · Relacionado: docs/DECISIONES.md § Notas de rally, § H33–H47, § v2.0, § v2.2, docs/investigacion/notas-de-rally.md (histórica), docs/arquitectura.md
 
 ## Resumen
 Este glosario describe lo que **de verdad** produce `motor/` (paquete `notas`) en v1.2.0, no un borrador: cada frase, su condición y un ejemplo real de los goldens `motor/src/test/resources/notas/ma-2141-hoja.txt` y `ma-10-hoja.txt`. Una nota tiene la forma `[cuidado,] [avisos unidos,] dirección grado [modificadores] [sobre puente] [, distancia]`, con dirección siempre primero. Desde H13 el grado sale **solo del giro total de la curva** (ángulo), y desde H14a las curvas se detectan **por rumbo**; el radio solo sirve para «cierra», «abre», la escuadra, la horquilla cerrada y el encadenado. Las decisiones y su motivo están en `docs/DECISIONES.md § Notas de rally` (2026-11-03 y 2026-11-06): aquí no se copian. Los umbrales son calibrables y los números de este documento son los valores por defecto del código; si cambian, manda el código.
@@ -134,7 +134,7 @@ Avisos de `ExtractorAvisos` (`TipoAviso`). Se cantan solos o unidos a una nota. 
 
 | Frase | Origen | Cuándo sale | Ejemplo real (golden) |
 |---|---|---|---|
-| puente | `bridge` distinto de `no` en una vía de la ruta | Al empezar el tramo de puente. Si cae dentro del arco de una curva, sale como «sobre puente» al final de la nota | ma-10 `745 m  puente`; ma-2141 `9605 m  izquierda cuatro larga abre sobre puente, cincuenta` |
+| puente | `bridge` distinto de `no` en una vía de la ruta, y solo si la vía por la que va la ruta es el puente (no cuando otra carretera pasa por encima). Se avisa si el tablero continuo mide ≥ 40 m (suma de tramos contiguos con `bridge`, un aviso al inicio) o si la vía tiene nombre de agua o torrente (`torrent`, `riera`, `riu`/`río`, `barranc`, `canal`). Un `layer` negativo no cuenta. El cruce de agua real queda pendiente de ampliar el pipeline de datos (VERIFICAR) | Al empezar el tramo de puente. Si cae dentro del arco de una curva, sale como «sobre puente» al final de la nota | ma-10 `745 m  puente`; ma-2141 `9605 m  izquierda cuatro larga abre sobre puente, cincuenta` (VERIFICAR: los goldens pueden cambiar con esta regla) |
 | túnel | `tunnel` distinto de `no` ni `culvert` | Al empezar el tramo de túnel | ma-10 `9535 m  túnel` |
 | rotonda | `junction=roundabout` | Al empezar el tramo; los cruces a 25 m o menos antes de una rotonda no salen | Sin ejemplo en los goldens |
 | estrecha | `lanes=1` en vía de doble sentido, o `width` < 5 m | Al empezar el tramo | Sin ejemplo en los goldens |
