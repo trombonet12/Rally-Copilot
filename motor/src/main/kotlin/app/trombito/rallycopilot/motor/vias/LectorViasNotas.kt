@@ -129,6 +129,29 @@ object LectorViasNotas {
         return DatosNotasVias(etiquetas, nodos, perfiles, descartadas)
     }
 
+    /**
+     * Solo los perfiles de altura (`P`) de las vías de [ids], sin guardar etiquetas ni nodos de aviso: para quien solo
+     * necesita las alturas de unas pocas vías (el vídeo de la repetición) y no puede tener en memoria los perfiles de
+     * toda la región. Las líneas de otras vías no se analizan siquiera.
+     * @throws IllegalArgumentException si falta la cabecera `#vias-notas v1` o es de otra versión.
+     */
+    fun leerPerfiles(
+        lineas: Sequence<String>,
+        ids: Set<Long>,
+    ): Map<Long, PerfilVia> {
+        val iterador = lineas.iterator()
+        val primera = if (iterador.hasNext()) iterador.next().trimStart('\uFEFF').trimEnd() else null
+        require(primera == CABECERA) { "Cabecera no válida: se esperaba «$CABECERA» y llegó «$primera»" }
+        val perfiles = HashMap<Long, PerfilVia>()
+        for (linea in iterador) {
+            if (!linea.startsWith("P\t")) continue
+            val c = linea.trimEnd('\r', '\n').split('\t')
+            val id = c.getOrNull(1)?.trim()?.toLongOrNull()
+            if (id != null && id in ids) analizarP(c)?.let { perfiles[it.first] = it.second }
+        }
+        return perfiles
+    }
+
     private fun analizarV(c: List<String>): Pair<Long, EtiquetasVia>? {
         val id = c.getOrNull(1)?.trim()?.toLongOrNull()
         return if ((c.size != CAMPOS_V && c.size != CAMPOS_V_ANTIGUO) || id == null) {

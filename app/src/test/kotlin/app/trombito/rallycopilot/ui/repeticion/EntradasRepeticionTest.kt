@@ -27,6 +27,7 @@ import org.robolectric.annotation.GraphicsMode
 
 private const val DENSIDAD = 2.75f
 private const val OBJETIVO_MINIMO_DP = 48
+private const val UNA_LINEA_TITULO_DP = 36 // la línea del título mide 28 sp; dos serían 56
 
 /**
  * Las dos entradas a la repetición: el botón «Repetición» en la cabecera del resumen del viaje y el de cada pasada
@@ -60,6 +61,22 @@ class EntradasRepeticionTest {
             assertTrue(boton.size.height >= OBJETIVO_MINIMO_DP * DENSIDAD - 1f)
             banco.pulsar(boton)
             assertEquals("oscuro=$oscuro", 1, abierta)
+        }
+    }
+
+    @Test
+    fun `el titulo del resumen cabe en una sola linea junto al boton Repeticion a 440 dpi`() {
+        listOf(true, false).forEach { oscuro ->
+            banco.poner {
+                RallyCopilotTheme(darkTheme = oscuro) {
+                    ResumenViajeScreen(lleno, onVolver = {}, mapa = mapaFalso, onRepeticion = {})
+                }
+            }
+            val titulo = banco.nodos().first { "RESUMEN DEL VIAJE" in banco.textos(it) && it.children.isEmpty() }
+            assertTrue(
+                "el título ocupa más de una línea (oscuro=$oscuro): ${titulo.size.height}px",
+                titulo.size.height <= UNA_LINEA_TITULO_DP * DENSIDAD,
+            )
         }
     }
 

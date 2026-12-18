@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -64,10 +65,6 @@ private val ALTO_ESTANDAR = 168.dp
 
 // Lo justo para el paso «Muy grande» (cartel y nota: 224 dp) con el relleno de la tarjeta; Normal queda centrado.
 private val ALTO_TEXTO = 252.dp
-
-// Con letra del sistema mayor que 1,0 el cartel y las notas piden más alto (la frase y la distancia crecen): dp por
-// cada 1,0 de escala de más.
-private val EXTRA_TEXTO_POR_ESCALA = 80.dp
 private val ALTO_BARRA = 44.dp
 private val MARGEN_BARRA = 12.dp
 private val ANCHO_ETIQUETA_AVISO = 44.dp
@@ -76,44 +73,44 @@ private const val GROSOR_PISTA = 4f
 private const val RADIO_AVISO = 9f
 private const val LADO_CURVA = 12f
 
-/**
- * Alto de la vista previa fija de una subpantalla (160 a 272 dp): el mayor de sus grupos, o null si no tiene. Con letra
- * del sistema mayor ([escalaFuente] > 1) la del texto de conducción crece para que «Muy grande» no se corte.
- */
-internal fun altoPrevista(
-    seccion: SeccionAjustes,
-    escalaFuente: Float = 1f,
-): Dp? =
+/** Alto de la vista previa fija de una subpantalla (160 a 252 dp): el mayor de sus grupos, o null si no tiene. */
+internal fun altoPrevista(seccion: SeccionAjustes): Dp? =
     seccion.grupos().maxOfOrNull {
         when (it.previa) {
             PrevistaAjustes.COPILOTO, PrevistaAjustes.MAPA, PrevistaAjustes.VOZ -> ALTO_COPILOTO
             PrevistaAjustes.NOTAS -> ALTO_NOTAS
-            PrevistaAjustes.TEXTO -> ALTO_TEXTO + EXTRA_TEXTO_POR_ESCALA * (escalaFuente - 1f).coerceAtLeast(0f)
+            PrevistaAjustes.TEXTO -> ALTO_TEXTO
             else -> ALTO_ESTANDAR
         }
     }
 
 /**
  * Vista previa fija de una subpantalla: una tarjeta de [alto] que no se desplaza y cambia en vivo al tocar los
- * controles de debajo.
+ * controles de debajo. Con [altoLibre] la del texto de conducción solo fija el alto mínimo y crece lo que pida su
+ * contenido (cartel y notas con letra grande del sistema), sin cortarlo ni desplazarlo.
  */
 @Composable
+@Suppress("LongParameterList") // la previa, el estado, las acciones, el alto y el modo de alto
 internal fun PrevistaDeSeccion(
     previa: PrevistaAjustes,
     ajustes: AjustesConduccion,
     acciones: AccionesAjustes,
     alto: Dp,
     modifier: Modifier = Modifier,
+    altoLibre: Boolean = false,
 ) {
+    val crece = altoLibre && previa == PrevistaAjustes.TEXTO
     TarjetaWrc(
         modifier =
             modifier
                 .fillMaxWidth()
-                .height(alto)
+                .then(if (crece) Modifier.heightIn(min = alto) else Modifier.height(alto))
                 .testTag(ETIQUETA_SECCION_PREVISTA_PREFIJO + previa.clave),
         relleno = Espacio.m,
     ) {
-        Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.Center) {
+        val medidas =
+            if (crece) Modifier.fillMaxWidth().heightIn(min = alto - Espacio.m * 2) else Modifier.fillMaxSize()
+        Column(medidas, verticalArrangement = Arrangement.Center) {
             when (previa) {
                 PrevistaAjustes.COPILOTO -> PrevistaCopiloto(ajustes, acciones)
                 PrevistaAjustes.NOTAS -> PrevistaNotas(ajustes)
@@ -123,7 +120,7 @@ internal fun PrevistaDeSeccion(
                 PrevistaAjustes.MAPA -> PrevistaMapa(ajustes)
                 PrevistaAjustes.ESCUCHA -> PrevistaEscucha(ajustes.activarConCopiloto)
                 PrevistaAjustes.TEMA -> PrevistaTema(ajustes.tema)
-                PrevistaAjustes.TEXTO -> PrevistaTexto(ajustes.tamanoTexto)
+                PrevistaAjustes.TEXTO -> PrevistaTexto(ajustes.tamanoTexto, desplazable = !crece)
             }
         }
     }

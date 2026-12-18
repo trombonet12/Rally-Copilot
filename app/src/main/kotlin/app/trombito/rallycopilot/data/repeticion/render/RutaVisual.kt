@@ -6,6 +6,7 @@ import app.trombito.rallycopilot.motor.repeticion.GuionRepeticion
 import app.trombito.rallycopilot.motor.vias.IndiceVias
 import app.trombito.rallycopilot.motor.vias.LectorVias
 import app.trombito.rallycopilot.motor.vias.LectorViasNotas
+import app.trombito.rallycopilot.motor.vias.Via
 import java.io.File
 import java.util.zip.GZIPInputStream
 import kotlin.math.atan2
@@ -50,22 +51,38 @@ class PerfilRutaVia(
             val notas = File(carpetaMapa, "vias-notas-$region.tsv.gz")
             if (!vias.isFile || !notas.isFile || ruta.size < 2) return null
             return try {
-                val lectura =
-                    GZIPInputStream(
-                        vias.inputStream().buffered(),
-                    ).bufferedReader().use { LectorVias.leer(it.lineSequence()) }
-                val perfiles =
-                    GZIPInputStream(notas.inputStream().buffered())
-                        .bufferedReader()
-                        .use {
-                            LectorViasNotas.leer(it.lineSequence())
-                        }.perfiles
-                calcular(IndiceVias(lectura.vias), perfiles, ruta)
+                cargarDeLaZona(vias, notas, ruta)
             } catch (_: java.io.IOException) {
                 null
             } catch (_: IllegalArgumentException) {
                 null
             }
+        }
+
+        /**
+         * En streaming y solo lo que toca la ruta: leer toda la región (vías y perfiles) agotaba el montón de 192 MB.
+         * `null` si ninguna vía pasa cerca de la ruta.
+         */
+        private fun cargarDeLaZona(
+            vias: File,
+            notas: File,
+            ruta: List<PuntoGeo>,
+        ): PerfilRutaVia? {
+            val zona = ZonaRuta(ruta)
+            val cercanas = ArrayList<Via>()
+            GZIPInputStream(vias.inputStream().buffered()).bufferedReader().use { lector ->
+                LectorVias.recorrer(lector.lineSequence()) { _, via -> if (zona.toca(via)) cercanas.add(via) }
+            }
+            val ids = cercanas.mapTo(HashSet()) { it.id }
+            val perfiles =
+                if (cercanas.isEmpty()) {
+                    emptyMap()
+                } else {
+                    GZIPInputStream(notas.inputStream().buffered()).bufferedReader().use {
+                        LectorViasNotas.leerPerfiles(it.lineSequence(), ids)
+                    }
+                }
+            return if (cercanas.isEmpty()) null else calcular(IndiceVias(cercanas), perfiles, ruta)
         }
 
         internal fun calcular(

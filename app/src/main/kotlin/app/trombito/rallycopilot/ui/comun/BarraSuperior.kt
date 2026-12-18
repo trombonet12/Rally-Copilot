@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -29,6 +30,7 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import app.trombito.rallycopilot.R
 import app.trombito.rallycopilot.ui.theme.Ayuda
 import app.trombito.rallycopilot.ui.theme.Espacio
@@ -44,6 +46,7 @@ const val ETIQUETA_FRANJA_CABECERA = "barra-franja"
 const val ETIQUETA_SUBTITULO_CABECERA = "barra-subtitulo"
 
 private val ANCHO_FRANJA = 40.dp
+private val TITULO_MIN = 16.sp
 private val ALTO_FRANJA = 3.dp
 
 /**
@@ -70,10 +73,16 @@ fun BarraSuperior(
             modifier = Modifier.weight(1f).padding(vertical = Espacio.xs),
             verticalArrangement = Arrangement.spacedBy(2.dp),
         ) {
+            // Una sola línea: si con las acciones de la derecha no cabe, la letra se encoge (hasta 16 sp).
+            val estilo = MaterialTheme.typography.titleLarge
             Text(
                 text = titulo.uppercase(),
-                style = MaterialTheme.typography.titleLarge,
+                style = estilo,
                 color = MaterialTheme.colorScheme.primary,
+                maxLines = 1,
+                softWrap = false,
+                autoSize =
+                    TextAutoSize.StepBased(minFontSize = TITULO_MIN, maxFontSize = estilo.fontSize, stepSize = 1.sp),
                 modifier = Modifier.semantics { heading() },
             )
             if (subtitulo != null) {

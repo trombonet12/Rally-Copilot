@@ -86,11 +86,14 @@ private fun LetraA(paso: Int) {
 
 /**
  * Vista previa del texto de conducción: el cartel de la próxima maniobra y el carrete de notas de verdad (los mismos
- * composables que el mapa), con el [tamano] que se está eligiendo. Con el tamaño más grande y letra grande del sistema
- * se desplaza en vez de cortarse.
+ * composables que el mapa), con el [tamano] que se está eligiendo. Si la tarjeta tiene un alto fijo (pantalla apaisada)
+ * y el contenido no cabe, se [desplazable] en vez de cortarse; si la tarjeta crece con el contenido, no hace falta.
  */
 @Composable
-internal fun PrevistaTexto(tamano: TamanoTextoConduccion) {
+internal fun PrevistaTexto(
+    tamano: TamanoTextoConduccion,
+    desplazable: Boolean = true,
+) {
     val descripcion = stringResource(R.string.ajustes_texto_prevista_descripcion, stringResource(tamano.nombre()))
     val frase = stringResource(R.string.ajustes_texto_ejemplo_frase)
     val notas =
@@ -112,7 +115,7 @@ internal fun PrevistaTexto(tamano: TamanoTextoConduccion) {
                     .fillMaxWidth()
                     .testTag(ETIQUETA_PREVISTA_TEXTO)
                     .semantics(mergeDescendants = true) { contentDescription = descripcion }
-                    .verticalScroll(rememberScrollState()),
+                    .then(if (desplazable) Modifier.verticalScroll(rememberScrollState()) else Modifier),
             verticalArrangement = Arrangement.spacedBy(Espacio.s),
         ) {
             BannerManiobra(

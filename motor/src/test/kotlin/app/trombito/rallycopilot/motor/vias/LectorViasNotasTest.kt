@@ -68,6 +68,31 @@ class LectorViasNotasTest {
     }
 
     @Test
+    fun `leerPerfiles solo guarda los perfiles de las vias pedidas`() {
+        val perfiles =
+            LectorViasNotas.leerPerfiles(
+                sequenceOf(
+                    cabecera,
+                    linea("V", "10", "yes", "", "", "", "", "", ""),
+                    linea("N", "39600000,2900000", "bump"),
+                    linea("P", "10", "5", "1000,5,-10,0"),
+                    linea("P", "11", "5", "2000,5,5,5"),
+                    linea("P", "12", "5", "malformado"),
+                ),
+                setOf(10L, 12L),
+            )
+        assertEquals(setOf(10L), perfiles.keys)
+        assertEquals(listOf(100.0, 100.5, 99.5, 99.5), perfiles.getValue(10L).alturasM)
+    }
+
+    @Test
+    fun `leerPerfiles exige la cabecera`() {
+        assertFailsWith<IllegalArgumentException> {
+            LectorViasNotas.leerPerfiles(sequenceOf("#otra v1"), emptySet())
+        }
+    }
+
+    @Test
     fun `cuenta y salta las lineas malformadas`() {
         val datos =
             LectorViasNotas.leer(
