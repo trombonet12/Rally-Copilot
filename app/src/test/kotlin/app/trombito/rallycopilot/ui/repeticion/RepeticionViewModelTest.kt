@@ -2,6 +2,7 @@ package app.trombito.rallycopilot.ui.repeticion
 
 import androidx.lifecycle.SavedStateHandle
 import app.trombito.rallycopilot.domain.repeticion.CalidadSatelite
+import app.trombito.rallycopilot.domain.repeticion.EstadoTrabajoRepeticion
 import app.trombito.rallycopilot.domain.repeticion.MotivoFalloRepeticion
 import app.trombito.rallycopilot.domain.repeticion.PistaMusica
 import app.trombito.rallycopilot.domain.repeticion.Preparacion
@@ -38,6 +39,7 @@ class RepeticionViewModelTest {
     private val galeria = FalsaGaleria()
     private val zonas = FalsoRepositorioZonas()
     private val previa = FalsaPreviaMusica()
+    private val segundoPlano = FalsoSegundoPlano()
 
     @Before
     fun preparar() {
@@ -57,6 +59,7 @@ class RepeticionViewModelTest {
             galeria,
             zonas,
             previa,
+            segundoPlano,
         )
 
     private fun TestScope.listo(vm: RepeticionViewModel): RepeticionViewModel {
@@ -69,10 +72,13 @@ class RepeticionViewModelTest {
         nombre: String = id,
     ) = ZonaPrivadaGuardada(id, nombre, 39.5712, 2.6502, 300, semilla = 5L)
 
-    private suspend fun TestScope.paso(progreso: ProgresoRepeticion) {
-        generador.emitir(progreso)
+    /** El trabajo en segundo plano pasa a [estado] (progreso, fin, fallo o cancelación). */
+    private fun TestScope.trabajo(estado: EstadoTrabajoRepeticion) {
+        segundoPlano.poner(estado)
         advanceUntilIdle()
     }
+
+    private fun TestScope.paso(progreso: ProgresoRepeticion) = trabajo(EstadoTrabajoRepeticion.EnCurso(progreso))
 
     private fun TestScope.empezarAGenerar(vm: RepeticionViewModel) {
         vm.onGenerar()
@@ -92,7 +98,7 @@ class RepeticionViewModelTest {
             assertEquals(0.0, o.recorteFinM, 0.0)
             assertTrue(o.mostrarVelocidad)
             assertTrue(o.logo)
-            assertEquals(PistaMusica.WAR_AROUND_US.id, o.musicaId)
+            assertEquals(PistaMusica.EXHILARATE.id, o.musicaId)
             assertTrue(vm.uiState.value.editable)
         }
 
@@ -109,7 +115,7 @@ class RepeticionViewModelTest {
             vm.onExageracion(1.5)
             vm.onIntensidadDestacados(2.0)
             vm.onIntensidadOrbitas(0.0)
-            vm.onMusica(PistaMusica.FLUX_ROCKER.id)
+            vm.onMusica(PistaMusica.READY_AIM_FIRE.id)
             val o = vm.uiState.value.opciones
             assertEquals(FormatoVideo.LOS_DOS, o.formato)
             assertEquals(DuracionVideo.LARGA_120, o.duracion)
@@ -120,7 +126,7 @@ class RepeticionViewModelTest {
             assertEquals(1.5, o.exageracionVertical, 0.0)
             assertEquals(2.0, o.intensidadDestacados, 0.0)
             assertEquals(0.0, o.intensidadOrbitas, 0.0)
-            assertEquals("flux_rocker", o.musicaId)
+            assertEquals("ready_aim_fire", o.musicaId)
         }
 
     @Test
@@ -180,7 +186,7 @@ class RepeticionViewModelTest {
             val vm = listo(crear())
             assertTrue(!vm.uiState.value.puedeGenerar)
             vm.onGenerar()
-            assertTrue(generador.generaciones.isEmpty())
+            assertTrue(segundoPlano.lanzamientos.isEmpty())
             assertEquals(FaseRepeticion.Ajustando, vm.uiState.value.fase)
         }
 
@@ -241,12 +247,21 @@ class RepeticionViewModelTest {
         }
 
     @Test
-    fun `salir de la pantalla a media generacion avisa al generador`() =
+    fun `con una generacion en curso al abrir no se borran los temporales en uso`() =
+        runTest {
+            segundoPlano.poner(EstadoTrabajoRepeticion.EnCurso(ProgresoRepeticion.Descargando(10, 3)))
+            listo(crear())
+            assertTrue(almacen.limpiezas.isEmpty())
+        }
+
+    @Test
+    fun `salir de la pantalla a media generacion no cancela nada`() =
         runTest {
             val vm = listo(crear())
             empezarAGenerar(vm)
             vm.alLimpiarse()
-            assertEquals(1, generador.cancelaciones)
+            assertTrue(segundoPlano.cancelaciones.isEmpty())
+            assertTrue(vm.uiState.value.generando)
         }
 
     @Test
@@ -254,7 +269,7 @@ class RepeticionViewModelTest {
         runTest {
             val vm = listo(crear())
             vm.alLimpiarse()
-            assertEquals(0, generador.cancelaciones)
+            assertTrue(segundoPlano.cancelaciones.isEmpty())
         }
 
     @Test
@@ -268,6 +283,7 @@ class RepeticionViewModelTest {
                     FalsaGaleria(disponible = false),
                     zonas,
                     previa,
+                    segundoPlano,
                 )
             assertTrue(!vm.uiState.value.galeriaDisponible)
             assertTrue(listo(crear()).uiState.value.galeriaDisponible)
@@ -279,9 +295,9 @@ class RepeticionViewModelTest {
     fun `pulsar escuchar suena la pista y volver a pulsar la para`() =
         runTest {
             val vm = listo(crear())
-            vm.onPrevia(PistaMusica.FLUX_ROCKER.id)
-            assertEquals(PistaMusica.FLUX_ROCKER.id, vm.uiState.value.pistaSonando)
-            vm.onPrevia(PistaMusica.FLUX_ROCKER.id)
+            vm.onPrevia(PistaMusica.READY_AIM_FIRE.id)
+            assertEquals(PistaMusica.READY_AIM_FIRE.id, vm.uiState.value.pistaSonando)
+            vm.onPrevia(PistaMusica.READY_AIM_FIRE.id)
             assertEquals(null, vm.uiState.value.pistaSonando)
         }
 
@@ -289,23 +305,23 @@ class RepeticionViewModelTest {
     fun `escuchar otra pista corta la anterior y una pista desconocida no hace nada`() =
         runTest {
             val vm = listo(crear())
-            vm.onPrevia(PistaMusica.FLUX_ROCKER.id)
-            vm.onPrevia(PistaMusica.HEROIC_CHARGE.id)
-            assertEquals(PistaMusica.HEROIC_CHARGE.id, vm.uiState.value.pistaSonando)
+            vm.onPrevia(PistaMusica.READY_AIM_FIRE.id)
+            vm.onPrevia(PistaMusica.BLOWN_AWAY.id)
+            assertEquals(PistaMusica.BLOWN_AWAY.id, vm.uiState.value.pistaSonando)
             vm.onPrevia("no_existe")
-            assertEquals(PistaMusica.HEROIC_CHARGE.id, vm.uiState.value.pistaSonando)
+            assertEquals(PistaMusica.BLOWN_AWAY.id, vm.uiState.value.pistaSonando)
         }
 
     @Test
     fun `elegir otra pista o ninguna para la previa, pero elegir la que suena no`() =
         runTest {
             val vm = listo(crear())
-            vm.onPrevia(PistaMusica.FLUX_ROCKER.id)
-            vm.onMusica(PistaMusica.FLUX_ROCKER.id)
-            assertEquals(PistaMusica.FLUX_ROCKER.id, vm.uiState.value.pistaSonando)
-            vm.onMusica(PistaMusica.WAR_AROUND_US.id)
+            vm.onPrevia(PistaMusica.READY_AIM_FIRE.id)
+            vm.onMusica(PistaMusica.READY_AIM_FIRE.id)
+            assertEquals(PistaMusica.READY_AIM_FIRE.id, vm.uiState.value.pistaSonando)
+            vm.onMusica(PistaMusica.EXHILARATE.id)
             assertEquals(null, vm.uiState.value.pistaSonando)
-            vm.onPrevia(PistaMusica.HEROIC_CHARGE.id)
+            vm.onPrevia(PistaMusica.BLOWN_AWAY.id)
             vm.onMusica(null)
             assertEquals(null, vm.uiState.value.pistaSonando)
         }
@@ -314,10 +330,10 @@ class RepeticionViewModelTest {
     fun `empezar a generar y salir de la pantalla paran la previa`() =
         runTest {
             val vm = listo(crear())
-            vm.onPrevia(PistaMusica.WAR_AROUND_US.id)
+            vm.onPrevia(PistaMusica.EXHILARATE.id)
             empezarAGenerar(vm)
             assertEquals(null, vm.uiState.value.pistaSonando)
-            vm.onPrevia(PistaMusica.WAR_AROUND_US.id)
+            vm.onPrevia(PistaMusica.EXHILARATE.id)
             vm.alLimpiarse()
             assertEquals(null, vm.uiState.value.pistaSonando)
         }
@@ -370,9 +386,10 @@ class RepeticionViewModelTest {
             val vm = listo(crear())
             almacen.guardados.value = listOf(nuevo)
             empezarAGenerar(vm)
-            assertEquals(1, generador.generaciones.size)
-            assertEquals(7L, generador.generaciones.single().idRecorrido)
-            assertEquals(false, generador.generaciones.single().permitirDatosMoviles)
+            assertEquals(1, segundoPlano.lanzamientos.size)
+            assertEquals(7L, segundoPlano.lanzamientos.single().idRecorrido)
+            assertEquals(vm.uiState.value.opciones, segundoPlano.lanzamientos.single().opciones)
+            assertEquals(false, segundoPlano.lanzamientos.single().permitirDatosMoviles)
             assertEquals(FaseRepeticion.Generando(ProgresoRepeticion.Preparando), vm.uiState.value.fase)
 
             paso(ProgresoRepeticion.Descargando(40, 12))
@@ -382,9 +399,52 @@ class RepeticionViewModelTest {
             assertEquals(FaseRepeticion.Generando(render), vm.uiState.value.fase)
             assertTrue(!vm.uiState.value.editable)
 
-            paso(ProgresoRepeticion.Terminado(listOf(nuevo.ruta)))
+            trabajo(EstadoTrabajoRepeticion.Terminado(listOf(nuevo.ruta)))
             assertEquals(FaseRepeticion.Terminada(listOf(nuevo.ruta)), vm.uiState.value.fase)
             assertEquals(listOf(nuevo), vm.uiState.value.videos)
+        }
+
+    @Test
+    fun `al abrir con una generacion en curso retoma el progreso y no limpia`() =
+        runTest {
+            val progreso = ProgresoRepeticion.Descargando(40, 12)
+            segundoPlano.poner(EstadoTrabajoRepeticion.EnCurso(progreso))
+            val vm = listo(crear())
+            assertEquals(FaseRepeticion.Generando(progreso), vm.uiState.value.fase)
+            assertTrue(!vm.uiState.value.editable)
+            assertTrue(segundoPlano.lanzamientos.isEmpty())
+
+            val rutas = listOf("/falso/repeticion/7/a.mp4")
+            trabajo(EstadoTrabajoRepeticion.Terminado(rutas))
+            assertEquals(FaseRepeticion.Terminada(rutas), vm.uiState.value.fase)
+        }
+
+    @Test
+    fun `un terminado, fallido o cancelado viejo al abrir se ignora`() =
+        runTest {
+            listOf(
+                EstadoTrabajoRepeticion.Terminado(listOf("/viejo.mp4")),
+                EstadoTrabajoRepeticion.Fallido(MotivoFalloRepeticion.SIN_ESPACIO),
+                EstadoTrabajoRepeticion.Cancelado,
+                EstadoTrabajoRepeticion.Inactivo,
+            ).forEach { viejo ->
+                segundoPlano.poner(viejo)
+                val vm = listo(crear())
+                assertEquals(FaseRepeticion.Ajustando, vm.uiState.value.fase)
+            }
+            assertEquals(4, almacen.limpiezas.size)
+        }
+
+    @Test
+    fun `un cancelado desde la notificacion vuelve a las opciones y recalcula`() =
+        runTest {
+            val vm = listo(crear())
+            empezarAGenerar(vm)
+            val antes = generador.preparaciones.size
+            trabajo(EstadoTrabajoRepeticion.Cancelado)
+            assertEquals(FaseRepeticion.Ajustando, vm.uiState.value.fase)
+            assertTrue(generador.preparaciones.size > antes)
+            assertTrue(segundoPlano.cancelaciones.isEmpty())
         }
 
     @Test
@@ -395,7 +455,7 @@ class RepeticionViewModelTest {
             vm.onFormato(FormatoVideo.LOS_DOS)
             vm.onMusica(null)
             assertEquals(FormatoVideo.VERTICAL_9_16, vm.uiState.value.opciones.formato)
-            assertEquals(PistaMusica.WAR_AROUND_US.id, vm.uiState.value.opciones.musicaId)
+            assertEquals(PistaMusica.EXHILARATE.id, vm.uiState.value.opciones.musicaId)
         }
 
     @Test
@@ -405,10 +465,10 @@ class RepeticionViewModelTest {
             val vm = listo(crear())
             vm.onGenerar()
             assertEquals(FaseRepeticion.ConfirmandoDatos(34), vm.uiState.value.fase)
-            assertTrue(generador.generaciones.isEmpty())
+            assertTrue(segundoPlano.lanzamientos.isEmpty())
 
             vm.onConfirmarDatos(descargar = true)
-            assertEquals(true, generador.generaciones.single().permitirDatosMoviles)
+            assertEquals(true, segundoPlano.lanzamientos.single().permitirDatosMoviles)
             assertTrue(vm.uiState.value.generando)
         }
 
@@ -420,11 +480,11 @@ class RepeticionViewModelTest {
             vm.onGenerar()
             vm.onCancelarConfirmacion()
             assertEquals(FaseRepeticion.Ajustando, vm.uiState.value.fase)
-            assertTrue(generador.generaciones.isEmpty())
+            assertTrue(segundoPlano.lanzamientos.isEmpty())
 
             vm.onGenerar()
             vm.onConfirmarDatos(descargar = false)
-            assertEquals(false, generador.generaciones.single().permitirDatosMoviles)
+            assertEquals(false, segundoPlano.lanzamientos.single().permitirDatosMoviles)
         }
 
     @Test
@@ -437,19 +497,21 @@ class RepeticionViewModelTest {
         }
 
     @Test
-    fun `cancelar aborta, avisa al generador y vuelve a las opciones`() =
+    fun `cancelar delega en el segundo plano y vuelve a las opciones`() =
         runTest {
             val vm = listo(crear())
             empezarAGenerar(vm)
             paso(ProgresoRepeticion.Renderizando(10, FormatoRender.VERTICAL_9_16))
             vm.onCancelar()
-            assertEquals(1, generador.cancelaciones)
+            assertEquals(listOf(7L), segundoPlano.cancelaciones)
             assertEquals(FaseRepeticion.Ajustando, vm.uiState.value.fase)
 
             // Lo que llegue después de cancelar ya no cuenta.
-            paso(ProgresoRepeticion.Terminado(listOf("/x.mp4")))
+            trabajo(EstadoTrabajoRepeticion.Terminado(listOf("/x.mp4")))
             assertEquals(FaseRepeticion.Ajustando, vm.uiState.value.fase)
             assertTrue(vm.uiState.value.editable)
+            trabajo(EstadoTrabajoRepeticion.Cancelado)
+            assertEquals(FaseRepeticion.Ajustando, vm.uiState.value.fase)
         }
 
     @Test
@@ -457,33 +519,24 @@ class RepeticionViewModelTest {
         runTest {
             val vm = listo(crear())
             vm.onCancelar()
-            assertEquals(0, generador.cancelaciones)
+            assertTrue(segundoPlano.cancelaciones.isEmpty())
         }
 
     @Test
-    fun `un fallo del generador se enseña con su motivo y se puede volver a las opciones`() =
+    fun `un fallo del trabajo se enseña con su motivo y se puede volver a las opciones`() =
         runTest {
             val vm = listo(crear())
             empezarAGenerar(vm)
-            paso(ProgresoRepeticion.Fallo(MotivoFalloRepeticion.SIN_ESPACIO))
+            trabajo(EstadoTrabajoRepeticion.Fallido(MotivoFalloRepeticion.SIN_ESPACIO))
             assertEquals(FaseRepeticion.Fallida(MotivoFalloRepeticion.SIN_ESPACIO), vm.uiState.value.fase)
             vm.onVolverAOpciones()
             assertEquals(FaseRepeticion.Ajustando, vm.uiState.value.fase)
         }
 
     @Test
-    fun `una excepcion rara al generar tambien acaba en fallo`() =
+    fun `una excepcion al lanzar el segundo plano acaba en fallo y no cierra la app`() =
         runTest {
-            generador.errorAlGenerar = IllegalArgumentException("opciones raras")
-            val vm = listo(crear())
-            empezarAGenerar(vm)
-            assertEquals(FaseRepeticion.Fallida(MotivoFalloRepeticion.DESCONOCIDO), vm.uiState.value.fase)
-        }
-
-    @Test
-    fun `una excepcion al generar acaba en fallo y no cierra la app`() =
-        runTest {
-            generador.errorAlGenerar = IOException("disco lleno")
+            segundoPlano.errorAlLanzar = IllegalStateException("servicio no permitido")
             val vm = listo(crear())
             empezarAGenerar(vm)
             assertEquals(FaseRepeticion.Fallida(MotivoFalloRepeticion.DESCONOCIDO), vm.uiState.value.fase)
@@ -494,12 +547,12 @@ class RepeticionViewModelTest {
         runTest {
             val vm = listo(crear())
             empezarAGenerar(vm)
-            paso(ProgresoRepeticion.Terminado(emptyList()))
+            trabajo(EstadoTrabajoRepeticion.Terminado(emptyList()))
             assertTrue(vm.uiState.value.fase is FaseRepeticion.Terminada)
             vm.onVolverAOpciones()
             assertTrue(vm.uiState.value.editable)
             vm.onGenerar()
-            assertEquals(2, generador.generaciones.size)
+            assertEquals(2, segundoPlano.lanzamientos.size)
         }
 
     // Videos

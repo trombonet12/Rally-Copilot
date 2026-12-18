@@ -109,7 +109,7 @@ class CarreteNotasTest : CarreteNotasBase() {
         assertEquals("2", textoFila(1))
         assertEquals("120 m", distanciaFila(0))
         assertNull(distanciaFila(1))
-        assertTrue(banco.hay(ETIQUETA_NOTA_MODIFICADOR_PREFIJO + "1-CIERRA"))
+        assertFalse("la siguiente solo lleva flecha y grado", banco.hay(ETIQUETA_NOTA_MODIFICADOR_PREFIJO + "1-CIERRA"))
         assertTrue(banco.descripcion(fila(1))!!.startsWith("izquierda dos cierra"))
         assertFalse("solo dos notas en el carrete", banco.hay(ETIQUETA_NOTA_PREFIJO + 2))
         val (actual, siguiente) = (0..1).map { fila(it).boundsInRoot }
@@ -117,7 +117,12 @@ class CarreteNotasTest : CarreteNotasBase() {
         assertTrue("la siguiente va a la derecha de la actual: $actual vs $siguiente", siguiente.left >= actual.right)
         assertEquals("misma altura", actual.height, siguiente.height, 1f)
         assertEquals("centradas entre sí", actual.center.y, siguiente.center.y, 1f)
-        assertEquals("la actual ocupa el 70 % de la fila", 0.7f, actual.width / (actual.width + siguiente.width), 0.01f)
+        assertEquals(
+            "la actual ocupa el 76 % de la fila",
+            0.76f,
+            actual.width / (actual.width + siguiente.width),
+            0.01f,
+        )
         assertTrue("la siguiente no se sale: $siguiente vs $franja", siguiente.right <= franja.right + 1f)
         // Tamaño por defecto (Grande, ×1,17): relleno 20 + caja de dos líneas de la letra elegida (30 a 56) + distancia
         // ~24 = 75 a 100 dp, según la letra que quepa.

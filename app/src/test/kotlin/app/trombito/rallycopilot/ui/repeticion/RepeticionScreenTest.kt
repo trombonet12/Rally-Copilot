@@ -57,7 +57,7 @@ class RepeticionScreenTest {
     ) = EstadoPreparacion.Lista(Preparacion(megabytes, red, calidad, duracionVideoS = 49))
 
     private fun estado(
-        opciones: OpcionesRepeticion = OpcionesRepeticion(musicaId = PistaMusica.WAR_AROUND_US.id),
+        opciones: OpcionesRepeticion = OpcionesRepeticion(musicaId = PistaMusica.EXHILARATE.id),
         fase: FaseRepeticion = FaseRepeticion.Ajustando,
         preparacion: EstadoPreparacion = lista(),
         videos: List<VideoRepeticion> = emptyList(),
@@ -96,9 +96,12 @@ class RepeticionScreenTest {
             ETIQUETA_REPETICION_DESTACADOS,
             ETIQUETA_REPETICION_ORBITAS,
             ETIQUETA_REPETICION_MUSICA_PREFIJO + "ninguna",
-            ETIQUETA_REPETICION_MUSICA_PREFIJO + "war_around_us",
-            ETIQUETA_REPETICION_MUSICA_PREFIJO + "flux_rocker",
-            ETIQUETA_REPETICION_MUSICA_PREFIJO + "heroic_charge",
+            ETIQUETA_REPETICION_MUSICA_PREFIJO + "exhilarate",
+            ETIQUETA_REPETICION_MUSICA_PREFIJO + "ready_aim_fire",
+            ETIQUETA_REPETICION_MUSICA_PREFIJO + "blown_away",
+            ETIQUETA_REPETICION_MUSICA_PREFIJO + "eighties_action",
+            ETIQUETA_REPETICION_MUSICA_PREFIJO + "neolith",
+            ETIQUETA_REPETICION_MUSICA_PREFIJO + "arpanauts",
             ETIQUETA_REPETICION_ZONA_PREFIJO + "casa",
             ETIQUETA_REPETICION_EDITAR_ZONAS,
             ETIQUETA_REPETICION_GENERAR,
@@ -149,10 +152,10 @@ class RepeticionScreenTest {
         banco.pulsar(banco.conEtiqueta(ETIQUETA_REPETICION_VELOCIDAD))
         banco.pulsar(banco.conEtiqueta(ETIQUETA_REPETICION_LOGO))
         banco.pulsar(banco.conEtiqueta(ETIQUETA_REPETICION_MUSICA_PREFIJO + "ninguna"))
-        banco.pulsar(banco.conEtiqueta(ETIQUETA_REPETICION_MUSICA_PREFIJO + "heroic_charge"))
+        banco.pulsar(banco.conEtiqueta(ETIQUETA_REPETICION_MUSICA_PREFIJO + "blown_away"))
         assertEquals(listOf(false), velocidad)
         assertEquals(listOf(false), logo)
-        assertEquals(listOf(null, "heroic_charge"), musica)
+        assertEquals(listOf(null, "blown_away"), musica)
     }
 
     @Test
@@ -169,8 +172,8 @@ class RepeticionScreenTest {
                 assertTrue(boton.size.height >= OBJETIVO_MINIMO_DP * DENSIDAD)
                 assertTrue(banco.descripcion(boton).orEmpty().startsWith("Escuchar "))
             }
-            banco.pulsar(banco.conEtiqueta(ETIQUETA_REPETICION_PREVIA_PREFIJO + "flux_rocker"))
-            assertEquals(listOf("flux_rocker"), previas)
+            banco.pulsar(banco.conEtiqueta(ETIQUETA_REPETICION_PREVIA_PREFIJO + "ready_aim_fire"))
+            assertEquals(listOf("ready_aim_fire"), previas)
         }
         assertTrue("escuchar no debe elegir la pista", musica.isEmpty())
     }
@@ -178,9 +181,9 @@ class RepeticionScreenTest {
     @Test
     fun `la pista que suena enseña parar y las demas siguen con escuchar`() {
         TEMAS.forEach { oscuro ->
-            poner(estado().copy(pistaSonando = PistaMusica.HEROIC_CHARGE.id), oscuro = oscuro)
-            val suena = banco.conEtiqueta(ETIQUETA_REPETICION_PREVIA_PREFIJO + "heroic_charge")
-            val calla = banco.conEtiqueta(ETIQUETA_REPETICION_PREVIA_PREFIJO + "flux_rocker")
+            poner(estado().copy(pistaSonando = PistaMusica.BLOWN_AWAY.id), oscuro = oscuro)
+            val suena = banco.conEtiqueta(ETIQUETA_REPETICION_PREVIA_PREFIJO + "blown_away")
+            val calla = banco.conEtiqueta(ETIQUETA_REPETICION_PREVIA_PREFIJO + "ready_aim_fire")
             assertTrue(banco.descripcion(suena).orEmpty().startsWith("Parar la música"))
             assertTrue(banco.descripcion(calla).orEmpty().startsWith("Escuchar "))
         }
@@ -425,13 +428,13 @@ class RepeticionScreenTest {
         comprobarA440(estado().copy(longitudViajeM = 150.0))
     }
 
-    // Salir con la generación en marcha
+    // Salir con la generación en marcha: no pregunta, el vídeo sigue en segundo plano
 
     private val generandoRender =
         FaseRepeticion.Generando(ProgresoRepeticion.Renderizando(43, FormatoRender.VERTICAL_9_16))
 
     @Test
-    fun `atras mientras genera pregunta antes de cancelar y seguir no cancela`() {
+    fun `atras mientras genera sale directo y no cancela`() {
         var cancelar = 0
         var salidas = 0
         TEMAS.forEach { oscuro ->
@@ -440,34 +443,25 @@ class RepeticionScreenTest {
                 AccionesRepeticion(onCancelar = { cancelar++ }, onVolver = { salidas++ }),
                 oscuro,
             )
-            assertTrue("el atrás debe estar capturado", banco.hayAtrasCapturado())
+            assertFalse("el atrás no debe estar capturado", banco.hayAtrasCapturado())
             banco.pulsar(banco.conEtiqueta(ETIQUETA_VOLVER))
-            assertTrue(banco.todosLosTextos().contains("¿Cancelar la repetición?"))
-            assertTrue("texto cortado: ${banco.textosCortados()}", banco.textosCortados().isEmpty())
-            assertEquals(0, salidas)
-            banco.pulsar(banco.conEtiqueta(ETIQUETA_REPETICION_SALIR_SEGUIR))
-            assertEquals(0, cancelar)
-            assertEquals(0, salidas)
             assertFalse(banco.todosLosTextos().contains("¿Cancelar la repetición?"))
         }
+        assertEquals(0, cancelar)
+        assertEquals(TEMAS.size, salidas)
     }
 
     @Test
-    fun `confirmar la salida cancela la generacion y sale`() {
-        val orden = mutableListOf<String>()
+    fun `solo el boton Cancelar cancela la generacion`() {
+        var cancelar = 0
+        var salidas = 0
         poner(
             estado(fase = generandoRender),
-            AccionesRepeticion(onCancelar = { orden += "cancelar" }, onVolver = { orden += "volver" }),
+            AccionesRepeticion(onCancelar = { cancelar++ }, onVolver = { salidas++ }),
         )
-        banco.pulsar(banco.conEtiqueta(ETIQUETA_VOLVER))
-        banco.pulsar(banco.conEtiqueta(ETIQUETA_REPETICION_SALIR_CONFIRMAR))
-        assertEquals(listOf("cancelar", "volver"), orden)
-    }
-
-    @Test
-    fun `sin generar el atras no se captura y volver sale directo`() {
-        poner(estado())
-        assertFalse(banco.hayAtrasCapturado())
+        banco.pulsar(banco.conEtiqueta(ETIQUETA_REPETICION_CANCELAR))
+        assertEquals(1, cancelar)
+        assertEquals(0, salidas)
     }
 
     @Test

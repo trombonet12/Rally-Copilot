@@ -187,20 +187,29 @@ class AvisosTest {
     }
 
     @Test
-    fun `un puente corto sobre un torrente avisa por el nombre de la via`() {
-        val r = extraer(conPuente(200.0, 225.0) { it.copy(nombre = "Pont sobre el Torrent de Na Bàrbara") })
-        assertUno(TipoAviso.PUENTE, 200.0, r)
+    fun `un puente corto que cruza agua segun los datos avisa`() {
+        val vias = listOf(via(1, 0.0, 200.0), via(2, 200.0, 225.0), via(3, 225.0, 600.0))
+        val ctx = contexto(vias, mapOf(2L to etiquetas(bridge = "yes").copy(cruzaAgua = true)))
+        assertUno(TipoAviso.PUENTE, 200.0, extraer(ctx))
     }
 
     @Test
-    fun `un puente corto con un nombre que no es de agua no avisa`() {
-        assertTrue(extraer(conPuente(200.0, 225.0) { it.copy(nombre = "Carretera de Sóller") }).avisos.isEmpty())
+    fun `un puente corto sin cruce de agua o sin dato de agua no avisa`() {
+        listOf(false, null).forEach { dato ->
+            val ctx =
+                conPuente(200.0, 225.0).let {
+                    contexto(
+                        listOf(via(1, 0.0, 200.0), via(2, 200.0, 225.0), via(3, 225.0, 600.0)),
+                        mapOf(2L to etiquetas(bridge = "yes").copy(cruzaAgua = dato)),
+                    )
+                }
+            assertTrue(extraer(ctx).avisos.isEmpty())
+        }
     }
 
     @Test
-    fun `un puente corto con nombre de agua sin bridge no avisa`() {
-        val sinPuente = via(2, 200.0, 225.0).copy(nombre = "Torrent de Sa Riera")
-        assertTrue(extraer(contexto(listOf(via(1, 0.0, 200.0), sinPuente, via(3, 225.0, 600.0)))).avisos.isEmpty())
+    fun `un nombre de torrente sin dato de agua ya no basta para avisar`() {
+        assertTrue(extraer(conPuente(200.0, 225.0) { it.copy(nombre = "Pont del Torrent") }).avisos.isEmpty())
     }
 
     @Test

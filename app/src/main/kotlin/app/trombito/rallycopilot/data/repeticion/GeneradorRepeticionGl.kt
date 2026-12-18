@@ -33,10 +33,10 @@ import kotlin.math.ceil
 
 /**
  * El generador real de la repetición: del viaje de Room a un MP4 con terreno 3D, rótulos y música (ver
- * `docs/investigacion/repeticion-3d.md`). Se usa con la app abierta (la pantalla «Repetición» recoge el flujo), sin
- * servicio: la descarga del corredor, el render GL y la mezcla de la música corren en [dispositivo] y el flujo
- * emite el progreso. Todo lo que toca disco, red o GPU entra por los colaboradores de [ColaboradoresGeneracion.kt],
- * para probar el orden, los estados y la cancelación con falsos.
+ * `docs/investigacion/repeticion-3d.md`). Lo ejecuta `TrabajoRepeticionVideo` (WorkManager en primer plano, con la
+ * pantalla apagada o cerrada): la descarga del corredor, el render GL y la mezcla de la música corren en
+ * [dispositivo] y el flujo emite el progreso. Todo lo que toca disco, red o GPU entra por los colaboradores de
+ * [ColaboradoresGeneracion.kt], para probar el orden, los estados y la cancelación con falsos.
  *
  * Cancelar (el flujo o [cancelar]) detiene el render entre fotogramas y borra los temporales; un fallo esperable sale
  * como [ProgresoRepeticion.Fallo]. Si el codificador falla a resolución completa se reintenta a 720p y, si la música

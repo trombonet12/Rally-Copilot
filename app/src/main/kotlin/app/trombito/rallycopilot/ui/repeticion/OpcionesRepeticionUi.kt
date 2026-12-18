@@ -330,21 +330,27 @@ private fun opcionesIntensidad() =
 @StringRes
 internal fun PistaMusica.titulo(): Int =
     when (this) {
-        PistaMusica.WAR_AROUND_US -> R.string.repeticion_pista_war_around_us
-        PistaMusica.FLUX_ROCKER -> R.string.repeticion_pista_flux_rocker
-        PistaMusica.HEROIC_CHARGE -> R.string.repeticion_pista_heroic_charge
+        PistaMusica.EXHILARATE -> R.string.repeticion_pista_exhilarate
+        PistaMusica.READY_AIM_FIRE -> R.string.repeticion_pista_ready_aim_fire
+        PistaMusica.BLOWN_AWAY -> R.string.repeticion_pista_blown_away
+        PistaMusica.EIGHTIES_ACTION -> R.string.repeticion_pista_eighties_action
+        PistaMusica.NEOLITH -> R.string.repeticion_pista_neolith
+        PistaMusica.ARPANAUTS -> R.string.repeticion_pista_arpanauts
     }
 
 @StringRes
 private fun PistaMusica.estilo(): Int =
     when (this) {
-        PistaMusica.WAR_AROUND_US -> R.string.repeticion_pista_war_around_us_estilo
-        PistaMusica.FLUX_ROCKER -> R.string.repeticion_pista_flux_rocker_estilo
-        PistaMusica.HEROIC_CHARGE -> R.string.repeticion_pista_heroic_charge_estilo
+        PistaMusica.EXHILARATE -> R.string.repeticion_pista_exhilarate_estilo
+        PistaMusica.READY_AIM_FIRE -> R.string.repeticion_pista_ready_aim_fire_estilo
+        PistaMusica.BLOWN_AWAY -> R.string.repeticion_pista_blown_away_estilo
+        PistaMusica.EIGHTIES_ACTION -> R.string.repeticion_pista_eighties_action_estilo
+        PistaMusica.NEOLITH -> R.string.repeticion_pista_neolith_estilo
+        PistaMusica.ARPANAUTS -> R.string.repeticion_pista_arpanauts_estilo
     }
 
 /**
- * Las tres pistas CC0 y «Sin música», como opciones de radio de al menos 48 dp. Cada pista lleva su ▶/■ para
+ * Las seis pistas y «Sin música», como opciones de radio de al menos 48 dp. Cada pista lleva su ▶/■ para
  * escuchar un fragmento ([pistaSonando] es la que suena ahora).
  */
 @Composable

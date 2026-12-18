@@ -26,6 +26,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -69,7 +70,7 @@ fun AjustesSeccionScreen(
     FondoWrc(modifier) {
         Column(Modifier.fillMaxSize().safeDrawingPadding()) {
             BarraSuperior(stringResource(seccion.titulo()), acciones.onVolver)
-            val alto = altoPrevista(seccion)
+            val alto = altoPrevista(seccion, LocalDensity.current.fontScale)
             BoxWithConstraints(Modifier.weight(1f)) {
                 val altoDisponible = maxHeight
                 if (alto != null && previa != null && maxWidth > altoDisponible) {

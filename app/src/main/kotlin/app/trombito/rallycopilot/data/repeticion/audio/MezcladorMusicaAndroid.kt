@@ -41,7 +41,7 @@ private class EstadoCodificacion {
 }
 
 /**
- * Pone el audio sobre el MP4 del render: la pista de música CC0 (MP3 de `res/raw`, si la hay) decodificada con
+ * Pone el audio sobre el MP4 del render: la pista de música CC BY 4.0 (MP3 de `res/raw`, si la hay) decodificada con
  * `MediaCodec` y recortada o repetida con [AjustePcm] (duración exacta y fundido final), más la voz del copiloto
  * ([MezclaVoz]: sintetizada fuera de línea, con la música rebajada bajo ella). El resultado se codifica a AAC-LC y se
  * multiplexa junto al vídeo con `MediaMuxer`, que copia las muestras de vídeo sin recodificarlas. Bloqueante.

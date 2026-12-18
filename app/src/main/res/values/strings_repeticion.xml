@@ -45,12 +45,18 @@
     <string name="repeticion_intensidad_mucho">Mucho</string>
     <string name="repeticion_grupo_musica">Música</string>
     <string name="repeticion_musica_ninguna">Sin música</string>
-    <string name="repeticion_pista_war_around_us">War Around Us</string>
-    <string name="repeticion_pista_war_around_us_estilo">Épica</string>
-    <string name="repeticion_pista_flux_rocker">Flux Rocker</string>
-    <string name="repeticion_pista_flux_rocker_estilo">Rock</string>
-    <string name="repeticion_pista_heroic_charge">Heroic Charge</string>
-    <string name="repeticion_pista_heroic_charge_estilo">Heroica</string>
+    <string name="repeticion_pista_exhilarate">Exhilarate</string>
+    <string name="repeticion_pista_exhilarate_estilo">Rock</string>
+    <string name="repeticion_pista_ready_aim_fire">Ready Aim Fire</string>
+    <string name="repeticion_pista_ready_aim_fire_estilo">Hard rock</string>
+    <string name="repeticion_pista_blown_away">Blown Away</string>
+    <string name="repeticion_pista_blown_away_estilo">Electrónica</string>
+    <string name="repeticion_pista_eighties_action">Eighties Action</string>
+    <string name="repeticion_pista_eighties_action_estilo">Synthwave</string>
+    <string name="repeticion_pista_neolith">Neolith</string>
+    <string name="repeticion_pista_neolith_estilo">Rock pesado</string>
+    <string name="repeticion_pista_arpanauts">Arpanauts</string>
+    <string name="repeticion_pista_arpanauts_estilo">Chiptune</string>
     <string name="repeticion_grupo_privacidad">Zonas privadas</string>
     <string name="repeticion_zonas_ninguna">Sin zonas privadas</string>
     <string name="repeticion_zonas_editar">Editar en Ajustes</string>
@@ -79,7 +85,7 @@
     <string name="repeticion_progreso_descargando_mb">Faltan %1$d MB</string>
     <string name="repeticion_progreso_render">Generando vídeo · %1$d %%</string>
     <string name="repeticion_progreso_render_n">Vídeo %1$d de %2$d · %3$d %%</string>
-    <string name="repeticion_progreso_aviso">Deja la app abierta y la pantalla encendida</string>
+    <string name="repeticion_progreso_aviso">Puedes apagar la pantalla o usar otra app</string>
     <string name="repeticion_cancelar">Cancelar</string>
     <string name="repeticion_progreso_desc">Progreso de la repetición: %1$d %%</string>
 
@@ -112,10 +118,6 @@
     <string name="repeticion_guardado">Guardado en la galería</string>
     <string name="repeticion_guardado_error">No se pudo guardar en la galería. Usa Compartir.</string>
     <string name="repeticion_borrado">Vídeo borrado</string>
-    <string name="repeticion_salir_titulo">¿Cancelar la repetición?</string>
-    <string name="repeticion_salir_texto">Si sales ahora se pierde lo que llevas generado.</string>
-    <string name="repeticion_salir_confirmar">Cancelar y salir</string>
-    <string name="repeticion_salir_seguir">Seguir generando</string>
     <string name="repeticion_borrar_titulo">¿Borrar este vídeo?</string>
     <string name="repeticion_borrar_texto">Se borra del móvil. Si no lo has guardado en la galería o compartido, no se puede recuperar.</string>
     <string name="repeticion_borrar_confirmar">Borrar</string>
@@ -150,15 +152,23 @@
 
     <!-- Acerca de: música de la repetición -->
     <string name="acerca_musica_titulo">Música de la repetición</string>
-    <string name="acerca_musica_licencia">CC0 · dominio público</string>
     <string name="acerca_musica_abrir">Abrir la ficha de %1$s</string>
-    <string name="acerca_musica_war_around_us_titulo">War Around Us</string>
-    <string name="acerca_musica_war_around_us_autor">MusicByMisterbates</string>
-    <string name="acerca_musica_war_around_us_enlace">https://freesound.org/s/608811/</string>
-    <string name="acerca_musica_flux_rocker_titulo">Flux Rocker</string>
-    <string name="acerca_musica_flux_rocker_autor">BaDoink</string>
-    <string name="acerca_musica_flux_rocker_enlace">https://freesound.org/s/585938/</string>
-    <string name="acerca_musica_heroic_charge_titulo">Heroic Charge</string>
-    <string name="acerca_musica_heroic_charge_autor">code_box</string>
-    <string name="acerca_musica_heroic_charge_enlace">https://freesound.org/s/521417/</string>
+    <string name="acerca_musica_exhilarate_titulo">Exhilarate</string>
+    <string name="acerca_musica_exhilarate_atribucion">\"Exhilarate\" Kevin MacLeod (incompetech.com) Licensed under Creative Commons: By Attribution 4.0 License http://creativecommons.org/licenses/by/4.0/</string>
+    <string name="acerca_musica_exhilarate_enlace">https://incompetech.com/music/royalty-free/index.html?isrc=USUAN1300028</string>
+    <string name="acerca_musica_ready_aim_fire_titulo">Ready Aim Fire</string>
+    <string name="acerca_musica_ready_aim_fire_atribucion">\"Ready Aim Fire\" Kevin MacLeod (incompetech.com) Licensed under Creative Commons: By Attribution 4.0 License http://creativecommons.org/licenses/by/4.0/</string>
+    <string name="acerca_musica_ready_aim_fire_enlace">https://incompetech.com/music/royalty-free/index.html?isrc=USUAN1500002</string>
+    <string name="acerca_musica_blown_away_titulo">Blown Away</string>
+    <string name="acerca_musica_blown_away_atribucion">\"Blown Away\" Kevin MacLeod (incompetech.com) Licensed under Creative Commons: By Attribution 4.0 License http://creativecommons.org/licenses/by/4.0/</string>
+    <string name="acerca_musica_blown_away_enlace">https://incompetech.com/music/royalty-free/index.html?isrc=USUAN1200100</string>
+    <string name="acerca_musica_eighties_action_titulo">Eighties Action</string>
+    <string name="acerca_musica_eighties_action_atribucion">\"Eighties Action\" Kevin MacLeod (incompetech.com) Licensed under Creative Commons: By Attribution 4.0 License http://creativecommons.org/licenses/by/4.0/</string>
+    <string name="acerca_musica_eighties_action_enlace">https://incompetech.com/music/royalty-free/index.html?isrc=USUAN1100243</string>
+    <string name="acerca_musica_neolith_titulo">Neolith</string>
+    <string name="acerca_musica_neolith_atribucion">\"Neolith\" Kevin MacLeod (incompetech.com) Licensed under Creative Commons: By Attribution 4.0 License http://creativecommons.org/licenses/by/4.0/</string>
+    <string name="acerca_musica_neolith_enlace">https://incompetech.com/music/royalty-free/index.html?isrc=USUAN1100140</string>
+    <string name="acerca_musica_arpanauts_titulo">Arpanauts</string>
+    <string name="acerca_musica_arpanauts_atribucion">Music: Eric Skiff - Arpanauts - Resistor Anthems - Available at http://EricSkiff.com/music</string>
+    <string name="acerca_musica_arpanauts_enlace">https://ericskiff.com/music/</string>
 </resources>

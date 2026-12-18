@@ -1,0 +1,60 @@
+# Dependabot: Gradle (raiz), GitHub Actions y npm (/video, vídeo promocional con Remotion).
+# Semanal; minor+patch agrupados por ecosistema, majors en PRs individuales.
+# cooldown: no se propone una version hasta 7 dias despues de publicarse (14 las major); los paquetes
+# envenenados suelen retirarse en esos dias (auditoria SEG-2).
+version: 2
+updates:
+  - package-ecosystem: gradle
+    directory: /
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 5
+    cooldown:
+      default-days: 7
+      semver-major-days: 14
+    commit-message:
+      prefix: 'chore(deps)'
+    groups:
+      gradle-minor-patch:
+        update-types:
+          - minor
+          - patch
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 5
+    cooldown:
+      default-days: 7
+      semver-major-days: 14
+    commit-message:
+      prefix: 'chore(ci)'
+    groups:
+      actions-minor-patch:
+        update-types:
+          - minor
+          - patch
+
+  # /video: Remotion fija todos sus paquetes a la misma versión exacta; los majors se suben a mano
+  # (y todos a la vez) para no romper el render del promo.
+  - package-ecosystem: npm
+    directory: /video
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 5
+    cooldown:
+      default-days: 7
+      semver-major-days: 14
+    commit-message:
+      prefix: 'chore(deps)'
+    groups:
+      npm-minor-patch:
+        update-types:
+          - minor
+          - patch
+    ignore:
+      - dependency-name: remotion
+        update-types: ['version-update:semver-major']
+      - dependency-name: '@remotion/*'
+        update-types: ['version-update:semver-major']

@@ -100,7 +100,7 @@ internal fun Carrete(
 }
 
 /**
- * El carrete en reposo: la actual (70 %) y la siguiente (30 %) en una fila; sin siguiente, la actual a todo el
+ * El carrete en reposo: la actual (76 %) y la siguiente (24 %) en una fila; sin siguiente, la actual a todo el
  * ancho.
  */
 @Composable

@@ -78,11 +78,10 @@ private val SEPARACION_ETIQUETA = 4.dp
 internal val SEPARACION_TARJETAS = 6.dp
 
 /** La actual ocupa este reparto de la fila; la siguiente, el resto. */
-internal const val PESO_ACTUAL = 0.7f
-internal const val PESO_SIGUIENTE = 0.3f
+internal const val PESO_ACTUAL = 0.76f
+internal const val PESO_SIGUIENTE = 0.24f
 private val ANCHO_COLUMNA_DERECHA = 64.dp
 private val LADO_AVISO_ACTUAL = 14.dp
-private val LADO_ICONO_PEQUENO = 16.dp
 private val DISTANCIA_DP = 14.dp
 private val ALTO_FILA_DISTANCIA = 17.dp
 private val HUECO_TEXTO_DISTANCIA = 4.dp
@@ -168,7 +167,7 @@ internal fun altoTarjetasCarrete(compacta: Boolean): Dp {
 
 /**
  * Carrete de notas bajo el banner de maniobra (o arriba del todo en modo libre): en una misma fila, la nota actual a
- * la izquierda (70 %) y la siguiente a la derecha (30 %), del mismo alto y con todo centrado en vertical.
+ * la izquierda (76 %) y la siguiente a la derecha (24 %), del mismo alto y con todo centrado en vertical.
  *
  * La actual es una tarjeta de carbón con su icono de roadbook y el texto completo y sin abreviar en cursiva Black
  * («IZQUIERDA 6 MUY LARGA»), con la distancia («120 m») y los iconos de aviso debajo y la insignia ámbar «!» si pide
@@ -176,9 +175,8 @@ internal fun altoTarjetasCarrete(compacta: Boolean): Dp {
  * de alto fijo (dos líneas, partidas solo entre palabras y sin «…»; ver [TextoNotaFijo]) elegida para la peor nota
  * posible, así que no cambia de una nota a otra.
  *
- * Al cambiar la nota se anima (ver [Carrete]). La siguiente va compacta y sin palabras: su flecha, el grado en cifra
- * grande y los modificadores y avisos como
- * iconos pequeños (TalkBack lee la frase completa). Al cantarse la actual, todo el carrete se desliza hacia la
+ * Al cambiar la nota se anima (ver [Carrete]). La siguiente va compacta y sin palabras: solo su flecha y el grado en
+ * cifra grande (TalkBack lee la frase completa). Al cantarse la actual, todo el carrete se desliza hacia la
  * izquierda (la siguiente pasa a ser la actual) como un carrete de fotos. El texto es solo la curva: los avisos unidos
  * y el puente van como iconos; un aviso suelto (cruce, rasante…) es una nota más. Con [compacta] (pantalla apaisada)
  * las tarjetas son más bajas y la distancia va a un lado. Solo enseña las notas a 1000 m o menos ([enVentana]); sin
@@ -361,10 +359,8 @@ private fun ContenidoActual(
 }
 
 /**
- * La siguiente nota, compacta y sin palabras: la flecha de la curva, el grado en cifra grande (sin él en la horquilla,
- * la escuadra, los avisos y las notas simples) y, a un lado, sus modificadores y avisos como iconos. Todo centrado.
- * TalkBack
- * lee la frase completa.
+ * La siguiente nota, compacta y sin palabras: solo la flecha de la curva y el grado en cifra grande (sin él en la
+ * horquilla, la escuadra, los avisos y las notas simples). Todo centrado. TalkBack lee la frase completa.
  */
 @Composable
 internal fun TarjetaSiguiente(
@@ -406,7 +402,6 @@ internal fun TarjetaSiguiente(
                     modifier = Modifier.testTag(ETIQUETA_NOTA_GRADO_PREFIJO + 1),
                 )
             }
-            IconosCompactosDeLaNota(elemento, 1, color, LADO_ICONO_PEQUENO)
         }
     }
 }

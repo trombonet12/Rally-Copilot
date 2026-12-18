@@ -47,6 +47,27 @@ class LectorViasNotasTest {
     }
 
     @Test
+    fun `la decima columna cruza_agua es opcional y tolera valores raros`() {
+        val datos =
+            LectorViasNotas.leer(
+                sequenceOf(
+                    cabecera,
+                    linea("V", "1", "yes", "", "", "", "", "", "", "1"),
+                    linea("V", "2", "yes", "", "", "", "", "", "", "0"),
+                    linea("V", "3", "yes", "", "", "", "", "", "", ""),
+                    linea("V", "4", "yes", "", "", "", "", "", "", "quizas"),
+                    linea("V", "5", "yes", "", "", "", "", "", ""),
+                ),
+            )
+        assertEquals(0, datos.descartadas)
+        assertEquals(true, datos.etiquetas.getValue(1L).cruzaAgua)
+        assertEquals(false, datos.etiquetas.getValue(2L).cruzaAgua)
+        assertNull(datos.etiquetas.getValue(3L).cruzaAgua)
+        assertNull(datos.etiquetas.getValue(4L).cruzaAgua)
+        assertNull(datos.etiquetas.getValue(5L).cruzaAgua)
+    }
+
+    @Test
     fun `cuenta y salta las lineas malformadas`() {
         val datos =
             LectorViasNotas.leer(

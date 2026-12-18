@@ -25,36 +25,51 @@ import app.trombito.rallycopilot.ui.theme.Espacio
 const val ETIQUETA_ACERCA_MUSICA = "acerca-musica"
 const val ETIQUETA_ACERCA_PISTA_PREFIJO = "acerca-pista-"
 
-/** Una pista de música empaquetada: título, autor y ficha de Freesound (todo CC0). */
+/** Una pista de música empaquetada: título, atribución exacta del autor (CC BY 4.0) y enlace a su página. */
 internal class PistaAtribuida(
     @StringRes val titulo: Int,
-    @StringRes val autor: Int,
+    @StringRes val atribucion: Int,
     @StringRes val enlace: Int,
 )
 
-/** Las tres pistas CC0 de la repetición, en el orden en que se ofrecen. */
+/** Las seis pistas CC BY 4.0 de la repetición, en el orden en que se ofrecen. */
 internal val PISTAS_ATRIBUIDAS: List<PistaAtribuida> =
     listOf(
         PistaAtribuida(
-            R.string.acerca_musica_war_around_us_titulo,
-            R.string.acerca_musica_war_around_us_autor,
-            R.string.acerca_musica_war_around_us_enlace,
+            R.string.acerca_musica_exhilarate_titulo,
+            R.string.acerca_musica_exhilarate_atribucion,
+            R.string.acerca_musica_exhilarate_enlace,
         ),
         PistaAtribuida(
-            R.string.acerca_musica_flux_rocker_titulo,
-            R.string.acerca_musica_flux_rocker_autor,
-            R.string.acerca_musica_flux_rocker_enlace,
+            R.string.acerca_musica_ready_aim_fire_titulo,
+            R.string.acerca_musica_ready_aim_fire_atribucion,
+            R.string.acerca_musica_ready_aim_fire_enlace,
         ),
         PistaAtribuida(
-            R.string.acerca_musica_heroic_charge_titulo,
-            R.string.acerca_musica_heroic_charge_autor,
-            R.string.acerca_musica_heroic_charge_enlace,
+            R.string.acerca_musica_blown_away_titulo,
+            R.string.acerca_musica_blown_away_atribucion,
+            R.string.acerca_musica_blown_away_enlace,
+        ),
+        PistaAtribuida(
+            R.string.acerca_musica_eighties_action_titulo,
+            R.string.acerca_musica_eighties_action_atribucion,
+            R.string.acerca_musica_eighties_action_enlace,
+        ),
+        PistaAtribuida(
+            R.string.acerca_musica_neolith_titulo,
+            R.string.acerca_musica_neolith_atribucion,
+            R.string.acerca_musica_neolith_enlace,
+        ),
+        PistaAtribuida(
+            R.string.acerca_musica_arpanauts_titulo,
+            R.string.acerca_musica_arpanauts_atribucion,
+            R.string.acerca_musica_arpanauts_enlace,
         ),
     )
 
 /**
- * Sección «Música de la repetición» de Acerca de: por pista, título y autor, la licencia CC0 y su enlace (al tocarla
- * se abre la ficha).
+ * Sección «Música de la repetición» de Acerca de: por pista, título, atribución exacta (autor y licencia CC BY 4.0)
+ * y enlace (al tocarla se abre la página de la pista).
  */
 @Composable
 internal fun SeccionMusicaAcercaDe(modifier: Modifier = Modifier) {
@@ -79,7 +94,7 @@ private fun FilaPista(
     pista: PistaAtribuida,
 ) {
     val titulo = stringResource(pista.titulo)
-    val autor = stringResource(pista.autor)
+    val atribucion = stringResource(pista.atribucion)
     val enlace = stringResource(pista.enlace)
     val abrir = stringResource(R.string.acerca_musica_abrir, titulo)
     val uri = LocalUriHandler.current
@@ -94,12 +109,12 @@ private fun FilaPista(
             fontWeight = FontWeight.SemiBold,
             color = MaterialTheme.colorScheme.onSurface,
         )
-        Text(text = autor, style = Ayuda, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(text = atribucion, style = Ayuda, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        // Solo el sitio: la dirección entera no cabe en una línea y se partiría; al tocar se abre la completa.
         Text(
-            text = stringResource(R.string.acerca_musica_licencia),
+            text = enlace.removePrefix("https://").substringBefore('/'),
             style = Ayuda,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            color = MaterialTheme.colorScheme.primary,
         )
-        Text(text = enlace, style = Ayuda, color = MaterialTheme.colorScheme.primary)
     }
 }

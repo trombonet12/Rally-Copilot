@@ -1328,11 +1328,13 @@ publicada (2026-12-11)
 - Salida de minirotondas; salto de ancho al aparecer la nota siguiente; destello de 1–2 fotogramas de la ruta antes de ocultarla.
 - Repetición: horizonte de la cámara en valles cerrados (13–54 % de visibilidad parcial); medición en el Poco F3 por USB.
 - Test intermitente `UncaughtExceptionsBeforeTest` (una excepción de corrutina de otro test se cuela en el siguiente `runTest`).
-- Pendiente de antes: aviso de paso de peatones en el cuaderno impreso (si Joan lo quiere), topónimos de Vosk, NAP de la DGT.
+- Aviso de paso de peatones también en el cuaderno impreso (decidido por Joan, 2026-12-18).
+- Pendiente de antes: topónimos de Vosk, NAP de la DGT.
 
 ## Más adelante
 - Retoques de H29b aplazados para no retrasar la v1.8.0: iconos por categoría en la búsqueda, Dibujar ruta con la plantilla «mapa con panel» y un solo snackbar en toda la app.
-- Pendientes de hitos anteriores: prueba en coche (H14), topónimos que Vosk no reconoce, condiciones del NAP de la DGT y del CNIG, «Abrir con» desde gestores de archivos reales, H11 (voz de Moya) y H12 (Play).
+- Pendientes de hitos anteriores: topónimos que Vosk no reconoce, condiciones del NAP de la DGT y del CNIG, «Abrir con» desde gestores de archivos reales, H11 (voz de Moya) y H12 (Play).
+- **H14 (prueba en coche): descartado** (2026-12-18); lo cubre conducir con la 2.5. **H11** (voz de Moya) sigue vigente.
 
 ## Cambios respecto a la propuesta inicial
 - **H1** deja el corredor z17–18 y la zona manual z18–19 para **H9**, porque dependen de rutas y tramos guardados.

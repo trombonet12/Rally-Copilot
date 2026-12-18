@@ -13,6 +13,11 @@ data class EtiquetasVia(
     val width: Double?,
     val hazard: String?,
     val surface: String?,
+    /**
+     * El puente cruza agua (río, torrente, canal): `true`/`false` si el registro `V` trae la décima columna
+     * `cruza_agua` (`1`/`0`); `null` si los datos son anteriores o la columna va vacía (desconocido).
+     */
+    val cruzaAgua: Boolean? = null,
 )
 
 /** Nodo con aviso (resalto, vado, paso a nivel, stop, semáforo…); [tipo] es el texto crudo del archivo. */
@@ -84,7 +89,8 @@ data class DatosNotasVias(
  */
 object LectorViasNotas {
     const val CABECERA = "#vias-notas v1"
-    private const val CAMPOS_V = 9
+    private const val CAMPOS_V_ANTIGUO = 9
+    private const val CAMPOS_V = 10
     private const val CAMPOS_N = 3
     private const val CAMPOS_P = 4
     private const val ESCALA_COORD = 1_000_000.0
@@ -96,6 +102,7 @@ object LectorViasNotas {
     private const val COL_V_WIDTH = 6
     private const val COL_V_HAZARD = 7
     private const val COL_V_SURFACE = 8
+    private const val COL_V_CRUZA_AGUA = 9
     private const val COL_P_ALTURAS = 3
 
     /** @throws IllegalArgumentException si falta la cabecera `#vias-notas v1` o es de otra versión. */
@@ -124,7 +131,7 @@ object LectorViasNotas {
 
     private fun analizarV(c: List<String>): Pair<Long, EtiquetasVia>? {
         val id = c.getOrNull(1)?.trim()?.toLongOrNull()
-        return if (c.size != CAMPOS_V || id == null) {
+        return if ((c.size != CAMPOS_V && c.size != CAMPOS_V_ANTIGUO) || id == null) {
             null
         } else {
             id to
@@ -136,6 +143,7 @@ object LectorViasNotas {
                     width = campo(c[COL_V_WIDTH])?.toDoubleOrNull()?.takeIf { it.isFinite() },
                     hazard = campo(c[COL_V_HAZARD]),
                     surface = campo(c[COL_V_SURFACE]),
+                    cruzaAgua = if (c.size == CAMPOS_V) booleano(c[COL_V_CRUZA_AGUA]) else null,
                 )
         }
     }
@@ -186,4 +194,12 @@ object LectorViasNotas {
     }
 
     private fun campo(texto: String): String? = texto.trim().ifEmpty { null }
+
+    /** `1`/`yes`/`true` → true; `0`/`no`/`false` → false; vacío o cualquier otra cosa → null (desconocido). */
+    private fun booleano(texto: String): Boolean? =
+        when (texto.trim().lowercase()) {
+            "1", "yes", "true" -> true
+            "0", "no", "false" -> false
+            else -> null
+        }
 }

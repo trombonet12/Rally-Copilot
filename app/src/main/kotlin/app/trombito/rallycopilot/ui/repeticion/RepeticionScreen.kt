@@ -1,6 +1,5 @@
 package app.trombito.rallycopilot.ui.repeticion
 
-import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -33,7 +32,6 @@ import app.trombito.rallycopilot.motor.repeticion.DuracionVideo
 import app.trombito.rallycopilot.motor.repeticion.FormatoRender
 import app.trombito.rallycopilot.motor.repeticion.FormatoVideo
 import app.trombito.rallycopilot.motor.repeticion.OpcionesRepeticion
-import app.trombito.rallycopilot.ui.comun.MantenerPantallaEncendida
 import app.trombito.rallycopilot.ui.comun.PantallaWrc
 import app.trombito.rallycopilot.ui.theme.Ayuda
 import app.trombito.rallycopilot.ui.theme.Espacio
@@ -93,18 +91,12 @@ fun RepeticionScreen(
     vistaPrevia: VistaPrevia = PREVIA_PLACEHOLDER,
 ) {
     val avisos = remember { SnackbarHostState() }
-    val confirmarSalida = remember { mutableStateOf(false) }
     val videoABorrar = remember { mutableStateOf<VideoRepeticion?>(null) }
-    // Atrás (gesto o flecha) con la generación en marcha pregunta antes de tirar lo hecho.
-    val volver: () -> Unit = { if (estado.generando) confirmarSalida.value = true else acciones.onVolver() }
-    BackHandler(enabled = estado.generando) { confirmarSalida.value = true }
     val accionesLista = remember(acciones) { acciones.copy(onBorrar = { videoABorrar.value = it }) }
     AvisoRepeticion(estado, avisos, acciones.onMensajeVisto)
-    // Mientras se descarga o se pinta no se apaga la pantalla: la generación va con la app abierta.
-    if (estado.generando) MantenerPantallaEncendida()
     PantallaWrc(
         titulo = stringResource(R.string.repeticion_titulo),
-        onVolver = volver,
+        onVolver = acciones.onVolver,
         modifier = modifier,
     ) {
         Box(Modifier.weight(1f)) {
@@ -132,7 +124,7 @@ fun RepeticionScreen(
             }
         }
     }
-    DialogosRepeticion(estado, acciones, confirmarSalida, videoABorrar)
+    DialogosRepeticion(estado, acciones, videoABorrar)
 }
 
 private fun LazyListScope.contenidoSegunFase(

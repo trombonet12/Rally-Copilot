@@ -84,8 +84,8 @@ internal fun textoDeLaPreparacion(preparacion: Preparacion): String =
     }
 
 /**
- * El panel de progreso: fase y porcentaje, barra, aviso de dejar la app abierta y «Cancelar». La pantalla se mantiene
- * encendida desde `RepeticionScreen`, que no se desecha al desplazar la lista.
+ * El panel de progreso: fase y porcentaje, barra, aviso de que sigue en segundo plano (se puede apagar la pantalla
+ * o usar otra app) y «Cancelar».
  */
 @Composable
 internal fun PanelProgreso(

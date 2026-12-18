@@ -64,6 +64,10 @@ private val ALTO_ESTANDAR = 168.dp
 
 // Lo justo para el paso «Muy grande» (cartel y nota: 224 dp) con el relleno de la tarjeta; Normal queda centrado.
 private val ALTO_TEXTO = 252.dp
+
+// Con letra del sistema mayor que 1,0 el cartel y las notas piden más alto (la frase y la distancia crecen): dp por
+// cada 1,0 de escala de más.
+private val EXTRA_TEXTO_POR_ESCALA = 80.dp
 private val ALTO_BARRA = 44.dp
 private val MARGEN_BARRA = 12.dp
 private val ANCHO_ETIQUETA_AVISO = 44.dp
@@ -72,13 +76,19 @@ private const val GROSOR_PISTA = 4f
 private const val RADIO_AVISO = 9f
 private const val LADO_CURVA = 12f
 
-/** Alto de la vista previa fija de una subpantalla (160 a 200 dp): el mayor de sus grupos, o null si no tiene. */
-internal fun altoPrevista(seccion: SeccionAjustes): Dp? =
+/**
+ * Alto de la vista previa fija de una subpantalla (160 a 272 dp): el mayor de sus grupos, o null si no tiene. Con letra
+ * del sistema mayor ([escalaFuente] > 1) la del texto de conducción crece para que «Muy grande» no se corte.
+ */
+internal fun altoPrevista(
+    seccion: SeccionAjustes,
+    escalaFuente: Float = 1f,
+): Dp? =
     seccion.grupos().maxOfOrNull {
         when (it.previa) {
             PrevistaAjustes.COPILOTO, PrevistaAjustes.MAPA, PrevistaAjustes.VOZ -> ALTO_COPILOTO
             PrevistaAjustes.NOTAS -> ALTO_NOTAS
-            PrevistaAjustes.TEXTO -> ALTO_TEXTO
+            PrevistaAjustes.TEXTO -> ALTO_TEXTO + EXTRA_TEXTO_POR_ESCALA * (escalaFuente - 1f).coerceAtLeast(0f)
             else -> ALTO_ESTANDAR
         }
     }

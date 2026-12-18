@@ -1,45 +1,11 @@
 package app.trombito.rallycopilot.motor.notas
 
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
-import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** Criterio de agua por nombre y seguimiento de un puente notorio (longitud mínima de tablero continuo). */
+/** Seguimiento de un puente notorio (longitud mínima de tablero continuo). */
 class PuentesNotoriosTest {
-    @Test
-    fun `los nombres de torrente, riera, rio, barranco o canal cruzan agua`() {
-        val nombres =
-            listOf(
-                "Pont del Torrent de Pareis",
-                "Puente sobre el río Segura",
-                "Pont de sa Riera",
-                "Pont sobre el Riu Mijares",
-                "Puente del Barranco Hondo",
-                "Pont del Barranc de Biniaraix",
-                "Puente del canal",
-                "PUENTE SOBRE EL TORRENTE",
-            )
-        nombres.forEach { assertTrue(it, AguaDePuente.cruzaAgua(it)) }
-    }
-
-    @Test
-    fun `un nombre sin agua o ausente no cruza agua`() {
-        val nombres =
-            listOf(
-                "Carretera de Sóller",
-                "Pont d'Inca",
-                "Puente de la Constitución",
-                "Puente sobre la vía",
-                "Carrer del Rioja",
-                "Rioseco",
-            )
-        nombres.forEach { assertFalse(it, AguaDePuente.cruzaAgua(it)) }
-        assertFalse(AguaDePuente.cruzaAgua(null))
-        assertFalse(AguaDePuente.cruzaAgua(""))
-    }
-
     @Test
     fun `el tablero avisa al llegar a 40 m desde donde empezo`() {
         val seguimiento = SeguimientoPuente()
@@ -61,10 +27,18 @@ class PuentesNotoriosTest {
     }
 
     @Test
-    fun `un nombre de agua avisa en la primera muestra aunque sea corto`() {
+    fun `una via marcada como cruce de agua avisa en la primera muestra aunque sea corta`() {
         val seguimiento = SeguimientoPuente()
-        val aviso = seguimiento.actualizar(100.0, true, "Pont del Torrent")
+        val aviso = seguimiento.actualizar(100.0, true, true)
         assertEquals(100.0, aviso?.posicionM)
-        assertNull(seguimiento.actualizar(105.0, true, "Pont del Torrent"))
+        assertNull(seguimiento.actualizar(105.0, true, true))
+    }
+
+    @Test
+    fun `una via que no cruza agua o sin dato solo avisa por longitud`() {
+        listOf(false, null).forEach { dato ->
+            val seguimiento = SeguimientoPuente()
+            (200..220 step 5).forEach { assertNull(seguimiento.actualizar(it.toDouble(), true, dato)) }
+        }
     }
 }

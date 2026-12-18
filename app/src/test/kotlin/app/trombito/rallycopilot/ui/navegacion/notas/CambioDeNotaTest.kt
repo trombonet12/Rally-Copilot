@@ -51,7 +51,7 @@ class CambioDeNotaTest : CarreteNotasBase() {
         assertEquals(1, banco.etiquetas(ETIQUETA_NOTA_PREFIJO + "1").size)
         val principal = fila(0).boundsInRoot
         val siguiente = fila(1).boundsInRoot
-        assertEquals(0.7f, principal.width / (principal.width + siguiente.width), 0.01f)
+        assertEquals(PESO_ACTUAL, principal.width / (principal.width + siguiente.width), 0.01f)
         assertTrue(siguiente.left >= principal.right)
     }
 

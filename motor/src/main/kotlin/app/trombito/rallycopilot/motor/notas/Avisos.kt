@@ -443,7 +443,7 @@ private class LectorTramos(
                 // Un puente a más de RADIO_PUENTE_M es un hueco (la ruta no va por él, pero no lo corta): se conserva.
                 if (!puenteLejano(coincidencia, banderas)) {
                     val enPuente = esPuenteDeLaRuta(coincidencia, banderas)
-                    puente.actualizar(s, enPuente, coincidencia.via.nombre)?.let(avisos::add)
+                    puente.actualizar(s, enPuente, etiquetas?.cruzaAgua)?.let(avisos::add)
                 }
                 actualizarPeligro(s, etiquetas?.hazard)
             }

@@ -348,10 +348,10 @@ class GeneradorRepeticionGlTest {
 
     @Test
     fun `con musica mezcla la pista con la duracion del guion y renombra la mezcla`() {
-        val pasos = generar(corta.copy(musicaId = PistaMusica.FLUX_ROCKER.id))
+        val pasos = generar(corta.copy(musicaId = PistaMusica.READY_AIM_FIRE.id))
         val fin = pasos.last() as ProgresoRepeticion.Terminado
         assertEquals(1, mezclador.llamadas)
-        assertEquals(PistaMusica.FLUX_ROCKER, mezclador.ultimaPista)
+        assertEquals(PistaMusica.READY_AIM_FIRE, mezclador.ultimaPista)
         assertEquals(30.0, mezclador.ultimaDuracion, 0.0)
         assertTrue(File(fin.rutas.single()).readText().startsWith("mezcla"))
         assertEquals(1, archivos().size)
@@ -360,7 +360,7 @@ class GeneradorRepeticionGlTest {
     @Test
     fun `si la musica no se puede mezclar el video sale sin ella`() {
         mezclador.fallar = true
-        val pasos = generar(corta.copy(musicaId = PistaMusica.WAR_AROUND_US.id))
+        val pasos = generar(corta.copy(musicaId = PistaMusica.EXHILARATE.id))
         val fin = pasos.last() as ProgresoRepeticion.Terminado
         assertTrue(File(fin.rutas.single()).readText().startsWith("video"))
         assertEquals(1, archivos().size)
@@ -392,7 +392,7 @@ class GeneradorRepeticionGlTest {
     fun `si la voz falla pero hay musica se reintenta solo con la musica`() {
         cargador.viaje = viajeConCurva()
         mezclador.fallarConVoz = true
-        val pasos = generar(corta.copy(musicaId = PistaMusica.WAR_AROUND_US.id))
+        val pasos = generar(corta.copy(musicaId = PistaMusica.EXHILARATE.id))
         val fin = pasos.last() as ProgresoRepeticion.Terminado
         assertEquals(2, mezclador.llamadas)
         assertTrue(mezclador.ultimasVoces.isEmpty())
@@ -422,7 +422,7 @@ class GeneradorRepeticionGlTest {
     fun `los temporales nunca acaban en mp4 ni se confunden con un video`() {
         val vistos = ArrayList<String>()
         render.alFotograma = { vistos += dir.listFiles().orEmpty().map { it.name } }
-        generar(corta.copy(musicaId = PistaMusica.HEROIC_CHARGE.id))
+        generar(corta.copy(musicaId = PistaMusica.BLOWN_AWAY.id))
         val temporales = vistos.filter { !it.endsWith(".mp4") }
         assertTrue(temporales.isNotEmpty() && temporales.all { it.endsWith(".tmp") })
         assertTrue(vistos.none { it.endsWith(".mp4") })
