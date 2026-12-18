@@ -2,6 +2,7 @@ package app.trombito.rallycopilot.ui.repeticion
 
 import app.trombito.rallycopilot.domain.repeticion.AlmacenVideosRepeticion
 import app.trombito.rallycopilot.domain.repeticion.CalidadSatelite
+import app.trombito.rallycopilot.domain.repeticion.EstadoTrabajoRepeticion
 import app.trombito.rallycopilot.domain.repeticion.GaleriaVideos
 import app.trombito.rallycopilot.domain.repeticion.GeneradorRepeticion
 import app.trombito.rallycopilot.domain.repeticion.PistaMusica
@@ -10,20 +11,18 @@ import app.trombito.rallycopilot.domain.repeticion.PreviaMusica
 import app.trombito.rallycopilot.domain.repeticion.ProgresoRepeticion
 import app.trombito.rallycopilot.domain.repeticion.RedDisponible
 import app.trombito.rallycopilot.domain.repeticion.RepositorioZonasPrivadas
+import app.trombito.rallycopilot.domain.repeticion.SegundoPlanoRepeticion
 import app.trombito.rallycopilot.domain.repeticion.VideoRepeticion
 import app.trombito.rallycopilot.domain.repeticion.ZonaPrivadaGuardada
 import app.trombito.rallycopilot.motor.repeticion.FormatoRender
 import app.trombito.rallycopilot.motor.repeticion.OpcionesRepeticion
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.flow
-import kotlinx.coroutines.flow.transformWhile
+import kotlinx.coroutines.flow.emptyFlow
 
-/** Una llamada a `generar` del [FalsoGeneradorRepeticion]. */
+/** Una llamada a `lanzar` del [FalsoSegundoPlano]. */
 data class LlamadaGenerar(
     val idRecorrido: Long,
     val opciones: OpcionesRepeticion,
@@ -31,27 +30,16 @@ data class LlamadaGenerar(
 )
 
 /**
- * [GeneradorRepeticion] de pruebas: devuelve la [preparacion] que se le diga, apunta cada llamada y deja al test
- * decidir el progreso con [emitir] (el flujo acaba tras un [ProgresoRepeticion.Terminado] o un
- * [ProgresoRepeticion.Fallo]).
+ * [GeneradorRepeticion] de pruebas: devuelve la [preparacion] que se le diga y apunta cada llamada a `preparar`. La
+ * generación ya no la recoge la pantalla (va por el [FalsoSegundoPlano]), así que `generar` no emite nada.
  */
 class FalsoGeneradorRepeticion(
     var preparacion: Preparacion = Preparacion(0, RedDisponible.WIFI, CalidadSatelite.DETALLE_Z18, duracionVideoS = 49),
 ) : GeneradorRepeticion {
     val preparaciones = mutableListOf<OpcionesRepeticion>()
-    val generaciones = mutableListOf<LlamadaGenerar>()
-    var cancelaciones = 0
-        private set
 
     /** Si no es null, `preparar` lo lanza. */
     var errorAlPreparar: Exception? = null
-
-    /** Si no es null, `generar` lo lanza al empezar a recoger. */
-    var errorAlGenerar: Exception? = null
-
-    private val progreso = MutableSharedFlow<ProgresoRepeticion>(extraBufferCapacity = 64)
-
-    suspend fun emitir(paso: ProgresoRepeticion) = progreso.emit(paso)
 
     override suspend fun preparar(
         idRecorrido: Long,
@@ -66,18 +54,45 @@ class FalsoGeneradorRepeticion(
         idRecorrido: Long,
         opciones: OpcionesRepeticion,
         permitirDatosMoviles: Boolean,
-    ): Flow<ProgresoRepeticion> {
-        generaciones += LlamadaGenerar(idRecorrido, opciones, permitirDatosMoviles)
-        errorAlGenerar?.let { error -> return flow { throw error } }
-        return progreso.asSharedFlow().transformWhile { paso ->
-            emit(paso)
-            paso !is ProgresoRepeticion.Terminado && paso !is ProgresoRepeticion.Fallo
-        }
+    ): Flow<ProgresoRepeticion> = emptyFlow()
+
+    override fun cancelar() = Unit
+}
+
+/**
+ * [SegundoPlanoRepeticion] de pruebas: apunta lanzamientos y cancelaciones y deja al test decidir el estado del trabajo
+ * con [poner]. `lanzar` deja el trabajo `EnCurso(Preparando)`, como el real.
+ */
+class FalsoSegundoPlano(
+    inicial: EstadoTrabajoRepeticion = EstadoTrabajoRepeticion.Inactivo,
+) : SegundoPlanoRepeticion {
+    val lanzamientos = mutableListOf<LlamadaGenerar>()
+    val cancelaciones = mutableListOf<Long>()
+
+    /** Si no es null, `lanzar` lo lanza. */
+    var errorAlLanzar: Exception? = null
+
+    private val estado = MutableStateFlow(inicial)
+
+    fun poner(nuevo: EstadoTrabajoRepeticion) {
+        estado.value = nuevo
     }
 
-    override fun cancelar() {
-        cancelaciones++
+    override fun lanzar(
+        idRecorrido: Long,
+        opciones: OpcionesRepeticion,
+        permitirDatosMoviles: Boolean,
+    ) {
+        errorAlLanzar?.let { throw it }
+        lanzamientos += LlamadaGenerar(idRecorrido, opciones, permitirDatosMoviles)
+        estado.value = EstadoTrabajoRepeticion.EnCurso(ProgresoRepeticion.Preparando)
     }
+
+    override fun cancelar(idRecorrido: Long) {
+        cancelaciones += idRecorrido
+    }
+
+    override fun observar(idRecorrido: Long): Flow<EstadoTrabajoRepeticion> = estado
 }
 
 /** [PreviaMusica] de pruebas: guarda qué suena y cuántas veces se paró. */

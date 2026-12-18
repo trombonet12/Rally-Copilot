@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-    Las pistas de música CC0 de la repetición se cargan por su id de recurso desde el render: que el reductor de
+    Las pistas de música CC BY de la repetición se cargan por su id de recurso desde el render: que el reductor de
     recursos de la release no las quite aunque no las vea usadas.
 -->
 <resources

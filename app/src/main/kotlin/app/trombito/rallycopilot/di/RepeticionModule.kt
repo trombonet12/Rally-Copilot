@@ -15,6 +15,7 @@ import app.trombito.rallycopilot.data.repeticion.RelieveArchivo
 import app.trombito.rallycopilot.data.repeticion.RelieveViaje
 import app.trombito.rallycopilot.data.repeticion.RenderVideo
 import app.trombito.rallycopilot.data.repeticion.RenderVideoGl
+import app.trombito.rallycopilot.data.repeticion.SegundoPlanoRepeticionWork
 import app.trombito.rallycopilot.data.repeticion.audio.MezcladorMusicaAndroid
 import app.trombito.rallycopilot.data.repeticion.audio.PreviaMusicaAndroid
 import app.trombito.rallycopilot.domain.repeticion.AlmacenVideosRepeticion
@@ -22,6 +23,7 @@ import app.trombito.rallycopilot.domain.repeticion.GaleriaVideos
 import app.trombito.rallycopilot.domain.repeticion.GeneradorRepeticion
 import app.trombito.rallycopilot.domain.repeticion.PreviaMusica
 import app.trombito.rallycopilot.domain.repeticion.RepositorioZonasPrivadas
+import app.trombito.rallycopilot.domain.repeticion.SegundoPlanoRepeticion
 import dagger.Binds
 import dagger.Module
 import dagger.hilt.InstallIn
@@ -64,6 +66,9 @@ abstract class RepeticionModule {
 
     @Binds
     abstract fun galeriaVideos(implementacion: GaleriaVideosMediaStore): GaleriaVideos
+
+    @Binds
+    abstract fun segundoPlanoRepeticion(implementacion: SegundoPlanoRepeticionWork): SegundoPlanoRepeticion
 
     @Binds
     abstract fun repositorioZonasPrivadas(

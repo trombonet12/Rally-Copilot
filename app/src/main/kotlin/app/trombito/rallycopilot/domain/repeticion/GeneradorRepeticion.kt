@@ -102,8 +102,8 @@ sealed interface ProgresoRepeticion {
 }
 
 /**
- * Genera la repetición en vídeo de un viaje. Se usa con la app abierta (pantalla con progreso), sin servicio en
- * segundo plano.
+ * Genera la repetición en vídeo de un viaje. Lo recoge el trabajo en segundo plano (servicio en primer plano, ver
+ * [SegundoPlanoRepeticion]), que sigue con la pantalla cerrada; la pantalla solo observa su estado y usa [preparar].
  *
  * Contrato para quien lo implementa (el render real, `GeneradorRepeticionGl`):
  * - Los MP4 se escriben en `AlmacenVideosRepeticion.directorioDe(idRecorrido)` con el nombre

@@ -145,18 +145,32 @@ class AjustesRepeticionPantallasTest {
     // Acerca de: música
 
     @Test
-    fun `Acerca de lista las tres pistas con titulo, autor, CC0 y enlace`() {
-        banco.poner { RallyCopilotTheme { AcercaDeScreen(version = "2.4.0", onVolver = {}) } }
+    fun `Acerca de lista las seis pistas con titulo, atribucion CC BY y enlace`() {
+        banco.poner { RallyCopilotTheme { AcercaDeScreen(version = "2.6.0", onVolver = {}) } }
         assertTrue(banco.hay(ETIQUETA_ACERCA_MUSICA))
-        val esperadas =
+        val licencia =
+            "Licensed under Creative Commons: By Attribution 4.0 License http://creativecommons.org/licenses/by/4.0/"
+        val incompetech = "https://incompetech.com/music/royalty-free/index.html?isrc="
+        val macleod =
             listOf(
-                listOf("War Around Us", "MusicByMisterbates", "https://freesound.org/s/608811/"),
-                listOf("Flux Rocker", "BaDoink", "https://freesound.org/s/585938/"),
-                listOf("Heroic Charge", "code_box", "https://freesound.org/s/521417/"),
+                "Exhilarate" to "USUAN1300028",
+                "Ready Aim Fire" to "USUAN1500002",
+                "Blown Away" to "USUAN1200100",
+                "Eighties Action" to "USUAN1100243",
+                "Neolith" to "USUAN1100140",
+            ).map { (titulo, isrc) ->
+                listOf(titulo, "\"$titulo\" Kevin MacLeod (incompetech.com) $licencia", incompetech + isrc)
+            }
+        val skiff =
+            listOf(
+                "Arpanauts",
+                "Music: Eric Skiff - Arpanauts - Resistor Anthems - Available at http://EricSkiff.com/music",
+                "https://ericskiff.com/music/",
             )
+        val esperadas = macleod + listOf(skiff)
         esperadas.forEachIndexed { indice, datos ->
             val textos = banco.textos(banco.conEtiqueta(ETIQUETA_ACERCA_PISTA_PREFIJO + indice))
-            assertTrue("pista $indice: $textos", textos.containsAll(datos + "CC0 · dominio público"))
+            assertTrue("pista $indice: $textos", textos.containsAll(datos))
         }
         assertTrue(banco.todosLosTextos().contains("Música de la repetición"))
     }

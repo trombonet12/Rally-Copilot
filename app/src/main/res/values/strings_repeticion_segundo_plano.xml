@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Repetición en vídeo en segundo plano: notificaciones del trabajo en primer plano. -->
+    <string name="repeticion_bg_canal_progreso_nombre">Generación de vídeos</string>
+    <string name="repeticion_bg_canal_progreso_descripcion">Avance mientras se crea la repetición en vídeo de un viaje.</string>
+    <string name="repeticion_bg_canal_fin_nombre">Vídeos de repetición</string>
+    <string name="repeticion_bg_canal_fin_descripcion">Aviso cuando termina la generación del vídeo o cuando falla.</string>
+
+    <string name="repeticion_bg_titulo">Creando la repetición en vídeo</string>
+    <string name="repeticion_bg_fase_preparando">Preparando el vídeo</string>
+    <string name="repeticion_bg_fase_descargando">Descargando el satélite: %1$d %% (faltan %2$d MB)</string>
+    <string name="repeticion_bg_fase_renderizando_uno">Generando el vídeo: %1$d %%</string>
+    <string name="repeticion_bg_fase_renderizando">Generando el vídeo %1$d de %2$d: %3$d %%</string>
+    <string name="repeticion_bg_cancelar">Cancelar</string>
+
+    <plurals name="repeticion_bg_listo_titulo">
+        <item quantity="one">Vídeo listo</item>
+        <item quantity="other">%1$d vídeos listos</item>
+    </plurals>
+    <string name="repeticion_bg_listo_texto">Lo encontrarás en la pantalla Repetición del viaje.</string>
+
+    <string name="repeticion_bg_error_titulo">No se pudo generar el vídeo</string>
+    <string name="repeticion_bg_error_viaje">El viaje ya no existe o es demasiado corto.</string>
+    <string name="repeticion_bg_error_espacio">No hay espacio libre suficiente en el móvil.</string>
+    <string name="repeticion_bg_error_descarga">Falló la descarga del satélite y no hay con qué seguir.</string>
+    <string name="repeticion_bg_error_codificador">Falló el codificador de vídeo del móvil.</string>
+    <string name="repeticion_bg_error_no_disponible">Esta función aún no está disponible en esta versión.</string>
+    <string name="repeticion_bg_error_desconocido">Ocurrió un error inesperado al crear el vídeo.</string>
+</resources>

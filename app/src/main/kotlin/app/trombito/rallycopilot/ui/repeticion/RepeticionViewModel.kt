@@ -5,6 +5,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.navigation.toRoute
 import app.trombito.rallycopilot.domain.repeticion.AlmacenVideosRepeticion
+import app.trombito.rallycopilot.domain.repeticion.EstadoTrabajoRepeticion
 import app.trombito.rallycopilot.domain.repeticion.GaleriaVideos
 import app.trombito.rallycopilot.domain.repeticion.GeneradorRepeticion
 import app.trombito.rallycopilot.domain.repeticion.MotivoFalloRepeticion
@@ -13,6 +14,7 @@ import app.trombito.rallycopilot.domain.repeticion.PreviaMusica
 import app.trombito.rallycopilot.domain.repeticion.ProgresoRepeticion
 import app.trombito.rallycopilot.domain.repeticion.RedDisponible
 import app.trombito.rallycopilot.domain.repeticion.RepositorioZonasPrivadas
+import app.trombito.rallycopilot.domain.repeticion.SegundoPlanoRepeticion
 import app.trombito.rallycopilot.domain.repeticion.VideoRepeticion
 import app.trombito.rallycopilot.domain.repeticion.ZonaPrivadaGuardada
 import app.trombito.rallycopilot.motor.repeticion.DuracionVideo
@@ -37,8 +39,10 @@ internal const val ESPERA_PREPARACION_MS = 300L
 /**
  * Presentación de la pantalla «Repetición» del recorrido de la ruta: opciones (todas salen de [OpcionesRepeticion]),
  * lo que falta por descargar, generación con progreso y cancelación, y los vídeos ya generados. Sin red ni disco
- * directos: todo va por el [GeneradorRepeticion], el [AlmacenVideosRepeticion] y la [GaleriaVideos]. Reproducir y
- * compartir necesitan el contexto y los resuelve la pantalla.
+ * directos: lo que falta lo calcula el [GeneradorRepeticion], la generación corre en segundo plano
+ * ([SegundoPlanoRepeticion]; la pantalla solo la lanza y la observa, y salir de ella no la cancela), y los vídeos van
+ * por el [AlmacenVideosRepeticion] y la [GaleriaVideos]. Reproducir y compartir necesitan el contexto y los resuelve
+ * la pantalla.
  */
 @Suppress("TooManyFunctions", "TooGenericExceptionCaught") // una función por opción; el generador no tumba la app
 @HiltViewModel
@@ -51,6 +55,7 @@ class RepeticionViewModel
         private val galeria: GaleriaVideos,
         zonasGuardadas: RepositorioZonasPrivadas,
         private val previa: PreviaMusica,
+        private val segundoPlano: SegundoPlanoRepeticion,
     ) : ViewModel() {
         private val idRecorrido = guardado.toRoute<RutaRepeticion>().idRecorrido
         private val estado =
@@ -58,7 +63,6 @@ class RepeticionViewModel
         val uiState: StateFlow<RepeticionUiState> = estado.asStateFlow()
 
         private var trabajoPreparar: Job? = null
-        private var trabajoGenerar: Job? = null
 
         init {
             viewModelScope.launch {
@@ -70,19 +74,16 @@ class RepeticionViewModel
             viewModelScope.launch {
                 previa.sonando.collect { pista -> estado.update { it.copy(pistaSonando = pista?.id) } }
             }
-            viewModelScope.launch {
-                limpiarHuerfanos()
-                recargarVideos()
-            }
+            viewModelScope.launch { observarSegundoPlano() }
+            viewModelScope.launch { recargarVideos() }
         }
 
         // `ViewModel.onCleared` está vacío: no hace falta llamar a `super`.
         override fun onCleared() = alLimpiarse()
 
-        /** Salir de la pantalla a media generación aborta el render y deja que el generador borre sus temporales. */
+        /** Salir de la pantalla NO cancela la generación (sigue en segundo plano): solo corta la previa de música. */
         internal fun alLimpiarse() {
             previa.parar()
-            if (estado.value.generando) generador.cancelar()
         }
 
         // region Opciones
@@ -227,45 +228,63 @@ class RepeticionViewModel
             }
         }
 
+        /** Encola la generación en segundo plano; el progreso llega por [observarSegundoPlano]. */
         private fun lanzar(permitirDatosMoviles: Boolean) {
             previa.parar()
             trabajoPreparar?.cancel()
-            trabajoGenerar?.cancel()
             estado.update { it.copy(fase = FaseRepeticion.Generando(ProgresoRepeticion.Preparando)) }
-            val opciones = estado.value.opciones
-            trabajoGenerar =
-                viewModelScope.launch {
-                    try {
-                        generador.generar(idRecorrido, opciones, permitirDatosMoviles).collect { alProgresar(it) }
-                        // El flujo acabó sin Terminado ni Fallo: algo no fue bien.
-                        estado.update {
-                            if (it.generando) it.copy(fase = fallida(MotivoFalloRepeticion.DESCONOCIDO)) else it
-                        }
-                    } catch (e: CancellationException) {
-                        throw e
-                    } catch (_: IllegalStateException) {
-                        estado.update { it.copy(fase = fallida(MotivoFalloRepeticion.CODIFICADOR)) }
-                    } catch (_: Exception) {
-                        // el contrato dice «Fallo», pero un error raro no debe cerrar la app
-                        estado.update { it.copy(fase = fallida(MotivoFalloRepeticion.DESCONOCIDO)) }
-                    }
-                }
+            try {
+                segundoPlano.lanzar(idRecorrido, estado.value.opciones, permitirDatosMoviles)
+            } catch (_: Exception) {
+                // un error al arrancar el servicio (p. ej. sistema que lo niega) no debe cerrar la app
+                estado.update { it.copy(fase = fallida(MotivoFalloRepeticion.DESCONOCIDO)) }
+            }
         }
 
-        private suspend fun alProgresar(progreso: ProgresoRepeticion) {
-            when (progreso) {
-                is ProgresoRepeticion.Terminado -> {
+        /**
+         * Sigue el trabajo en segundo plano del recorrido. El primer valor solo se adopta si es [EnCurso] (reabrir o
+         * girar la pantalla retoma el progreso); un fin antiguo no se vuelve a enseñar. Después, un fin cuenta solo
+         * si la pantalla estaba generando (lo que llega tras cancelar o con otra fase ya no importa).
+         */
+        private suspend fun observarSegundoPlano() {
+            var primero = true
+            segundoPlano.observar(idRecorrido).collect { trabajo ->
+                if (primero) {
+                    primero = false
+                    if (trabajo !is EstadoTrabajoRepeticion.EnCurso) {
+                        limpiarHuerfanos()
+                        return@collect
+                    }
+                    trabajoPreparar?.cancel()
+                }
+                alCambiarTrabajo(trabajo)
+            }
+        }
+
+        private suspend fun alCambiarTrabajo(trabajo: EstadoTrabajoRepeticion) {
+            when (trabajo) {
+                is EstadoTrabajoRepeticion.EnCurso -> {
+                    estado.update { it.copy(fase = FaseRepeticion.Generando(trabajo.progreso)) }
+                }
+
+                is EstadoTrabajoRepeticion.Terminado -> {
+                    if (!estado.value.generando) return
                     recargarVideos()
-                    estado.update { it.copy(fase = FaseRepeticion.Terminada(progreso.rutas)) }
+                    estado.update { it.copy(fase = FaseRepeticion.Terminada(trabajo.rutas)) }
                 }
 
-                is ProgresoRepeticion.Fallo -> {
-                    estado.update { it.copy(fase = fallida(progreso.motivo)) }
+                is EstadoTrabajoRepeticion.Fallido -> {
+                    if (estado.value.generando) estado.update { it.copy(fase = fallida(trabajo.motivo)) }
                 }
 
-                else -> {
-                    estado.update { it.copy(fase = FaseRepeticion.Generando(progreso)) }
+                EstadoTrabajoRepeticion.Cancelado -> {
+                    if (estado.value.generando) {
+                        estado.update { it.copy(fase = FaseRepeticion.Ajustando) }
+                        programarPreparacion(espera = 0L)
+                    }
                 }
+
+                EstadoTrabajoRepeticion.Inactivo -> Unit
             }
         }
 
@@ -274,8 +293,7 @@ class RepeticionViewModel
         /** «Cancelar» durante la descarga o el render: aborta, no deja nada a medias y vuelve a las opciones. */
         fun onCancelar() {
             if (!estado.value.generando) return
-            trabajoGenerar?.cancel()
-            generador.cancelar()
+            segundoPlano.cancelar(idRecorrido)
             estado.update { it.copy(fase = FaseRepeticion.Ajustando) }
             programarPreparacion(espera = 0L)
         }
@@ -349,6 +367,6 @@ class RepeticionViewModel
 
         private companion object {
             /** La música por defecto: la épica; se puede quitar o cambiar. */
-            val OPCIONES_INICIALES = OpcionesRepeticion(musicaId = PistaMusica.WAR_AROUND_US.id)
+            val OPCIONES_INICIALES = OpcionesRepeticion(musicaId = PistaMusica.EXHILARATE.id)
         }
     }

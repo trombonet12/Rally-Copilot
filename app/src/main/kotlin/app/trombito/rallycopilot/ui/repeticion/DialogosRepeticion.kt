@@ -15,8 +15,6 @@ import app.trombito.rallycopilot.ui.theme.Medidas
 
 const val ETIQUETA_REPETICION_MOVIL_DESCARGAR = "repeticion-movil-descargar"
 const val ETIQUETA_REPETICION_MOVIL_SIN_DESCARGAR = "repeticion-movil-sin-descargar"
-const val ETIQUETA_REPETICION_SALIR_CONFIRMAR = "repeticion-salir-confirmar"
-const val ETIQUETA_REPETICION_SALIR_SEGUIR = "repeticion-salir-seguir"
 const val ETIQUETA_REPETICION_BORRAR_CONFIRMAR = "repeticion-borrar-confirmar"
 const val ETIQUETA_REPETICION_BORRAR_CONSERVAR = "repeticion-borrar-conservar"
 
@@ -24,26 +22,15 @@ const val ETIQUETA_REPETICION_BORRAR_CONSERVAR = "repeticion-borrar-conservar"
 private fun Modifier.botonDeDialogo(etiqueta: String): Modifier = heightIn(min = Medidas.zonaTactil).testTag(etiqueta)
 
 /**
- * Los avisos de la pantalla: salir con la generación en marcha, borrar un vídeo y datos móviles. [confirmarSalida] y
- * [videoABorrar] los abre la pantalla; los cierra cada respuesta.
+ * Los avisos de la pantalla: borrar un vídeo y datos móviles. [videoABorrar] lo abre la pantalla; lo cierra cada
+ * respuesta. Salir con la generación en marcha no pregunta: el vídeo sigue en segundo plano.
  */
 @Composable
 internal fun DialogosRepeticion(
     estado: RepeticionUiState,
     acciones: AccionesRepeticion,
-    confirmarSalida: MutableState<Boolean>,
     videoABorrar: MutableState<VideoRepeticion?>,
 ) {
-    if (confirmarSalida.value && estado.generando) {
-        DialogoSalirGenerando(
-            onSalir = {
-                confirmarSalida.value = false
-                acciones.onCancelar()
-                acciones.onVolver()
-            },
-            onSeguir = { confirmarSalida.value = false },
-        )
-    }
     videoABorrar.value?.let { video ->
         DialogoBorrarVideo(
             onBorrar = {
@@ -86,29 +73,6 @@ private fun DialogoDatosMoviles(
                 modifier = Modifier.botonDeDialogo(ETIQUETA_REPETICION_MOVIL_SIN_DESCARGAR),
             ) {
                 Text(stringResource(R.string.repeticion_movil_sin_descargar))
-            }
-        },
-    )
-}
-
-/** Salir con la generación en marcha: pregunta antes de tirar lo hecho. */
-@Composable
-private fun DialogoSalirGenerando(
-    onSalir: () -> Unit,
-    onSeguir: () -> Unit,
-) {
-    AlertDialog(
-        onDismissRequest = onSeguir,
-        title = { Text(stringResource(R.string.repeticion_salir_titulo)) },
-        text = { Text(stringResource(R.string.repeticion_salir_texto)) },
-        confirmButton = {
-            TextButton(onClick = onSalir, modifier = Modifier.botonDeDialogo(ETIQUETA_REPETICION_SALIR_CONFIRMAR)) {
-                Text(stringResource(R.string.repeticion_salir_confirmar))
-            }
-        },
-        dismissButton = {
-            TextButton(onClick = onSeguir, modifier = Modifier.botonDeDialogo(ETIQUETA_REPETICION_SALIR_SEGUIR)) {
-                Text(stringResource(R.string.repeticion_salir_seguir))
             }
         },
     )
