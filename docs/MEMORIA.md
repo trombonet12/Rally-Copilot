@@ -1,6 +1,6 @@
 # Memoria del proyecto
 
-> Propósito: lo que Joan ha pedido que se recuerde entre sesiones · Audiencia: el asistente (se carga desde CLAUDE.md) · Actualizado: 2026-12-02 · Relacionado: skill `recordar`
+> Propósito: lo que Joan ha pedido que se recuerde entre sesiones · Audiencia: el asistente (se carga desde CLAUDE.md) · Actualizado: 2026-12-18 · Relacionado: skill `recordar`
 
 Formato: `- AAAA-MM-DD · ámbito · lo que pidió el usuario · porqué/cómo aplicarlo`. La entrada más reciente manda;
 las contradicciones se reescriben, no se acumulan. Se mantiene con la skill `recordar`.
@@ -25,6 +25,8 @@ las contradicciones se reescriben, no se acumulan. Se mantiene con la skill `rec
 - 2026-11-02 · consumo · Queda ~12 % del límite semanal y Joan quiere acabar todos los hitos con eso: ahorrar tokens y no repetir tareas · un agente por frente e hito con brief corto y respuesta ≤ 6 líneas; gate completo y push solo al cerrar el hito; emulador y capturas solo al cierre; sin revisiones opus salvo seguridad imprescindible. Preguntar no es problema: ante la duda, preguntar en vez de asumir.
 - 2026-11-14 · datos · Joan no quiere exportar nada a mano para que el asistente analice sus datos: la app debe dejar copias y registros donde se puedan sacar por adb/USB sin tocar el móvil (copia automática en la carpeta externa de la app, con interruptor) · «no quiero exportar yo nada manualmente… a partir de ahora que venga con una opción». Para analizar, `adb pull` de esa carpeta; si falta algo, se compila e instala una versión que lo exporte.
 - 2026-12-02 · release · Play activado: «hazlo tú, es el mismo que de Sous Chef» · cada versión menor va a GitHub Release (Obtainium) y a Play (interna + cerrada) con la cuenta de servicio de Sous Chef; `PLAY_ESTADO=completed` (ya hay versión publicada) · sustituye a «Play más adelante, no activar sin que lo pida» (2026-10-28).
+- 2026-12-18 · herramientas · Joan pasa de Claude Code en VS Code a **Orca IDE** (orca.dev, ejecuta Claude Code por debajo): permisos en modo **Auto** por defecto (los hooks de secretos siguen activos); el «bot general» de las tres apps es la capa global `~/.claude/CLAUDE.md` (sin Orca Bots ni disparadores); cada repo lleva `orca.yaml` para preparar worktrees · guía en `c:\Github\APPS\GUIA-ORCA.md`. Lo durable va a esta memoria: la memoria automática de Claude va por ruta y no sigue a los worktrees.
+- 2026-12-18 · dependencias · «No tocarlas»: las PR y alertas de Dependabot (incluido `/video`) se dejan como están hasta que Joan diga · no fusionar ni cerrar por iniciativa propia.
 
 ## Producto
 - 2026-10-28 · idioma · App solo en español.

@@ -376,3 +376,6 @@ Respuestas de Joan en el chat; informes de Fable en [investigacion/colaborativo.
 - 2026-12-13 · rendimiento · Enrutado con las vías solo de las regiones de la ruta (`datosParaRuta`; cargar todas causaba OOM con dos comunidades) y posición en vivo con `buffer(3, DROP_OLDEST)` (la cola acumulaba retraso); diagnóstico con edad de llegada, heap y GC.
 - 2026-12-13 · interfaz · La letra del HUD (notas y crono) no escala con la del sistema: tamaño fijo para el peor caso a 440 dpi y letra 1,3.
 - 2026-12-13 · proceso · El gate lo pasa siempre un agente nuevo (Joan); con varios Gradle a la vez el `motor.jar` puede quedar vacío y el PC sin memoria: una sola compilación a la vez.
+
+## Entorno: paso a Orca IDE (2026-12-18, en el chat)
+- 2026-12-18 · entorno · Orca IDE (stablyai/orca) sustituye a la extensión de VS Code; ejecuta el mismo Claude Code, así que `CLAUDE.md`, `.claude/agents`, skills y hooks no cambian. Permisos en modo Auto; reglas comunes de Trombito, Sous Chef y Rally Copilot en `~/.claude/CLAUDE.md` (el `CLAUDE.md` del repo manda); `orca.yaml` prepara cada worktree generando `local.properties` con `scripts/preparar-local-properties.py` (nunca se copia el archivo) · Joan.
