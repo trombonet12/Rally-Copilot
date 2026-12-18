@@ -10,6 +10,7 @@ import app.trombito.rallycopilot.domain.alertas.RepositorioIncidencias
 import app.trombito.rallycopilot.motor.alertas.CajaGeo
 import app.trombito.rallycopilot.motor.alertas.LectorDatex
 import app.trombito.rallycopilot.motor.alertas.ResultadoDatex
+import app.trombito.rallycopilot.motor.vias.LocalizadorPk
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -36,7 +37,7 @@ import java.util.zip.GZIPOutputStream
  * [reloj] da ms epoch. Tras un intento terminado no se vuelve a pedir hasta pasados
  * [INTERVALO_MS] (o [INTERVALO_TRAS_ERROR_MS] si falló); un intento cancelado no cuenta.
  */
-@Suppress("LongParameterList") // las piezas se inyectan para sustituirlas en las pruebas
+@Suppress("LongParameterList", "TooManyFunctions") // piezas inyectadas para las pruebas; un paso por función
 class RepositorioIncidenciasFuente internal constructor(
     private val http: ClienteHttp,
     private val url: String,
@@ -47,6 +48,11 @@ class RepositorioIncidenciasFuente internal constructor(
     /** Cajas en las que se aceptan incidencias: las de las regiones que sirve la fuente (Mallorca por defecto). */
     private val zonas: () -> List<CajaGeo> = { listOf(LectorDatex.MALLORCA) },
     private val fuente: FuenteIncidencias = FuenteIncidencias.DGT,
+    /**
+     * Situa por carretera y PK los registros sin coordenadas (SCT y Trafikoa). Null o sin datos: esos registros se
+     * descartan y se anotan como sin ubicar.
+     */
+    private val localizador: suspend () -> LocalizadorPk? = { null },
 ) : RepositorioIncidencias {
     private val estado = MutableStateFlow(IncidenciasVigentes())
     override val incidencias: StateFlow<IncidenciasVigentes> = estado.asStateFlow()
@@ -82,20 +88,21 @@ class RepositorioIncidenciasFuente internal constructor(
     }
 
     /** Lee la copia de disco (si hay) como estado inicial; una copia ilegible se ignora y se borra. */
-    private fun cargarCopia() {
+    private suspend fun cargarCopia() {
         copiaCargada = true
         val vigentes = leerCopia() ?: return
         estado.value = vigentes
     }
 
-    private fun leerCopia(): IncidenciasVigentes? {
+    private suspend fun leerCopia(): IncidenciasVigentes? {
         val obtenidas = leerInstante()
+        val situador = if (copia.isFile) situador() else null
         val resultado =
             if (!copia.isFile) {
                 null
             } else {
                 try {
-                    abrirCopia(copia).use { LectorDatex.leer(LectorXmlAndroid(it), zonas()) }
+                    abrirCopia(copia).use { LectorDatex.leer(LectorXmlAndroid(it), zonas(), situador) }
                 } catch (e: IOException) {
                     Log.w(ETIQUETA, "Copia de incidencias ilegible: ${e.javaClass.simpleName}")
                     null
@@ -106,6 +113,7 @@ class RepositorioIncidenciasFuente internal constructor(
             }
         val vigentes =
             if (resultado is ResultadoDatex.Ok && obtenidas != null) {
+                registrarSinUbicar(resultado)
                 IncidenciasVigentes(sinCaducadas(resultado), obtenidas, null)
             } else {
                 null
@@ -139,7 +147,7 @@ class RepositorioIncidenciasFuente internal constructor(
                 .map { it.copy(id = fuente.prefijoId + it.id, fuente = fuente.nombre) }
         }
 
-    private fun descargar() {
+    private suspend fun descargar() {
         val error =
             try {
                 if (descargarYGuardar()) null else ErrorIncidencias.DATOS
@@ -166,12 +174,13 @@ class RepositorioIncidenciasFuente internal constructor(
     }
 
     /** Descarga a un temporal, lo valida leyéndolo y, si es bueno, lo deja como copia y publica el estado. */
-    private fun descargarYGuardar(): Boolean {
+    private suspend fun descargarYGuardar(): Boolean {
         directorio.mkdirs()
         http.flujo(url, topeBytes).use { entrada ->
             GZIPOutputStream(temporal.outputStream().buffered()).use { entrada.copyTo(it) }
         }
-        val resultado = abrirCopia(temporal).use { LectorDatex.leer(LectorXmlAndroid(it), zonas()) }
+        val situador = situador()
+        val resultado = abrirCopia(temporal).use { LectorDatex.leer(LectorXmlAndroid(it), zonas(), situador) }
         if (resultado !is ResultadoDatex.Ok) {
             Log.w(ETIQUETA, "Incidencias ${fuente.nombre} no válidas: ${(resultado as ResultadoDatex.Error).motivo}")
             return false
@@ -180,8 +189,40 @@ class RepositorioIncidenciasFuente internal constructor(
         Files.move(temporal.toPath(), copia.toPath(), StandardCopyOption.REPLACE_EXISTING)
         instante.writeText(obtenidas.toEpochMilli().toString())
         estado.value = IncidenciasVigentes(sinCaducadas(resultado), obtenidas, null)
+        registrarSinUbicar(resultado)
         Log.i(ETIQUETA, "Incidencias ${fuente.nombre}: ${resultado.incidencias.size} de ${resultado.situacionesLeidas}")
         return true
+    }
+
+    /**
+     * El localizador por carretera y PK de la fuente. Si cargar los ejes falla (archivo ilegible, sin memoria) se sigue
+     * sin él: las incidencias con coordenadas salen igual y las demás quedan como sin ubicar.
+     */
+    private suspend fun situador(): LocalizadorPk? =
+        try {
+            localizador()
+        } catch (e: IOException) {
+            Log.w(ETIQUETA, "Incidencias ${fuente.nombre}: sin ejes de carretera: ${e.javaClass.simpleName}")
+            null
+        } catch (e: OutOfMemoryError) {
+            Log.w(ETIQUETA, "Incidencias ${fuente.nombre}: sin memoria para los ejes de carretera", e)
+            null
+        }
+
+    /**
+     * Anota las situaciones vigentes que no se pudieron situar: una línea con el recuento por motivo y, en depuración,
+     * cada una (id, carretera, PK y motivo; nunca coordenadas). La DGT no usa localizador: no se anota nada.
+     */
+    private fun registrarSinUbicar(resultado: ResultadoDatex.Ok) {
+        if (fuente.idRegion == null || resultado.sinUbicar.isEmpty()) return
+        val porMotivo = resultado.sinUbicar.groupingBy { it.motivo }.eachCount()
+        Log.i(ETIQUETA, "Incidencias ${fuente.nombre}: ${resultado.sinUbicar.size} sin ubicar $porMotivo")
+        resultado.sinUbicar.forEach {
+            Log.d(
+                ETIQUETA,
+                "Sin ubicar ${fuente.nombre}: id=${it.id} carretera=${it.carretera} pk=${it.pkKm} ${it.motivo}",
+            )
+        }
     }
 
     companion object {

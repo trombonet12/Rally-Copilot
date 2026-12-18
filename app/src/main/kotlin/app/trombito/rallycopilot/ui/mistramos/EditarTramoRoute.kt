@@ -27,6 +27,7 @@ fun EditarTramoRoute(
                 onSoltarCorte = viewModel::onSoltarCorte,
                 onMicrosectores = viewModel::onMicrosectores,
                 onRestaurar = viewModel::onRestaurar,
+                onDeshacer = viewModel::onDeshacer,
                 onAplicar = viewModel::onAplicar,
                 onQuitar = viewModel::onQuitar,
                 onFusionar = viewModel::onFusionar,

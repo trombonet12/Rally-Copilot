@@ -12,6 +12,7 @@ import app.trombito.rallycopilot.motor.notas.NotaVisible
 import app.trombito.rallycopilot.motor.notas.SelectorNotas
 import app.trombito.rallycopilot.motor.notas.TipoAviso
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -103,7 +104,7 @@ class LlamadasNotasTest {
         val salen = llamadas(hoja)
         assertEquals(2, salen.size)
         val (primera, segunda) = salen
-        assertEquals("izquierda tres y izquierda cuatro y izquierda dos y", primera.frase.texto)
+        assertEquals("izquierda tres y izquierda cuatro y izquierda dos", primera.frase.texto)
         assertEquals(listOf("nota-300.0", "nota-340.0", "nota-380.0"), primera.frase.cubre)
         assertEquals(380.0, primera.entradaM, 0.0)
         assertEquals("izquierda cinco, cien", segunda.frase.texto)
@@ -204,7 +205,7 @@ class LlamadasNotasTest {
     }
 
     @Test
-    fun `una llamada cortada por el tope de notas termina en y`() {
+    fun `una llamada cortada por el tope de notas no termina en y`() {
         val hoja =
             HojaNotas(
                 listOf(
@@ -214,27 +215,24 @@ class LlamadasNotasTest {
                     nota(420.0, 5, distanciaM = 100),
                 ),
             )
-        assertTrue(
-            llamadas(hoja)
-                .first()
-                .frase.texto
-                .endsWith("izquierda dos y"),
-        )
+        val texto = llamadas(hoja).first().frase.texto
+        assertEquals("izquierda tres y izquierda cuatro y izquierda dos", texto)
+        assertFalse(texto.endsWith(" y"))
     }
 
     @Test
-    fun `una llamada cortada por pasar de doce palabras se corta antes y termina en y`() {
+    fun `una llamada cortada por pasar de doce palabras se corta antes y no termina en y`() {
         val larga = setOf(Modificador.LARGA)
         val hoja =
             HojaNotas(
                 listOf(
                     nota(300.0, 2, unida = true, cuidado = true, modificadores = larga),
-                    nota(340.0, 2, unida = true, cuidado = true, modificadores = larga),
+                    nota(340.0, 3, unida = true, cuidado = true, modificadores = larga),
                     nota(380.0, 2, cuidado = true, modificadores = larga),
                 ),
             )
         val (primera, segunda) = llamadas(hoja)
-        assertEquals("cuidado, izquierda dos larga y cuidado, izquierda dos larga y", primera.frase.texto)
+        assertEquals("cuidado, izquierda dos larga y cuidado, izquierda tres larga", primera.frase.texto)
         assertEquals(listOf("nota-300.0", "nota-340.0"), primera.frase.cubre)
         assertEquals("cuidado, izquierda dos larga", segunda.frase.texto)
         assertEquals("nota-380.0", segunda.frase.id)
@@ -281,6 +279,18 @@ class LlamadasNotasTest {
     }
 
     @Test
+    fun `un aviso suelto habla por el canal de alertas y una curva por el de notas`() {
+        val hoja = HojaNotas(listOf(nota(300.0, 3), ElementoHoja.DeAviso(Aviso(600.0, TipoAviso.PUENTE))))
+        val salen = de(hoja, visibles(hoja, activas = setOf(0, 1)), 100.0, false)
+        val porId = salen.associate { it.frase.id to it.frase }
+        assertEquals(CanalVoz.NOTAS, porId.getValue("nota-300.0").canal)
+        assertEquals(CanalVoz.ALERTAS, porId.getValue("nota-600.0").canal)
+        assertTrue(ModoCopiloto.SOLO_ALERTAS.permite(porId.getValue("nota-600.0")))
+        assertFalse(ModoCopiloto.SOLO_ALERTAS.permite(porId.getValue("nota-300.0")))
+        assertFalse(ModoCopiloto.SOLO_NOTAS.permite(porId.getValue("nota-600.0")))
+    }
+
+    @Test
     fun `un aviso de peligro suelto no espera`() {
         val hoja =
             HojaNotas(listOf(nota(300.0, 3), ElementoHoja.DeAviso(Aviso(600.0, TipoAviso.STOP)), nota(900.0, 2)))
@@ -307,8 +317,8 @@ class LlamadasNotasTest {
             )
         val salen = llamadas(hoja)
         assertEquals(listOf("nota-300.0", "nota-320.0", "nota-340.0"), salen.map { it.frase.id })
-        // La nota cortada por el aviso sigue unida a la siguiente: termina en " y".
-        assertEquals("izquierda tres y", salen.first().frase.texto)
+        // La nota cortada por el aviso no cuelga en " y": el aviso puede no cantarse.
+        assertEquals("izquierda tres", salen.first().frase.texto)
     }
 
     @Test
@@ -328,7 +338,7 @@ class LlamadasNotasTest {
     }
 
     @Test
-    fun `una nota unida a un aviso que si se canta sigue terminando en y`() {
+    fun `una nota unida a un aviso que si se canta tampoco termina en y`() {
         val hoja =
             HojaNotas(
                 listOf(
@@ -337,7 +347,36 @@ class LlamadasNotasTest {
                     nota(340.0, 4),
                 ),
             )
-        assertEquals("izquierda cerrada y", llamadas(hoja, simplificada = true).first().frase.texto)
+        assertEquals("izquierda cerrada", llamadas(hoja, simplificada = true).first().frase.texto)
+    }
+
+    @Test
+    fun `una nota repetida seguida en la misma llamada se dice una sola vez`() {
+        val larga = setOf(Modificador.MUY_LARGA)
+        val hoja =
+            HojaNotas(
+                listOf(
+                    nota(300.0, 6, unida = true, modificadores = larga),
+                    nota(340.0, 6, unida = true, modificadores = larga),
+                    nota(380.0, 4, direccion = Direccion.DERECHA),
+                ),
+            )
+        val llamada = llamadas(hoja).single()
+        assertEquals("izquierda seis muy larga y derecha cuatro", llamada.frase.texto)
+        assertEquals(listOf("nota-300.0", "nota-340.0", "nota-380.0"), llamada.frase.cubre)
+    }
+
+    @Test
+    fun `ninguna llamada de una cadena larga termina en y ni repite una nota`() {
+        val hoja =
+            HojaNotas(
+                (0 until 7).map { i ->
+                    nota(300.0 + 40 * i, 2 + i % 3, unida = i < 6, direccion = Direccion.entries[i % 2])
+                },
+            )
+        val textos = llamadas(hoja).map { it.frase.texto }
+        assertTrue(textos.size >= 3)
+        textos.forEach { assertFalse(it, it.endsWith(" y")) }
     }
 
     @Test

@@ -1,9 +1,13 @@
 package app.trombito.rallycopilot.data.ruta
 
 import app.trombito.rallycopilot.data.datosmapa.EsperaDatosSembrados
+import app.trombito.rallycopilot.data.diagnostico.ETIQUETA_DIAGNOSTICO
 import app.trombito.rallycopilot.data.region.RegionActiva
 import app.trombito.rallycopilot.data.vias.FuenteVias
 import app.trombito.rallycopilot.di.DispatcherIo
+import app.trombito.rallycopilot.domain.diagnostico.RegistroDiagnostico
+import app.trombito.rallycopilot.domain.ritmo.ProveedorPerfilRitmo
+import app.trombito.rallycopilot.domain.ritmo.SinPerfilRitmo
 import app.trombito.rallycopilot.domain.ruta.Enrutador
 import app.trombito.rallycopilot.domain.ruta.PerfilRuta
 import app.trombito.rallycopilot.domain.ruta.ResultadoRuta
@@ -12,16 +16,22 @@ import app.trombito.rallycopilot.motor.geo.PuntoGeo
 import app.trombito.rallycopilot.motor.ruta.ComparadorRutas
 import app.trombito.rallycopilot.motor.ruta.CorrectorRotondas
 import app.trombito.rallycopilot.motor.ruta.LectorRutaValhalla
+import app.trombito.rallycopilot.motor.ruta.PerfilRitmo
 import app.trombito.rallycopilot.motor.ruta.PuntuacionCurvas
 import app.trombito.rallycopilot.motor.ruta.Ruta
 import app.trombito.rallycopilot.motor.ruta.RutaInvalida
 import app.trombito.rallycopilot.motor.ruta.TipoManiobra
 import com.valhalla.valhalla.ValhallaException
 import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import java.io.File
+import java.util.IdentityHashMap
 import java.util.concurrent.atomic.AtomicLong
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -42,6 +52,9 @@ class EnrutadorValhalla internal constructor(
     private val siembra: EsperaDatosSembrados = EsperaDatosSembrados.Ninguna,
     private val vias: FuenteVias? = null,
     private val conocidas: ViasConocidas = ViasConocidas.Ninguna,
+    private val perfilRitmo: ProveedorPerfilRitmo = SinPerfilRitmo,
+    private val valorador: ValoradorRuta = ValoradorRuta.SOLO_RITMO,
+    private val registro: RegistroDiagnostico = RegistroDiagnostico.Nulo,
 ) : Enrutador {
     @Suppress("LongParameterList") // los mismos colaboradores, con el tar como archivo fijo (tests)
     internal constructor(
@@ -52,7 +65,10 @@ class EnrutadorValhalla internal constructor(
         siembra: EsperaDatosSembrados = EsperaDatosSembrados.Ninguna,
         vias: FuenteVias? = null,
         conocidas: ViasConocidas = ViasConocidas.Ninguna,
-    ) : this({ tar }, fabrica, dispatcher, reloj, siembra, vias, conocidas)
+        perfilRitmo: ProveedorPerfilRitmo = SinPerfilRitmo,
+        valorador: ValoradorRuta = ValoradorRuta.SOLO_RITMO,
+        registro: RegistroDiagnostico = RegistroDiagnostico.Nulo,
+    ) : this({ tar }, fabrica, dispatcher, reloj, siembra, vias, conocidas, perfilRitmo, valorador, registro)
 
     @Inject
     constructor(
@@ -62,6 +78,9 @@ class EnrutadorValhalla internal constructor(
         siembra: EsperaDatosSembrados,
         vias: FuenteVias,
         conocidas: ViasConocidas,
+        perfilRitmo: ProveedorPerfilRitmo,
+        valorador: ValoradorRuta,
+        registro: RegistroDiagnostico,
     ) : this(
         { region.archivo("valhalla", "tar") },
         fabrica,
@@ -70,6 +89,9 @@ class EnrutadorValhalla internal constructor(
         siembra,
         vias,
         conocidas,
+        perfilRitmo,
+        valorador,
+        registro,
     )
 
     private val tar: File get() = ubicacionTar()
@@ -92,14 +114,47 @@ class EnrutadorValhalla internal constructor(
         paradas: List<PuntoGeo>,
         destino: PuntoGeo,
         perfil: PerfilRuta,
-    ): ResultadoRuta = resolver(origen, paradas, destino, perfil, medirSiempre = false)
+    ): ResultadoRuta = resolver(origen, paradas, destino, perfil, medirSiempre = false, rumbo = null)
+
+    /** Como [rutaConParadas] saliendo hacia [rumboOrigenGrados] (heading de Valhalla en el primer location). */
+    override suspend fun rutaConParadas(
+        origen: PuntoGeo,
+        paradas: List<PuntoGeo>,
+        destino: PuntoGeo,
+        perfil: PerfilRuta,
+        rumboOrigenGrados: Double?,
+    ): ResultadoRuta = resolver(origen, paradas, destino, perfil, medirSiempre = false, rumbo = rumboOrigenGrados)
 
     override suspend fun rutaMedida(
         origen: PuntoGeo,
         paradas: List<PuntoGeo>,
         destino: PuntoGeo,
         perfil: PerfilRuta,
-    ): ResultadoRuta = resolver(origen, paradas, destino, perfil, medirSiempre = true)
+    ): ResultadoRuta = resolver(origen, paradas, destino, perfil, medirSiempre = true, rumbo = null)
+
+    /**
+     * El camino habitual: una sola petición rápida con los [pasoPor] como locations `through`; sin variantes ni
+     * selector (el camino lo fija Joan). Mide las curvas para el chip.
+     */
+    override suspend fun rutaPorCamino(
+        origen: PuntoGeo,
+        pasoPor: List<PuntoGeo>,
+        destino: PuntoGeo,
+        rumboOrigenGrados: Double?,
+    ): ResultadoRuta {
+        val resultado =
+            calcular(
+                origen,
+                destino,
+                VarianteRuta.RAPIDA,
+                excluirTuneles = false,
+                rumbo = rumboOrigenGrados,
+                pasoPor = pasoPor,
+            )
+        if (resultado !is ResultadoRuta.Ok) return resultado
+        val curvasM = withContext(dispatcher) { PuntuacionCurvas.medir(resultado.ruta.puntos).curvasM }
+        return resultado.copy(curvasM = curvasM)
+    }
 
     /**
      * Valhalla no tiene coste de curvatura, así que [PerfilRuta.EQUILIBRADA] y [PerfilRuta.SINUOSA] salen de calcular
@@ -115,14 +170,26 @@ class EnrutadorValhalla internal constructor(
         destino: PuntoGeo,
         perfil: PerfilRuta,
         medirSiempre: Boolean,
+        rumbo: Double?,
     ): ResultadoRuta {
-        val candidatas = candidatasDe(Solicitud(origen, paradas, destino, tar.lastModified()))
+        val candidatas = candidatasDe(Solicitud(origen, paradas, destino, tar.lastModified(), rumbo))
         val rapida = candidatas.rapida()
         return when {
-            rapida !is ResultadoRuta.Ok -> rapida
-            perfil != PerfilRuta.MAS_RAPIDA || conocidas.hayHistorial() -> elegirVariante(perfil, candidatas, rapida)
-            medirSiempre -> rapida.copy(curvasM = candidatas.curvasDe(rapida.ruta))
-            else -> rapida
+            rapida !is ResultadoRuta.Ok -> {
+                rapida
+            }
+
+            perfil != PerfilRuta.MAS_RAPIDA || conocidas.hayHistorial() || candidatas.penalizada(rapida.ruta) -> {
+                elegirVariante(perfil, candidatas, rapida)
+            }
+
+            medirSiempre -> {
+                rapida.copy(curvasM = candidatas.curvasDe(rapida.ruta))
+            }
+
+            else -> {
+                rapida
+            }
         }
     }
 
@@ -131,12 +198,17 @@ class EnrutadorValhalla internal constructor(
         candidatas: Candidatas,
         rapida: ResultadoRuta.Ok,
     ): ResultadoRuta {
-        val elegida =
-            SelectorPerfiles.elegir(
-                perfil,
-                candidatas.medida(rapida.ruta),
-                candidatas.otras().map { candidatas.medida(it) },
-            )
+        // Cada candidata se valora a la vez: las paradas y las incidencias de una no esperan a las de otra.
+        val medidas =
+            coroutineScope {
+                (listOf(rapida.ruta) + candidatas.otras()).map { async { candidatas.medida(it) } }.awaitAll()
+            }
+        val elegida = SelectorPerfiles.elegir(perfil, medidas.first(), medidas.drop(1))
+        registro.info(
+            ETIQUETA_DIAGNOSTICO,
+            "eleccion candidatas=${medidas.size} elegida=${medidas.indexOf(elegida)} perfil=${perfil.name} " +
+                (elegida.valoracion?.enRegistro() ?: "personal_s=${elegida.tiempoPersonalS.toLong()}"),
+        )
         return ResultadoRuta.Ok(elegida.ruta, candidatas.calculoMs(), elegida.curvasM)
     }
 
@@ -151,6 +223,7 @@ class EnrutadorValhalla internal constructor(
         val paradas: List<PuntoGeo>,
         val destino: PuntoGeo,
         val modificadoDelTar: Long,
+        val rumbo: Double? = null,
     )
 
     /**
@@ -174,9 +247,13 @@ class EnrutadorValhalla internal constructor(
 
         fun calculoMs(): Long = totalMs.get()
 
+        /** Un cálculo de la solicitud: mismos puntos, paradas y rumbo de salida; solo cambia la variante. */
+        private suspend fun pedir(variante: VarianteRuta): ResultadoRuta =
+            calcular(s.origen, s.destino, variante, excluirTuneles = false, paradas = s.paradas, rumbo = s.rumbo)
+
         suspend fun rapida(): ResultadoRuta =
             cerrojoRapida.withLock {
-                rapidaOk ?: calcular(s.origen, s.destino, VarianteRuta.RAPIDA, excluirTuneles = false, s.paradas).also {
+                rapidaOk ?: pedir(VarianteRuta.RAPIDA).also {
                     if (it is ResultadoRuta.Ok) {
                         totalMs.addAndGet(it.calculoMs)
                         rapidaOk = it
@@ -197,9 +274,9 @@ class EnrutadorValhalla internal constructor(
             val rutaRapida = rapidaOk?.ruta
             val resultados =
                 listOf(
-                    calcular(s.origen, s.destino, VarianteRuta.POCAS_AUTOVIAS, excluirTuneles = false, s.paradas),
-                    calcularConTuneles(s.origen, s.destino, VarianteRuta.SINUOSA, s.paradas),
-                    calcular(s.origen, s.destino, VarianteRuta.MUY_SINUOSA, excluirTuneles = false, s.paradas),
+                    pedir(VarianteRuta.POCAS_AUTOVIAS),
+                    calcularConTuneles(s.origen, s.destino, VarianteRuta.SINUOSA, s.paradas, s.rumbo),
+                    pedir(VarianteRuta.MUY_SINUOSA),
                 ).filterIsInstance<ResultadoRuta.Ok>()
             totalMs.addAndGet(resultados.sumOf { it.calculoMs })
             val distintas = ArrayList<Ruta>()
@@ -210,8 +287,46 @@ class EnrutadorValhalla internal constructor(
             return distintas
         }
 
-        /** [ruta] con sus metros de curvas y de vías ya conducidas. */
-        suspend fun medida(ruta: Ruta): Candidata = Candidata(ruta, curvasDe(ruta), conocidosDe(ruta))
+        /** [ruta] con sus metros de curvas y de vías ya conducidas y el tiempo que Joan tardaría en hacerla. */
+        suspend fun medida(ruta: Ruta): Candidata {
+            val valoracion = valoracionDe(ruta)
+            return Candidata(ruta, curvasDe(ruta), conocidosDe(ruta), valoracion.totalS, valoracion)
+        }
+
+        /**
+         * Si a [ruta] le pesa algo que Valhalla no ve (esperas de semáforos y stops, incidencias, una carretera
+         * cortada): entonces vale la pena mirar otras candidatas aunque Joan no tenga historial.
+         */
+        suspend fun penalizada(ruta: Ruta): Boolean =
+            valoracionDe(ruta).let { it.paradasS > 0.0 || it.incidenciasS > 0.0 || it.cortada }
+
+        private val cerrojoValoraciones = Mutex()
+        private val valoraciones = IdentityHashMap<Ruta, TiempoRuta>()
+
+        /**
+         * El tiempo personal de [ruta] con sus partes; se valora una sola vez por ruta y solicitud. El cerrojo solo
+         * protege el mapa: valorar (paradas, incidencias) va fuera, para que no se hagan cola las candidatas.
+         */
+        private suspend fun valoracionDe(ruta: Ruta): TiempoRuta {
+            cerrojoValoraciones.withLock { valoraciones[ruta] }?.let { return it }
+            val valorada = valorador.valorar(ruta, perfil())
+            cerrojoValoraciones.withLock { valoraciones[ruta] = valorada }
+            return valorada
+        }
+
+        private val cerrojoPerfil = Mutex()
+        private var perfilAprendido: PerfilRitmo? = null
+
+        /**
+         * El perfil de ritmo de Joan, el mismo para todas las candidatas de la solicitud. La primera vez puede tardar
+         * (analiza todos los recorridos): pasado [ESPERA_PERFIL_MS] se mide con el de partida y la solicitud se queda
+         * con él.
+         */
+        private suspend fun perfil(): PerfilRitmo =
+            cerrojoPerfil.withLock {
+                perfilAprendido ?: (withTimeoutOrNull(ESPERA_PERFIL_MS) { perfilRitmo.perfil() } ?: PerfilRitmo())
+                    .also { perfilAprendido = it }
+            }
 
         /** Metros de [ruta] sobre vías conducidas; como las curvas, se miden una sola vez por ruta. */
         private suspend fun conocidosDe(ruta: Ruta): Double =
@@ -241,12 +356,13 @@ class EnrutadorValhalla internal constructor(
         destino: PuntoGeo,
         variante: VarianteRuta,
         paradas: List<PuntoGeo> = emptyList(),
+        rumbo: Double? = null,
     ): ResultadoRuta {
-        val excluida = calcular(origen, destino, variante, excluirTuneles = true, paradas = paradas)
+        val excluida = calcular(origen, destino, variante, excluirTuneles = true, paradas = paradas, rumbo = rumbo)
         if (excluida !is ResultadoRuta.Ok) {
-            return calcular(origen, destino, variante, excluirTuneles = false, paradas = paradas)
+            return calcular(origen, destino, variante, excluirTuneles = false, paradas = paradas, rumbo = rumbo)
         }
-        val normal = calcular(origen, destino, variante, excluirTuneles = false, paradas = paradas)
+        val normal = calcular(origen, destino, variante, excluirTuneles = false, paradas = paradas, rumbo = rumbo)
         val total = excluida.calculoMs + ((normal as? ResultadoRuta.Ok)?.calculoMs ?: 0L)
         return when {
             normal !is ResultadoRuta.Ok -> excluida
@@ -255,23 +371,32 @@ class EnrutadorValhalla internal constructor(
         }
     }
 
-    /** Un único cálculo; [excluirTuneles] es la hard exclusion de Valhalla y puede dejar la ruta sin solución. */
+    /**
+     * Un único cálculo; [excluirTuneles] es la hard exclusion de Valhalla y puede dejar la ruta sin solución.
+     * [conRotondas] false se salta el ordinal de las rotondas (el camino por el pack base solo se usa para ver por
+     * dónde cruza de una región a otra y no necesita el grafo de vías).
+     */
     internal suspend fun calcular(
         origen: PuntoGeo,
         destino: PuntoGeo,
         variante: VarianteRuta,
         excluirTuneles: Boolean,
         paradas: List<PuntoGeo> = emptyList(),
+        rumbo: Double? = null,
+        pasoPor: List<PuntoGeo> = emptyList(),
+        conRotondas: Boolean = true,
     ): ResultadoRuta =
         withContext(dispatcher) {
             siembra.esperar()
             if (!tar.isFile) return@withContext ResultadoRuta.SinDatos
-            val peticion = PeticionRuta.json(origen, destino, variante, excluirTuneles, paradas)
+            val opciones = OpcionesPeticion(excluirTuneles, paradas, rumbo, pasoPor)
+            val peticion = PeticionRuta.json(origen, destino, variante, opciones)
             cerrojo.withLock {
                 val inicio = reloj()
                 try {
                     val json = motorActual().rutaJson(peticion)
-                    val ruta = conOrdinalesDeRotonda(LectorRutaValhalla.leer(json))
+                    val leida = LectorRutaValhalla.leer(json)
+                    val ruta = if (conRotondas) conOrdinalesDeRotonda(leida) else leida
                     ResultadoRuta.Ok(ruta, (reloj() - inicio) / NANOS_POR_MS)
                 } catch (e: ValhallaException) {
                     ResultadoRuta.Error(e.message ?: "Valhalla no pudo calcular la ruta")
@@ -292,9 +417,24 @@ class EnrutadorValhalla internal constructor(
      */
     private suspend fun conOrdinalesDeRotonda(ruta: Ruta): Ruta {
         val hayRotondas = ruta.maniobras.any { it.tipo == TipoManiobra.ROTONDA_ENTRADA }
-        val grafo = if (hayRotondas) vias?.datos()?.grafo else null
+        val grafo = if (hayRotondas) grafoDeLaRuta(ruta) else null
         return if (grafo == null) ruta else CorrectorRotondas.aplicar(ruta, grafo)
     }
+
+    /**
+     * El grafo de las vías del pasillo de [ruta] ([FuenteVias.datosParaRuta]: con varias regiones instaladas solo las
+     * teselas que toca, no todas las regiones en RAM). Causa raíz de los cierres de la 2.4 al buscar una ruta con
+     * rotonda: `datos()` cargaba e indexaba todas las vías instaladas y agotaba el heap de 256 MB (OutOfMemoryError,
+     * que no es `Exception`). Si aun así falta memoria, la ruta sale sin ordinal de rotonda en vez de cerrar la app.
+     */
+    @Suppress("SwallowedException")
+    private suspend fun grafoDeLaRuta(ruta: Ruta) =
+        try {
+            vias?.datosParaRuta(ruta.puntos, MARGEN_ROTONDAS_M)?.grafo
+        } catch (e: OutOfMemoryError) {
+            registro.aviso(ETIQUETA_DIAGNOSTICO, "ruta sin ordinal de rotonda: sin memoria para las vias")
+            null
+        }
 
     /**
      * Cierra el motor y suelta el tar mapeado (otra región pasa a ser la activa). La siguiente petición lo reabre. Va
@@ -324,5 +464,11 @@ class EnrutadorValhalla internal constructor(
     companion object {
         private const val NANOS_POR_MS = 1_000_000L
         internal const val FACTOR_MAXIMO_RODEO = 1.6
+
+        /** Margen (m) a cada lado de la ruta de las vías con las que se numeran las rotondas. */
+        private const val MARGEN_ROTONDAS_M = 300.0
+
+        /** Lo máximo que se espera al perfil de ritmo para medir el tiempo personal; pasado, el de partida. */
+        private const val ESPERA_PERFIL_MS = 1_500L
     }
 }

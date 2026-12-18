@@ -7,6 +7,7 @@ import app.trombito.rallycopilot.data.region.RegionRegistrada
 import app.trombito.rallycopilot.data.region.RegistroRegiones
 import app.trombito.rallycopilot.data.vias.CargadorPk
 import app.trombito.rallycopilot.data.vias.CargadorVias
+import app.trombito.rallycopilot.data.vias.CargadorViasConRef
 import app.trombito.rallycopilot.motor.geo.PuntoGeo
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
@@ -61,7 +62,7 @@ class FuenteIndicesViasRegionesTest {
         val activa = RegionActiva(mapa)
         val vias = CargadorVias(activa, UnconfinedTestDispatcher(), EsperaDatosSembrados.Ninguna)
         val pk = CargadorPk(activa, UnconfinedTestDispatcher(), EsperaDatosSembrados.Ninguna)
-        return FuenteIndicesViasOsm(vias, pk, activa)
+        return FuenteIndicesViasOsm(vias, pk, activa, CargadorViasConRef(UnconfinedTestDispatcher()))
     }
 
     private fun dosRegiones() {
@@ -126,5 +127,60 @@ class FuenteIndicesViasRegionesTest {
             assertEquals(listOf(1L), porRuta.vias.vias.map { it.id })
             assertSame(fuente.indices(), porRuta)
             assertNull(porRuta.pk)
+        }
+
+    /**
+     * Vía A-92 de 700 m al este desde Sevilla y un hito por extremo (km 10 y 10,7) solo en es-an; es-ib trae otra
+     * vía.
+     */
+    private fun regionConEje() {
+        val puntos = (0..8).joinToString(";") { "${micro(37.40)},${micro(-5.99 + it * 0.001)}" }
+        GZIPOutputStream(File(mapa, "vias-es-an.tsv.gz").outputStream()).bufferedWriter().use {
+            it.write("#vias-es-an v1\n")
+            it.write("100\tsecondary\t50\t\t\tno\tA-92\tVia\t$puntos\n")
+            it.write("101\tresidential\t30\t\t\tno\t\tCalle\t$puntos\n")
+        }
+        escribirVias("es-ib", 1, 39.55, 2.65)
+        File(mapa, "pk-es-an.tsv").writeText("#pk v1\nA-92\t10\t37.4\t-5.99\nA-92\t10.7\t37.4\t-5.982\n")
+        instalar("es-ib", "es-an")
+    }
+
+    @Test
+    fun `los ejes de una region salen de sus vias con ref y de sus hitos, no de los de la activa`() =
+        runTest(UnconfinedTestDispatcher()) {
+            regionConEje()
+            val fuente = fuente()
+            val andalucia = RegionActiva(mapa).instaladas().single { it.id == "es-an" }
+
+            val ejes = checkNotNull(fuente.ejesDeRegion(andalucia))
+
+            val eje = checkNotNull(ejes.de("A-92"))
+            assertEquals(true, eje.deHitos)
+            assertNull(ejes.de("X-101"))
+            // El km 10,35 queda a medio camino: 350 m desde el origen.
+            assertEquals(37.40, checkNotNull(eje.puntoEnPk(10.35)).lat, 1e-4)
+        }
+
+    @Test
+    fun `los ejes de una region se recuerdan mientras sus archivos no cambian`() =
+        runTest(UnconfinedTestDispatcher()) {
+            regionConEje()
+            val fuente = fuente()
+            val andalucia = RegionActiva(mapa).instaladas().single { it.id == "es-an" }
+
+            val primero = fuente.ejesDeRegion(andalucia)
+            val segundo = fuente.ejesDeRegion(andalucia)
+
+            assertSame(primero, segundo)
+        }
+
+    @Test
+    fun `una region sin archivo de vias no tiene ejes`() =
+        runTest(UnconfinedTestDispatcher()) {
+            escribirVias("es-ib", 1, 39.55, 2.65)
+            instalar("es-ib", "es-an")
+            val andalucia = RegionActiva(mapa).instaladas().single { it.id == "es-an" }
+
+            assertNull(fuente().ejesDeRegion(andalucia))
         }
 }

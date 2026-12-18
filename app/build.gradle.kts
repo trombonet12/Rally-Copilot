@@ -107,7 +107,12 @@ androidComponents.onVariants { variante ->
 
 android {
     namespace = "app.trombito.rallycopilot"
-    compileSdk = 37
+    compileSdk {
+        version =
+            release(37) {
+                minorApiLevel = 1
+            }
+    }
 
     defaultConfig {
         applicationId = "app.trombito.rallycopilot"
@@ -185,7 +190,7 @@ android {
     }
 }
 
-// Robolectric (corre con el targetSdk 36; se compila contra 37) necesita abrir internals del JDK 21.
+// Robolectric (corre con el targetSdk 36; se compila contra 37.1) necesita abrir internals del JDK 21.
 tasks.withType<Test>().configureEach {
     jvmArgs("--add-exports=java.base/jdk.internal.access=ALL-UNNAMED", "--add-opens=java.base/java.lang=ALL-UNNAMED")
     // Con ~1 850 tests Robolectric en una sola JVM, los 512 MB por defecto se quedan cortos (OutOfMemoryError).
@@ -295,3 +300,14 @@ tasks.matching { it.name == "assembleRelease" || it.name == "bundleRelease" }.co
 // La caché de build restauraba un componente Hilt viejo tras cambiar el constructor de un ViewModel (NoSuchMethodError
 // en ejecución, visto en Sous Chef). El componente se regenera siempre.
 tasks.matching { it.name.startsWith("hiltJavaCompile") }.configureEach { outputs.cacheIf { false } }
+
+// Hilt/Dagger 2.61 trae kotlin-metadata-jvm 2.3.x y no lee los metadatos de Kotlin 2.5 (hiltJavaCompile falla con
+// «Provided Metadata instance has version 2.5.0»). Se alinea con la versión de Kotlin hasta que salga un Hilt nuevo.
+configurations.configureEach {
+    resolutionStrategy.eachDependency {
+        if (requested.group == "org.jetbrains.kotlin" && requested.name == "kotlin-metadata-jvm") {
+            useVersion(libs.versions.kotlin.get())
+            because("Dagger/Hilt 2.61 necesita leer metadatos de Kotlin ${libs.versions.kotlin.get()}")
+        }
+    }
+}

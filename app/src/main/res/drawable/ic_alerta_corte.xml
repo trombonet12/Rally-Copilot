@@ -1,10 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Carretera cortada (prohibido el paso). Icono monocromo de los avisos de alerta: se tiñe en la interfaz. -->
+<!-- Carretera cortada: señal de prohibido el paso. Icono monocromo de trazo (rejilla de 24, trazo 2,5): se tiñe en la interfaz. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
-    android:width="48dp"
-    android:height="48dp"
-    android:viewportWidth="48"
-    android:viewportHeight="48">
-    <path android:pathData="M42,24 A18,18 0 1 1 6,24 A18,18 0 1 1 42,24 Z" android:fillColor="#00000000" android:strokeColor="#FFFFFF" android:strokeLineCap="round" android:strokeLineJoin="round" android:strokeWidth="4" />
-    <path android:pathData="M14,24 H34" android:fillColor="#00000000" android:strokeColor="#FFFFFF" android:strokeLineJoin="round" android:strokeWidth="7" android:strokeLineCap="butt" />
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <path android:pathData="M3 12a9 9 0 1 0 18 0a9 9 0 1 0 -18 0z" android:strokeColor="#FFFFFF" android:strokeWidth="2.5" android:strokeLineCap="round" android:strokeLineJoin="round" />
+    <path android:pathData="M7.5 12h9" android:strokeColor="#FFFFFF" android:strokeWidth="2.5" android:strokeLineCap="round" android:strokeLineJoin="round" />
 </vector>

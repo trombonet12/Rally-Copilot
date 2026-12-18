@@ -93,6 +93,7 @@ Código bajo [GPL-3.0](LICENSE). Datos y componentes de terceros:
 - **Mapa vectorial:** [Protomaps](https://protomaps.com) (BSD-3 y CC0), tipografía Noto Sans (SIL OFL) y [MapLibre Native](https://maplibre.org) (BSD-2).
 - **Rutas:** [Valhalla](https://github.com/valhalla/valhalla) y valhalla-mobile (MIT).
 - **Voz del copiloto:** [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx) (Apache-2.0), onnxruntime (MIT), [espeak-ng](https://github.com/espeak-ng/espeak-ng) (GPL-3.0), [Piper](https://github.com/rhasspy/piper) y la voz davefx (dataset CC0; licencia de los pesos derivados: VERIFICAR) y la voz Sharvard (corpus Sharvard, Universidad de Edimburgo, CC BY 3.0).
+- **Música de la repetición en vídeo:** tres pistas CC0 de [Freesound](https://freesound.org) (MusicByMisterbates, BaDoink y code_box); origen y huellas en [docs/licencias-musica.md](docs/licencias-musica.md).
 - **Órdenes por voz:** [Vosk](https://alphacephei.com/vosk/) y el modelo vosk-model-small-es-0.42 (Apache-2.0, Alpha Cephei); JNA (Apache-2.0 / LGPL-2.1).
 
 <sub>Desarrollado por Trombonet12© and Co. Interactive Systems Solutions · https://www.trombonet12.es/</sub>

@@ -109,6 +109,9 @@ internal class RegistroDatex(
                 "trafficRestrictionType",
                 "publicEventType",
                 "roadsideAssistanceType",
+                // Condiciones meteorológicas adversas (niebla, viento, nieve). VERIFICAR que los feeds las traen.
+                "poorEnvironmentType",
+                "weatherRelatedRoadConditionType",
             )
 
         /**
@@ -155,6 +158,13 @@ internal object ClasificadorDatex {
             TipoIncidencia.OBRAS,
             TipoIncidencia.OTRA,
         )
+
+    /**
+     * Causas de meteo que no son un obstáculo del entorno, y hojas que por sí solas delatan una condición adversa.
+     * `weatherRelatedRoadConditionType` solo es compatibilidad con el perfil genérico: ningún feed lo emite.
+     */
+    private val CAUSAS_METEO = setOf("poorEnvironment", "weatherRelatedRoadConditions")
+    private val HOJAS_METEO = listOf("poorEnvironmentType", "weatherRelatedRoadConditionType")
 
     private val GESTION =
         mapOf(
@@ -256,7 +266,7 @@ internal object ClasificadorDatex {
     private fun esMeteo(h: Map<String, String>): Boolean {
         val causa = h["causeType"]
         val entorno = causa == "environmentalObstruction" && h["environmentalObstructionType"] != "forestFire"
-        return entorno || causa == "poorEnvironmentConditions" || causa == "weatherRelatedRoadConditions"
+        return entorno || causa in CAUSAS_METEO || HOJAS_METEO.any { it in h }
     }
 
     /** Texto corto en español: «Obras en Ma-15, calzada cortada», «Accidente», «Carretera cortada en Ma-1131». */

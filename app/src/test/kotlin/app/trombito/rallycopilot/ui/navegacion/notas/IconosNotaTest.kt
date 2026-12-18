@@ -2,6 +2,7 @@ package app.trombito.rallycopilot.ui.navegacion.notas
 
 import app.trombito.rallycopilot.R
 import app.trombito.rallycopilot.motor.notas.Direccion
+import app.trombito.rallycopilot.motor.notas.Modificador
 import app.trombito.rallycopilot.motor.notas.TipoAviso
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
@@ -52,13 +53,43 @@ class IconosNotaTest {
             assertTrue("icono de $it", iconoAviso(it) != 0)
             assertTrue("frase de $it", it.frase.isNotEmpty())
         }
-        // Rasante y cambio de rasante comparten dibujo; el resto son distintos.
+        // Un dibujo por significado: ningún tipo de aviso comparte icono con otro.
         val distintos =
             TipoAviso.entries
                 .map { iconoAviso(it) }
                 .toSet()
                 .size
-        assertEquals(TipoAviso.entries.size - 1, distintos)
+        assertEquals(TipoAviso.entries.size, distintos)
+    }
+
+    @Test
+    fun `el cambio de rasante, la rasante y el salto tienen cada uno su icono`() {
+        assertEquals(R.drawable.ic_nota_cambio_rasante, iconoAviso(TipoAviso.CAMBIO_RASANTE))
+        assertEquals(R.drawable.ic_nota_rasante, iconoAviso(TipoAviso.RASANTE))
+        assertEquals(R.drawable.ic_nota_salto, iconoAviso(TipoAviso.SALTO))
+        assertNotEquals(iconoAviso(TipoAviso.CAMBIO_RASANTE), iconoAviso(TipoAviso.RASANTE))
+    }
+
+    @Test
+    fun `el paso de peatones tiene su icono propio`() {
+        assertEquals(R.drawable.ic_nota_paso_peatones, iconoAviso(TipoAviso.PASO_PEATONES))
+    }
+
+    @Test
+    fun `el triangulo de cuidado solo es el icono de cuidado`() {
+        assertEquals(R.drawable.ic_nota_cuidado, iconoAviso(TipoAviso.CUIDADO))
+        val otros = TipoAviso.entries.filter { it != TipoAviso.CUIDADO }.map { iconoAviso(it) }
+        assertTrue(R.drawable.ic_nota_cuidado !in otros)
+    }
+
+    @Test
+    fun `la escuadra tiene su icono y no se confunde con la curva de grado 3`() {
+        val derecha = iconoCurva(nota(3, Direccion.DERECHA, setOf(Modificador.ESCUADRA)), simplificada = false)
+        val izquierda = iconoCurva(nota(3, Direccion.IZQUIERDA, setOf(Modificador.ESCUADRA)), simplificada = false)
+        assertEquals(R.drawable.ic_nota_escuadra_der, derecha)
+        assertEquals(R.drawable.ic_nota_escuadra_izq, izquierda)
+        assertNotEquals(iconoCurva(nota(3), simplificada = false), derecha)
+        assertEquals(derecha, iconoCurva(nota(3, modificadores = setOf(Modificador.ESCUADRA)), simplificada = true))
     }
 
     @Test

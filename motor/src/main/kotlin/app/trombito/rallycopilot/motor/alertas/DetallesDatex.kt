@@ -80,7 +80,7 @@ internal data class DetallesDatex(
         }
 
         /** PK del registro: `kilometerPoint` (v3.7) o, en el dialecto v1, la distancia (m) al punto de referencia. */
-        private fun kilometros(r: RegistroDatex): List<Double> {
+        fun kilometros(r: RegistroDatex): List<Double> {
             val km = r.listas["kilometerPoint"].orEmpty().mapNotNull { it.toDoubleOrNull() }
             return km.ifEmpty {
                 r.listas["referencePointDistance"].orEmpty().mapNotNull { it.toDoubleOrNull()?.div(METROS_POR_KM) }

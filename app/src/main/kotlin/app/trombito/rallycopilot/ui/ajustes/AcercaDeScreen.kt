@@ -114,6 +114,7 @@ fun AcercaDeScreen(
                 ) {
                     ATRIBUCIONES.forEachIndexed { indice, atribucion -> FilaAtribucion(indice, atribucion) }
                 }
+                SeccionMusicaAcercaDe(Modifier.padding(bottom = Espacio.l))
             }
         }
     }

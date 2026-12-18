@@ -3,6 +3,7 @@ package app.trombito.rallycopilot.ui.resumen
 import androidx.compose.foundation.layout.Box
 import androidx.compose.ui.platform.testTag
 import app.trombito.rallycopilot.motor.analisis.ResumenViaje
+import app.trombito.rallycopilot.motor.analisis.ViaRecorrida
 import app.trombito.rallycopilot.ui.comun.BancoCompose
 import app.trombito.rallycopilot.ui.comun.ETIQUETA_CARGANDO
 import app.trombito.rallycopilot.ui.comun.ETIQUETA_VOLVER
@@ -29,7 +30,7 @@ class ResumenViajeScreenTest {
     private val estilo = "{\"version\":8}"
     private val llamadasAlMapa = mutableListOf<Pair<String, ResumenViaje>>()
 
-    private val mapaFalso: MapaDelResumen = { estiloJson, resumen, modificador ->
+    private val mapaFalso: MapaDelResumen = { estiloJson, resumen, _, _, modificador ->
         llamadasAlMapa += estiloJson to resumen
         Box(modificador.testTag(ETIQUETA_MAPA_FALSO))
     }
@@ -54,40 +55,43 @@ class ResumenViajeScreenTest {
     }
 
     @Test
-    fun `las tarjetas de datos dicen km, tiempo en marcha, media, total y maxima`() {
+    fun `la cabecera dice km, tiempo en marcha y velocidad media con su delta frente a ti`() {
         poner(lleno())
         assertTrue(textosDe(ETIQUETA_RESUMEN_KM).containsAll(listOf("31,9", "km")))
-        assertTrue(textosDe(ETIQUETA_RESUMEN_EN_MARCHA).containsAll(listOf("35:00", "min")))
+        assertTrue(textosDe(ETIQUETA_RESUMEN_EN_MARCHA).containsAll(listOf("35:00", "en marcha")))
         assertTrue(textosDe(ETIQUETA_RESUMEN_MEDIA).containsAll(listOf("55", "km/h")))
-        assertTrue(textosDe(ETIQUETA_RESUMEN_TOTAL).contains("40:00"))
-        assertTrue(textosDe(ETIQUETA_RESUMEN_MAXIMA).containsAll(listOf("98", "km/h")))
+        // Ma-10: +4 km/h en 12,4 km y Ma-2141: −10 km/h en 5 km → ponderado sale en 0: igual que tu media.
+        assertEquals(listOf("= tu media"), textosDe(ETIQUETA_RESUMEN_DELTA_MEDIA))
     }
 
     @Test
-    fun `la llegada compara lo real con lo previsto y dice cuanto antes`() {
+    fun `ya no salen el tiempo total, la maxima ni las conclusiones repetidas`() {
         poner(lleno())
-        assertTrue(textosDe(ETIQUETA_RESUMEN_LLEGADA_REAL).contains("40:00"))
-        assertTrue(textosDe(ETIQUETA_RESUMEN_LLEGADA_PREVISTA).contains("45:00"))
-        assertEquals(listOf("5 min antes de lo previsto"), textosDe(ETIQUETA_RESUMEN_LLEGADA_FRASE))
+        val textos = banco.todosLosTextos()
+        assertFalse(textos.any { it.startsWith("Conclusión") || it.startsWith("Llegaste") })
+        assertFalse(textos.any { it.startsWith("Tu media") })
     }
 
     @Test
-    fun `llegar mas tarde y llegar a la hora tienen su frase`() {
+    fun `la llegada compara lo real con lo previsto con una sola diferencia`() {
+        poner(lleno())
+        assertEquals(listOf("40:00"), textosDe(ETIQUETA_RESUMEN_LLEGADA_REAL))
+        assertEquals(listOf("previsto 45:00"), textosDe(ETIQUETA_RESUMEN_LLEGADA_PREVISTA))
+        assertEquals(listOf("−5 min"), textosDe(ETIQUETA_RESUMEN_LLEGADA_DELTA))
+    }
+
+    @Test
+    fun `llegar mas tarde y llegar a la hora tienen su diferencia`() {
         poner(lleno(FixtureResumen.resumen(previstoS = 2_100L)))
-        assertEquals(listOf("5 min más tarde de lo previsto"), textosDe(ETIQUETA_RESUMEN_LLEGADA_FRASE))
+        assertEquals(listOf("+5 min"), textosDe(ETIQUETA_RESUMEN_LLEGADA_DELTA))
+        poner(lleno(FixtureResumen.resumen(previstoS = 2_400L)))
+        assertEquals(listOf("A tiempo"), textosDe(ETIQUETA_RESUMEN_LLEGADA_DELTA))
     }
 
     @Test
     fun `sin tiempo previsto no hay tarjeta de llegada`() {
         poner(lleno(FixtureResumen.resumen(previstoS = null)))
         assertFalse(banco.hay(ETIQUETA_RESUMEN_LLEGADA))
-    }
-
-    @Test
-    fun `las conclusiones salen como frases`() {
-        poner(lleno())
-        assertTrue(textosDe(ETIQUETA_RESUMEN_CONCLUSION_PREFIJO + 0).contains("Récord nuevo en Ma-10 Valldemossa"))
-        assertTrue(textosDe(ETIQUETA_RESUMEN_CONCLUSION_PREFIJO + 1).contains("Llegaste 5 min antes de lo previsto"))
     }
 
     @Test
@@ -101,14 +105,22 @@ class ResumenViajeScreenTest {
     }
 
     @Test
-    fun `las vias comparan con tu media con signo y sin historico dicen que no hay`() {
+    fun `las vias comparan con tu media con signo y las calles cortas van en una linea`() {
         poner(lleno())
         assertEquals(listOf("+7 %"), textosDe(ETIQUETA_RESUMEN_VIA_DIFERENCIA_PREFIJO + 0))
-        assertEquals(listOf("−20 %"), textosDe(ETIQUETA_RESUMEN_VIA_DIFERENCIA_PREFIJO + 2))
-        assertFalse(banco.hay(ETIQUETA_RESUMEN_VIA_DIFERENCIA_PREFIJO + 1))
-        assertTrue(textosDe(ETIQUETA_RESUMEN_VIA_PREFIJO + 0).contains("Tu media: 58 km/h"))
-        assertTrue(textosDe(ETIQUETA_RESUMEN_VIA_PREFIJO + 1).contains("Camí de Sa Calobra"))
-        assertTrue(textosDe(ETIQUETA_RESUMEN_VIA_PREFIJO + 1).contains("Sin viajes anteriores"))
+        assertEquals(listOf("−20 %"), textosDe(ETIQUETA_RESUMEN_VIA_DIFERENCIA_PREFIJO + 1))
+        assertFalse(textosDe(ETIQUETA_RESUMEN_VIA_PREFIJO + 0).any { it.startsWith("Tu media") })
+        assertFalse(banco.hay(ETIQUETA_RESUMEN_VIA_PREFIJO + 2))
+        assertEquals(listOf("+ 1 calle · 800 m"), textosDe(ETIQUETA_RESUMEN_VIAS_CALLES))
+    }
+
+    @Test
+    fun `una carretera con referencia sin historico dice que no hay datos previos`() {
+        val nueva = ViaRecorrida("Ma-13", null, 3_000.0, 50.0, null, null)
+        poner(lleno(FixtureResumen.resumen(vias = listOf(nueva))))
+        assertFalse(banco.hay(ETIQUETA_RESUMEN_VIA_DIFERENCIA_PREFIJO + 0))
+        assertTrue(textosDe(ETIQUETA_RESUMEN_VIA_PREFIJO + 0).contains("sin datos previos"))
+        assertFalse(banco.hay(ETIQUETA_RESUMEN_VIAS_CALLES))
     }
 
     @Test

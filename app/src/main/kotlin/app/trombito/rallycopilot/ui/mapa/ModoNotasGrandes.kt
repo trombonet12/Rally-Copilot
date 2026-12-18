@@ -181,7 +181,7 @@ private fun Cuaderno(
     if (ventana.isEmpty()) {
         SinNotas(modifier)
     } else {
-        CuadernoNotas(ventana, c.notas.simplificadas, modifier)
+        CuadernoNotas(ventana, c.notas.simplificadas, modifier, c.notas.grupos)
     }
 }
 

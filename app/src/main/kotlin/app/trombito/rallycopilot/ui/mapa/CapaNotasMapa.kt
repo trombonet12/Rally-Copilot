@@ -1,10 +1,8 @@
 package app.trombito.rallycopilot.ui.mapa
 
 import android.content.Context
-import androidx.compose.ui.graphics.toArgb
 import app.trombito.rallycopilot.motor.notas.TipoAviso
 import app.trombito.rallycopilot.ui.navegacion.notas.iconoAviso
-import app.trombito.rallycopilot.ui.theme.RallyOscuro
 import org.maplibre.android.geometry.LatLng
 import org.maplibre.android.maps.MapLibreMap
 import org.maplibre.android.maps.Style
@@ -32,8 +30,10 @@ private const val TEXTO_LEJOS_SP = 14f
 private const val TEXTO_CERCA_SP = 22f
 private const val HALO_DP = 2.5f
 private const val RELLENO_COLISION_DP = 4f
-private const val TAMANO_ICONO_LEJOS = 0.45f
-private const val TAMANO_ICONO_CERCA = 0.65f
+
+/** El disco del aviso (28 dp con el dibujo de 19) se ve a tamaño real; solo encoge un poco al alejar. */
+private const val TAMANO_ICONO_LEJOS = 0.85f
+private const val TAMANO_ICONO_CERCA = 1f
 private const val RELLENO_ICONO_COLISION_DP = 2f
 private val FUENTE_TEXTO = arrayOf("Noto Sans Medium")
 
@@ -43,7 +43,6 @@ private const val COLOR_HALO = "#0E0F12"
 /** Izquierda en azul claro y derecha en crema: la dirección se lee de un vistazo sin añadir signos. */
 internal const val COLOR_CURVA_IZQUIERDA = "#7CC4FF"
 internal const val COLOR_CURVA_DERECHA = "#FFE9A8"
-private const val COLOR_BORDE_AVISO = 0xFFF2EDE0.toInt()
 
 /** El texto de una curva: su grado (1–6) o «H» si es una horquilla. */
 internal fun textoCurva(grado: Int?): String = grado?.toString() ?: "H"
@@ -53,11 +52,11 @@ internal fun imagenAviso(tipo: TipoAviso): String = PREFIJO_IMAGEN_AVISO + tipo.
 
 /**
  * El número de cada curva en su ápice (texto con halo oscuro, color según la dirección) y los avisos de la hoja
- * (estrecha, rasante, cruce, puente…) como mini insignias, de los próximos ~1,5 km. Son dos `SymbolLayer` sin solape
- * (lo que no cabe se oculta; las curvas, que van encima, mandan sobre los avisos y, entre ellas, la más cercana), solo
- * desde el zoom [ZOOM_MIN_NOTAS_MAPA], y por debajo de la flecha de posición. Al tocarlas sale su bocadillo (con el
- * coche parado, la edición usa [CapaNotas]). Las
- * fuentes siempre existen (vacías sin hoja) y cambiar los datos solo cambia su contenido.
+ * (estrecha, rasante, cruce, puente…) como discos de 28 dp ([insigniaAviso]), de los próximos ~1,5 km. Son dos
+ * `SymbolLayer` sin solape (lo que no cabe se oculta; las curvas, que van encima, mandan sobre los avisos y, entre
+ * ellas, la más cercana), solo desde el zoom [ZOOM_MIN_NOTAS_MAPA], y por debajo de la flecha de posición. Al tocarlas
+ * sale su bocadillo (con el coche parado, la edición usa [CapaNotas]). Las fuentes siempre existen (vacías sin hoja) y
+ * cambiar los datos solo cambia su contenido.
  */
 internal object CapaNotasMapa {
     fun instalar(
@@ -65,10 +64,8 @@ internal object CapaNotasMapa {
         contexto: Context,
         notas: NotasEnMapa,
     ) {
-        val ambar = RallyOscuro.aviso.toArgb()
         TipoAviso.entries.forEach { tipo ->
-            val borde = if (tipo.esCuidado) ambar else COLOR_BORDE_AVISO
-            estilo.addImage(imagenAviso(tipo), insignia(contexto, iconoAviso(tipo), borde))
+            estilo.addImage(imagenAviso(tipo), insigniaAviso(contexto, iconoAviso(tipo), cuidado = tipo.esCuidado))
         }
         estilo.addSource(GeoJsonSource(ID_FUENTE_AVISOS, featuresAvisos(notas.avisos)))
         estilo.addSource(GeoJsonSource(ID_FUENTE_CURVAS, featuresCurvas(notas.curvas)))

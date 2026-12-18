@@ -1,5 +1,6 @@
 package app.trombito.rallycopilot.data.diagnostico
 
+import app.trombito.rallycopilot.domain.ajustes.AjustesConduccion
 import app.trombito.rallycopilot.domain.diagnostico.RegistroDiagnostico
 import app.trombito.rallycopilot.domain.navegacion.EstadoNavegacion
 import app.trombito.rallycopilot.domain.tramos.CronoEnCurso
@@ -16,20 +17,35 @@ import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import java.util.Locale
 
+/** Lo que observa [ObservadorDiagnostico]: los flujos de navegación, cronómetro y GPS, y los ajustes de voz. */
+class FuentesDiagnostico(
+    val estado: Flow<EstadoNavegacion>,
+    val crono: Flow<CronoEnCurso?>,
+    val posiciones: () -> Flow<PosicionEstimada>,
+    val ajustesVoz: suspend () -> AjustesConduccion? = { null },
+)
+
 /**
  * Anota en el [registro] lo que ya publican la sesión de navegación, el cronómetro y el GPS, sin tocar a sus
- * dueños: observa [estado] y [crono] desde [alcance] (de proceso). Las posiciones ([posiciones]) solo se recogen
- * mientras hay una conducción libre o guiada, que es cuando el servicio ya las está recogiendo (no enciende el GPS por
- * su cuenta). Nunca escribe coordenadas: km, segundos, deltas, nombres de tramo, precisiones y velocidades.
+ * dueños: observa las [fuentes] desde [alcance] (de proceso). Las posiciones solo se recogen mientras hay una
+ * conducción libre o guiada, que es cuando el servicio ya las está recogiendo (no enciende el GPS por su cuenta).
+ * Nunca escribe coordenadas: km, segundos, deltas, nombres de tramo, precisiones y velocidades.
+ *
+ * Al empezar a navegar anota también los canales de voz activos (ver [AnotadorVoz]): sin eso no se distingue un
+ * copiloto callado por ajuste de uno que falla.
  */
+@Suppress("TooManyFunctions") // una función por tipo de cambio que se anota en el registro
 class ObservadorDiagnostico(
-    private val estado: Flow<EstadoNavegacion>,
-    private val crono: Flow<CronoEnCurso?>,
-    private val posiciones: () -> Flow<PosicionEstimada>,
+    private val fuentes: FuentesDiagnostico,
     private val registro: RegistroDiagnostico,
     private val alcance: CoroutineScope,
     private val relojMonotonicoMs: () -> Long,
+    /** La edad con que el mapa recibe cada lectura (la anota la canalización GPS; se resume con el GPS). */
+    private val edadAlMapa: EdadPosicion = EdadPosicion(),
 ) {
+    private val estado = fuentes.estado
+    private val anotadorVoz = AnotadorVoz(registro, alcance, fuentes.ajustesVoz)
+
     fun iniciar() {
         alcance.launch {
             var anterior: EstadoNavegacion = EstadoNavegacion.Inactiva
@@ -42,7 +58,7 @@ class ObservadorDiagnostico(
         val anotadorCrono = AnotadorCrono(registro)
         alcance.launch {
             var anterior: CronoEnCurso? = null
-            crono.collect { nuevo ->
+            fuentes.crono.collect { nuevo ->
                 anotadorCrono.anotar(anterior, nuevo)
                 anterior = nuevo
             }
@@ -71,11 +87,13 @@ class ObservadorDiagnostico(
 
             is EstadoNavegacion.Libre -> {
                 registro.info(ETIQUETA, "navegacion inicio modo=${modo(ahora)}")
+                anotadorVoz.anotar()
             }
 
             is EstadoNavegacion.Guiando -> {
                 registro.info(ETIQUETA, "navegacion inicio modo=guiado perfil=${ahora.perfil.name}")
                 registro.info(ETIQUETA, descripcionRuta("ruta calculada", ahora))
+                anotadorVoz.anotar()
             }
 
             is EstadoNavegacion.Llegada -> {
@@ -83,7 +101,7 @@ class ObservadorDiagnostico(
             }
 
             is EstadoNavegacion.Error -> {
-                registro.error(ETIQUETA, "navegacion error motivo=${ahora.motivo}")
+                registro.error(ETIQUETA, "navegacion error motivo=${sinCoordenadas(ahora.motivo)}")
             }
         }
     }
@@ -107,8 +125,7 @@ class ObservadorDiagnostico(
         guiado: EstadoNavegacion.Guiando,
     ): String =
         "navegacion $titulo km=${decimal(guiado.ruta.longitudM / METROS_POR_KM)} " +
-            "previsto_s=${guiado.ruta.tiempoS.toLong()} maniobras=${guiado.ruta.maniobras.size} " +
-            "paradas=${guiado.paradas.size}"
+            "maniobras=${guiado.ruta.maniobras.size} paradas=${guiado.paradas.size}"
 
     private fun modo(estado: EstadoNavegacion): String =
         when (estado) {
@@ -132,19 +149,24 @@ class ObservadorDiagnostico(
 
     private suspend fun vigilarConduccion() =
         coroutineScope {
-            val monitor = MonitorGps(registro)
-            launch { posiciones().collect { monitor.fijacion(it.cruda, relojMonotonicoMs()) } }
+            val monitor = MonitorGps(registro, alMapa = edadAlMapa)
+            launch { fuentes.posiciones().collect { monitor.fijacion(it.cruda, relojMonotonicoMs()) } }
             while (isActive) {
                 delay(TICK_GPS_MS)
                 monitor.tick(relojMonotonicoMs())
             }
         }
 
+    /** El motivo lo escribe el motor de rutas: se le quita todo número con decimales (una posible coordenada). */
+    private fun sinCoordenadas(motivo: String): String = motivo.replace(COORDENADA, "#").take(MAX_MOTIVO)
+
     private fun decimal(valor: Double): String = String.format(Locale.ROOT, "%.2f", valor)
 
     private companion object {
-        const val ETIQUETA = "Diagnostico"
+        const val ETIQUETA = ETIQUETA_DIAGNOSTICO
         const val TICK_GPS_MS = 1_000L
         const val METROS_POR_KM = 1_000.0
+        const val MAX_MOTIVO = 80
+        val COORDENADA = Regex("""-?\d+[.,]\d{3,}""")
     }
 }

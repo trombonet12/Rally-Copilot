@@ -12,6 +12,7 @@ import app.trombito.rallycopilot.motor.vias.Via
 import kotlin.math.abs
 import kotlin.math.floor
 import kotlin.math.hypot
+import kotlin.math.roundToInt
 
 /** Clave de celda: `cx` en los 32 bits altos y `cy` en los bajos. */
 private const val BITS_CELDA = 32
@@ -20,24 +21,29 @@ private const val MASCARA_CELDA = 0xFFFFFFFFL
 /**
  * Tipo de aviso de la hoja de notas y lo que se canta. [frase] es la frase suelta; los avisos de precaución
  * ([esCuidado]) se cantan en una nota como «cuidado» al principio de la frase más su [palabra] (vacía si es solo
- * «cuidado»).
+ * «cuidado»). [plural] es el nombre en plural con el que se dice un grupo de avisos de este tipo muy seguidos
+ * («grupo de tres resaltos», ver [GruposAvisos]); `null` si el tipo nunca se agrupa (stop, ceda, paso a nivel: cada
+ * uno se canta, y tampoco las rasantes: cada cresta ciega se canta en su sitio).
  */
 enum class TipoAviso(
     val frase: String,
     val esCuidado: Boolean = false,
     val palabra: String = frase,
+    val plural: String? = null,
 ) {
     PUENTE("puente"),
     TUNEL("túnel"),
     ROTONDA("rotonda"),
     ESTRECHA("estrecha"),
-    BACHE("cuidado, resalto", esCuidado = true, palabra = "resalto"),
-    BADEN("cuidado, badén", esCuidado = true, palabra = "badén"),
+    BACHE("cuidado, resalto", esCuidado = true, palabra = "resalto", plural = "resaltos"),
+    BADEN("cuidado, badén", esCuidado = true, palabra = "badén", plural = "badenes"),
+    BANDAS_SONORAS("bandas sonoras", plural = "bandas sonoras"),
     PASO_A_NIVEL("paso a nivel"),
     STOP("stop"),
     CEDA("ceda el paso"),
-    SEMAFORO("semáforo"),
-    CRUCE("cruce"),
+    SEMAFORO("semáforo", plural = "semáforos"),
+    PASO_PEATONES("paso de peatones", plural = "pasos de peatones"),
+    CRUCE("cruce", plural = "cruces"),
     RASANTE("rasante"),
     CAMBIO_RASANTE("cambio de rasante"),
     SALTO("salto"),
@@ -45,11 +51,30 @@ enum class TipoAviso(
     CUIDADO("cuidado", esCuidado = true, palabra = ""),
 }
 
-/** Aviso en [posicionM] metros desde el inicio de la ruta. */
+/**
+ * Aviso en [posicionM] metros desde el inicio de la ruta. [salidaRotonda] es, en el aviso de una rotonda, el número de
+ * la salida que toma la ruta (1 = primera), si se pudo calcular sobre las vías: «rotonda, tercera salida».
+ */
 data class Aviso(
     val posicionM: Double,
     val tipo: TipoAviso,
-)
+    val salidaRotonda: Int? = null,
+) {
+    /** Lo que se canta suelto: la frase del tipo y, en una rotonda, su salida. */
+    val frase: String get() = conSalida(tipo.frase)
+
+    /** Lo que se canta unido a una nota; vacío si es solo «cuidado». */
+    val palabra: String get() = if (tipo.palabra.isEmpty()) "" else conSalida(tipo.palabra)
+
+    private fun conSalida(texto: String): String {
+        val ordinal = if (tipo == TipoAviso.ROTONDA) salidaRotonda?.let { ORDINALES.getOrNull(it - 1) } else null
+        return if (ordinal == null) texto else "$texto, $ordinal salida"
+    }
+
+    private companion object {
+        val ORDINALES = "primera segunda tercera cuarta quinta sexta séptima octava novena décima".split(' ')
+    }
+}
 
 /**
  * Datos de las vías que enriquecen la hoja: el índice espacial, el grafo y los datos de `vias-notas`; [umbrales]
@@ -69,7 +94,62 @@ class ContextoVias(
 class AvisosRuta(
     val avisos: List<Aviso>,
     val curvasPeligrosasM: List<Double>,
+    /** Tramos de la ruta (metros desde el inicio) que van por una rotonda (`junction=roundabout` o `circular`). */
+    val rotondasM: List<ClosedFloatingPointRange<Double>> = emptyList(),
 )
+
+/**
+ * Rotondas de la ruta que no salen de las etiquetas de la vía: las de un solo nodo, y la salida de las de anillo.
+ * Aparte de [ExtractorAvisos] para no inflarlo.
+ */
+private class RotondasDeRuta(
+    private val contexto: ContextoVias,
+) {
+    /**
+     * Rotondas de un solo nodo (`highway=mini_roundabout`, nodo `mini_roundabout` de los datos): el tramo de la ruta a
+     * [RADIO_MINI_M] a cada lado de donde pasa por el nodo. Como los demás nodos, solo cuenta si es de una vía que la
+     * ruta sigue en ese tramo ([ViasSeguidas]) y no de una paralela. No tiene anillo en los datos, así que no se
+     * calcula su salida.
+     */
+    fun minis(
+        ruta: List<PuntoGeo>,
+        seguidas: ViasSeguidas,
+    ): List<ClosedFloatingPointRange<Double>> {
+        val plana = RutaPlana(ruta)
+        return contexto.datosNotas.nodos
+            .filter { it.tipo == NODO_MINI_ROTONDA }
+            .mapNotNull { nodo ->
+                plana
+                    .proyectar(nodo.punto, RADIO_NODO_M)
+                    ?.takeIf { seguidas.esDeLaRuta(contexto.grafo.aristas(nodo.punto), it) }
+                    ?.posicionM
+            }.map { maxOf(0.0, it - RADIO_MINI_M)..(it + RADIO_MINI_M) }
+    }
+
+    /**
+     * El aviso de rotonda con la salida que toma la ruta: el anillo se recorre desde el punto de entrada hasta el
+     * de salida de la ruta ([GrafoVias.ordinalSalidaRotonda], el mismo cálculo que usa la navegación). Sin anillo en
+     * los datos o si no llega de uno al otro se queda sin salida («rotonda»).
+     */
+    fun conSalida(
+        aviso: Aviso,
+        rotondas: List<ClosedFloatingPointRange<Double>>,
+        muestras: List<AlturasRuta.Muestra>,
+    ): Aviso {
+        val tramo = rotondas.firstOrNull { it.start == aviso.posicionM }
+        if (aviso.tipo != TipoAviso.ROTONDA || tramo == null) return aviso
+
+        fun punto(s: Double) = muestras[(s / AlturasRuta.PASO_M).roundToInt().coerceIn(0, muestras.lastIndex)].punto
+        val salida = contexto.grafo.ordinalSalidaRotonda(punto(tramo.start), punto(tramo.endInclusive))
+        return aviso.copy(salidaRotonda = salida)
+    }
+
+    private companion object {
+        const val RADIO_NODO_M = 12.0
+        const val RADIO_MINI_M = 15.0
+        const val NODO_MINI_ROTONDA = "mini_roundabout"
+    }
+}
 
 /** Ordena por posición (y tipo) y descarta los del mismo tipo a menos de [SEPARACION_MIN_M] de uno ya elegido. */
 internal fun List<Aviso>.sinDuplicados(): List<Aviso> {
@@ -95,39 +175,39 @@ class ExtractorAvisos(
         val muestras = AlturasRuta.muestrear(ruta)
         if (muestras.isEmpty()) return AvisosRuta(emptyList(), emptyList())
         val tramos = LectorTramos(contexto).leer(muestras)
-        val nodos = avisosDeNodos(ruta, tramos.viasRuta)
-        val cruces = crucesFueraDeRotondas(ruta, tramos.rotondas, tramos.viasRuta)
-        val rasantes = rasantes(ruta).filterNot { enJunta(it.posicionM, tramos.extremosEstructuraM) }
-        val avisos = tramos.avisos + nodos.avisos + cruces + rasantes
-        return AvisosRuta(avisos.sinDuplicados(), (tramos.curvasPeligrosasM + nodos.curvasPeligrosasM).sorted())
+        val nodos = avisosDeNodos(ruta, tramos.seguidas)
+        val enRotonda = RotondasDeRuta(contexto)
+        val minis = enRotonda.minis(ruta, tramos.seguidas)
+        val rotondas = tramos.rotondas + minis
+        val cruces = crucesFueraDeRotondas(ruta, rotondas, tramos.seguidas)
+        val rasantes = rasantes(ruta, tramos.estructuraPorMuestra).filterNot { esDelResalto(it, nodos.avisos) }
+        val deTramos = tramos.avisos.map { enRotonda.conSalida(it, tramos.rotondas, muestras) }
+        val avisos = deTramos + minis.map { Aviso(it.start, TipoAviso.ROTONDA) } + nodos.avisos + cruces + rasantes
+        return AvisosRuta(
+            avisos.sinDuplicados(),
+            (tramos.curvasPeligrosasM + nodos.curvasPeligrosasM).sorted(),
+            rotondas,
+        )
     }
 
     private fun avisosDeNodos(
         ruta: List<PuntoGeo>,
-        viasRuta: Set<Long>,
+        seguidas: ViasSeguidas,
     ): AvisosRuta {
         val plana = RutaPlana(ruta)
         val (curvas, resto) =
             contexto.datosNotas.nodos
                 .mapNotNull { nodo ->
                     ClaseNodo.de(nodo.tipo)?.let { clase ->
-                        plana
-                            .proyectar(nodo.punto, RADIO_NODO_M)
-                            ?.takeIf { perteneceARuta(nodo.punto, viasRuta) }
-                            ?.takeIf { !esDeOtraVia(clase, nodo.punto, viasRuta) }
-                            ?.let { clase to it }
+                        val sobreRuta = plana.proyectar(nodo.punto, RADIO_NODO_M)
+                        val aristas = contexto.grafo.aristas(nodo.punto)
+                        sobreRuta
+                            ?.takeIf { seguidas.esDeLaRuta(aristas, it) }
+                            ?.takeIf { !esDeOtraVia(clase, aristas, seguidas.deLaRutaEn(it.posicionM)) }
+                            ?.let { clase to it.posicionM }
                     }
                 }.partition { it.first == ClaseNodo.CURVA_PELIGROSA }
         return AvisosRuta(resto.map { Aviso(it.second, it.first.aviso) }, curvas.map { it.second })
-    }
-
-    /** Un nodo que es vértice de vías solo cuenta si alguna es de la ruta (no el stop de una calle lateral). */
-    private fun perteneceARuta(
-        punto: PuntoGeo,
-        viasRuta: Set<Long>,
-    ): Boolean {
-        val aristas = contexto.grafo.aristas(punto)
-        return aristas.isEmpty() || aristas.any { it.via.id in viasRuta }
     }
 
     /**
@@ -137,10 +217,9 @@ class ExtractorAvisos(
      */
     private fun esDeOtraVia(
         clase: ClaseNodo,
-        punto: PuntoGeo,
+        aristas: List<Arista>,
         viasRuta: Set<Long>,
     ): Boolean {
-        val aristas = contexto.grafo.aristas(punto)
         val esCruce = aristas.sumOf { ramas(it) } >= RAMAS_CRUCE
         return (clase == ClaseNodo.STOP || clase == ClaseNodo.CEDA) && esCruce && llegaPorLaPrincipal(aristas, viasRuta)
     }
@@ -171,29 +250,41 @@ class ExtractorAvisos(
     private fun crucesFueraDeRotondas(
         ruta: List<PuntoGeo>,
         rotondas: List<ClosedFloatingPointRange<Double>>,
-        viasRuta: Set<Long>,
+        seguidas: ViasSeguidas,
     ): List<Aviso> =
         contexto.grafo
             .crucesConNodo(ruta)
             .filter { c ->
                 rotondas.none { c.posicionM >= it.start - ANTES_ROTONDA_M && c.posicionM <= it.endInclusive }
             }.filter { c ->
-                // Un nodo solo de vías ajenas a la ruta (la carretera bajo un puente) no es un cruce de la ruta.
-                contexto.grafo.aristas(c.nodo).any { it.via.id in viasRuta }
-            }.filterNot { esEntradaOSalidaDeAutovia(contexto.grafo.aristas(it.nodo), viasRuta) }
-            .map { Aviso(it.posicionM, TipoAviso.CRUCE) }
+                // Un nodo solo de vías ajenas a la ruta en ese tramo (la carretera bajo un puente) no es un cruce.
+                contexto.grafo.aristas(c.nodo).any { it.via.id in seguidas.deLaRutaEn(c.posicionM) }
+            }.filterNot {
+                esEntradaOSalidaDeAutovia(contexto.grafo.aristas(it.nodo), seguidas.deLaRutaEn(it.posicionM))
+            }.map { Aviso(it.posicionM, TipoAviso.CRUCE) }
 
     /**
-     * Las rasantes a [JUNTA_M] o menos de un extremo de puente o túnel son un artefacto del MDT. La junta cubre lo que
-     * alcanza el suavizado gaussiano del detector (±3 sigmas = 45 m).
+     * Un cambio de rasante a [JUNTO_AL_RESALTO_M] o menos de un resalto, badén o bandas sonoras es el propio resalto
+     * leído por el MDT: se canta el aviso de la carretera y no los dos a la vez.
      */
-    private fun enJunta(
-        posicionM: Double,
-        extremosM: List<Double>,
-    ): Boolean = extremosM.any { abs(it - posicionM) <= JUNTA_M }
+    private fun esDelResalto(
+        rasante: Aviso,
+        deNodos: List<Aviso>,
+    ): Boolean =
+        rasante.tipo == TipoAviso.CAMBIO_RASANTE &&
+            deNodos.any { it.tipo in AVISOS_DE_RESALTO && abs(it.posicionM - rasante.posicionM) <= JUNTO_AL_RESALTO_M }
 
-    private fun rasantes(ruta: List<PuntoGeo>): List<Aviso> {
-        val alturas = AlturasRuta.calcular(ruta, contexto.indice, contexto.datosNotas.perfiles)
+    /**
+     * Rasantes del perfil de alturas ya limpio ([LimpiezaAlturas]: escalones imposibles del MDT y estructuras cortas
+     * interpolados, no descartados alrededor), de modo que una cresta o una compresión reales junto a un puente o una
+     * horquilla siguen saliendo.
+     */
+    private fun rasantes(
+        ruta: List<PuntoGeo>,
+        estructura: BooleanArray,
+    ): List<Aviso> {
+        val crudas = AlturasRuta.calcular(ruta, contexto.indice, contexto.datosNotas.perfiles, grafo = contexto.grafo)
+        val alturas = LimpiezaAlturas.limpiar(crudas, estructura)
         return DetectorRasantes(contexto.umbrales).detectar(alturas).map {
             Aviso(
                 it.posicionM,
@@ -211,7 +302,8 @@ class ExtractorAvisos(
         const val RADIO_NODO_M = 12.0
         const val ANTES_ROTONDA_M = 25.0
         const val RAMAS_CRUCE = 3
-        const val JUNTA_M = 45.0
+        const val JUNTO_AL_RESALTO_M = 15.0
+        val AVISOS_DE_RESALTO = setOf(TipoAviso.BACHE, TipoAviso.BADEN, TipoAviso.BANDAS_SONORAS)
     }
 }
 
@@ -236,41 +328,71 @@ private enum class ClaseNodo(
 ) {
     BACHE(TipoAviso.BACHE),
     BADEN(TipoAviso.BADEN),
+    BANDAS_SONORAS(TipoAviso.BANDAS_SONORAS),
     PASO_A_NIVEL(TipoAviso.PASO_A_NIVEL),
     STOP(TipoAviso.STOP),
     CEDA(TipoAviso.CEDA),
     SEMAFORO(TipoAviso.SEMAFORO),
+    PASO_PEATONES(TipoAviso.PASO_PEATONES),
     CUIDADO(TipoAviso.CUIDADO),
     CURVA_PELIGROSA(TipoAviso.CUIDADO),
     ;
 
     companion object {
+        /**
+         * Valores de `traffic_calming` que son un resalto: los lomos, las mesetas, los cojines, las chicanas y los
+         * estrechamientos (`chicane`, `choker`) y `yes`, el genérico (sin tipo concreto).
+         */
         private val BACHES =
             setOf(
                 "bump",
                 "hump",
                 "table",
                 "cushion",
-                "rumble_strip",
-                "rumble_strips",
                 "speed_bump",
                 "speed_hump",
                 "speed_table",
+                "chicane",
+                "choker",
+                "yes",
             )
+
+        /** Valores de `traffic_calming` que son bandas sonoras (aviso propio, no un resalto). */
+        private val BANDAS = setOf("rumble_strip", "rumble_strips")
+
+        /** Valores de `crossing=*` que no son un paso señalizado: no se avisan. */
+        private val CRUCES_NO_SENALIZADOS = setOf("no", "unmarked")
+
+        /**
+         * Paso de peatones: `highway=crossing` (tipo crudo `crossing`) o `crossing=<valor>` (`crossing:<valor>`, p. ej.
+         * `crossing:zebra`), salvo `no` y `unmarked` (sin marcas en el suelo).
+         */
+        private fun esPasoDePeatones(tipo: String): Boolean =
+            tipo == "crossing" ||
+                (tipo.startsWith("crossing:") && tipo.removePrefix("crossing:") !in CRUCES_NO_SENALIZADOS)
+
+        /** Los tipos crudos que dan la misma clase siempre, sin condiciones. */
+        private val FIJOS: Map<String, ClaseNodo> =
+            buildMap {
+                BACHES.forEach { put(it, BACHE) }
+                BANDAS.forEach { put(it, BANDAS_SONORAS) }
+                listOf("dip", "ford").forEach { put(it, BADEN) }
+                listOf("level_crossing", "railway_crossing").forEach { put(it, PASO_A_NIVEL) }
+                put("hazard:curve", CURVA_PELIGROSA)
+                put("hazard", CUIDADO)
+                put("stop", STOP)
+                put("give_way", CEDA)
+                put("traffic_signals", SEMAFORO)
+            }
 
         /** Clase del nodo de tipo [tipo], o null si no merece aviso. */
         fun de(tipo: String): ClaseNodo? =
-            when {
-                tipo == "hazard:curve" -> CURVA_PELIGROSA
-                tipo.startsWith("hazard:") || tipo == "hazard" -> CUIDADO
-                tipo in BACHES -> BACHE
-                tipo == "dip" || tipo == "ford" -> BADEN
-                tipo == "level_crossing" || tipo == "railway_crossing" -> PASO_A_NIVEL
-                tipo == "stop" -> STOP
-                tipo == "give_way" -> CEDA
-                tipo == "traffic_signals" -> SEMAFORO
-                else -> null
-            }
+            FIJOS[tipo]
+                ?: when {
+                    tipo.startsWith("hazard:") -> CUIDADO
+                    esPasoDePeatones(tipo) -> PASO_PEATONES
+                    else -> null
+                }
     }
 }
 
@@ -281,9 +403,9 @@ private enum class ClaseNodo(
 private class Tramos(
     val avisos: List<Aviso>,
     val rotondas: List<ClosedFloatingPointRange<Double>>,
-    val viasRuta: Set<Long>,
+    val seguidas: ViasSeguidas,
     val curvasPeligrosasM: List<Double>,
-    val extremosEstructuraM: List<Double>,
+    val estructuraPorMuestra: BooleanArray,
 )
 
 /**
@@ -297,28 +419,36 @@ private class LectorTramos(
     private val inicios = DoubleArray(TIPOS.size)
     private val avisos = ArrayList<Aviso>()
     private val rotondas = ArrayList<ClosedFloatingPointRange<Double>>()
-    private val vias = HashSet<Long>()
+    private val viasPorMuestra = ArrayList<Long?>()
     private val curvasPeligrosas = ArrayList<Double>()
-    private val extremosEstructura = ArrayList<Double>()
+    private val estructuraPorMuestra = ArrayList<Boolean>()
     private var peligroPrevio: String? = null
-    private var conLayer = false
+    private var enEstructura = false
 
     fun leer(muestras: List<AlturasRuta.Muestra>): Tramos {
-        val seguidor = AlturasRuta.ViaDeMuestras(contexto.indice)
+        val seguidor = AlturasRuta.ViaDeMuestras(contexto.indice, grafo = contexto.grafo)
         muestras.forEachIndexed { k, m ->
             val coincidencia = seguidor.siguiente(m)
+            viasPorMuestra.add(coincidencia?.via?.id)
             if (coincidencia != null) {
-                vias.add(coincidencia.via.id)
                 val etiquetas = contexto.datosNotas.etiquetas[coincidencia.via.id]
                 val s = k * AlturasRuta.PASO_M
-                actualizarNivel(s, coincidencia.via)
-                actualizarTramos(s, banderas(coincidencia.via, etiquetas))
+                val banderas = banderas(coincidencia.via, etiquetas)
+                enEstructura = esEstructura(coincidencia.via, banderas)
+                actualizarTramos(s, banderas)
                 actualizarPeligro(s, etiquetas?.hazard)
             }
+            estructuraPorMuestra.add(enEstructura)
         }
         val fin = (muestras.size - 1) * AlturasRuta.PASO_M
         if (activos[POS_ROTONDA]) rotondas.add(inicios[POS_ROTONDA]..fin)
-        return Tramos(avisos, rotondas, vias, curvasPeligrosas, extremosEstructura)
+        return Tramos(
+            avisos,
+            rotondas,
+            ViasSeguidas(viasPorMuestra),
+            curvasPeligrosas,
+            estructuraPorMuestra.toBooleanArray(),
+        )
     }
 
     private fun actualizarTramos(
@@ -329,27 +459,21 @@ private class LectorTramos(
             if (banderas[t] && !activos[t]) {
                 avisos.add(Aviso(s, TIPOS[t]))
                 inicios[t] = s
-                if (t in ESTRUCTURAS) extremosEstructura.add(s)
-            } else if (!banderas[t] && activos[t]) {
-                if (t == POS_ROTONDA) rotondas.add(inicios[t]..s)
-                if (t in ESTRUCTURAS) extremosEstructura.add(s)
+            } else if (!banderas[t] && activos[t] && t == POS_ROTONDA) {
+                rotondas.add(inicios[t]..s)
             }
             activos[t] = banderas[t]
         }
     }
 
     /**
-     * Una vía con `layer` distinto de 0 es una estructura (el MDT da rasantes falsas en sus extremos) aunque no lleve
-     * `bridge` ni `tunnel`: solo cuenta como extremo, no emite aviso de puente ni de túnel.
+     * Puente, túnel o vía con `layer` distinto de 0 (estructura aunque no lleve `bridge` ni `tunnel`: no emite aviso de
+     * puente ni de túnel): su altura en el MDT no es la del terreno si es corta ([LimpiezaAlturas]).
      */
-    private fun actualizarNivel(
-        s: Double,
+    private fun esEstructura(
         via: Via,
-    ) {
-        val elevada = via.layer != null && via.layer != 0
-        if (elevada != conLayer) extremosEstructura.add(s)
-        conLayer = elevada
-    }
+        banderas: BooleanArray,
+    ): Boolean = banderas[POS_PUENTE] || banderas[POS_TUNEL] || (via.layer != null && via.layer != 0)
 
     private fun actualizarPeligro(
         s: Double,
@@ -368,7 +492,7 @@ private class LectorTramos(
         booleanArrayOf(
             e?.bridge.let { it != null && it != "no" },
             e?.tunnel.let { it != null && it != "no" && it != "culvert" },
-            e?.junction == "roundabout",
+            via.esRotonda || e?.junction in JUNCTIONS_ROTONDA,
             e != null && estrecha(via, e),
         )
 
@@ -382,8 +506,49 @@ private class LectorTramos(
     private companion object {
         val TIPOS = listOf(TipoAviso.PUENTE, TipoAviso.TUNEL, TipoAviso.ROTONDA, TipoAviso.ESTRECHA)
         val POS_ROTONDA = TIPOS.indexOf(TipoAviso.ROTONDA)
-        val ESTRUCTURAS = setOf(TIPOS.indexOf(TipoAviso.PUENTE), TIPOS.indexOf(TipoAviso.TUNEL))
+        val POS_PUENTE = TIPOS.indexOf(TipoAviso.PUENTE)
+        val POS_TUNEL = TIPOS.indexOf(TipoAviso.TUNEL)
         const val ANCHO_ESTRECHA_M = 5.0
+        val JUNCTIONS_ROTONDA = setOf("roundabout", "circular")
+    }
+}
+
+/**
+ * La vía que sigue la ruta en cada muestra (cada [AlturasRuta.PASO_M] m; null si no hay vía a la vista), con la
+ * continuidad de nivel y de conexión de [AlturasRuta.ViaDeMuestras]. Un nodo de aviso solo es de la ruta si es de una
+ * vía que la ruta recorre **en ese punto**: no basta con que la ruta toque esa vía en otro sitio (el resalto de la
+ * vía de servicio paralela) ni con que caiga en planta sobre ella (la rotonda elevada sobre la autovía).
+ */
+private class ViasSeguidas(
+    private val porMuestra: List<Long?>,
+) {
+    /** Ids de las vías seguidas a [VENTANA_M] o menos de [posicionM] (metros desde el inicio de la ruta). */
+    fun deLaRutaEn(posicionM: Double): Set<Long> {
+        val k = (posicionM / AlturasRuta.PASO_M).roundToInt()
+        val desde = (k - VENTANA_MUESTRAS).coerceAtLeast(0)
+        val hasta = (k + VENTANA_MUESTRAS).coerceAtMost(porMuestra.lastIndex)
+        return (desde..hasta).mapNotNullTo(HashSet()) { porMuestra[it] }
+    }
+
+    /**
+     * El nodo de [aristas] proyectado en [sobreRuta] es de la ruta: es vértice de una vía seguida en ese tramo; si no
+     * es vértice de ninguna vía (nodo de un camino que los datos no traen), solo si está pegado a la ruta
+     * ([RADIO_SIN_VIA_M]) y no a una calle contigua.
+     */
+    fun esDeLaRuta(
+        aristas: List<Arista>,
+        sobreRuta: RutaPlana.Proyeccion,
+    ): Boolean =
+        if (aristas.isEmpty()) {
+            sobreRuta.distanciaM <= RADIO_SIN_VIA_M
+        } else {
+            val seguidas = deLaRutaEn(sobreRuta.posicionM)
+            aristas.any { it.via.id in seguidas }
+        }
+
+    private companion object {
+        const val VENTANA_MUESTRAS = 3
+        const val RADIO_SIN_VIA_M = 6.0
     }
 }
 
@@ -413,21 +578,20 @@ private class RutaPlana(
         }
     }
 
-    /** Posición (m desde el inicio) de la proyección de [punto] si cae a [maxM] o menos de la ruta; si no, null. */
+    /** Proyección de [punto] (posición y distancia a la ruta) si cae a [maxM] o menos de ella; si no, null. */
     fun proyectar(
         punto: PuntoGeo,
         maxM: Double,
-    ): Double? {
+    ): Proyeccion? {
         val px = plano.x(punto)
         val py = plano.y(punto)
         return segmentosCercanos(px, py, maxM)
             .mapNotNull { evaluar(it, px, py, maxM) }
             .minWithOrNull(compareBy({ it.distanciaM }, { it.posicionM }))
-            ?.posicionM
     }
 
     /** Proyección de un punto sobre un segmento: distancia a él y posición a lo largo de la ruta. */
-    private class Proyeccion(
+    class Proyeccion(
         val distanciaM: Double,
         val posicionM: Double,
     )

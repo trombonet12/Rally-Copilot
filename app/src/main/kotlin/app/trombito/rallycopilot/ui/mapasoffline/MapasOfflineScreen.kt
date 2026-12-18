@@ -24,6 +24,8 @@ import androidx.compose.ui.res.stringResource
 import app.trombito.rallycopilot.R
 import app.trombito.rallycopilot.domain.datos.MotivoError
 import app.trombito.rallycopilot.motor.datos.Complemento
+import app.trombito.rallycopilot.motor.region.CapaRegion
+import app.trombito.rallycopilot.motor.region.CapasRegion
 import app.trombito.rallycopilot.ui.comun.CargandoWrc
 import app.trombito.rallycopilot.ui.comun.PantallaWrc
 import app.trombito.rallycopilot.ui.theme.Espacio
@@ -58,6 +60,9 @@ data class AccionesMapasOffline(
     val onDescargarComplemento: (Complemento) -> Unit = {},
     val onBorrarComplemento: (Complemento) -> Unit = {},
     val onDescargarRegion: (String) -> Unit = {},
+    val onDescargarCapas: (String, CapasRegion) -> Unit = { _, _ -> },
+    val onQuitarCapa: (String, CapaRegion) -> Unit = { _, _ -> },
+    val onCancelarRegion: (String) -> Unit = {},
     val onBorrarRegion: (String) -> Unit = {},
     val onReintentarRegiones: () -> Unit = {},
 )

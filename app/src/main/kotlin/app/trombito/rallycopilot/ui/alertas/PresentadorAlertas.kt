@@ -1,3 +1,5 @@
+@file:Suppress("TooManyFunctions") // un criterio de presentación por función: el principal y sus auxiliares privados
+
 package app.trombito.rallycopilot.ui.alertas
 
 import app.trombito.rallycopilot.domain.alertas.AlertasEnCurso
@@ -35,7 +37,7 @@ internal fun presentarAlertas(
     elementos: ElementosTocables = ElementosTocables(),
 ): AlertasUiState {
     val cercanas = alertas?.incidencias ?: incidenciasFueraDeConduccion(vigentes, ahoraMs)
-    val marcadores = marcadoresDe(cercanas)
+    val marcadores = marcadoresDe(cercanas, Instant.ofEpochMilli(ahoraMs))
     val antiguedadMs =
         if (alertas != null) alertas.antiguedadIncidenciasMs else antiguedadDe(vigentes, ahoraMs)
     val hayError = if (alertas != null) alertas.errorIncidencias != null else vigentes.errorUltimo != null
@@ -103,7 +105,15 @@ private fun avisoDe(
         ?: cercanas
             .filter { it.enRuta && it.distanciaM <= DISTANCIA_AVISO_INCIDENCIA_M }
             .minByOrNull { it.distanciaM }
-            ?.let { AvisoAlerta.Incidencia(it.incidencia.tipo, it.incidencia.carretera, redondear(it.distanciaM)) }
+            ?.let(::avisoDeIncidencia)
+
+private fun avisoDeIncidencia(cercana: IncidenciaCercana) =
+    AvisoAlerta.Incidencia(
+        cercana.incidencia.tipo,
+        cercana.incidencia.carretera,
+        redondear(cercana.distanciaM),
+        cercana.incidencia.subtipo,
+    )
 
 private fun avisoDeRadar(radar: RadarProximo): AvisoAlerta.Radar {
     // Un fijo del otro sentido no enseña su límite: no es el de este coche.

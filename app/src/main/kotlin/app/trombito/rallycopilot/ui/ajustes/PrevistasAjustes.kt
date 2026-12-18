@@ -43,13 +43,14 @@ import androidx.compose.ui.unit.dp
 import app.trombito.rallycopilot.R
 import app.trombito.rallycopilot.domain.ajustes.AjustesConduccion
 import app.trombito.rallycopilot.motor.notas.NivelAnticipacion
+import app.trombito.rallycopilot.motor.voz.CanalVoz
 import app.trombito.rallycopilot.motor.voz.ModoCopiloto
 import app.trombito.rallycopilot.ui.comun.BotonIcono
 import app.trombito.rallycopilot.ui.comun.Iconos
 import app.trombito.rallycopilot.ui.comun.TarjetaWrc
 import app.trombito.rallycopilot.ui.copiloto.IconoModo
-import app.trombito.rallycopilot.ui.copiloto.detalle
-import app.trombito.rallycopilot.ui.copiloto.nombre
+import app.trombito.rallycopilot.ui.copiloto.descripcion
+import app.trombito.rallycopilot.ui.copiloto.etiqueta
 import app.trombito.rallycopilot.ui.theme.Ayuda
 import app.trombito.rallycopilot.ui.theme.Cuerpo
 import app.trombito.rallycopilot.ui.theme.Espacio
@@ -113,8 +114,8 @@ internal fun PrevistaDeSeccion(
     }
 }
 
-/** El modo dice las notas de rally solo en Notas y Completo. */
-private fun ModoCopiloto.diceNotas(): Boolean = this == ModoCopiloto.NOTAS || this == ModoCopiloto.COMPLETO
+/** El copiloto dice las notas de rally si el canal Notas está activo. */
+private fun ModoCopiloto.diceNotas(): Boolean = activo(CanalVoz.NOTAS)
 
 /** Copiloto: la nota de ejemplo (apagada si el modo no la dice), el modo elegido y «Escuchar ejemplo». */
 @Composable
@@ -133,9 +134,9 @@ private fun PrevistaCopiloto(
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Espacio.m)) {
             IconoModo(modo)
             Column {
-                Text(stringResource(modo.nombre()), style = Cuerpo, fontWeight = FontWeight.Bold)
+                Text(modo.etiqueta(), style = Cuerpo, fontWeight = FontWeight.Bold)
                 Text(
-                    text = stringResource(modo.detalle()),
+                    text = modo.descripcion(),
                     style = Ayuda,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 2,

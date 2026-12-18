@@ -58,6 +58,8 @@ data class AccionesAjustes(
     val onGrupos: () -> Unit = {},
     val onNivelZoom: (Int) -> Unit = {},
     val onIcono: (IconoPosicion) -> Unit = {},
+    /** Ajustes > Mapa > Icono de posición: la pantalla donde se elige y se personaliza el marcador. */
+    val onIconoPosicion: () -> Unit = {},
     val onOrientacion: (Orientacion) -> Unit = {},
     val onAnticipacion: (NivelAnticipacion) -> Unit = {},
     val onNotasSimplificadas: (Boolean) -> Unit = {},
@@ -73,6 +75,8 @@ data class AccionesAjustes(
     val onTema: (Tema) -> Unit = {},
     val onCapa: (CapaMapa) -> Unit = {},
     val onRelieve: (Boolean) -> Unit = {},
+    val onEfectoWalkie: (Boolean) -> Unit = {},
+    val onObrasProgramadas: (Boolean) -> Unit = {},
     val onCronometrar: (Boolean) -> Unit = {},
     val onNotasGrandes: (Boolean) -> Unit = {},
     val onAvisarCruces: (Boolean) -> Unit = {},
@@ -93,7 +97,11 @@ data class AccionesAjustes(
     val onAyudaNotas: () -> Unit = {},
     val onAyudaVoz: () -> Unit = {},
     val onAcercaDe: () -> Unit = {},
+    /** Ajustes > Datos > Zonas privadas (las que no salen en los vídeos de repetición). */
+    val onZonasPrivadas: () -> Unit = {},
     val onBorrarCasa: () -> Unit = {},
+    /** «Borrar» el trabajo guardado desde el mapa (Ajustes > Mapa). */
+    val onBorrarTrabajo: () -> Unit = {},
 )
 
 /**

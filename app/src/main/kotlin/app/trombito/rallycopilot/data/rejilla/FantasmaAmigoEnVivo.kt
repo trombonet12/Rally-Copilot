@@ -75,7 +75,7 @@ class FantasmaAmigoEnVivo
                                 emitAll(
                                     combine(
                                         celdas.celda.filterNotNull().filter { it.celdaId == id },
-                                        comunidad.clasificacion(id),
+                                        comunidad.clasificacionConCurvas(id),
                                         comunidad.estado.map { it.yo },
                                         rivales.fijados,
                                     ) { celda, clasificaciones, yo, fijados ->

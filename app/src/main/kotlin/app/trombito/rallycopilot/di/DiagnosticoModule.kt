@@ -2,10 +2,14 @@ package app.trombito.rallycopilot.di
 
 import android.content.Context
 import android.os.SystemClock
+import app.trombito.rallycopilot.data.diagnostico.EdadPosicion
+import app.trombito.rallycopilot.data.diagnostico.FuentesDiagnostico
 import app.trombito.rallycopilot.data.diagnostico.ObservadorDiagnostico
 import app.trombito.rallycopilot.data.diagnostico.RegistroDiagnosticoArchivo
 import app.trombito.rallycopilot.data.diagnostico.carpetaExternaPrivada
+import app.trombito.rallycopilot.domain.ajustes.RepositorioAjustesConduccion
 import app.trombito.rallycopilot.domain.copia.CopiaAutomaticaDatos
+import app.trombito.rallycopilot.domain.diagnostico.MedidorEdadPosicion
 import app.trombito.rallycopilot.domain.diagnostico.RegistroDiagnostico
 import app.trombito.rallycopilot.domain.navegacion.ControlNavegacion
 import app.trombito.rallycopilot.domain.tramos.ProveedorCrono
@@ -19,6 +23,7 @@ import dagger.hilt.components.SingletonComponent
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.emitAll
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flow
 import javax.inject.Singleton
 
@@ -46,18 +51,36 @@ object DiagnosticoModule {
     @Provides
     @Singleton
     fun observadorDiagnostico(
-        navegacion: Lazy<ControlNavegacion>,
-        crono: Lazy<ProveedorCrono>,
-        ubicacion: Lazy<FuenteUbicacion>,
+        fuentes: FuentesDiagnostico,
         registro: RegistroDiagnostico,
         @ApplicationScope alcance: CoroutineScope,
+        edadAlMapa: EdadPosicion,
     ): ObservadorDiagnostico =
         ObservadorDiagnostico(
-            estado = flow { emitAll(navegacion.get().estado) },
-            crono = flow { emitAll(crono.get().crono) },
-            posiciones = { ubicacion.get().posiciones() },
+            fuentes = fuentes,
             registro = registro,
             alcance = alcance,
             relojMonotonicoMs = SystemClock::elapsedRealtime,
+            edadAlMapa = edadAlMapa,
+        )
+
+    /** La interfaz de dominio con la que la canalización GPS del mapa anota la edad de las fijaciones. */
+    @Provides
+    @Singleton
+    fun medidorEdadPosicion(edad: EdadPosicion): MedidorEdadPosicion = edad
+
+    @Provides
+    @Singleton
+    fun fuentesDiagnostico(
+        navegacion: Lazy<ControlNavegacion>,
+        crono: Lazy<ProveedorCrono>,
+        ubicacion: Lazy<FuenteUbicacion>,
+        ajustes: Lazy<RepositorioAjustesConduccion>,
+    ): FuentesDiagnostico =
+        FuentesDiagnostico(
+            estado = flow { emitAll(navegacion.get().estado) },
+            crono = flow { emitAll(crono.get().crono) },
+            posiciones = { ubicacion.get().posiciones() },
+            ajustesVoz = { ajustes.get().ajustes.first() },
         )
 }

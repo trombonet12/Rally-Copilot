@@ -15,6 +15,7 @@ import app.trombito.rallycopilot.domain.voz.Locutor
 import app.trombito.rallycopilot.domain.voz.PrioridadVoz
 import app.trombito.rallycopilot.domain.voz.VozCopiloto
 import app.trombito.rallycopilot.motor.geo.PuntoGeo
+import app.trombito.rallycopilot.motor.ruta.FrenoRecalculo
 import app.trombito.rallycopilot.motor.ruta.Maniobra
 import app.trombito.rallycopilot.motor.ruta.Ruta
 import app.trombito.rallycopilot.motor.ruta.TipoManiobra
@@ -58,11 +59,13 @@ private fun p(
 
 private class FuenteReplay(
     private val puntos: List<PuntoGeo>,
+    private val velocidadMs: Double = 10.0,
+    private val rumboGrados: Double? = null,
 ) : FuenteUbicacion {
     override fun fijaciones(): Flow<Fijacion> =
         flow {
             for ((i, punto) in puntos.withIndex()) {
-                emit(Fijacion(punto, MONOTONO_BASE_MS + i * 1000L, 10.0, null, 5.0))
+                emit(Fijacion(punto, MONOTONO_BASE_MS + i * 1000L, velocidadMs, rumboGrados, 5.0))
                 delay(1000)
             }
             awaitCancellation()
@@ -79,6 +82,7 @@ private class EnrutadorConParadas(
         val origen: PuntoGeo,
         val paradas: List<PuntoGeo>,
         val destino: PuntoGeo,
+        val rumboGrados: Double? = null,
     )
 
     val peticiones = mutableListOf<Peticion>()
@@ -94,8 +98,16 @@ private class EnrutadorConParadas(
         paradas: List<PuntoGeo>,
         destino: PuntoGeo,
         perfil: PerfilRuta,
+    ): ResultadoRuta = rutaConParadas(origen, paradas, destino, perfil, null)
+
+    override suspend fun rutaConParadas(
+        origen: PuntoGeo,
+        paradas: List<PuntoGeo>,
+        destino: PuntoGeo,
+        perfil: PerfilRuta,
+        rumboOrigenGrados: Double?,
     ): ResultadoRuta {
-        peticiones += Peticion(origen, paradas, destino)
+        peticiones += Peticion(origen, paradas, destino, rumboOrigenGrados)
         delay(200)
         return respuestas.removeAt(0)
     }
@@ -210,6 +222,8 @@ class SesionNavegacionParadasTest {
     private fun escenario(
         puntos: List<PuntoGeo>,
         respuestas: List<ResultadoRuta> = emptyList(),
+        velocidadMs: Double = 10.0,
+        rumboGrados: Double? = null,
     ): Escenario {
         val estados = mutableListOf<EstadoNavegacion>()
         val enrutador = EnrutadorConParadas(respuestas.toMutableList())
@@ -218,7 +232,7 @@ class SesionNavegacionParadasTest {
         val recorridos = RecorridosMudo()
         val sesion =
             SesionNavegacion(
-                FuenteReplay(puntos),
+                FuenteReplay(puntos, velocidadMs, rumboGrados),
                 enrutador,
                 recorridos,
                 reloj = { 0L },
@@ -230,6 +244,7 @@ class SesionNavegacionParadasTest {
                         flowOf(AjustesConduccion(modoCopiloto = ModoCopiloto.COMPLETO, voz = VozCopiloto.DAVEFX)),
                     ),
                 ordenes = ordenes,
+                frenoRecalculo = { FrenoRecalculo(minEntreMs = 0, arranqueMs = 0, arranqueM = 0.0) },
             )
         return Escenario(estados, enrutador, locutor, ordenes, sesion, recorridos)
     }
@@ -505,6 +520,73 @@ class SesionNavegacionParadasTest {
             )
             assertFalse(e.guiando.recalculando)
             assertNotNull(e.guiando.progreso)
+            trabajo.cancel()
+        }
+
+    /** Desvío a 300 m al norte de la ruta tras 2 fijaciones sobre ella; el recálculo sale de ese punto. */
+    private fun desvio() = listOf(enRuta(0.0), enRuta(500.0)) + List(10) { p(500.0, 300.0) }
+
+    @Test
+    fun `el recalculo en marcha pide la ruta con el rumbo del coche`() =
+        runTest {
+            val nueva = rutaDesde(p(500.0, 300.0), listOf(parada1, parada2))
+            val e = escenario(desvio(), listOf(ResultadoRuta.Ok(nueva, 50)), velocidadMs = 10.0, rumboGrados = 75.0)
+            val trabajo = lanzar(e)
+
+            advanceTimeBy(8_500)
+
+            assertEquals(
+                75.0,
+                e.enrutador.peticiones
+                    .first()
+                    .rumboGrados!!,
+                1e-9,
+            )
+            trabajo.cancel()
+        }
+
+    @Test
+    fun `el recalculo con el coche parado no pasa rumbo`() =
+        runTest {
+            val nueva = rutaDesde(p(500.0, 300.0), listOf(parada1, parada2))
+            val e = escenario(desvio(), listOf(ResultadoRuta.Ok(nueva, 50)), velocidadMs = 0.5, rumboGrados = 75.0)
+            val trabajo = lanzar(e)
+
+            advanceTimeBy(8_500)
+
+            assertTrue(e.enrutador.peticiones.isNotEmpty())
+            assertNull(
+                e.enrutador.peticiones
+                    .first()
+                    .rumboGrados,
+            )
+            trabajo.cancel()
+        }
+
+    @Test
+    fun `una edicion de paradas en marcha tambien pasa el rumbo`() =
+        runTest {
+            val soloDos = rutaDesde(enRuta(300.0), listOf(parada2))
+            val e =
+                escenario(
+                    List(30) { enRuta(300.0) },
+                    listOf(ResultadoRuta.Ok(soloDos, 50)),
+                    velocidadMs = 10.0,
+                    rumboGrados = 90.0,
+                )
+            val trabajo = lanzar(e)
+
+            advanceTimeBy(1_500)
+            e.ordenes.trySend(OrdenParadas.Quitar(0))
+            advanceTimeBy(1_000)
+
+            assertEquals(
+                90.0,
+                e.enrutador.peticiones
+                    .single()
+                    .rumboGrados!!,
+                1e-9,
+            )
             trabajo.cancel()
         }
 }

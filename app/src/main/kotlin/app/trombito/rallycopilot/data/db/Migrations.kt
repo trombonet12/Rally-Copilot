@@ -495,6 +495,82 @@ val MIGRATION_26_27: Migration =
     }
 
 /**
+ * v27 -> v28 (estilo de conducción): tabla nueva `estilo_recorrido` (una fila por recorrido, en cascada con él), vacía
+ * al crearse: los recorridos anteriores no tienen estilo. No se toca ninguna tabla ni fila existente. El SQL es el
+ * `createSql` de `schemas/.../28.json`.
+ */
+val MIGRATION_27_28: Migration =
+    object : Migration(27, 28) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            db.execSQL(
+                "CREATE TABLE IF NOT EXISTS `estilo_recorrido` (`idRecorrido` INTEGER NOT NULL, " +
+                    "`segundos` REAL NOT NULL, `distanciaM` REAL NOT NULL, `maxFrenadaG` REAL NOT NULL, " +
+                    "`maxAceleracionG` REAL NOT NULL, `maxLateralG` REAL NOT NULL, " +
+                    "`frenadasBruscas` INTEGER NOT NULL, `aceleracionesBruscas` INTEGER NOT NULL, " +
+                    "`curvasBruscas` INTEGER NOT NULL, `segundosConLimite` REAL NOT NULL, " +
+                    "`segundosSobreLimite` REAL NOT NULL, `excesoKmhSegundos` REAL NOT NULL, " +
+                    "`suavidad` INTEGER NOT NULL, PRIMARY KEY(`idRecorrido`), " +
+                    "FOREIGN KEY(`idRecorrido`) REFERENCES `recorrido`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE )",
+            )
+        }
+    }
+
+/**
+ * v28 -> v29 (canales de voz): el modo del copiloto pasa de cuatro niveles a tres canales activables por separado
+ * (alertas, notas, ruta). Añade `canalesVoz` y la rellena desde el `modoCopiloto` antiguo: SILENCIO -> ninguno,
+ * SOLO_ALERTAS -> alertas y ruta, NOTAS y COMPLETO -> los tres (el valor por defecto). La columna antigua se queda.
+ */
+val MIGRATION_28_29: Migration =
+    object : Migration(28, 29) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            db.execSQL(
+                "ALTER TABLE `ajustes_conduccion` ADD COLUMN `canalesVoz` TEXT NOT NULL DEFAULT 'ALERTAS,NOTAS,RUTA'",
+            )
+            db.execSQL("UPDATE `ajustes_conduccion` SET `canalesVoz` = '' WHERE `modoCopiloto` = 'SILENCIO'")
+            db.execSQL(
+                "UPDATE `ajustes_conduccion` SET `canalesVoz` = 'ALERTAS,RUTA' WHERE `modoCopiloto` = 'SOLO_ALERTAS'",
+            )
+        }
+    }
+
+/**
+ * v29 -> v30 (trabajo, avisos ocultos y análisis G): `ajustes_conduccion` gana `trabajoLat` y `trabajoLon` (nulas),
+ * `tiposAvisoOcultos` (texto, vacío: ninguno), `ocultarRadaresMapa` y `ocultarIncidenciasMapa` (0) y
+ * `mostrarExploracion` (1); `estilo_recorrido` gana `rosaG` y `picosG` (texto nulo: los viajes anteriores no tienen
+ * rosa ni picos). Los interruptores de indicaciones y todas las filas existentes se conservan tal cual. Tabla nueva
+ * `pasada_seccion` (vacía): la pasada real de cada sección completa de la ruta guiada. El SQL es el `createSql` de
+ * `schemas/.../30.json`.
+ */
+val MIGRATION_29_30: Migration =
+    object : Migration(29, 30) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            db.execSQL("ALTER TABLE `ajustes_conduccion` ADD COLUMN `trabajoLat` REAL")
+            db.execSQL("ALTER TABLE `ajustes_conduccion` ADD COLUMN `trabajoLon` REAL")
+            db.execSQL("ALTER TABLE `ajustes_conduccion` ADD COLUMN `tiposAvisoOcultos` TEXT NOT NULL DEFAULT ''")
+            db.execSQL("ALTER TABLE `ajustes_conduccion` ADD COLUMN `ocultarRadaresMapa` INTEGER NOT NULL DEFAULT 0")
+            db.execSQL(
+                "ALTER TABLE `ajustes_conduccion` ADD COLUMN `ocultarIncidenciasMapa` INTEGER NOT NULL DEFAULT 0",
+            )
+            db.execSQL("ALTER TABLE `ajustes_conduccion` ADD COLUMN `mostrarExploracion` INTEGER NOT NULL DEFAULT 1")
+            db.execSQL("ALTER TABLE `estilo_recorrido` ADD COLUMN `rosaG` TEXT")
+            db.execSQL("ALTER TABLE `estilo_recorrido` ADD COLUMN `picosG` TEXT")
+            db.execSQL(
+                "CREATE TABLE IF NOT EXISTS `pasada_seccion` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, " +
+                    "`clave` TEXT NOT NULL, `longitudM` REAL NOT NULL, `inicio` INTEGER NOT NULL, " +
+                    "`totalMs` INTEGER NOT NULL, `marcas` TEXT NOT NULL)",
+            )
+            db.execSQL(
+                "CREATE INDEX IF NOT EXISTS `index_pasada_seccion_clave_totalMs` ON `pasada_seccion` " +
+                    "(`clave`, `totalMs`)",
+            )
+            db.execSQL(
+                "CREATE UNIQUE INDEX IF NOT EXISTS `index_pasada_seccion_clave_inicio_totalMs` ON `pasada_seccion` " +
+                    "(`clave`, `inicio`, `totalMs`)",
+            )
+        }
+    }
+
+/**
  * Todas las migraciones, en orden, de la v1 a la versión actual de [RallyDatabase]. Es la única lista: la usan la base
  * de producción y los tests; una migración nueva se añade aquí y `MigracionRoomTest` vigila que la cadena no tenga
  * huecos hasta `RallyDatabase.version`.
@@ -527,4 +603,7 @@ val TODAS_LAS_MIGRACIONES: Array<Migration> =
         MIGRATION_24_25,
         MIGRATION_25_26,
         MIGRATION_26_27,
+        MIGRATION_27_28,
+        MIGRATION_28_29,
+        MIGRATION_29_30,
     )

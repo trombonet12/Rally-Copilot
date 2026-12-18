@@ -5,6 +5,7 @@ import app.trombito.rallycopilot.motor.edicion.AccionEdicion
 import app.trombito.rallycopilot.motor.notas.HojaNotas
 import app.trombito.rallycopilot.motor.tramos.Tramo
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.StateFlow
 
 /**
  * Un tramo tal como se edita: su [hoja] ya fusionada con las notas editadas (las posiciones son metros de la traza
@@ -32,6 +33,9 @@ interface EditorTramo {
     /** Deja las notas del tramo como las generó el copiloto. */
     suspend fun restaurar(tramoId: String)
 
+    /** Deshace la última edición del tramo (cada llamada, una más); false si ya no queda ninguna. */
+    suspend fun deshacer(tramoId: String): Boolean
+
     /** Guarda los cortes de sector y microsector. */
     suspend fun guardarCortes(
         tramoId: String,
@@ -41,7 +45,13 @@ interface EditorTramo {
 }
 
 /** Edición de las notas de la conducción en curso desde el mapa (solo con el coche parado). */
-fun interface EdicionNotasEnVivo {
+interface EdicionNotasEnVivo {
+    /** Cuántas ediciones hechas desde el mapa se pueden deshacer ahora (las de esta ejecución de la app). */
+    val deshacibles: StateFlow<Int>
+
+    /** Deshace la última edición hecha desde el mapa, esté ligada a un tramo o pendiente; false si no queda ninguna. */
+    suspend fun deshacer(): Boolean
+
     /**
      * Aplica [accion] a la nota de la hoja vigente que está en [posicionHojaM]: ligada al tramo activo (o reconocido)
      * si lo hay, o pendiente de anclarse al que se cree al cerrar la conducción. Devuelve false si no hay hoja vigente.

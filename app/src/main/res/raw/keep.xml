@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    Las pistas de música CC0 de la repetición se cargan por su id de recurso desde el render: que el reductor de
+    recursos de la release no las quite aunque no las vea usadas.
+-->
+<resources
+    xmlns:tools="http://schemas.android.com/tools"
+    tools:ignore="UnusedResources"
+    tools:keep="@raw/musica_*" />

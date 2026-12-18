@@ -31,6 +31,7 @@ import javax.inject.Inject
  * dictadas sin tramo quedan con su coordenada hasta [anclarPendientes], al cerrar la conducción. Una fila con una
  * acción que ya no se sabe leer se ignora.
  */
+@Suppress("TooManyFunctions") // una función por operación de `RepositorioEdiciones`
 class RepositorioEdicionesRoom
     @Inject
     constructor(
@@ -58,6 +59,10 @@ class RepositorioEdicionesRoom
             dao.observarPendientes().map { filas -> filas.mapNotNull { it.aSinTramo() } }
 
         override suspend fun borrarDeTramo(tramoId: String) = dao.borrarDeTramo(tramoId)
+
+        override suspend fun borrarUltimaDeTramo(tramoId: String): Boolean = dao.borrarUltimaDeTramo(tramoId) > 0
+
+        override suspend fun borrarUltimaSinTramo(): Boolean = dao.borrarUltimaSinTramo() > 0
 
         override suspend fun anclarPendientes(tramo: Tramo?) {
             val pendientes = dao.pendientes()

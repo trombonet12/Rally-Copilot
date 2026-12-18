@@ -1,21 +1,27 @@
 package app.trombito.rallycopilot.ui.mapa.cuaderno
 
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.AccessibilityAction
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.semantics.SemanticsPropertyKey
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.unit.Density
 import app.trombito.rallycopilot.domain.navegacion.Destino
 import app.trombito.rallycopilot.domain.navegacion.EstadoNavegacion
 import app.trombito.rallycopilot.domain.ruta.PerfilRuta
 import app.trombito.rallycopilot.domain.tramos.CronoEnCurso
 import app.trombito.rallycopilot.motor.geo.PuntoGeo
+import app.trombito.rallycopilot.motor.notas.Aviso
 import app.trombito.rallycopilot.motor.notas.Direccion
 import app.trombito.rallycopilot.motor.notas.ElementoHoja
+import app.trombito.rallycopilot.motor.notas.GrupoAvisos
+import app.trombito.rallycopilot.motor.notas.GruposAvisos
 import app.trombito.rallycopilot.motor.notas.Modificador
 import app.trombito.rallycopilot.motor.notas.NotaVisible
 import app.trombito.rallycopilot.motor.notas.TipoAviso
@@ -103,6 +109,7 @@ abstract class CuadernoNotasBase {
         }
 
     private var ventana by mutableStateOf(ventanaDesde(0))
+    private var gruposDelCuaderno: Map<ElementoHoja, GrupoAvisos> = emptyMap()
     private var salidas = 0
 
     private val guiando = guiandoConManiobra()
@@ -136,20 +143,24 @@ abstract class CuadernoNotasBase {
         oscuro: Boolean = true,
         conMarcha: Boolean = false,
         crono: CronoEnCurso? = null,
+        letra: Float = 1f,
     ) = banco.poner {
-        RallyCopilotTheme(darkTheme = oscuro) {
-            ZonaRoadbook(
-                ContenidoRoadbook(
-                    notas = NotasUiState(ventana),
-                    guiando = guiando.takeIf { conMarcha },
-                    alertas = AlertasUiState(),
-                    crono = crono,
-                    ventana = ventana,
-                    conduccion = ConduccionRoadbook(velocidadKmh = 62, limiteKmh = 50),
-                    onSalirModo = { salidas++ },
-                ),
-                horizontal = horizontal,
-            )
+        val densidad = LocalDensity.current
+        CompositionLocalProvider(LocalDensity provides Density(densidad.density, fontScale = letra)) {
+            RallyCopilotTheme(darkTheme = oscuro) {
+                ZonaRoadbook(
+                    ContenidoRoadbook(
+                        notas = NotasUiState(ventana, grupos = gruposDelCuaderno),
+                        guiando = guiando.takeIf { conMarcha },
+                        alertas = AlertasUiState(),
+                        crono = crono,
+                        ventana = ventana,
+                        conduccion = ConduccionRoadbook(velocidadKmh = 62, limiteKmh = 50),
+                        onSalirModo = { salidas++ },
+                    ),
+                    horizontal = horizontal,
+                )
+            }
         }
     }
 
@@ -285,6 +296,67 @@ abstract class CuadernoNotasBase {
         }
     }
 
+    /** Notas con textos libres larguísimos (el peor caso de lo que escribe Joan o agrupa el motor). */
+    private fun usarNotasMuyLargas() {
+        val textos =
+            listOf(
+                "izquierda tres larga no cortes cuidado rasante",
+                null,
+                "cuidado gravilla, derecha tres cierra y luego sigue larga",
+                "izquierda cuatro larga sobre puente con rasante",
+                null,
+                "derecha uno cuidado no cortes",
+            )
+        // Los renglones sin texto libre son grupos de avisos (forma corta: «4 semáforos», «12 pasos de peatones»).
+        val grupos =
+            listOf(1 to (TipoAviso.SEMAFORO to 4), 4 to (TipoAviso.PASO_PEATONES to 12)).associate { (i, par) ->
+                i to
+                    GruposAvisos
+                        .de(List(par.second) { ElementoHoja.DeAviso(Aviso(100.0 * (i + 1) + 10.0 * it, par.first)) })
+                        .single()
+            }
+        gruposDelCuaderno = grupos.values.associateBy<GrupoAvisos, ElementoHoja> { it.primero }
+        val largas =
+            List<ElementoHoja>(RENGLONES_POR_PAGINA) {
+                grupos[it]?.primero
+                    ?: deNota(
+                        nota(
+                            grado = 3,
+                            direccion = if (it % 2 == 0) Direccion.DERECHA else Direccion.IZQUIERDA,
+                            cuidado = true,
+                            posicionM = 100.0 * (it + 1),
+                        ).copy(textoLibre = textos[it]),
+                        TipoAviso.PUENTE,
+                    )
+            }
+        ventana = largas.mapIndexed { i, e -> visible(e, 1_250.0 + 100.0 * i, activa = i == 0) }
+    }
+
+    /** Con [libres] (texto libre de Joan, que no se puede acotar) vale acabar en «…», pero nunca partir una palabra. */
+    private fun comprobarSinCortes(
+        etiqueta: String,
+        libres: Boolean = false,
+    ) {
+        (0 until RENGLONES_POR_PAGINA).forEach { i ->
+            val nodo = banco.conEtiqueta(renglon(i))
+            val medidos = descendientes(nodo).flatMap { disposiciones(it) }
+            val fallos = medidos.map { it to problemas(it, libres) }.filter { it.second.isNotEmpty() }
+            val detalle = fallos.map { "«${it.first.layoutInput.text}» ${it.second}" }
+            assertTrue("$etiqueta: el renglón $i se corta: $detalle", fallos.isEmpty())
+        }
+    }
+
+    @Test
+    fun `con notas larguisimas y letra grande ningun texto se corta, en oscuro y en claro`() {
+        usarNotasMuyLargas()
+        listOf(1f, 1.3f).forEach { letra ->
+            listOf(true, false).forEach { oscuro ->
+                poner(horizontal(), oscuro = oscuro, letra = letra)
+                comprobarSinCortes("letra=$letra oscuro=$oscuro", libres = true)
+            }
+        }
+    }
+
     private fun disposiciones(nodo: SemanticsNode): List<TextLayoutResult> {
         val lista = mutableListOf<TextLayoutResult>()
         nodo.config
@@ -294,13 +366,18 @@ abstract class CuadernoNotasBase {
         return lista
     }
 
-    private fun problemas(d: TextLayoutResult): List<String> {
+    private fun problemas(
+        d: TextLayoutResult,
+        libre: Boolean = false,
+    ): List<String> {
         val fallos = mutableListOf<String>()
-        if (d.multiParagraph.didExceedMaxLines) fallos += "pierde líneas"
+        val texto = d.layoutInput.text.text
+        if (!libre && d.multiParagraph.didExceedMaxLines) fallos += "pierde líneas"
         if (d.lineCount > 2) fallos += "pasa de dos líneas"
         for (i in 0 until d.lineCount) {
             if (d.getLineRight(i) > d.size.width + 1f) fallos += "la línea $i sale por la derecha"
-            if (d.isLineEllipsized(i)) fallos += "elipsis en la línea $i"
+            if (!libre && d.isLineEllipsized(i)) fallos += "elipsis en la línea $i"
+            if (i > 0 && texto[d.getLineStart(i) - 1] != ' ') fallos += "parte una palabra en la línea $i"
         }
         return fallos
     }

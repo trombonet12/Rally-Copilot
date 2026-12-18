@@ -1,10 +1,15 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Zona de radar móvil (ondas). Icono monocromo de los avisos de alerta: se tiñe en la interfaz. -->
+<!-- Radar móvil: el mismo cajón sobre trípode. Icono monocromo de trazo (rejilla de 24, trazo 2,5): se tiñe en la interfaz. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
-    android:width="48dp"
-    android:height="48dp"
-    android:viewportWidth="48"
-    android:viewportHeight="48">
-    <path android:pathData="M8,28 A12,12 0 0 1 20,40 M8,16 A24,24 0 0 1 32,40 M8,5 A35,35 0 0 1 43,40" android:fillColor="#00000000" android:strokeColor="#FFFFFF" android:strokeLineCap="round" android:strokeLineJoin="round" android:strokeWidth="4" />
-    <path android:pathData="M8,40 m-4,0 a4,4 0 1 0 8,0 a4,4 0 1 0 -8,0" android:fillColor="#FFFFFF" />
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <path android:pathData="M6 3h12a1 1 0 0 1 1 1v6a1 1 0 0 1 -1 1H6a1 1 0 0 1 -1 -1V4a1 1 0 0 1 1 -1z" android:strokeColor="#FFFFFF" android:strokeWidth="2.5" android:strokeLineCap="round" android:strokeLineJoin="round" />
+    <path android:pathData="M8 7a2 2 0 1 0 4 0a2 2 0 1 0 -4 0z" android:strokeColor="#FFFFFF" android:strokeWidth="2.5" android:strokeLineCap="round" android:strokeLineJoin="round" />
+    <path android:pathData="M14.5 6a1 1 0 1 0 2 0a1 1 0 1 0 -2 0z" android:fillColor="#FFFFFF" />
+    <path android:pathData="M12 11v4" android:strokeColor="#FFFFFF" android:strokeWidth="2.5" android:strokeLineCap="round" android:strokeLineJoin="round" />
+    <path android:pathData="M12 15l-5 6.5" android:strokeColor="#FFFFFF" android:strokeWidth="2.5" android:strokeLineCap="round" android:strokeLineJoin="round" />
+    <path android:pathData="M12 15l5 6.5" android:strokeColor="#FFFFFF" android:strokeWidth="2.5" android:strokeLineCap="round" android:strokeLineJoin="round" />
+    <path android:pathData="M12 15v6.5" android:strokeColor="#FFFFFF" android:strokeWidth="2.5" android:strokeLineCap="round" android:strokeLineJoin="round" />
 </vector>

@@ -9,7 +9,7 @@ import app.trombito.rallycopilot.domain.ajustes.Orientacion
 import app.trombito.rallycopilot.domain.ajustes.Tema
 import app.trombito.rallycopilot.domain.datos.CapaMapa
 import app.trombito.rallycopilot.domain.voz.VozCopiloto
-import app.trombito.rallycopilot.ui.copiloto.nombre
+import app.trombito.rallycopilot.ui.copiloto.etiqueta
 
 /** El valor actual de una categoría, en una línea corta, para su fila de la portada. */
 @Composable
@@ -22,7 +22,7 @@ internal fun valorDeSeccion(
             stringResource(
                 R.string.ajustes_valor_lineas3,
                 unir(
-                    stringResource(ajustes.modoCopiloto.nombre()),
+                    ajustes.modoCopiloto.etiqueta(),
                     stringResource(R.string.ajustes_valor_notas, segundosEscritos(ajustes.anticipacion)),
                 ),
                 unir(valorVoz(ajustes), valorIndicaciones(ajustes.indicacionesActivas())),

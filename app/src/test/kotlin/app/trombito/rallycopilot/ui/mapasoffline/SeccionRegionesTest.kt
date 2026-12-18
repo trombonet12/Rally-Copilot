@@ -139,7 +139,7 @@ class SeccionRegionesTest {
         assertEquals("es-ar", elegidaEnMapa)
         val textos = banco.todosLosTextos()
         assertTrue("Mapas y vías" in textos)
-        assertTrue("Relieve (opcional)" in textos)
+        assertTrue("Relieve" in textos)
         assertTrue("300 MB" in textos)
         assertTrue("50 MB" in textos)
         assertFalse(banco.hay(ETIQUETA_REGION_BORRAR))
@@ -159,7 +159,8 @@ class SeccionRegionesTest {
     fun `sin relieve publicado la hoja no lo menciona`() {
         poner(listOf(andalucia))
         pulsarFila("es-an")
-        assertFalse("Relieve (opcional)" in banco.todosLosTextos())
+        // La pantalla ya trae un «Relieve» propio (el de los datos de Mallorca): se mira solo la hoja de la comunidad.
+        assertFalse("Relieve" in banco.textos(banco.conEtiqueta(ETIQUETA_REGION_HOJA)))
     }
 
     @Test

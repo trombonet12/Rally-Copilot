@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="conduce_titulo">Cómo conduces</string>
+    <string name="conduce_tipo_autovia">Autovías</string>
+    <string name="conduce_tipo_secundaria">Secundarias</string>
+    <string name="conduce_tipo_urbana">Urbanas</string>
+</resources>

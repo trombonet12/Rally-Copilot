@@ -46,6 +46,7 @@ import app.trombito.rallycopilot.domain.comunidad.Miembro
 import app.trombito.rallycopilot.domain.comunidad.ResumenGrupo
 import app.trombito.rallycopilot.ui.comun.CargandoWrc
 import app.trombito.rallycopilot.ui.comun.EstadoVacioWrc
+import app.trombito.rallycopilot.ui.comun.Iconos
 import app.trombito.rallycopilot.ui.comun.OpcionSegmento
 import app.trombito.rallycopilot.ui.comun.PantallaWrc
 import app.trombito.rallycopilot.ui.comun.SelectorSegmentadoWrc
@@ -142,7 +143,7 @@ fun GrupoScreen(
 
                 estado.error -> {
                     EstadoVacioWrc(
-                        icono = IconosComunidad.Grupo,
+                        icono = Iconos.Grupo,
                         titulo = stringResource(R.string.comunidad_grupo_error_titulo),
                         texto = stringResource(R.string.comunidad_grupo_error_texto),
                         etiqueta = ETIQUETA_GRUPO_ERROR,
@@ -153,7 +154,7 @@ fun GrupoScreen(
 
                 resumen == null -> {
                     EstadoVacioWrc(
-                        icono = IconosComunidad.Grupo,
+                        icono = Iconos.Grupo,
                         titulo = stringResource(R.string.comunidad_grupo_no_existe_titulo),
                         texto = stringResource(R.string.comunidad_grupo_no_existe_texto),
                         etiqueta = ETIQUETA_GRUPO_NO_EXISTE,
@@ -373,7 +374,7 @@ private fun CabeceraGrupo(
     TarjetaWrc(modifier.fillMaxWidth().testTag(ETIQUETA_GRUPO_CABECERA), acentoRojo = true) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Espacio.m)) {
             Icon(
-                imageVector = IconosComunidad.Grupo,
+                imageVector = Iconos.Grupo,
                 contentDescription = null,
                 tint = MaterialTheme.colorScheme.primary,
                 modifier = Modifier.size(ICONO_GRUPO),
@@ -409,7 +410,7 @@ private fun BotonesDeCabecera(
         BotonCabecera(
             texto = R.string.comunidad_corto_invitar,
             descripcion = R.string.comunidad_invitar,
-            icono = IconosComunidad.Qr,
+            icono = Iconos.Qr,
             etiqueta = ETIQUETA_GRUPO_INVITAR,
             habilitado = !ocupado,
             principal = false,
@@ -429,7 +430,7 @@ private fun BotonesDeCabecera(
                 } else {
                     R.string.comunidad_salir_juntos_descripcion
                 },
-            icono = IconosComunidad.Bandera,
+            icono = Iconos.BanderaSalida,
             etiqueta = ETIQUETA_GRUPO_SALIR_JUNTOS,
             habilitado = !ocupado,
             principal = true,

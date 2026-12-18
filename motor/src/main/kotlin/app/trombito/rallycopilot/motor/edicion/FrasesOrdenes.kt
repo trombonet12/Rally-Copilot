@@ -57,8 +57,9 @@ object FrasesOrdenes {
                 listOf("dónde estoy", "dónde estamos", "en qué carretera estoy", "qué carretera es esta"),
             Orden.Pregunta(TipoPregunta.COMO_VOY) to
                 listOf("cómo voy", "cómo vamos", "cómo va el tramo", "cómo llevo el tramo", "cómo voy de tiempo"),
-            Orden.Modo(ModoCopiloto.NOTAS) to listOf("modo notas"),
+            Orden.Modo(ModoCopiloto.SOLO_NOTAS) to listOf("modo notas", "solo notas"),
             Orden.Modo(ModoCopiloto.SOLO_ALERTAS) to listOf("solo avisos", "modo solo avisos", "solo alertas"),
+            Orden.Modo(ModoCopiloto.SOLO_RUTA) to listOf("modo ruta", "solo ruta"),
             Orden.Modo(ModoCopiloto.COMPLETO) to listOf("completo", "modo completo"),
             Orden.Silencio to listOf("modo silencio"),
             Orden.Volumen(true) to

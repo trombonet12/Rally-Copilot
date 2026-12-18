@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -15,22 +16,25 @@ import androidx.compose.runtime.Immutable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextOverflow
 import app.trombito.rallycopilot.R
 import app.trombito.rallycopilot.motor.analisis.FichaCarretera
 import app.trombito.rallycopilot.ui.comun.CargandoWrc
 import app.trombito.rallycopilot.ui.comun.EstadoVacioWrc
 import app.trombito.rallycopilot.ui.comun.Iconos
 import app.trombito.rallycopilot.ui.comun.PantallaWrc
-import app.trombito.rallycopilot.ui.comun.PlacaCarretera
-import app.trombito.rallycopilot.ui.comun.TamanoPlaca
 import app.trombito.rallycopilot.ui.comun.TarjetaWrc
 import app.trombito.rallycopilot.ui.comun.VarianteVacio
 import app.trombito.rallycopilot.ui.mapa.ModoCalor
-import app.trombito.rallycopilot.ui.theme.Ayuda
+import app.trombito.rallycopilot.ui.theme.CifraPequena
 import app.trombito.rallycopilot.ui.theme.Espacio
+import app.trombito.rallycopilot.ui.theme.EtiquetaIcono
+import kotlin.math.roundToInt
+
+private const val CIFRAS_GRANDES = 3
 
 const val ETIQUETA_FICHA_LISTA = "ficha-lista"
 const val ETIQUETA_FICHA_CABECERA = "ficha-cabecera"
@@ -49,9 +53,9 @@ class AccionesFichaCarretera(
 )
 
 /**
- * Ficha de una carretera: lo esencial arriba (placa, kilómetros, viajes, ritmo, curvas por km), el mapa con solo lo
- * conducido en ella, el ritmo en cada sentido, sus curvas por grado, sus tramos de vía como franjas sobre una regla de
- * kilómetros (con el detalle del que se toque) y la lista de esos tramos con su mejor tiempo y su media.
+ * Ficha de una carretera: cuatro cifras arriba (kilómetros, viajes, km/h y curvas por km), el mapa con solo lo
+ * conducido en ella, el ritmo en cada sentido con sus curvas por grado y un solo bloque de tramos: la regla de
+ * kilómetros con las franjas y el detalle del que se toque.
  */
 @Composable
 fun FichaCarreteraScreen(
@@ -115,7 +119,6 @@ private fun Contenido(
             estiloMapaJson = estado.estiloMapaJson,
             hayVias = true,
         )
-    val elegido = estado.tramos.firstOrNull { it.id == estado.seleccionado }
     LazyColumn(
         modifier = Modifier.fillMaxSize().testTag(ETIQUETA_FICHA_LISTA),
         contentPadding = PaddingValues(Espacio.l),
@@ -123,81 +126,93 @@ private fun Contenido(
     ) {
         item(key = "cabecera") { CabeceraFicha(ficha) }
         item(key = "mapa") { ZonaMapaCalor(zona, acciones.onModo, mapa) }
-        item(key = "sentidos") { SentidosFicha(ficha, estado.destinos) }
-        item(key = "curvas") {
-            TarjetaCurvasPorGrado(
-                ficha.curvas,
-                etiqueta = ETIQUETA_FICHA_CURVAS,
-                prefijoFila = ETIQUETA_FICHA_CURVAS_FILA_PREFIJO,
-            )
-        }
-        item(key = "regla") { TarjetaRegla(estado, acciones.onFranja) }
-        if (elegido != null) {
-            item(key = "detalle") {
-                val destino = elegido.via?.sentido?.let { estado.destinos[it] }
-                DetalleTramoFicha(elegido, destino, onAbrir = { acciones.onAbrirTramo(elegido.id) })
+        item(key = "sentidos") {
+            TarjetaWrc {
+                SentidosFicha(ficha, estado.destinos, ritmos = estado.ritmos)
+                HorizontalDivider(
+                    Modifier.padding(vertical = Espacio.m),
+                    color = MaterialTheme.colorScheme.outlineVariant,
+                )
+                ColumnasCurvas(
+                    ficha.curvas,
+                    etiqueta = ETIQUETA_FICHA_CURVAS,
+                    prefijoFila = ETIQUETA_FICHA_CURVAS_FILA_PREFIJO,
+                )
             }
         }
-        item(key = "tramos") { ListaTramosFicha(estado.grupos, acciones.onAbrirTramo) }
+        item(key = "tramos") {
+            TarjetaWrc { BloqueTramosFicha(estado, acciones.onFranja, acciones.onAbrirTramo) }
+        }
     }
 }
 
-/** La carretera de un vistazo: su placa grande y, a su lado, el nombre, el resumen y la última vez. */
+/** Las cuatro cifras de la carretera arriba: kilómetros, viajes, ritmo en marcha y curvas por kilómetro. */
 @Composable
 private fun CabeceraFicha(ficha: FichaCarretera) {
-    TarjetaWrc(Modifier.testTag(ETIQUETA_FICHA_CABECERA)) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Espacio.m)) {
-            ficha.ref?.let { PlacaCarretera(it, tamano = TamanoPlaca.GRANDE) }
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Espacio.xs)) {
-                ficha.nombre?.let {
-                    Text(it, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurface)
-                }
+    val sinDato = stringResource(R.string.carreteras_sin_dato)
+    val cifras =
+        listOf(
+            CifraFicha(formatoCifra(ficha.km), stringResource(R.string.ficha_kpi_km)),
+            CifraFicha(ficha.viajes.toString(), pluralStringResource(R.plurals.ficha_kpi_viajes, ficha.viajes)),
+            CifraFicha(ficha.velMediaKmh?.roundToInt()?.toString() ?: sinDato, stringResource(R.string.ficha_kpi_kmh)),
+            CifraFicha(
+                curvasPorKmSiFiable(ficha)?.let { formatoCurvasPorKm(it) } ?: sinDato,
+                stringResource(R.string.ficha_kpi_curvas_km),
+            ),
+        )
+    Column(verticalArrangement = Arrangement.spacedBy(Espacio.s)) {
+        // Con placa en la barra superior, el nombre de la carretera va en una línea; sin placa ya es el título.
+        if (ficha.ref != null) {
+            ficha.nombre?.let {
                 Text(
-                    resumenDeCarretera(ficha),
+                    it,
                     style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurface,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
                 )
-                ficha.ultimaVezMs?.let {
-                    Text(
-                        stringResource(R.string.carreteras_ultima_vez, formatoFecha(it)),
-                        style = Ayuda,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
             }
+        }
+        Row(
+            Modifier.fillMaxWidth().testTag(ETIQUETA_FICHA_CABECERA),
+            horizontalArrangement = Arrangement.spacedBy(Espacio.s),
+        ) {
+            cifras.forEach { KpiCarretera(it, Modifier.weight(1f)) }
         }
     }
 }
 
-/** La regla de kilómetros con los tramos como franjas; sin ningún tramo con kilómetros, una línea que lo explica. */
+private class CifraFicha(
+    val cifra: String,
+    val etiqueta: String,
+)
+
+/** Una cifra grande con su etiqueta de una palabra debajo, en una tarjeta baja. */
 @Composable
-private fun TarjetaRegla(
-    estado: FichaCarreteraUiState,
-    onFranja: (String) -> Unit,
+private fun KpiCarretera(
+    kpi: CifraFicha,
+    modifier: Modifier = Modifier,
 ) {
-    TarjetaWrc(Modifier.fillMaxWidth()) {
-        Text(
-            stringResource(R.string.ficha_regla_titulo),
-            style = MaterialTheme.typography.titleMedium,
-            color = MaterialTheme.colorScheme.primary,
-            modifier = Modifier.semantics { heading() },
-        )
-        val regla = estado.regla
-        if (regla == null) {
+    TarjetaWrc(modifier, relleno = Espacio.s) {
+        Column(
+            Modifier.fillMaxWidth().semantics(mergeDescendants = true) {},
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
             Text(
-                stringResource(R.string.ficha_regla_sin_km),
-                style = Ayuda,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.testTag(ETIQUETA_FICHA_REGLA_VACIA),
+                kpi.cifra,
+                // Con 4 o más caracteres la cifra baja de tamaño para no salirse de su cuarto de fila.
+                style = if (kpi.cifra.length <= CIFRAS_GRANDES) CifraPequena else MaterialTheme.typography.titleMedium,
+                color = MaterialTheme.colorScheme.onSurface,
+                maxLines = 1,
+                softWrap = false,
             )
-        } else {
             Text(
-                stringResource(R.string.ficha_regla_ayuda),
-                style = Ayuda,
+                kpi.etiqueta,
+                style = EtiquetaIcono,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(bottom = Espacio.s),
+                maxLines = 1,
+                softWrap = false,
             )
-            ReglaDeTramos(regla, estado.destinos, estado.seleccionado, onFranja)
         }
     }
 }

@@ -15,6 +15,7 @@ import app.trombito.rallycopilot.data.db.RallyDatabase
 import app.trombito.rallycopilot.data.db.RecorridoEntity
 import app.trombito.rallycopilot.domain.ajustes.AjustesConduccion
 import app.trombito.rallycopilot.domain.navegacion.EstadoNavegacion
+import app.trombito.rallycopilot.domain.ritmo.SinPerfilRitmo
 import app.trombito.rallycopilot.domain.ubicacion.FuenteUbicacion
 import app.trombito.rallycopilot.motor.velocidad.Fijacion
 import app.trombito.rallycopilot.ui.comun.FalsoRepositorioAjustesConduccion
@@ -29,6 +30,7 @@ import kotlinx.coroutines.withTimeout
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNotSame
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -63,6 +65,14 @@ class ServicioNavegacionTest {
         controladores.forEach { it.destroy() }
         controladores.clear()
         (app as RallyCopilotApplication).segundoPlano.cancel()
+    }
+
+    @Test
+    fun `la sesion de conduccion usa el perfil de ritmo aprendido y no el de partida`() {
+        val servicio = crearServicio().get()
+
+        // Con SinPerfilRitmo la estimacion de llegada se quedaba siempre en Valhalla x 1,12, aunque hubiera historico.
+        assertNotSame(SinPerfilRitmo, servicio.crearSesion(1L).perfilRitmo)
     }
 
     @Test

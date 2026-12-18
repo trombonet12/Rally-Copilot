@@ -29,6 +29,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import app.trombito.rallycopilot.R
+import app.trombito.rallycopilot.ui.comun.Iconos
 import app.trombito.rallycopilot.ui.comun.TarjetaWrc
 import app.trombito.rallycopilot.ui.comun.VarianteTarjeta
 import app.trombito.rallycopilot.ui.theme.Ayuda
@@ -109,7 +110,7 @@ fun IndicadorSesion(
     ) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Espacio.s)) {
             Icon(
-                imageVector = IconosComunidad.Grupo,
+                imageVector = Iconos.Grupo,
                 contentDescription = null,
                 tint = SobreMapa.acento,
                 modifier = Modifier.size(ICONO_INDICADOR),

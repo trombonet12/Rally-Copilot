@@ -10,11 +10,15 @@ import app.trombito.rallycopilot.domain.ajustes.EstiloManiobras
 import app.trombito.rallycopilot.domain.ajustes.IconoPosicion
 import app.trombito.rallycopilot.domain.ajustes.Orientacion
 import app.trombito.rallycopilot.domain.ajustes.Tema
+import app.trombito.rallycopilot.domain.ajustes.fijarMostrarExploracion
+import app.trombito.rallycopilot.domain.ajustes.fijarOcultarIncidenciasMapa
+import app.trombito.rallycopilot.domain.ajustes.fijarOcultarRadaresMapa
 import app.trombito.rallycopilot.domain.datos.CapaMapa
 import app.trombito.rallycopilot.domain.voz.VelocidadHabla
 import app.trombito.rallycopilot.domain.voz.VozCopiloto
 import app.trombito.rallycopilot.motor.geo.PuntoGeo
 import app.trombito.rallycopilot.motor.notas.NivelAnticipacion
+import app.trombito.rallycopilot.motor.notas.TipoAviso
 import app.trombito.rallycopilot.motor.voz.ModoCopiloto
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
@@ -35,7 +39,7 @@ class RepositorioAjustesConduccionImplTest {
     fun preparar() {
         val contexto = ApplicationProvider.getApplicationContext<Context>()
         base = Room.inMemoryDatabaseBuilder(contexto, RallyDatabase::class.java).allowMainThreadQueries().build()
-        // Migración del tema ya hecha: el resto de pruebas lee lo que escribe.
+        // Migraciones del tema y del icono ya hechas: el resto de pruebas lee lo que escribe.
         repositorio = RepositorioAjustesConduccionImpl(base.ajustesConduccionDao(), MarcaFalsa(hecha = true))
     }
 
@@ -222,13 +226,116 @@ class RepositorioAjustesConduccionImplTest {
             assertEquals(Tema.OSCURO, repositorioSinMigrar(marca).ajustes.first().tema)
         }
 
+    @Test
+    fun `migracion del icono una fila con FLECHA_WRC pasa a la flecha una sola vez`() =
+        runBlocking {
+            val dao = base.ajustesConduccionDao()
+            val marca = MarcaFalsa(hecha = true, iconoHecha = false)
+            dao.guardar(AjustesConduccionEntity(1, 0, "FLECHA_WRC", "RUMBO", "VECTORIAL", false))
+
+            val migrado = repositorioSinMigrar(marca)
+            assertEquals(IconoPosicion.FLECHA, migrado.ajustes.first().icono)
+            assertEquals("FLECHA", dao.observar().first()?.icono)
+            assertTrue(marca.iconoFlechaHecha())
+
+            // Joan vuelve a elegir la antigua flecha de rally (hoy, los galones): ya hay marca, no se toca.
+            migrado.guardar(migrado.ajustes.first().copy(icono = IconoPosicion.GALONES))
+            assertEquals(IconoPosicion.GALONES, repositorioSinMigrar(marca).ajustes.first().icono)
+            assertEquals("GALONES", dao.observar().first()?.icono)
+        }
+
+    @Test
+    fun `migracion del icono no toca a quien eligio otro y solo marca`() =
+        runBlocking {
+            val dao = base.ajustesConduccionDao()
+            val fila = AjustesConduccionEntity(1, 0, "FLECHA", "RUMBO", "VECTORIAL", false)
+            for (icono in listOf(IconoPosicion.FLECHA, IconoPosicion.COCHE_RALLY, IconoPosicion.CASCO)) {
+                val marca = MarcaFalsa(hecha = true, iconoHecha = false)
+                dao.guardar(fila.copy(icono = icono.name))
+                assertEquals(icono, repositorioSinMigrar(marca).ajustes.first().icono)
+                assertEquals(icono.name, dao.observar().first()?.icono)
+                assertTrue(marca.iconoFlechaHecha())
+            }
+        }
+
+    @Test
+    fun `migracion del icono sin fila marca y la flecha es el icono por defecto`() =
+        runBlocking {
+            val marca = MarcaFalsa(hecha = true, iconoHecha = false)
+            val nuevo = repositorioSinMigrar(marca)
+            assertEquals(IconoPosicion.FLECHA, nuevo.ajustes.first().icono)
+            assertEquals(IconoPosicion.FLECHA, AjustesConduccion().icono)
+            assertTrue(marca.iconoFlechaHecha())
+
+            nuevo.guardar(nuevo.ajustes.first().copy(icono = IconoPosicion.GALONES))
+            assertEquals(IconoPosicion.GALONES, repositorioSinMigrar(marca).ajustes.first().icono)
+        }
+
+    @Test
+    fun `los valores antiguos de los iconos se mapean a los dibujos nuevos`() =
+        runBlocking {
+            val dao = base.ajustesConduccionDao()
+            val fila = AjustesConduccionEntity(1, 0, "FLECHA", "RUMBO", "VECTORIAL", false)
+            val esperados =
+                mapOf(
+                    "FLECHA" to IconoPosicion.FLECHA,
+                    "FLECHA_WRC" to IconoPosicion.GALONES,
+                    "COCHE_RALLY" to IconoPosicion.COCHE_RALLY,
+                    "CASCO" to IconoPosicion.CASCO,
+                    "DESCONOCIDO" to IconoPosicion.FLECHA,
+                )
+            esperados.forEach { (guardado, icono) ->
+                // Con la migración del icono ya hecha, FLECHA_WRC en disco es una elección y no se cambia a FLECHA.
+                dao.guardar(fila.copy(icono = guardado))
+                assertEquals("$guardado -> $icono", icono, repositorio.ajustes.first().icono)
+            }
+        }
+
+    @Test
+    fun `los once iconos se guardan y se leen con su nombre`() =
+        runBlocking {
+            assertEquals(11, IconoPosicion.entries.size)
+            IconoPosicion.entries.forEach { icono ->
+                repositorio.guardar(repositorio.ajustes.first().copy(icono = icono))
+                assertEquals(icono, repositorio.ajustes.first().icono)
+                assertEquals(
+                    icono.name,
+                    base
+                        .ajustesConduccionDao()
+                        .observar()
+                        .first()
+                        ?.icono,
+                )
+            }
+        }
+
+    @Test
+    fun `las dos migraciones conviven en la misma fila`() =
+        runBlocking {
+            val dao = base.ajustesConduccionDao()
+            val marca = MarcaFalsa(hecha = false, iconoHecha = false)
+            dao.guardar(AjustesConduccionEntity(1, 0, "FLECHA_WRC", "RUMBO", "VECTORIAL", false, tema = "OSCURO"))
+
+            val leido = repositorioSinMigrar(marca).ajustes.first()
+            assertEquals(IconoPosicion.FLECHA, leido.icono)
+            assertEquals(Tema.SOL, leido.tema)
+            assertTrue(marca.hecha() && marca.iconoFlechaHecha())
+        }
+
     private class MarcaFalsa(
         private var hecha: Boolean,
+        private var iconoHecha: Boolean = hecha,
     ) : MarcaMigracionTema {
         override fun hecha() = hecha
 
         override fun marcar() {
             hecha = true
+        }
+
+        override fun iconoFlechaHecha() = iconoHecha
+
+        override fun marcarIconoFlecha() {
+            iconoHecha = true
         }
     }
 
@@ -358,6 +465,22 @@ class RepositorioAjustesConduccionImplTest {
         }
 
     @Test
+    fun `cada combinacion de canales se guarda y se lee tal cual`() =
+        runBlocking {
+            val modos =
+                listOf(
+                    ModoCopiloto.SILENCIO,
+                    ModoCopiloto.SOLO_NOTAS,
+                    ModoCopiloto.ALERTAS_Y_RUTA,
+                    ModoCopiloto.COMPLETO,
+                )
+            for (modo in modos) {
+                repositorio.elegirModoCopiloto(modo)
+                assertEquals(modo, repositorio.ajustes.first().modoCopiloto)
+            }
+        }
+
+    @Test
     fun `un modo o una voz desconocidos en disco leen completo y sin voz`() =
         runBlocking {
             base.ajustesConduccionDao().guardar(
@@ -367,7 +490,7 @@ class RepositorioAjustesConduccionImplTest {
                     orientacion = "NORTE",
                     capa = "SATELITE",
                     relieve = false,
-                    modoCopiloto = "CHARLATAN",
+                    canalesVoz = "CHARLATAN",
                     voz = "ROBOT",
                 ),
             )
@@ -421,4 +544,109 @@ class RepositorioAjustesConduccionImplTest {
             assertEquals(VelocidadHabla.NORMAL, ajustes.velocidadHabla)
             assertEquals(false, ajustes.avisarRadares)
         }
+
+    @Test
+    fun `el trabajo no esta fijado por defecto, se fija y se borra sin tocar la casa`() =
+        runBlocking {
+            assertEquals(null, repositorio.ajustes.first().trabajo)
+
+            repositorio.fijarCasa(PuntoGeo(39.6, 2.9))
+            repositorio.fijarTrabajo(PuntoGeo(39.7, 3.0))
+            val ajustes = repositorio.ajustes.first()
+            assertEquals(PuntoGeo(39.7, 3.0), ajustes.trabajo)
+            assertEquals(PuntoGeo(39.6, 2.9), ajustes.casa)
+
+            repositorio.fijarTrabajo(null)
+            assertEquals(null, repositorio.ajustes.first().trabajo)
+            assertEquals(PuntoGeo(39.6, 2.9), repositorio.ajustes.first().casa)
+        }
+
+    @Test
+    fun `un trabajo a medias o fuera de rango en disco se lee como sin trabajo`() =
+        runBlocking {
+            val dao = base.ajustesConduccionDao()
+            val fila = AjustesConduccionEntity(1, 0, "FLECHA", "RUMBO", "VECTORIAL", false)
+
+            dao.guardar(fila.copy(trabajoLat = 39.7))
+            assertEquals(null, repositorio.ajustes.first().trabajo)
+
+            dao.guardar(fila.copy(trabajoLat = 39.7, trabajoLon = 300.0))
+            assertEquals(null, repositorio.ajustes.first().trabajo)
+        }
+
+    @Test
+    fun `ocultar y mostrar un aviso se guarda y se lee, sin tocar lo demas`() =
+        runBlocking {
+            assertEquals(emptySet<TipoAviso>(), repositorio.ajustes.first().tiposAvisoOcultos)
+
+            repositorio.elegirVoz(VozCopiloto.DAVEFX)
+            repositorio.fijarAvisoVisible(TipoAviso.STOP, false)
+            repositorio.fijarAvisoVisible(TipoAviso.SEMAFORO, false)
+            val ocultos = repositorio.ajustes.first()
+            assertEquals(setOf(TipoAviso.STOP, TipoAviso.SEMAFORO), ocultos.tiposAvisoOcultos)
+            assertEquals(false, ocultos.avisoVisible(TipoAviso.STOP))
+            assertEquals(true, ocultos.avisoVisible(TipoAviso.CEDA))
+            assertEquals(VozCopiloto.DAVEFX, ocultos.voz)
+
+            repositorio.fijarAvisoVisible(TipoAviso.STOP, true)
+            assertEquals(setOf(TipoAviso.SEMAFORO), repositorio.ajustes.first().tiposAvisoOcultos)
+        }
+
+    @Test
+    fun `los tipos ocultos desconocidos en disco se ignoran`() =
+        runBlocking {
+            val fila = AjustesConduccionEntity(1, 0, "FLECHA", "RUMBO", "VECTORIAL", false)
+            base.ajustesConduccionDao().guardar(fila.copy(tiposAvisoOcultos = "TUNEL,NAVE_ESPACIAL,,STOP"))
+            assertEquals(setOf(TipoAviso.TUNEL, TipoAviso.STOP), repositorio.ajustes.first().tiposAvisoOcultos)
+        }
+
+    @Test
+    fun `las capas de radares e incidencias del mapa se apagan y se leen`() =
+        runBlocking {
+            val ajustes = repositorio.ajustes.first()
+            assertEquals(false, ajustes.ocultarRadaresMapa)
+            assertEquals(false, ajustes.ocultarIncidenciasMapa)
+
+            repositorio.guardar(ajustes.copy(ocultarRadaresMapa = true, ocultarIncidenciasMapa = true))
+            assertEquals(true, repositorio.ajustes.first().ocultarRadaresMapa)
+            assertEquals(true, repositorio.ajustes.first().ocultarIncidenciasMapa)
+        }
+
+    @Test
+    fun `los setters de capas y de la busqueda cambian solo lo suyo`() =
+        runBlocking {
+            assertEquals(true, repositorio.ajustes.first().mostrarExploracion)
+
+            repositorio.fijarOcultarRadaresMapa(true)
+            repositorio.fijarMostrarExploracion(false)
+            val ajustes = repositorio.ajustes.first()
+            assertEquals(true, ajustes.ocultarRadaresMapa)
+            assertEquals(false, ajustes.ocultarIncidenciasMapa)
+            assertEquals(false, ajustes.mostrarExploracion)
+
+            repositorio.fijarOcultarIncidenciasMapa(true)
+            repositorio.fijarMostrarExploracion(true)
+            val despues = repositorio.ajustes.first()
+            assertEquals(true, despues.ocultarRadaresMapa)
+            assertEquals(true, despues.ocultarIncidenciasMapa)
+            assertEquals(true, despues.mostrarExploracion)
+        }
+
+    @Test
+    fun `mostrar un aviso con interruptor lo enciende y los hermanos de rasante siguen ocultos`() {
+        val apagado = AjustesConduccion(avisarRasantes = false, avisarCruces = false)
+
+        val cruce = apagado.conAvisoVisible(TipoAviso.CRUCE, true)
+        assertEquals(true, cruce.avisarCruces)
+        assertEquals(true, cruce.avisoVisible(TipoAviso.CRUCE))
+
+        val salto = apagado.conAvisoVisible(TipoAviso.SALTO, true)
+        assertEquals(true, salto.avisarRasantes)
+        assertEquals(true, salto.avisoVisible(TipoAviso.SALTO))
+        assertEquals(false, salto.avisoVisible(TipoAviso.RASANTE))
+        assertEquals(false, salto.avisoVisible(TipoAviso.CAMBIO_RASANTE))
+
+        val oculto = AjustesConduccion().conAvisoVisible(TipoAviso.PUENTE, false)
+        assertEquals(false, oculto.avisoVisible(TipoAviso.PUENTE))
+    }
 }

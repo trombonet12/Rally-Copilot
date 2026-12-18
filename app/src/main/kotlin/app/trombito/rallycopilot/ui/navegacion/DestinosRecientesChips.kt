@@ -24,7 +24,7 @@ const val ETIQUETA_RECIENTE_PREFIJO = "nav-reciente-"
 private const val LARGO_MAXIMO_NOMBRE = 18
 
 /**
- * Accesos rápidos bajo la barra «¿A dónde?»: [inicio] (el chip «Ir a casa», que sigue en el mapa) y, a su derecha, un
+ * Accesos rápidos bajo la barra «¿A dónde?»: [inicio] (los chips «Ir a casa» e «Ir al trabajo») y, a su derecha, un
  * chip por cada destino reciente de [NavegacionUiState.recientes]. Tocar uno llama a [onElegir], igual que «Ir a
  * casa»: calcula la ruta. Solo se ven con la barra en reposo (nada escrito, sin búsqueda ni vista previa abiertas) y
  * se desplazan en horizontal si no caben.

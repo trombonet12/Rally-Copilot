@@ -4,9 +4,14 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import app.trombito.rallycopilot.domain.ajustes.AjustesConduccion
 import app.trombito.rallycopilot.domain.ajustes.IconoPosicion
+import app.trombito.rallycopilot.domain.ajustes.OpcionesMarcador
 import app.trombito.rallycopilot.domain.ajustes.Orientacion
+import app.trombito.rallycopilot.domain.ajustes.PreferenciasMarcador
+import app.trombito.rallycopilot.domain.ajustes.PreferenciasMarcadorMemoria
 import app.trombito.rallycopilot.domain.ajustes.RepositorioAjustesConduccion
 import app.trombito.rallycopilot.domain.ajustes.Tema
+import app.trombito.rallycopilot.domain.alertas.AjustesObrasProgramadas
+import app.trombito.rallycopilot.domain.comunidad.PreferenciasRadio
 import app.trombito.rallycopilot.domain.datos.CapaMapa
 import app.trombito.rallycopilot.domain.datos.RepositorioDatosMapa
 import app.trombito.rallycopilot.domain.voz.Locutor
@@ -38,7 +43,20 @@ class AjustesViewModel
         private val repositorio: RepositorioAjustesConduccion,
         private val locutor: Locutor,
         private val datos: RepositorioDatosMapa,
+        private val radio: PreferenciasRadio,
+        private val obras: AjustesObrasProgramadas,
+        marcador: PreferenciasMarcador = PreferenciasMarcadorMemoria(),
     ) : ViewModel() {
+        /** Cómo se dibuja el marcador de posición: la vista previa del mapa lo enseña con sus colores. */
+        val opcionesMarcador: StateFlow<OpcionesMarcador> = marcador.opciones
+
+        /** «Efecto walkie» de las notas de voz del grupo (preferencia del móvil, no de `AjustesConduccion`). */
+        val efectoWalkie: StateFlow<Boolean> = radio.efectoWalkie
+
+        /** «Obras programadas por la mañana»: la notificación diaria (activada por defecto; va en preferencias). */
+        val obrasProgramadas: StateFlow<Boolean> =
+            obras.observar().stateIn(viewModelScope, SharingStarted.WhileSubscribed(PARADA_MS), true)
+
         val uiState: StateFlow<AjustesConduccion> =
             repositorio.ajustes.stateIn(viewModelScope, SharingStarted.WhileSubscribed(PARADA_MS), AjustesConduccion())
 
@@ -201,6 +219,21 @@ class AjustesViewModel
         /** «Borrar» la casa guardada desde el mapa (Ajustes > Mapa). */
         fun onBorrarCasa() {
             viewModelScope.launch { repositorio.fijarCasa(null) }
+        }
+
+        /** «Borrar» el trabajo guardado desde el mapa (Ajustes > Mapa). */
+        fun onBorrarTrabajo() {
+            viewModelScope.launch { repositorio.fijarTrabajo(null) }
+        }
+
+        /** Vale desde la siguiente nota del grupo que suene. */
+        fun onEfectoWalkie(activo: Boolean) {
+            radio.fijarEfectoWalkie(activo)
+        }
+
+        /** Vale desde la próxima revisión diaria. */
+        fun onObrasProgramadas(activo: Boolean) {
+            viewModelScope.launch { obras.fijar(activo) }
         }
 
         fun onRelieve(relieve: Boolean) {

@@ -1,0 +1,51 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Icono de posición: los once dibujos (nombres que lee TalkBack y que sale en la vista previa) -->
+    <string name="icono_posicion_flecha">Flecha</string>
+    <string name="icono_posicion_galones">Galones</string>
+    <string name="icono_posicion_delta">Delta</string>
+    <string name="icono_posicion_gota">Gota</string>
+    <string name="icono_posicion_casco">Casco</string>
+    <string name="icono_posicion_coche">Coche de rally</string>
+    <string name="icono_posicion_monoplaza">Monoplaza</string>
+    <string name="icono_posicion_clasico">Clásico</string>
+    <string name="icono_posicion_helicoptero">Helicóptero</string>
+    <string name="icono_posicion_kart">Kart</string>
+    <string name="icono_posicion_trombito">Trombito</string>
+
+    <!-- Pantalla de personalización -->
+    <string name="icono_posicion_icono">Icono: %1$s</string>
+    <string name="icono_posicion_color_principal">Color principal</string>
+    <string name="icono_posicion_color_acento">Color de acento</string>
+    <string name="icono_posicion_contorno">Contorno</string>
+    <string name="icono_posicion_halo">Halo</string>
+    <string name="icono_posicion_tamano">Tamaño</string>
+    <string name="icono_posicion_dorsal">Dorsal</string>
+    <string name="icono_posicion_dorsal_campo">Dorsal, hasta 2 caracteres</string>
+    <string name="icono_posicion_restablecer">Restablecer</string>
+    <string name="icono_posicion_guardado">Se guarda solo</string>
+
+    <!-- Colores de la paleta (descripción de cada muestra) -->
+    <string name="icono_posicion_color_laton">Latón</string>
+    <string name="icono_posicion_color_rojo">Rojo</string>
+    <string name="icono_posicion_color_blanco">Blanco</string>
+    <string name="icono_posicion_color_azul">Azul</string>
+    <string name="icono_posicion_color_verde">Verde</string>
+    <string name="icono_posicion_color_naranja">Naranja</string>
+    <string name="icono_posicion_color_violeta">Violeta</string>
+    <string name="icono_posicion_color_carbon">Carbón</string>
+
+    <!-- Contorno, halo y tamaño (descripción de cada botón) -->
+    <string name="icono_posicion_contorno_oscuro">Contorno oscuro</string>
+    <string name="icono_posicion_contorno_claro">Contorno claro</string>
+    <string name="icono_posicion_contorno_ninguno">Sin contorno</string>
+    <string name="icono_posicion_halo_si">Con halo</string>
+    <string name="icono_posicion_halo_no">Sin halo</string>
+    <string name="icono_posicion_tamano_dp">Tamaño %1$d dp</string>
+
+    <!-- Vista previa en vivo sobre tres mapas -->
+    <string name="icono_posicion_previa_claro">Vista previa sobre mapa claro</string>
+    <string name="icono_posicion_previa_oscuro">Vista previa sobre mapa oscuro</string>
+    <string name="icono_posicion_previa_satelite">Vista previa sobre satélite</string>
+    <string name="icono_posicion_previa_descripcion">%1$s: %2$s</string>
+</resources>

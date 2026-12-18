@@ -49,6 +49,33 @@ class EjeCarretera internal constructor(
         return kilometros[i] + t * (kilometros[i + 1] - kilometros[i])
     }
 
+    /**
+     * Metros desde el origen del eje en los que el PK es [km] (la inversa de [pkEn]); null si [km] cae a más de
+     * [TOLERANCIA_PK_M] de los extremos del eje o no es un número.
+     */
+    fun metrosEnPk(km: Double): Double? {
+        if (!km.isFinite()) return null
+        val metros =
+            when {
+                posiciones.isEmpty() -> km * METROS_POR_KM
+                km <= kilometros.first() -> posiciones.first() + (km - kilometros.first()) * METROS_POR_KM
+                km >= kilometros.last() -> posiciones.last() + (km - kilometros.last()) * METROS_POR_KM
+                else -> invertir(km)
+            }
+        return metros.takeIf { it >= -TOLERANCIA_PK_M && it <= longitudM + TOLERANCIA_PK_M }
+    }
+
+    private fun invertir(km: Double): Double {
+        val b = Arrays.binarySearch(kilometros, km)
+        if (b >= 0) return posiciones[b]
+        val i = -b - 2
+        val t = (km - kilometros[i]) / (kilometros[i + 1] - kilometros[i])
+        return posiciones[i] + t * (posiciones[i + 1] - posiciones[i])
+    }
+
+    /** Posición del PK [km] sobre el eje; null si queda fuera de él (ver [metrosEnPk]). */
+    fun puntoEnPk(km: Double): PuntoGeo? = metrosEnPk(km)?.let { traza.puntoEn(it) }
+
     /** PK de [punto] proyectado sobre el eje; null si queda a más de [maxDistanciaM] de él. */
     fun pk(
         punto: PuntoGeo,
@@ -63,5 +90,8 @@ class EjeCarretera internal constructor(
 
         /** Distancia máxima de una posición al eje para proyectarla: cubre la otra calzada de una autovía. */
         const val MAX_DISTANCIA_M = 200.0
+
+        /** Cuánto puede pasarse un PK de los extremos del eje (los hitos no siempre coinciden con la vía de OSM). */
+        const val TOLERANCIA_PK_M = 300.0
     }
 }

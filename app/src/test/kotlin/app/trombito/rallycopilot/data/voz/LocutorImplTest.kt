@@ -57,10 +57,17 @@ private class ReproductorFalso : ReproductorPcm {
     val picos = mutableListOf<Int>()
     var puerta: CompletableDeferred<Unit>? = null
 
+    /** Si no es `null`, la siguiente reproducción lanza este fallo (una sola vez). */
+    var falloUnico: RuntimeException? = null
+
     override suspend fun reproducir(
         muestras: ShortArray,
         frecuenciaHz: Int,
     ) {
+        falloUnico?.let {
+            falloUnico = null
+            throw it
+        }
         sonadas += muestras.size
         picos += muestras.maxOf { kotlin.math.abs(it.toInt()) }
         puerta?.await()
@@ -589,6 +596,38 @@ class LocutorImplTest {
             assertTrue(registro.lineas.contains("Diagnostico voz dice=alerta prioridad=urgente"))
             assertTrue(registro.lineas.contains("Diagnostico voz cortada=dos tres motivo=urgente"))
             assertTrue(registro.lineas.contains("Diagnostico voz cortada=tarde motivo=caducada"))
+        }
+
+    @Test
+    fun `un fallo inesperado al reproducir se registra y la voz sigue hablando`() =
+        runTest {
+            val registro = RegistroFalso()
+            val locutor = locutorConRegistro(registro)
+            repro.falloUnico = IllegalStateException("audio roto")
+
+            locutor.decir("uno")
+            advanceUntilIdle()
+            locutor.decir("dos")
+            advanceUntilIdle()
+
+            assertTrue(registro.lineas.contains("Locutor voz error inesperado tipo=IllegalStateException"))
+            assertTrue(registro.lineas.contains("Diagnostico voz cortada=uno motivo=error_inesperado"))
+            assertEquals("la segunda frase suena", 1, repro.sonadas.size)
+            assertFalse(locutor.hablando.value)
+        }
+
+    @Test
+    fun `un foco de audio denegado se registra como aviso`() =
+        runTest {
+            val registro = RegistroFalso()
+            val locutor = locutorConRegistro(registro)
+            foco.concede = false
+
+            locutor.decir("uno")
+            advanceUntilIdle()
+
+            assertTrue(registro.lineas.contains("Diagnostico voz foco de audio denegado"))
+            assertTrue(registro.lineas.contains("Diagnostico voz cortada=uno motivo=sin_foco"))
         }
 
     private fun TestScope.locutorSinSharvard(): LocutorImpl {

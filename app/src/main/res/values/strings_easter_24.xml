@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Modo caos de fantasmas (cinco toques rápidos sobre tu coche) y senda arcoíris (pulsación larga sobre la ruta). -->
+    <string name="easter_caos_titulo">Pasada %1$d</string>
+    <string name="easter_caos_activado">¡Modo caos! Todas las pasadas, a la vez</string>
+    <string name="easter_caos_desactivado">Modo caos apagado</string>
+    <string name="easter_caos_sin_pasadas">No hay pasadas de este tramo para montar el caos</string>
+</resources>

@@ -56,3 +56,6 @@ Thumbs.db
 
 # Vídeo promocional (Remotion): clips grabados y MP4 en build/
 video/public/clips/
+
+# Capturas locales de la v2.2 (no se publican)
+docs/capturas/v2.2/

@@ -113,6 +113,26 @@ class FichaCarreteraViewModelTest {
         }
 
     @Test
+    fun `el ritmo por sentido sale de la velocidad media de cada viaje, sin sentido si no hay ejes`() =
+        runTest {
+            val estado = crear().uiState.value
+            assertEquals(setOf(SentidoVia.DESCONOCIDO), estado.ritmos.keys)
+            val ritmo = estado.ritmos.getValue(SentidoVia.DESCONOCIDO)
+            assertEquals(2, ritmo.size)
+            ritmo.forEach { assertEquals(36.0, it, 1.0) }
+        }
+
+    @Test
+    fun `una carretera no encontrada no tiene ritmos`() =
+        runTest {
+            assertTrue(
+                crear(ref = "MA99")
+                    .uiState.value.ritmos
+                    .isEmpty(),
+            )
+        }
+
+    @Test
     fun `una carretera que no esta en los viajes es no encontrada`() =
         runTest {
             val estado = crear(ref = "MA99").uiState.value

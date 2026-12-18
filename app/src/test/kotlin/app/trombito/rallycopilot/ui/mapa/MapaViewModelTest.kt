@@ -10,21 +10,25 @@ import app.trombito.rallycopilot.domain.datos.EstadoDatosMapa
 import app.trombito.rallycopilot.domain.datos.EstilosMapa
 import app.trombito.rallycopilot.domain.navegacion.Destino
 import app.trombito.rallycopilot.domain.navegacion.EstadoNavegacion
+import app.trombito.rallycopilot.domain.region.GestorRegiones
 import app.trombito.rallycopilot.domain.ruta.PerfilRuta
 import app.trombito.rallycopilot.domain.vias.ViaActual
 import app.trombito.rallycopilot.domain.voz.PrioridadVoz
 import app.trombito.rallycopilot.domain.voz.VozCopiloto
 import app.trombito.rallycopilot.motor.geo.PuntoGeo
 import app.trombito.rallycopilot.motor.geo.SentidoCamino
+import app.trombito.rallycopilot.motor.region.NivelSatelite
 import app.trombito.rallycopilot.motor.ruta.Ruta
 import app.trombito.rallycopilot.motor.velocidad.Fijacion
 import app.trombito.rallycopilot.motor.voz.ModoCopiloto
 import app.trombito.rallycopilot.ui.comun.FalsaFuenteUbicacion
+import app.trombito.rallycopilot.ui.comun.FalsoGestorRegiones
 import app.trombito.rallycopilot.ui.comun.FalsoLocutor
 import app.trombito.rallycopilot.ui.comun.FalsoProveedorVia
 import app.trombito.rallycopilot.ui.comun.FalsoRepositorioAjustesConduccion
 import app.trombito.rallycopilot.ui.comun.FalsoRepositorioDatosMapa
 import app.trombito.rallycopilot.ui.comun.fijacion
+import app.trombito.rallycopilot.ui.comun.regionCuadrada
 import app.trombito.rallycopilot.ui.navegacion.FalsoControlNavegacion
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -71,21 +75,24 @@ class MapaViewModelTest {
     private var origenRelojMs = 0L
     private lateinit var planificador: TestCoroutineScheduler
 
-    private fun crear(guardado: SavedStateHandle = SavedStateHandle()) =
-        MapaViewModel(
-            repositorio,
-            CanalizacionGps(
-                ubicacion,
-                vias,
-                navegacion,
-                ajustes,
-                locutor,
-                reloj = { origenRelojMs + (if (::planificador.isInitialized) planificador.currentTime else 0L) },
-            ),
-            ajustes,
+    private fun crear(
+        guardado: SavedStateHandle = SavedStateHandle(),
+        regiones: GestorRegiones = GestorRegiones.Ninguno,
+    ) = MapaViewModel(
+        repositorio,
+        CanalizacionGps(
+            ubicacion,
+            vias,
             navegacion,
-            guardado,
-        )
+            ajustes,
+            locutor,
+            reloj = { origenRelojMs + (if (::planificador.isInitialized) planificador.currentTime else 0L) },
+        ),
+        ajustes,
+        navegacion,
+        guardado,
+        regiones = regiones,
+    )
 
     private fun TestScope.recoger(vm: MapaViewModel): Job {
         planificador = testScheduler
@@ -219,6 +226,61 @@ class MapaViewModelTest {
             advanceTimeBy(6_000)
             runCurrent()
             assertEquals(0, ubicacion.flujo.subscriptionCount.value)
+        }
+
+    @Test
+    fun `al terminar de bajar el relieve o el satelite de una comunidad el estilo se recarga`() =
+        runTest {
+            val gestor = FalsoGestorRegiones(listOf(regionCuadrada("es-an", "Andalucía", 36.0, -6.0, instalada = true)))
+            val vm = crear(regiones = gestor)
+            recoger(vm)
+            assertEquals(estilos.vectorial, vm.uiState.value.estiloJson)
+
+            val conRelieve = EstilosMapa(vectorial = "{\"v\":2}", satelite = estilos.satelite)
+            repositorio.estilosDisponibles = conRelieve
+            gestor.estadoMutable.value =
+                gestor.estadoMutable.value.copy(
+                    regiones =
+                        listOf(
+                            regionCuadrada("es-an", "Andalucía", 36.0, -6.0, instalada = true, relieveInstalado = true),
+                        ),
+                )
+            assertEquals(conRelieve.vectorial, vm.uiState.value.estiloJson)
+
+            val conSatelite = EstilosMapa(vectorial = "{\"v\":3}", satelite = estilos.satelite)
+            repositorio.estilosDisponibles = conSatelite
+            gestor.estadoMutable.value =
+                gestor.estadoMutable.value.copy(
+                    regiones =
+                        listOf(
+                            regionCuadrada(
+                                "es-an",
+                                "Andalucía",
+                                36.0,
+                                -6.0,
+                                instalada = true,
+                                relieveInstalado = true,
+                                sateliteInstalado = NivelSatelite.GENERAL,
+                            ),
+                        ),
+                )
+            assertEquals(conSatelite.vectorial, vm.uiState.value.estiloJson)
+        }
+
+    @Test
+    fun `un cambio de la region que no toca relieve ni satelite no recarga el estilo`() =
+        runTest {
+            val gestor = FalsoGestorRegiones(listOf(regionCuadrada("es-an", "Andalucía", 36.0, -6.0)))
+            val vm = crear(regiones = gestor)
+            recoger(vm)
+            repositorio.estilosDisponibles = EstilosMapa(vectorial = "{\"v\":9}", satelite = null)
+
+            gestor.estadoMutable.value =
+                gestor.estadoMutable.value.copy(
+                    regiones = listOf(regionCuadrada("es-an", "Andalucía", 36.0, -6.0, progreso = 0.5f)),
+                )
+
+            assertEquals(estilos.vectorial, vm.uiState.value.estiloJson)
         }
 
     @Test

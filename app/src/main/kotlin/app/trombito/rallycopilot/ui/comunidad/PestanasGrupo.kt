@@ -81,7 +81,7 @@ internal fun PestanaRanking(
     when {
         resumen.lideres.isEmpty() -> {
             EstadoVacioWrc(
-                icono = IconosComunidad.Grupo,
+                icono = Iconos.Grupo,
                 titulo = stringResource(R.string.comunidad_ranking_vacio_titulo),
                 texto = stringResource(R.string.comunidad_lideres_vacio),
                 etiqueta = ETIQUETA_GRUPO_LIDERES_VACIO,
@@ -196,7 +196,7 @@ internal fun PestanaActividad(
 ) {
     if (resumen.ultimos.isEmpty()) {
         EstadoVacioWrc(
-            icono = IconosComunidad.Grupo,
+            icono = Iconos.Grupo,
             titulo = stringResource(R.string.comunidad_actividad_vacio_titulo),
             texto = stringResource(R.string.comunidad_actividad_vacio_texto),
             etiqueta = ETIQUETA_GRUPO_ACTIVIDAD_VACIO,

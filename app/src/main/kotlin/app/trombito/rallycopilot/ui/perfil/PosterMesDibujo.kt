@@ -7,8 +7,8 @@ import android.graphics.RectF
 import android.graphics.Typeface
 import android.graphics.drawable.Drawable
 import androidx.compose.ui.graphics.toArgb
+import app.trombito.rallycopilot.domain.carreteras.tipoPlaca
 import app.trombito.rallycopilot.ui.comun.colores
-import app.trombito.rallycopilot.ui.comun.tipoPlaca
 import app.trombito.rallycopilot.ui.theme.AmbarSobreCarbon
 import app.trombito.rallycopilot.ui.theme.CarbonOpaco
 import app.trombito.rallycopilot.ui.theme.RojoAcento

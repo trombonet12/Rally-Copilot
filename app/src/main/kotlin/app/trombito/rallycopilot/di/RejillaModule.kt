@@ -1,5 +1,6 @@
 package app.trombito.rallycopilot.di
 
+import app.trombito.rallycopilot.data.comunidad.FantasmasGrupoEnVivo
 import app.trombito.rallycopilot.data.db.RallyDatabase
 import app.trombito.rallycopilot.data.db.RejillaDao
 import app.trombito.rallycopilot.data.rejilla.CargadorRejilla
@@ -14,6 +15,7 @@ import app.trombito.rallycopilot.data.rejilla.RivalesFijadosPreferencias
 import app.trombito.rallycopilot.domain.comunidad.CeldasCubiertas
 import app.trombito.rallycopilot.domain.comunidad.ProveedorCeldaEnCurso
 import app.trombito.rallycopilot.domain.comunidad.ProveedorFantasmaAmigo
+import app.trombito.rallycopilot.domain.comunidad.ProveedorFantasmasGrupo
 import app.trombito.rallycopilot.domain.comunidad.ProveedorPuestoProvisional
 import app.trombito.rallycopilot.domain.comunidad.RivalesFijados
 import dagger.Binds
@@ -43,6 +45,9 @@ abstract class RejillaModule {
 
     @Binds
     abstract fun proveedorFantasmaAmigo(implementacion: FantasmaAmigoEnVivo): ProveedorFantasmaAmigo
+
+    @Binds
+    abstract fun proveedorFantasmasGrupo(implementacion: FantasmasGrupoEnVivo): ProveedorFantasmasGrupo
 
     @Binds
     abstract fun rivalesFijados(implementacion: RivalesFijadosPreferencias): RivalesFijados

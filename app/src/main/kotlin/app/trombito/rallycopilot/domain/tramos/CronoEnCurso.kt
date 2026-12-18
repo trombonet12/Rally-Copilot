@@ -3,7 +3,13 @@ package app.trombito.rallycopilot.domain.tramos
 import app.trombito.rallycopilot.motor.tramos.PosicionFantasma
 import kotlinx.coroutines.flow.StateFlow
 
-/** Tramo que se está cronometrando: lo que la UI necesita para la barra de progreso y las marcas. */
+/** Qué se cronometra: un tramo de vía, un tramo-viaje (historial) o la sección de una ruta guiada (virtual). */
+enum class ClaseCrono { VIA, VIAJE, SECCION }
+
+/**
+ * Tramo que se está cronometrando: lo que la UI necesita para la barra de progreso y las marcas. [clase] es solo
+ * para el registro de diagnóstico (null si no se conoce).
+ */
 data class TramoCronometrado(
     val id: String,
     val nombre: String?,
@@ -11,6 +17,7 @@ data class TramoCronometrado(
     val metaM: Double,
     val sectoresM: List<Double>,
     val microsectoresM: List<Double>,
+    val clase: ClaseCrono? = null,
 )
 
 /**

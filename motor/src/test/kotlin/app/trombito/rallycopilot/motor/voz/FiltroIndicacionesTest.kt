@@ -307,4 +307,38 @@ class FiltroIndicacionesTest {
         val otra = HojaNotas(listOf(aviso(100.0, TipoAviso.CRUCE)))
         assertEquals(emptyList<TipoAviso>(), tipos(cache.de(otra, sinCruces)))
     }
+
+    // Conjunto de tipos ocultos (v30)
+
+    @Test
+    fun `un tipo oculto desaparece de la hoja aunque no tenga interruptor propio`() {
+        val sinStop = FiltroIndicaciones(ocultos = setOf(TipoAviso.STOP, TipoAviso.SEMAFORO))
+        assertTrue(!sinStop.todoActivo)
+        assertTrue(!sinStop.permite(TipoAviso.STOP))
+        assertTrue(!sinStop.permite(TipoAviso.SEMAFORO))
+        assertTrue(sinStop.permite(TipoAviso.CEDA))
+        assertEquals(
+            listOf(TipoAviso.CRUCE, TipoAviso.ROTONDA, TipoAviso.PUENTE),
+            tipos(sinStop.aplicar(hoja)),
+        )
+        assertTrue(curva in sinStop.aplicar(hoja).elementos)
+    }
+
+    @Test
+    fun `los ocultos se suman a los interruptores y quitan tambien los avisos unidos a una curva`() {
+        val filtro = FiltroIndicaciones(avisarCruces = false, ocultos = setOf(TipoAviso.PUENTE))
+        assertEquals(listOf(TipoAviso.ROTONDA, TipoAviso.STOP), tipos(filtro.aplicar(hoja)))
+        val sobre =
+            ElementoHoja.DeNota(
+                Nota(300.0, 330.0, Direccion.DERECHA, grado = 3),
+                sobrePuente = Aviso(310.0, TipoAviso.PUENTE),
+            )
+        assertEquals("derecha tres", frases(filtro.aplicar(HojaNotas(listOf(sobre)))).single())
+    }
+
+    @Test
+    fun `sin ocultos el filtro es el de siempre`() {
+        assertEquals(FiltroIndicaciones(), FiltroIndicaciones(ocultos = emptySet()))
+        assertSame(hoja, FiltroIndicaciones(ocultos = emptySet()).aplicar(hoja))
+    }
 }

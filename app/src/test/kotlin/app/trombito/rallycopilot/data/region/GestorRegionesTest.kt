@@ -4,6 +4,7 @@ import app.trombito.rallycopilot.data.datosmapa.EntornoDatosMapa
 import app.trombito.rallycopilot.data.datosmapa.PaqueteDePrueba
 import app.trombito.rallycopilot.data.datosmapa.URL_ARCHIVOS_REGIONES
 import app.trombito.rallycopilot.data.datosmapa.URL_REGIONES
+import app.trombito.rallycopilot.motor.region.CapaRegion
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
@@ -140,9 +141,10 @@ class GestorRegionesTest {
         id: String = "es-ib",
         conOpcionales: Boolean = false,
         reemplazarLegado: Boolean = false,
+        permitirMedida: Boolean = false,
     ) = runBlocking {
         gestor.refrescarIndice()
-        gestor.instalar(id, conOpcionales, reemplazarLegado)
+        gestor.instalar(id, conOpcionales, reemplazarLegado, permitirMedida)
     }
 
     @Test
@@ -499,7 +501,176 @@ class GestorRegionesTest {
         assertFalse(gestor.estado.value.buscandoIndice)
     }
 
+    @Test
+    fun `el relieve pedido con el tamano a la vista se baja tambien con datos moviles`() {
+        publicar()
+        redMedida = true
+
+        val resultado = instalar(conOpcionales = true, permitirMedida = true)
+
+        assertEquals(ResultadoRegiones.Instalada(opcionalesOmitidos = false), resultado)
+        assertArrayEquals(relieve.bytes, leer("relieve-es-ib.pmtiles"))
+        val instalacion =
+            checkNotNull(
+                gestor.estado.value.disponibles
+                    .single()
+                    .instalacion,
+            )
+        assertTrue(instalacion.relieveInstalado)
+        assertFalse(instalacion.opcionalesPendientes)
+    }
+
+    @Test
+    fun `sin relieve instalado la region no cuenta con relieve y con el si`() {
+        publicar()
+        instalar()
+        assertFalse(
+            checkNotNull(
+                gestor.estado.value.disponibles
+                    .single()
+                    .instalacion,
+            ).relieveInstalado,
+        )
+
+        // Añadir el relieve después baja solo el relieve.
+        val antes = peticiones("mapa-es-ib.pmtiles")
+        assertEquals(relieve.bytes.size.toLong(), gestor.bytesADescargar("es-ib", conOpcionales = true))
+        assertEquals(ResultadoRegiones.Instalada(), instalar(conOpcionales = true, permitirMedida = true))
+        assertEquals(antes, peticiones("mapa-es-ib.pmtiles"))
+        assertTrue(
+            checkNotNull(
+                gestor.estado.value.disponibles
+                    .single()
+                    .instalacion,
+            ).relieveInstalado,
+        )
+    }
+
+    @Test
+    fun `quitar el relieve libera solo el relieve y se puede volver a bajar`() {
+        publicar()
+        instalar(conOpcionales = true)
+        val cambiosAntes = cambios
+
+        assertTrue(runBlocking { gestor.quitarOpcionales("es-ib") })
+
+        assertFalse(File(entorno.mapa, "relieve-es-ib.pmtiles").exists())
+        assertTrue("los datos siguen", File(entorno.mapa, "mapa-es-ib.pmtiles").isFile)
+        assertTrue(File(entorno.mapa, "vias-es-ib.tsv.gz").isFile)
+        val instalacion =
+            checkNotNull(
+                gestor.estado.value.disponibles
+                    .single()
+                    .instalacion,
+            )
+        assertFalse(instalacion.relieveInstalado)
+        assertTrue(instalacion.opcionalesPendientes)
+        assertFalse("sin relieve la región no queda actualizable", instalacion.actualizable)
+        assertEquals(cambiosAntes + 1, cambios)
+        assertEquals(listOf("es-ib"), activa.instaladas().map { it.id })
+        assertFalse("ya no hay nada que quitar", runBlocking { gestor.quitarOpcionales("es-ib") })
+
+        assertEquals(ResultadoRegiones.Instalada(), instalar(conOpcionales = true))
+        assertArrayEquals(relieve.bytes, leer("relieve-es-ib.pmtiles"))
+    }
+
+    @Test
+    fun `quitar el relieve de una region que no esta instalada no hace nada`() {
+        publicar()
+        runBlocking { gestor.refrescarIndice() }
+        assertFalse(runBlocking { gestor.quitarOpcionales("es-ib") })
+        assertFalse(runBlocking { gestor.quitarOpcionales(RegistroRegiones.ID_BASE) })
+    }
+
+    @Test
+    fun `pedir el relieve de los datos de Mallorca de antes baja solo el relieve y el pack base`() {
+        entorno.mapa.mkdirs()
+        File(entorno.mapa, "vias-mallorca.tsv.gz").writeBytes(ByteArray(100))
+        publicar()
+        runBlocking { gestor.refrescarIndice() }
+        assertEquals(
+            (relieve.bytes.size + mapaBase.bytes.size).toLong(),
+            gestor.bytesADescargar("es-ib", conOpcionales = true),
+        )
+
+        assertEquals(ResultadoRegiones.Instalada(), instalar(conOpcionales = true))
+
+        assertEquals("los datos de antes no se redescargan", 0, peticiones("vias-es-ib.tsv.gz"))
+        assertEquals(0, peticiones("mapa-es-ib.pmtiles"))
+        assertArrayEquals(relieve.bytes, leer("relieve-es-ib.pmtiles"))
+        assertTrue(File(entorno.mapa, "vias-mallorca.tsv.gz").isFile)
+        assertTrue(
+            checkNotNull(
+                gestor.estado.value.disponibles
+                    .single()
+                    .instalacion,
+            ).relieveInstalado,
+        )
+        assertEquals(listOf("es-ib"), activa.instaladas().map { it.id })
+    }
+
+    @Test
+    fun `el relieve de Mallorca de antes cuenta como instalado y no se vuelve a ofrecer`() {
+        entorno.mapa.mkdirs()
+        File(entorno.mapa, "vias-mallorca.tsv.gz").writeBytes(ByteArray(100))
+        File(entorno.mapa, "relieve-mallorca.pmtiles").writeBytes(ByteArray(50))
+        publicar()
+        runBlocking { gestor.refrescarIndice() }
+
+        val ib =
+            checkNotNull(
+                gestor.estado.value.disponibles
+                    .single()
+                    .instalacion,
+            )
+
+        assertTrue(ib.legado)
+        assertTrue(ib.relieveInstalado)
+        assertFalse(ib.opcionalesPendientes)
+    }
+
+    @Test
+    fun `descargarCapas baja el relieve en segundo plano con cualquier red`() {
+        publicar()
+        redMedida = true
+        runBlocking { gestor.refrescarIndice() }
+
+        assertTrue(gestor.descargarCapas("es-ib", conOpcionales = true))
+        esperarA {
+            gestor.estado.value.disponibles
+                .single()
+                .instalacion
+                ?.relieveInstalado == true
+        }
+
+        assertArrayEquals(relieve.bytes, leer("relieve-es-ib.pmtiles"))
+    }
+
+    /** La descarga corre en segundo plano (hilos reales del servidor): se espera a que se cumpla [condicion]. */
+    private fun esperarA(condicion: () -> Boolean) {
+        val limite = System.nanoTime() + ESPERA_MAXIMA_NS
+        while (!condicion() && System.nanoTime() < limite) Thread.sleep(PAUSA_MS)
+        assertTrue("la descarga en segundo plano no terminó a tiempo", condicion())
+    }
+
+    @Test
+    fun `el progreso se desglosa por capa`() {
+        val totales = linkedMapOf(CapaRegion.DATOS to 300L, CapaRegion.RELIEVE to 100L)
+
+        val a = progresoPorCapa(totales, mapOf(CapaRegion.DATOS to 300L), CapaRegion.RELIEVE, 25L)
+
+        assertEquals(
+            listOf(ProgresoCapa(CapaRegion.DATOS, 300L, 300L), ProgresoCapa(CapaRegion.RELIEVE, 25L, 100L)),
+            a,
+        )
+        val sinEmpezar = progresoPorCapa(totales, emptyMap(), null, 0L)
+        assertEquals(listOf(0L, 0L), sinEmpezar.map { it.hechos })
+        assertEquals(listOf(CapaRegion.DATOS, CapaRegion.RELIEVE), sinEmpezar.map { it.capa })
+    }
+
     private companion object {
         const val AHORA = 1_700_000_000_000L
+        const val ESPERA_MAXIMA_NS = 10_000_000_000L
+        const val PAUSA_MS = 20L
     }
 }

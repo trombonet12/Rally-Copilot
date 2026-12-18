@@ -121,6 +121,14 @@ interface RepositorioComunidad {
     /** Clasificación de [celdaId] en cada grupo al que pertenezco (pestaña «Grupo» de la ficha). */
     fun clasificacion(celdaId: String): Flow<Map<Grupo, ClasificacionCelda>>
 
+    /**
+     * Como [clasificacion] pero con la curva REAL (distancia-tiempo) de cada [PuestoCelda.curva]: la de [clasificacion]
+     * es solo un par ficticio (la lista no carga curvas). Sirve para colocar coches en la celda que se recorre (los
+     * fantasmas del grupo y el puesto provisional): una sola celda, así que son pocas filas. Por defecto, lo mismo que
+     * [clasificacion].
+     */
+    fun clasificacionConCurvas(celdaId: String): Flow<Map<Grupo, ClasificacionCelda>> = clasificacion(celdaId)
+
     /** Firma y encola mis récords por celda que aún no se han publicado en mis grupos. Devuelve cuántos nuevos. */
     suspend fun publicarRecords(): Int
 

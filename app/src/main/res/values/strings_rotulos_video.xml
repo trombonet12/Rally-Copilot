@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Rótulos que se dibujan sobre el vídeo de la repetición. Se leen una vez al crear el renderizador. -->
+    <string name="rotulos_marca" translatable="false">Rally Copilot</string>
+    <string name="rotulos_viaje">VIAJE</string>
+    <string name="rotulos_tramo">TRAMO</string>
+    <string name="rotulos_meta">META</string>
+    <string name="rotulos_salida">SALIDA</string>
+    <string name="rotulos_record">RÉCORD</string>
+    <string name="rotulos_sector">S</string>
+    <string name="rotulos_pico_g">G</string>
+    <string name="rotulos_cota">COTA</string>
+    <string name="rotulos_unidad_kmh">km/h</string>
+    <string name="rotulos_unidad_km">km</string>
+    <string name="rotulos_unidad_m">m</string>
+    <string name="rotulos_unidad_g">g</string>
+    <string name="rotulos_unidad_s">s</string>
+    <string name="rotulos_llegada">LLEGADA</string>
+    <string name="rotulos_distancia">DISTANCIA</string>
+    <string name="rotulos_tiempo">TIEMPO</string>
+    <string name="rotulos_velocidad_media">VELOCIDAD MEDIA</string>
+    <string name="rotulos_records">RÉCORDS</string>
+    <string name="rotulos_fuerzas_g">FUERZAS G MÁXIMAS</string>
+    <string name="rotulos_g_curva">CURVA</string>
+    <string name="rotulos_g_frenada">FRENADA</string>
+    <string name="rotulos_g_aceleracion">ACELERACIÓN</string>
+</resources>

@@ -142,6 +142,28 @@ class ConclusionesPilotoTest {
     }
 
     @Test
+    fun `el ritmo del ultimo viaje es un numero y no hay que leerlo de la frase`() {
+        val v = listOf(velocidad(1, 50.0, 70.0), velocidad(1, 10.0, 80.0))
+        assertEquals(RitmoViaje(80, 70, 10), ConclusionesPiloto.ritmoUltimoViaje(v, ultimoViaje(10.0, 80.0)))
+        val lento = listOf(velocidad(1, 50.0, 70.0), velocidad(1, 10.0, 60.0))
+        assertEquals(RitmoViaje(60, 70, -10), ConclusionesPiloto.ritmoUltimoViaje(lento, ultimoViaje(10.0, 60.0)))
+        val igual = listOf(velocidad(1, 50.0, 70.0), velocidad(1, 10.0, 71.0))
+        val ritmo = ConclusionesPiloto.ritmoUltimoViaje(igual, ultimoViaje(10.0, 71.0))
+        assertEquals(1, ritmo?.diferenciaKmh)
+        assertTrue(ritmo?.comoSiempre == true)
+        assertNull(ConclusionesPiloto.ritmoUltimoViaje(v, null))
+        val sinHistoria = listOf(velocidad(1, 3.0, 70.0), velocidad(1, 10.0, 80.0))
+        assertNull(ConclusionesPiloto.ritmoUltimoViaje(sinHistoria, ultimoViaje(10.0, 80.0)))
+    }
+
+    @Test
+    fun `el ritmo en marcha global es un numero y pide 5 km`() {
+        assertEquals(70, ConclusionesPiloto.ritmoKmh(listOf(velocidad(1, 30.0, 70.0), velocidad(2, 20.0, 70.0))))
+        assertNull(ConclusionesPiloto.ritmoKmh(listOf(velocidad(1, 4.0, 70.0))))
+        assertNull(ConclusionesPiloto.ritmoKmh(emptyList()))
+    }
+
+    @Test
     fun `el ultimo viaje exige un viaje de 2 km y 5 km de historia`() {
         val corto =
             conclusiones(

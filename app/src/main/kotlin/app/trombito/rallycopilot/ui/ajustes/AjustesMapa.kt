@@ -1,27 +1,22 @@
 package app.trombito.rallycopilot.ui.ajustes
 
 import androidx.annotation.StringRes
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import app.trombito.rallycopilot.R
 import app.trombito.rallycopilot.domain.ajustes.AjustesConduccion
-import app.trombito.rallycopilot.domain.ajustes.IconoPosicion
 import app.trombito.rallycopilot.domain.ajustes.Orientacion
 import app.trombito.rallycopilot.domain.datos.CapaMapa
 import app.trombito.rallycopilot.ui.comun.Iconos
 import app.trombito.rallycopilot.ui.comun.nombre
-import app.trombito.rallycopilot.ui.comun.recurso
 
 const val ETIQUETA_CAPA_PREFIJO = "ajustes-capa-"
 const val ETIQUETA_AJUSTES_RELIEVE = "ajustes-relieve"
-
-private val DIBUJO_POSICION = 40.dp
+const val ETIQUETA_AJUSTES_ICONO_POSICION = "ajustes-posicion-fila"
 
 /** Tamaño del icono de cada nivel de zoom: crece de «más lejos» a «más cerca». */
 private val TAMANOS_ZOOM = listOf(16.dp, 20.dp, 24.dp, 28.dp, 32.dp)
@@ -46,18 +41,10 @@ private fun etiquetaNivelZoom(nivel: Int): Int =
         else -> R.string.ajustes_zoom_corto_muy_cerca
     }
 
-@StringRes
-private fun IconoPosicion.etiqueta(): Int =
-    when (this) {
-        IconoPosicion.FLECHA -> R.string.ajustes_icono_corto_flecha
-        IconoPosicion.FLECHA_WRC -> R.string.ajustes_icono_corto_flecha_wrc
-        IconoPosicion.COCHE_RALLY -> R.string.ajustes_icono_corto_coche
-        IconoPosicion.CASCO -> R.string.ajustes_icono_corto_casco
-    }
-
 /**
- * Mapa: orientación, icono de posición, mapa por defecto, relieve, el enlace a Mapas offline y regiones, zoom y Casa;
- * el mapa de ejemplo de arriba los refleja. [mapas] es el resumen de lo descargado, para el detalle del enlace.
+ * Mapa: orientación, icono de posición (un enlace a su pantalla), mapa por defecto, relieve, el enlace a Mapas
+ * offline y regiones, zoom, Casa y Trabajo; el mapa de ejemplo de arriba los refleja. [mapas] es el resumen de lo
+ * descargado, para el detalle del enlace.
  */
 @Composable
 internal fun ControlesMapa(
@@ -68,9 +55,14 @@ internal fun ControlesMapa(
     Opcion(R.string.ajustes_orientacion_titulo, R.string.ajustes_orientacion_detalle) {
         OpcionesOrientacion(ajustes.orientacion, acciones.onOrientacion)
     }
-    Opcion(R.string.ajustes_icono_titulo, R.string.ajustes_icono_detalle) {
-        OpcionesIcono(ajustes.icono, acciones.onIcono)
-    }
+    FilaAccion(
+        titulo = stringResource(R.string.ajustes_icono_titulo),
+        detalle = stringResource(ajustes.icono.nombre()),
+        etiqueta = ETIQUETA_AJUSTES_ICONO_POSICION,
+        onClick = acciones.onIconoPosicion,
+        icono = Iconos.Rumbo,
+        navega = true,
+    )
     Opcion(R.string.ajustes_capa_titulo, R.string.ajustes_capa_detalle) {
         OpcionesCapa(ajustes.capa, acciones.onCapa)
     }
@@ -94,6 +86,7 @@ internal fun ControlesMapa(
         OpcionesZoom(ajustes.nivelZoom, acciones.onNivelZoom)
     }
     FilaCasa(ajustes.casa, acciones.onBorrarCasa)
+    FilaTrabajo(ajustes.trabajo, acciones.onBorrarTrabajo)
 }
 
 @Composable
@@ -111,25 +104,6 @@ private fun OpcionesZoom(
                 etiquetaPrueba = ETIQUETA_ZOOM_PREFIJO + valor,
                 modifier = Modifier.weight(1f),
             ) { Icon(Iconos.Lupa, contentDescription = null, modifier = Modifier.size(TAMANOS_ZOOM[indice])) }
-        }
-    }
-}
-
-@Composable
-private fun OpcionesIcono(
-    icono: IconoPosicion,
-    onIcono: (IconoPosicion) -> Unit,
-) {
-    FilaOpciones {
-        IconoPosicion.entries.forEach { opcion ->
-            BotonIconoEtiquetado(
-                etiqueta = stringResource(opcion.etiqueta()),
-                descripcion = stringResource(opcion.nombre()),
-                seleccionado = opcion == icono,
-                onClick = { onIcono(opcion) },
-                etiquetaPrueba = ETIQUETA_ICONO_PREFIJO + opcion.name.lowercase(),
-                modifier = Modifier.weight(1f),
-            ) { Image(painterResource(opcion.recurso()), contentDescription = null, Modifier.size(DIBUJO_POSICION)) }
         }
     }
 }

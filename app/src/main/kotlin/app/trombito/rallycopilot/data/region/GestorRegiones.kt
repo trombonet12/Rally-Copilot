@@ -11,6 +11,7 @@ import app.trombito.rallycopilot.di.ApplicationScope
 import app.trombito.rallycopilot.di.DispatcherIo
 import app.trombito.rallycopilot.motor.datos.ArchivoDatos
 import app.trombito.rallycopilot.motor.region.ArchivoRegion
+import app.trombito.rallycopilot.motor.region.CapaRegion
 import app.trombito.rallycopilot.motor.region.IndiceRegiones
 import app.trombito.rallycopilot.motor.region.LectorRegiones
 import app.trombito.rallycopilot.motor.region.Region
@@ -42,8 +43,9 @@ import javax.inject.Singleton
  * - Cada archivo se baja a `.nuevo-regiones/` con reanudación (`Range`), verificado por tamaño y SHA-256 (los
  *   archivos de más de 2 GiB van en partes, cada una verificada y reensambladas al final) y solo entonces se instala;
  *   lo que ya está al día (mismo SHA-256 registrado) no se vuelve a bajar.
- * - Lo opcional (relieve, curvas...) solo se baja si se pide, y solo con Wi-Fi (red no medida); lo opcional que ya está
- *   instalado se actualiza con el resto.
+ * - Lo opcional (relieve, curvas...) solo se baja si se pide. Una orden automática solo lo baja con Wi-Fi (red no
+ *   medida); una que el usuario confirma con el tamaño a la vista (`permitirMedida`) también con datos. Lo opcional que
+ *   ya está instalado se actualiza con el resto, y se puede quitar solo ([quitarOpcionales]).
  * - Los datos de Mallorca ya descargados cuentan como `es-ib` instalada: no se redescargan.
  * - Una descarga a la vez. Lo instalado consta en [RegistroRegiones].
  *
@@ -85,6 +87,8 @@ class GestorRegiones internal constructor(
     private class Grupo(
         val id: String,
         val archivos: List<ArchivoRegion>,
+        /** Solo se tocan los opcionales: lo imprescindible ya está (datos de Mallorca de antes del contrato). */
+        val soloOpcionales: Boolean = false,
     )
 
     private class Pendiente(
@@ -172,9 +176,26 @@ class GestorRegiones internal constructor(
     fun descargar(
         id: String,
         conOpcionales: Boolean = false,
+        permitirMedida: Boolean = false,
     ): Boolean {
         if (tarea?.isActive == true) return false
-        tarea = alcance.launch { instalar(id, conOpcionales) }
+        tarea = alcance.launch { instalar(id, conOpcionales, permitirMedida = permitirMedida) }
+        return true
+    }
+
+    /**
+     * Instala la región [id] con las capas elegidas: con [conOpcionales] baja también el relieve (con cualquier red:
+     * quien lo pide ya vio el tamaño) y con [actualizar] reemplaza los datos de Mallorca de antes. @return false si ya
+     * hay una descarga en marcha.
+     */
+    @Synchronized
+    fun descargarCapas(
+        id: String,
+        conOpcionales: Boolean,
+        actualizar: Boolean = false,
+    ): Boolean {
+        if (tarea?.isActive == true) return false
+        tarea = alcance.launch { instalar(id, conOpcionales, reemplazarLegado = actualizar, permitirMedida = true) }
         return true
     }
 
@@ -207,8 +228,8 @@ class GestorRegiones internal constructor(
         return if (indice == null || region == null) {
             null
         } else {
-            val saltar = id == Region.ID_ES_IB && activa.esLegadoMallorca()
-            val plan = planificar(gruposDe(indice, id, region.archivos, saltar), conOpcionales)
+            val legado = id == Region.ID_ES_IB && activa.esLegadoMallorca()
+            val plan = planificar(gruposDe(indice, id, region.archivos, legado, conOpcionales), conOpcionales, true)
             plan.pendientes.sumOf { it.archivo.bytes }
         }
     }
@@ -222,11 +243,13 @@ class GestorRegiones internal constructor(
         id: String,
         conOpcionales: Boolean = false,
         reemplazarLegado: Boolean = false,
+        permitirMedida: Boolean = false,
     ): ResultadoRegiones =
         cerrojo.withLock {
             _estado.update { it.copy(error = null, errorEnRegion = null) }
             try {
-                val resultado = withContext(dispatcher) { ejecutar(id, conOpcionales, reemplazarLegado) }
+                val resultado =
+                    withContext(dispatcher) { ejecutar(id, conOpcionales, reemplazarLegado, permitirMedida) }
                 _estado.update {
                     val fallo = (resultado as? ResultadoRegiones.Fallo)?.motivo
                     construirEstado(null, fallo, if (fallo != null) id else null)
@@ -283,6 +306,41 @@ class GestorRegiones internal constructor(
         }
     }
 
+    /**
+     * Quita solo el relieve (los archivos opcionales) de la región [id] y deja lo demás instalado. @return false si no
+     * había ningún archivo opcional registrado que quitar. Los datos de Mallorca de antes no se tocan.
+     */
+    suspend fun quitarOpcionales(id: String): Boolean {
+        if (id == RegistroRegiones.ID_BASE) return false
+        tarea?.cancelAndJoin()
+        return cerrojo.withLock {
+            val quitado = withContext(dispatcher) { quitarOpcionalesRegistrados(id) }
+            refrescarEstado()
+            if (quitado) alCambiar()
+            quitado
+        }
+    }
+
+    private fun quitarOpcionalesRegistrados(id: String): Boolean {
+        val registro = activa.registro().leer()
+        val region = registro[id]
+        val idsOpcionales =
+            activa
+                .indice()
+                ?.region(id)
+                ?.archivos
+                ?.filter { it.opcional }
+                ?.map { it.id }
+                .orEmpty()
+        val (quitar, conservar) = region?.archivos.orEmpty().partition { it.id in idsOpcionales }
+        if (region != null && quitar.isNotEmpty()) {
+            activa.registro().guardar(registro + (id to region.copy(archivos = conservar)))
+            quitar.forEach { borrarSeguro(it.nombre) }
+            trabajo.deleteRecursively()
+        }
+        return quitar.isNotEmpty()
+    }
+
     private fun borrarRegistrada(id: String): Boolean {
         val registro = activa.registro().leer()
         val region = registro[id] ?: return false
@@ -299,24 +357,37 @@ class GestorRegiones internal constructor(
 
     // ---- Planificación ----
 
+    /**
+     * Los grupos a instalar. Con [legado] (la región ya está por los datos de Mallorca de antes) no se redescarga lo
+     * imprescindible: la región solo entra si se piden [conOpcionales], y entonces solo con lo opcional.
+     */
     private fun gruposDe(
         indice: IndiceRegiones,
         id: String,
         archivos: List<ArchivoRegion>,
-        saltarRegion: Boolean,
+        legado: Boolean,
+        conOpcionales: Boolean,
     ): List<Grupo> =
         buildList {
-            if (!saltarRegion) add(Grupo(id, archivos))
+            if (!legado) {
+                add(Grupo(id, archivos))
+            } else if (conOpcionales) {
+                add(Grupo(id, archivos, soloOpcionales = true))
+            }
             if (indice.base.isNotEmpty()) add(Grupo(RegistroRegiones.ID_BASE, indice.base))
         }
 
-    /** Lo que falta de [grupos]: lo imprescindible, lo opcional ya instalado y, con Wi-Fi, lo opcional pedido. */
+    /**
+     * Lo que falta de [grupos]: lo imprescindible, lo opcional ya instalado y lo opcional pedido (con Wi-Fi, o con
+     * cualquier red si [permitirMedida]).
+     */
     private fun planificar(
         grupos: List<Grupo>,
         conOpcionales: Boolean,
+        permitirMedida: Boolean = false,
     ): Plan {
         val registro = activa.registro().leer()
-        val medida = redMedida()
+        val medida = redMedida() && !permitirMedida
         val pendientes = ArrayList<Pendiente>()
         var omitidos = false
         for (grupo in grupos) {
@@ -325,7 +396,8 @@ class GestorRegiones internal constructor(
                 val instalado = instalados.firstOrNull { it.id == archivo.id }
                 val pedido = archivo.opcional && instalado == null && conOpcionales
                 if (pedido && medida) omitidos = true
-                val quiere = !archivo.opcional || instalado != null || (pedido && !medida)
+                val imprescindible = !archivo.opcional && !grupo.soloOpcionales
+                val quiere = imprescindible || instalado != null || (pedido && !medida)
                 if (quiere && !alDia(archivo, instalado)) pendientes += Pendiente(grupo.id, archivo)
             }
         }
@@ -346,13 +418,14 @@ class GestorRegiones internal constructor(
         id: String,
         conOpcionales: Boolean,
         reemplazarLegado: Boolean,
+        permitirMedida: Boolean,
     ): ResultadoRegiones {
         val indice = activa.indice()
         val region = indice?.region(id)
         return when {
             indice == null -> ResultadoRegiones.Fallo(ErrorRegiones.SIN_INDICE)
             region == null || !region.disponible -> ResultadoRegiones.Fallo(ErrorRegiones.REGION_DESCONOCIDA)
-            else -> instalarRegion(indice, region.id, region.archivos, conOpcionales, reemplazarLegado)
+            else -> instalarRegion(indice, region.id, region.archivos, conOpcionales, reemplazarLegado, permitirMedida)
         }
     }
 
@@ -362,10 +435,12 @@ class GestorRegiones internal constructor(
         archivos: List<ArchivoRegion>,
         conOpcionales: Boolean,
         reemplazarLegado: Boolean,
+        permitirMedida: Boolean,
     ): ResultadoRegiones {
-        val saltar = !reemplazarLegado && id == Region.ID_ES_IB && activa.esLegadoMallorca()
-        val plan = planificar(gruposDe(indice, id, archivos, saltar), conOpcionales)
-        val unidades = plan.pendientes.flatMap { unidadesDe(it.archivo) }
+        val legado = !reemplazarLegado && id == Region.ID_ES_IB && activa.esLegadoMallorca()
+        val plan = planificar(gruposDe(indice, id, archivos, legado, conOpcionales), conOpcionales, permitirMedida)
+        val porCapa = plan.pendientes.flatMap { p -> unidadesDe(p.archivo).map { it to capaDe(p.archivo) } }
+        val unidades = porCapa.map { it.first }
         val totales = unidades.sumOf { it.bytes }
         val extra = plan.pendientes.filter { it.archivo.partes.isNotEmpty() }.maxOfOrNull { it.archivo.bytes } ?: 0L
         return when {
@@ -378,7 +453,7 @@ class GestorRegiones internal constructor(
             }
 
             else -> {
-                descargarEInstalar(id, plan, unidades, totales)
+                descargarEInstalar(id, plan, porCapa, totales)
             }
         }
     }
@@ -386,7 +461,7 @@ class GestorRegiones internal constructor(
     private suspend fun descargarEInstalar(
         id: String,
         plan: Plan,
-        unidades: List<ArchivoDatos>,
+        unidades: List<Pair<ArchivoDatos, CapaRegion>>,
         totales: Long,
     ): ResultadoRegiones =
         try {
@@ -408,6 +483,9 @@ class GestorRegiones internal constructor(
             Log.w(ETIQUETA, "Descarga de la región $id corrupta: ${e.message}")
             ResultadoRegiones.Fallo(ErrorRegiones.HASH_INCORRECTO)
         }
+
+    /** La capa a la que pertenece un archivo: lo opcional es el relieve; lo demás, mapa y vías. */
+    private fun capaDe(archivo: ArchivoRegion) = if (archivo.opcional) CapaRegion.RELIEVE else CapaRegion.DATOS
 
     /** Un archivo, o sus partes si va partido: lo que se baja y verifica de una vez. */
     private fun unidadesDe(archivo: ArchivoRegion): List<ArchivoDatos> =
@@ -449,27 +527,36 @@ class GestorRegiones internal constructor(
 
     private suspend fun descargarTodo(
         id: String,
-        unidades: List<ArchivoDatos>,
+        unidades: List<Pair<ArchivoDatos, CapaRegion>>,
         totales: Long,
     ) {
         var hechos = 0L
         var avisado = -1L
+        val totalesCapa = LinkedHashMap<CapaRegion, Long>()
+        unidades.forEach { (unidad, capa) -> totalesCapa[capa] = (totalesCapa[capa] ?: 0L) + unidad.bytes }
+        val hechosCapa = HashMap<CapaRegion, Long>()
 
-        suspend fun avanzar(valor: Long) {
+        suspend fun avanzar(
+            valor: Long,
+            capa: CapaRegion?,
+            parcialCapa: Long,
+        ) {
             val paso = valor * PASOS_PROGRESO / totales.coerceAtLeast(1)
             if (paso == avisado && valor < totales) return
             avisado = paso
-            _estado.update { it.copy(descarga = DescargaRegion(id, valor, totales)) }
+            val capas = progresoPorCapa(totalesCapa, hechosCapa, capa, parcialCapa)
+            _estado.update { it.copy(descarga = DescargaRegion(id, valor, totales, capas)) }
         }
-        avanzar(0)
-        for (unidad in unidades) {
+        avanzar(0, null, 0L)
+        for ((unidad, capa) in unidades) {
             if (!verificado(unidad).let { it.isFile && it.length() == unidad.bytes }) {
                 val base = hechos
-                descargador.descargar(unidad, parcial(unidad)) { avanzar(base + it) }
+                descargador.descargar(unidad, parcial(unidad)) { avanzar(base + it, capa, it) }
                 Files.move(parcial(unidad).toPath(), verificado(unidad).toPath(), StandardCopyOption.REPLACE_EXISTING)
             }
             hechos += unidad.bytes
-            avanzar(hechos)
+            hechosCapa[capa] = (hechosCapa[capa] ?: 0L) + unidad.bytes
+            avanzar(hechos, null, 0L)
         }
     }
 
@@ -560,14 +647,16 @@ class GestorRegiones internal constructor(
     ): InstalacionRegion? =
         when {
             registrada != null -> {
+                val tieneOpcionales = archivos.any { it.opcional }
+                val pendientes = archivos.any { a -> a.opcional && registrada.archivos.none { it.id == a.id } }
                 InstalacionRegion(
                     version = registrada.version,
                     bytes = registrada.bytes,
                     instaladaEn = registrada.instaladaEn,
                     actualizable = hayCambios(archivos, registrada),
                     legado = false,
-                    opcionalesPendientes =
-                        archivos.any { a -> a.opcional && registrada.archivos.none { it.id == a.id } },
+                    opcionalesPendientes = pendientes,
+                    relieveInstalado = tieneOpcionales && !pendientes,
                 )
             }
 
@@ -578,7 +667,8 @@ class GestorRegiones internal constructor(
                     instaladaEn = null,
                     actualizable = false,
                     legado = true,
-                    opcionalesPendientes = archivos.any { it.opcional },
+                    opcionalesPendientes = archivos.any { it.opcional } && !relieveDeMallorca(archivos),
+                    relieveInstalado = relieveDeMallorca(archivos),
                 )
             }
 
@@ -596,6 +686,11 @@ class GestorRegiones internal constructor(
             (instalado != null || !a.opcional) && instalado?.sha256 != a.sha256
         }
 
+    /** El relieve de Mallorca ya está en disco: el de las releases anteriores o el del contrato. */
+    private fun relieveDeMallorca(archivos: List<ArchivoRegion>): Boolean =
+        File(mapa, RELIEVE_LEGADO).isFile ||
+            archivos.any { it.opcional && it.id == ID_RELIEVE && File(mapa, it.nombre).isFile }
+
     /** Tamaño de los archivos de Mallorca de antes del contrato (`*-mallorca.*`, `mallorca.pmtiles`). */
     private fun bytesDeMallorca(): Long =
         mapa
@@ -606,6 +701,8 @@ class GestorRegiones internal constructor(
         const val ETIQUETA = "GestorRegiones"
         const val DIRECTORIO_TRABAJO = ".nuevo-regiones"
         const val VERSION_LEGADO = "anterior"
+        const val RELIEVE_LEGADO = "relieve-mallorca.pmtiles"
+        const val ID_RELIEVE = "relieve"
         const val PASOS_PROGRESO = 200L
         const val MARGEN_FECHA_MS = 1_000L
 

@@ -93,7 +93,7 @@ class HojaNotasRealTest {
         println("Ma-10: ${hoja10.notas.size} notas, ${hoja10.notas.count { it.cuidado }} con cuidado, avisos $tipos")
         assertTrue(
             "avisos de ${tipos.keys}",
-            tipos.keys.containsAll(listOf(TipoAviso.CEDA, TipoAviso.PASO_A_NIVEL, TipoAviso.BACHE)),
+            tipos.keys.containsAll(listOf(TipoAviso.CEDA, TipoAviso.PASO_A_NIVEL, TipoAviso.BANDAS_SONORAS)),
         )
     }
 

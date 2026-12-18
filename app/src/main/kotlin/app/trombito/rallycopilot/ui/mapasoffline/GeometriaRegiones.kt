@@ -23,7 +23,7 @@ enum class EstadoVisualRegion(
 /** El estado visual: descargar manda sobre todo; luego la actualización y si está instalada. */
 fun EstadoRegion.estadoVisual(): EstadoVisualRegion =
     when {
-        descargando -> EstadoVisualRegion.DESCARGANDO
+        descargandoAlgo -> EstadoVisualRegion.DESCARGANDO
         instalada && actualizable -> EstadoVisualRegion.ACTUALIZABLE
         instalada -> EstadoVisualRegion.INSTALADA
         !disponible -> EstadoVisualRegion.PRONTO

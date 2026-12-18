@@ -3,6 +3,7 @@ package app.trombito.rallycopilot.ui.mapa
 import androidx.compose.runtime.Immutable
 import app.trombito.rallycopilot.domain.ajustes.EstiloManiobras
 import app.trombito.rallycopilot.domain.ajustes.IconoPosicion
+import app.trombito.rallycopilot.domain.ajustes.OpcionesMarcador
 import app.trombito.rallycopilot.domain.ajustes.Orientacion
 import app.trombito.rallycopilot.domain.datos.CapaMapa
 import app.trombito.rallycopilot.domain.datos.EstadoDatosMapa
@@ -41,7 +42,9 @@ data class MapaUiState(
     /** Interruptor de relieve y curvas de nivel (persistido en los ajustes de conducción). */
     val relieve: Boolean = false,
     val orientacion: Orientacion = Orientacion.RUMBO,
-    val icono: IconoPosicion = IconoPosicion.FLECHA_WRC,
+    val icono: IconoPosicion = IconoPosicion.FLECHA,
+    /** Cómo se dibuja el marcador de posición (colores, contorno, halo, tamaño, dorsal): preferencias del móvil. */
+    val opcionesMarcador: OpcionesMarcador = OpcionesMarcador(),
     /** Estilo guardado de los iconos de maniobra: desde H14c el banner usa siempre el ámbar y lo ignora. */
     val estiloManiobras: EstiloManiobras = EstiloManiobras.PLACA,
     /** Zoom automático (por velocidad y ajuste de Joan, suavizado); null mientras no hay velocidad conocida. */
@@ -50,6 +53,8 @@ data class MapaUiState(
     val temaOscuro: Boolean = true,
     /** Interruptor, modo y ficha de la capa de calor (lo pone la ruta desde [CalorViewModel]). */
     val calor: CalorUi = CalorUi(),
+    /** La tarjeta del fantasma o del coche del grupo tocado en el mapa; null = ninguna (lo pone la ruta). */
+    val marcador: FichaMarcador? = null,
 ) {
     val hayDatos: Boolean get() = estilos != null
 

@@ -17,6 +17,7 @@ import app.trombito.rallycopilot.motor.ruta.EstadoRuta
 import app.trombito.rallycopilot.ui.comun.BancoCompose
 import app.trombito.rallycopilot.ui.comun.LimpiezaCompose
 import app.trombito.rallycopilot.ui.mapa.AccionesMapa
+import app.trombito.rallycopilot.ui.mapa.ETIQUETA_IR_AL_TRABAJO
 import app.trombito.rallycopilot.ui.mapa.ETIQUETA_IR_A_CASA
 import app.trombito.rallycopilot.ui.mapa.ETIQUETA_LIMITE
 import app.trombito.rallycopilot.ui.mapa.ETIQUETA_VELOCIDAD
@@ -62,6 +63,7 @@ class ParadasUiTest {
     private var anadirDelPunto = 0
     private var cerrarPunto = 0
     private var fijarCasa = 0
+    private var fijarTrabajo = 0
     private val elegidos = mutableListOf<Destino>()
     private val quitadas = mutableListOf<Int>()
     private val movidas = mutableListOf<Pair<Int, Int>>()
@@ -73,6 +75,7 @@ class ParadasUiTest {
             onAnadirParadaDelPunto = { anadirDelPunto++ },
             onCerrarPunto = { cerrarPunto++ },
             onFijarCasa = { fijarCasa++ },
+            onFijarTrabajo = { fijarTrabajo++ },
             onElegirDestino = { elegidos += it },
             onAnadirParada = { anadidas += it },
             onQuitarParada = { quitadas += it },
@@ -146,6 +149,30 @@ class ParadasUiTest {
         assertTrue("Casa" in banco.textos(banco.conEtiqueta(ETIQUETA_TARJETA_PUNTO)))
         banco.pulsar(banco.conEtiqueta(ETIQUETA_PUNTO_CASA))
         assertEquals(1, fijarCasa)
+    }
+
+    @Test
+    fun `la tarjeta del punto tiene el boton Trabajo que lo guarda`() {
+        ponerMapa(NavegacionUiState(puntoElegido = PuntoElegido(SOLLER, "Port de Sóller")))
+        assertTrue("Trabajo" in banco.textos(banco.conEtiqueta(ETIQUETA_TARJETA_PUNTO)))
+        banco.pulsar(banco.conEtiqueta(ETIQUETA_PUNTO_TRABAJO))
+        assertEquals(1, fijarTrabajo)
+    }
+
+    @Test
+    fun `con trabajo fijado la barra ofrece Ir al trabajo y lleva a el`() {
+        ponerMapa(NavegacionUiState(trabajo = PALMA))
+        assertTrue(banco.hay(ETIQUETA_IR_AL_TRABAJO))
+        assertFalse(banco.hay(ETIQUETA_IR_A_CASA))
+        banco.pulsar(banco.conEtiqueta(ETIQUETA_IR_AL_TRABAJO))
+        assertEquals(listOf(Destino("Trabajo", PALMA)), elegidos)
+    }
+
+    @Test
+    fun `con casa y trabajo fijados salen los dos accesos`() {
+        ponerMapa(NavegacionUiState(casa = PALMA, trabajo = SOLLER))
+        assertTrue(banco.hay(ETIQUETA_IR_A_CASA))
+        assertTrue(banco.hay(ETIQUETA_IR_AL_TRABAJO))
     }
 
     @Test

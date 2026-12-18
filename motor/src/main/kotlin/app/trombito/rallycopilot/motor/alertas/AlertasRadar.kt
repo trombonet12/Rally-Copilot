@@ -25,9 +25,10 @@ import kotlin.math.sin
  *   geometría de la vía actual como `ruta` saldría antes.
  *
  * Avisos (todos [app.trombito.rallycopilot.motor.voz.TipoFrase.ALERTA], id `radar-<id del radar>`):
- * - fijo: desde `clamp(v·15 s, 200, 800)` redondeado a cientos, «radar a quinientos, ochenta» (la distancia es la que
- *   queda redondeada a cientos; sin límite no se dice), y un segundo aviso a 100 m o menos, «radar, ochenta» (id
- *   `radar-<id>-cerca`; el primero deja de sonar al entrar en esos 100 m);
+ * - fijo: desde `clamp(v·30 s, 300, 1200)` redondeado a cientos, «radar a quinientos, ochenta» (la distancia es la
+ *   que queda redondeada a cientos, «a mil doscientos» por encima de mil; sin límite no se dice), y un segundo aviso
+ *   a 100 m o menos, el recordatorio corto «radar, ochenta» (id `radar-<id>-cerca`; el primero deja de sonar al entrar
+ *   en esos 100 m). El banner del radar sale de las mismas frases, así que avisa a la vez que la voz;
  * - fijo del sentido contrario (su rumbo es el opuesto, ±45°): «radar, sentido contrario» una sola vez (id
  *   `radar-<id>-contra`) desde la misma distancia que el primer aviso; los que miran de lado no cuentan. Solo los
  *   fijos: los tramos y zonas del otro sentido no se avisan. La frase existe para el banner, pero **no se dice**:

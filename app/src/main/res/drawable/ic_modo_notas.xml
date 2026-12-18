@@ -1,10 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Modo Notas: nota de roadbook (curva a derechas). Icono monocromo del selector de modo del copiloto: se tiñe en la interfaz. -->
+<!-- Canal Notas: la curva de grado 3 del roadbook. Icono monocromo de trazo (rejilla de 24, trazo 2): se tiñe en la interfaz. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
-    android:width="48dp"
-    android:height="48dp"
-    android:viewportWidth="48"
-    android:viewportHeight="48">
-    <path android:pathData="M24,44 V28 A14,14 0 0 1 33.21,14.84" android:fillColor="#00000000" android:strokeColor="#FFFFFF" android:strokeWidth="5" android:strokeLineCap="round" android:strokeLineJoin="round" />
-    <path android:pathData="M43.55,11.08 L30.82,8.27 L35.61,21.42 Z" android:fillColor="#FFFFFF" />
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <path android:pathData="M7.37 20.75L7.37 12.79A6.97 6.97 0 0 1 11.95 6.24" android:strokeColor="#FFFFFF" android:strokeWidth="2" android:strokeLineCap="round" android:strokeLineJoin="round" />
+    <path android:pathData="M16.63 4.54L13.04 9.24L10.86 3.25z" android:fillColor="#FFFFFF" android:strokeColor="#FFFFFF" android:strokeWidth="2" android:strokeLineCap="round" android:strokeLineJoin="round" />
 </vector>

@@ -190,6 +190,28 @@ class CopiaSeguridadTest {
     }
 
     @Test
+    fun `una copia de la v29 se restaura en la v30 y se migra al abrirla`() {
+        val antigua = BaseAntigua(contexto).crear(29, "a29.db")
+        val bytes = antigua.readBytes()
+        contexto.deleteDatabase("a29.db")
+
+        importar(zip(listOf("rally.db" to bytes, "manifest.json" to manifest(29))))
+
+        base =
+            Room
+                .databaseBuilder(contexto, RallyDatabase::class.java, nombre)
+                .addMigrations(*TODAS_LAS_MIGRACIONES)
+                .allowMainThreadQueries()
+                .build()
+                .also { abiertas += it }
+        assertEquals(RallyDatabase.VERSION, base.openHelper.writableDatabase.version)
+        val ajustes = checkNotNull(runBlocking { base.ajustesConduccionDao().observar().first() })
+        assertEquals(2, ajustes.nivelZoom) // la fila de la copia se conserva
+        assertNull(ajustes.trabajoLat)
+        assertEquals("", ajustes.tiposAvisoOcultos)
+    }
+
+    @Test
     fun `el zip lleva solo la base y el manifiesto`() {
         insertar(1.0)
         val contenido = entradas(exportar())

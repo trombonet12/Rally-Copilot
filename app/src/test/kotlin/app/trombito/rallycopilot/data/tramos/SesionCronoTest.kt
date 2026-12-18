@@ -36,6 +36,7 @@ import app.trombito.rallycopilot.domain.voz.VozCopiloto
 import app.trombito.rallycopilot.motor.geo.PuntoGeo
 import app.trombito.rallycopilot.motor.geo.distanciaRecorrido
 import app.trombito.rallycopilot.motor.geo.longitudMetros
+import app.trombito.rallycopilot.motor.ruta.FrenoRecalculo
 import app.trombito.rallycopilot.motor.tramos.Pasada
 import app.trombito.rallycopilot.motor.tramos.SubtramoHecho
 import app.trombito.rallycopilot.motor.tramos.Tramo
@@ -432,6 +433,7 @@ class SesionCronoTest {
             tramos = tramos,
             cronometrar = { cronometrar },
             ediciones = ediciones,
+            frenoRecalculo = { FrenoRecalculo(0, 0, 0.0) },
         ).correr(solicitud)
         return Conducida(publicados, locutor.dichas)
     }
@@ -746,17 +748,18 @@ class SesionCronoTest {
         }
 
     @Test
-    fun `las frases de delta suenan en modo completo y no en modo notas`() =
+    fun `las frases de delta suenan en modo completo y no con solo dos canales`() =
         runTest {
             conducir(conduccion(40.0))
 
             val completo = conducir(conduccion(60.0, margenM = 100.0, base = 9_000_000L), ModoCopiloto.COMPLETO)
-            val notas = conducir(conduccion(60.0, margenM = 100.0, base = 9_500_000L), ModoCopiloto.NOTAS)
+            val notas =
+                conducir(conduccion(60.0, margenM = 100.0, base = 9_500_000L), ModoCopiloto.ALERTAS_Y_RUTA)
 
             // Tres sectores y la meta, todos más rápidos que la mejor pasada guardada (la de 40 km/h)...
             assertEquals(4, completo.dichas.size)
             assertTrue(completo.dichas.all { it.startsWith("menos") })
-            // ...y en la tercera conducción la mejor ya es la de 60 km/h, pero sin voz de crono en NOTAS.
+            // ...y en la tercera conducción la mejor ya es la de 60 km/h, pero sin voz de crono sin los tres canales.
             assertEquals(emptyList<String>(), notas.dichas)
             assertEquals(1, tramos.tramos.size)
             assertEquals(3, tramos.pasadas.size)

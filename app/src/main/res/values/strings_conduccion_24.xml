@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- v2.4: desplegable de conducción rehecho en bloques, medidor G ampliable, bandera de salida y trabajo como casa. -->
+    <string name="conduccion_bloque_acciones">Acciones</string>
+    <string name="conduccion_bloque_notas">Lectura</string>
+    <string name="conduccion_buscar">Buscar</string>
+    <string name="conduccion_aviso_descripcion">Avisar de %1$s</string>
+    <string name="conduccion_aviso_autopista">Autopista</string>
+    <string name="conduccion_aviso_autopista_descripcion">Avisar de salidas y entradas de autopista</string>
+    <string name="conduccion_radares_mapa_descripcion">Avisar de radares y verlos en el mapa</string>
+    <string name="conduccion_incidencias_mapa_descripcion">Avisar de incidencias y verlas en el mapa</string>
+    <string name="conduccion_exploracion">Búsqueda</string>
+    <string name="conduccion_exploracion_descripcion">Ver en el mapa cómo se busca el camino al calcular una ruta</string>
+    <string name="conduccion_bandera_descripcion">Empezar a conducir: salida con el copiloto y el cronómetro</string>
+
+    <string name="fuerzas_medidor_ampliar">Ampliar el medidor de fuerzas G</string>
+    <string name="fuerzas_medidor_reducir">Reducir el medidor de fuerzas G</string>
+    <string name="fuerzas_medidor_valor">%1$s g</string>
+
+    <string name="navegacion_ui_punto_trabajo">Trabajo</string>
+    <string name="navegacion_ui_punto_trabajo_descripcion">Guardar %1$s como trabajo</string>
+    <string name="navegacion_ui_ir_al_trabajo">Ir al trabajo</string>
+    <string name="navegacion_ui_trabajo_nombre">Trabajo</string>
+
+    <string name="ajustes_trabajo_titulo">Trabajo</string>
+    <string name="ajustes_trabajo_sin_fijar">Sin fijar. Mantén pulsado el mapa y toca «Trabajo».</string>
+    <string name="ajustes_trabajo_borrar">Borrar</string>
+</resources>

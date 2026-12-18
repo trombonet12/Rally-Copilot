@@ -17,6 +17,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
@@ -47,10 +48,26 @@ class EdicionMapaTest {
             override val notas = MutableStateFlow<NotasEnCurso?>(notas(0.0))
         }
     private val editadas = mutableListOf<Pair<Double, AccionEdicion>>()
+    private val hechas = MutableStateFlow(0)
+    private var deshechas = 0
     private val edicion =
-        EdicionNotasEnVivo { posicion, accion ->
-            editadas += posicion to accion
-            true
+        object : EdicionNotasEnVivo {
+            override val deshacibles: StateFlow<Int> = hechas
+
+            override suspend fun editar(
+                posicionHojaM: Double,
+                accion: AccionEdicion,
+            ): Boolean {
+                editadas += posicionHojaM to accion
+                hechas.value += 1
+                return true
+            }
+
+            override suspend fun deshacer(): Boolean {
+                deshechas++
+                hechas.value -= 1
+                return true
+            }
         }
 
     @Before
@@ -97,6 +114,58 @@ class EdicionMapaTest {
         vm.onQuitar()
 
         assertEquals(listOf(400.0 to AccionEdicion.Sustituir(nueva), 400.0 to AccionEdicion.Quitar), editadas)
+    }
+
+    @Test
+    fun `parado se puede fusionar con la siguiente y dividir, y la ultima nota no se fusiona`() {
+        val vm = viewModel()
+        vm.onTocarNota(400.0)
+        assertTrue(
+            vm.uiState.value.editor!!
+                .puedeFusionar,
+        )
+        vm.onFusionar()
+        assertNull(vm.uiState.value.editor)
+
+        vm.onTocarNota(400.0)
+        vm.onDividir()
+        assertEquals(listOf(400.0 to AccionEdicion.Fusionar, 400.0 to AccionEdicion.Dividir), editadas)
+
+        vm.onTocarNota(9_000.0)
+        assertEquals(
+            lejana,
+            vm.uiState.value.editor
+                ?.nota,
+        )
+        assertEquals(
+            false,
+            vm.uiState.value.editor
+                ?.puedeFusionar,
+        )
+    }
+
+    @Test
+    fun `deshacer cuenta lo hecho desde el mapa, solo se puede parado y cierra el editor`() {
+        val vm = viewModel()
+        assertEquals(0, vm.uiState.value.deshacibles)
+        vm.onTocarNota(400.0)
+        vm.onQuitar()
+        vm.onTocarNota(400.0)
+        vm.onDividir()
+        assertEquals(2, vm.uiState.value.deshacibles)
+        assertTrue(vm.uiState.value.parado)
+
+        proveedor.notas.value = notas(10.0)
+        vm.onDeshacer()
+        assertEquals(0, deshechas)
+        assertEquals(false, vm.uiState.value.parado)
+
+        proveedor.notas.value = notas(0.0)
+        vm.onTocarNota(400.0)
+        vm.onDeshacer()
+        assertNull(vm.uiState.value.editor)
+        assertEquals(1, deshechas)
+        assertEquals(1, vm.uiState.value.deshacibles)
     }
 
     @Test

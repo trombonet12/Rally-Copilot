@@ -5,6 +5,7 @@ import app.trombito.rallycopilot.motor.geo.PuntoGeo
 import app.trombito.rallycopilot.motor.geo.Rumbo
 import app.trombito.rallycopilot.motor.geo.longitudMetros
 import app.trombito.rallycopilot.motor.vias.Coincidencia
+import app.trombito.rallycopilot.motor.vias.GrafoVias
 import app.trombito.rallycopilot.motor.vias.IndiceVias
 import app.trombito.rallycopilot.motor.vias.PerfilVia
 import app.trombito.rallycopilot.motor.vias.Via
@@ -29,10 +30,11 @@ object AlturasRuta {
         indice: IndiceVias,
         perfiles: Map<Long, PerfilVia>,
         radioViaM: Double = RADIO_VIA_M,
+        grafo: GrafoVias? = null,
     ): List<Double> {
         val muestras = muestrear(ruta)
         val longitudes = HashMap<Long, Double>()
-        val seguidor = ViaDeMuestras(indice, radioViaM)
+        val seguidor = ViaDeMuestras(indice, radioViaM, grafo)
         val crudas =
             DoubleArray(muestras.size) { k ->
                 val coincidencia = seguidor.siguiente(muestras[k])
@@ -52,10 +54,14 @@ object AlturasRuta {
      * sigue a la vista (dentro del radio y sin haber terminado) no se salta a otra de distinto nivel (puente, túnel o
      * `layer`). Así la carretera que pasa por debajo de una rotonda elevada no toma el perfil del tablero de la
      * rotonda, que en planta cae sobre ella. Mismo criterio que [app.trombito.rallycopilot.motor.vias.SeguidorVia].
+     *
+     * Con [grafo], si la vía anterior acaba (la autovía partida en dos justo bajo la rotonda) la siguiente es la que
+     * continúa de ella (comparte su nodo extremo), no la rotonda de otro nivel que cae en planta sobre la ruta.
      */
     internal class ViaDeMuestras(
         private val indice: IndiceVias,
         private val radioM: Double = RADIO_VIA_M,
+        private val grafo: GrafoVias? = null,
     ) {
         private var actual: Via? = null
         private val largos = HashMap<Long, Double>()
@@ -65,12 +71,31 @@ object AlturasRuta {
             val previa = actual
             val elegida =
                 if (candidata != null && previa != null && candidata.via.nivel != previa.nivel) {
-                    sigueEnLaPrevia(m, previa) ?: candidata
+                    sigueEnLaPrevia(m, previa) ?: continuacion(m, previa, candidata) ?: candidata
                 } else {
                     candidata
                 }
             if (elegida != null) actual = elegida.via
             return elegida
+        }
+
+        /**
+         * La vía que continúa de [previa] (comparte uno de sus extremos y es la más cercana a la muestra) cuando la
+         * [candidata], de otro nivel, no está conectada con ella; null si no hay grafo o no hay tal continuación.
+         */
+        private fun continuacion(
+            m: Muestra,
+            previa: Via,
+            candidata: Coincidencia,
+        ): Coincidencia? {
+            if (grafo == null || grafo.conectadas(previa, candidata.via)) return null
+            return listOf(previa.puntos.first(), previa.puntos.last())
+                .flatMap { grafo.aristas(it) }
+                .map { it.via }
+                .filter { it.id != previa.id }
+                .distinctBy { it.id }
+                .mapNotNull { indice.buscar(m.punto, m.rumboGrados, radioM, it.id)?.coincidencia }
+                .minByOrNull { it.distanciaMetros }
         }
 
         /** La [previa] si la muestra sigue sobre ella: dentro del radio y antes de su último punto. */

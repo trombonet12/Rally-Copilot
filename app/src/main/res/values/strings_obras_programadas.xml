@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Notificación matinal de obras programadas en las carreteras habituales -->
+    <string name="obras_canal_nombre">Obras programadas</string>
+    <string name="obras_canal_descripcion">Aviso por la mañana de las obras programadas en tus carreteras habituales.</string>
+    <plurals name="obras_aviso_titulo">
+        <item quantity="one">Obra programada en tus carreteras</item>
+        <item quantity="other">%1$d obras programadas en tus carreteras</item>
+    </plurals>
+    <string name="obras_aviso_en">En %1$s</string>
+    <string name="obras_aviso_hasta">%1$s, hasta el %2$s</string>
+
+    <!-- Ajuste (Ajustes > Avisos) para quitar la notificación -->
+    <string name="obras_ajuste_titulo">Obras programadas por la mañana</string>
+    <string name="obras_ajuste_corto">Aviso diario en tus carreteras habituales</string>
+    <string name="obras_ajuste_descripcion">Una notificación con las obras programadas en tus carreteras habituales. Se revisan una vez al día.</string>
+</resources>

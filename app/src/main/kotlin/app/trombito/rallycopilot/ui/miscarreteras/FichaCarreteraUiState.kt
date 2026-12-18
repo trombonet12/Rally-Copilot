@@ -28,6 +28,8 @@ data class FichaCarreteraUiState(
     val geoJson: String = CALOR_GEOJSON_VACIO,
     val esquinas: List<PuntoGeo> = emptyList(),
     val estiloMapaJson: String? = null,
+    /** Ritmo (km/h) viaje a viaje por sentido, del más antiguo al más reciente (sparkline); vacío si no consta. */
+    val ritmos: Map<SentidoVia, List<Double>> = emptyMap(),
 ) {
     /** Cargado y sin ningún viaje por esta carretera. */
     val noEncontrada: Boolean get() = !cargando && !error && ficha == null

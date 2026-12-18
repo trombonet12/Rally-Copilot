@@ -118,8 +118,10 @@ class RespuestasVozTest {
 
     @Test
     fun `confirmaciones breves de modo volumen y zoom`() {
-        assertEquals("modo notas", RespuestasVoz.modo(ModoCopiloto.NOTAS))
-        assertEquals("solo avisos", RespuestasVoz.modo(ModoCopiloto.SOLO_ALERTAS))
+        assertEquals("solo notas", RespuestasVoz.modo(ModoCopiloto.SOLO_NOTAS))
+        assertEquals("solo alertas", RespuestasVoz.modo(ModoCopiloto.SOLO_ALERTAS))
+        assertEquals("solo ruta", RespuestasVoz.modo(ModoCopiloto.SOLO_RUTA))
+        assertEquals("alertas y ruta", RespuestasVoz.modo(ModoCopiloto.ALERTAS_Y_RUTA))
         assertEquals("modo completo", RespuestasVoz.modo(ModoCopiloto.COMPLETO))
         assertEquals(null, RespuestasVoz.modo(ModoCopiloto.SILENCIO))
         assertEquals("volumen ciento diez", RespuestasVoz.volumen(110, subir = true, alLimite = false))

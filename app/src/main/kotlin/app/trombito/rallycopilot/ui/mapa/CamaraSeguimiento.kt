@@ -2,8 +2,8 @@ package app.trombito.rallycopilot.ui.mapa
 
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.staticCompositionLocalOf
-import app.trombito.rallycopilot.domain.ajustes.IconoPosicion
 import app.trombito.rallycopilot.domain.ajustes.Orientacion
+import app.trombito.rallycopilot.domain.ajustes.TamanoMarcador
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.channelFlow
@@ -31,17 +31,14 @@ internal fun inclinacionSeguimiento(orientacion: Orientacion): Double =
 /** Separación entre el borde superior de la píldora de velocidad y el borde inferior del icono del coche. */
 internal const val MARGEN_SOBRE_ZONA_DP = 5
 
-/** Alto del icono de posición más alto (el casco, 60 dp): el coche se coloca por su centro. */
+/** Alto del icono de posición más alto que se conocía (60 dp): el coche se coloca por su centro. */
 internal const val ALTO_ICONO_MAX_DP = 60
 
 /** Mitad del icono de posición más alto: lo que sube el centro sobre el margen si no se conoce el icono. */
 internal const val MITAD_ICONO_MAX_DP = ALTO_ICONO_MAX_DP / 2
 
-/** Alto (dp) del icono de posición elegido: el casco mide 60 dp y los demás 48 dp. */
-internal fun altoIconoDp(icono: IconoPosicion): Int =
-    if (icono == IconoPosicion.CASCO) ALTO_ICONO_MAX_DP else ALTO_ICONO_DP
-
-private const val ALTO_ICONO_DP = 48
+/** Alto (dp) del icono de posición elegido: el tamaño del marcador (40, 48 o 56 dp), sin el margen del halo. */
+internal fun altoIconoDp(tamano: TamanoMarcador): Int = tamano.dp
 
 /** La zona inferior solo deja bajar el coche si se mantiene más baja este tiempo (la flecha de exceso no lo rebota). */
 internal const val RETARDO_BAJADA_ZONA_MS = 3_000L

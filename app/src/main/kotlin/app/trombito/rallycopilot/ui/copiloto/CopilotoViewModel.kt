@@ -5,6 +5,9 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import app.trombito.rallycopilot.domain.ajustes.AjustesConduccion
 import app.trombito.rallycopilot.domain.ajustes.RepositorioAjustesConduccion
+import app.trombito.rallycopilot.domain.ajustes.fijarMostrarExploracion
+import app.trombito.rallycopilot.domain.ajustes.fijarOcultarIncidenciasMapa
+import app.trombito.rallycopilot.domain.ajustes.fijarOcultarRadaresMapa
 import app.trombito.rallycopilot.domain.datos.RepositorioDatosMapa
 import app.trombito.rallycopilot.domain.escucha.ControlOrdenes
 import app.trombito.rallycopilot.domain.escucha.DialogoVoz
@@ -13,6 +16,7 @@ import app.trombito.rallycopilot.domain.voz.VelocidadHabla
 import app.trombito.rallycopilot.domain.voz.VozCopiloto
 import app.trombito.rallycopilot.motor.datos.Complemento
 import app.trombito.rallycopilot.motor.notas.NivelAnticipacion
+import app.trombito.rallycopilot.motor.notas.TipoAviso
 import app.trombito.rallycopilot.motor.voz.ModoCopiloto
 import app.trombito.rallycopilot.ui.ajustes.decirEjemplo
 import app.trombito.rallycopilot.ui.comun.PARADA_MS
@@ -24,6 +28,8 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import javax.inject.Inject
 
 /**
@@ -57,6 +63,13 @@ data class CopilotoUiState(
     val avisarRadares: Boolean = true,
     val avisarIncidencias: Boolean = true,
     val avisarVelocidad: Boolean = true,
+    /** Tipos de aviso que el usuario silenció desde «Qué canta» (ni se dicen ni se ven): los demás se cantan. */
+    val tiposAvisoOcultos: Set<TipoAviso> = emptySet(),
+    /** Radares e incidencias fuera del mapa (sus capas no se pintan); aparte de si se avisan por voz. */
+    val ocultarRadaresMapa: Boolean = false,
+    val ocultarIncidenciasMapa: Boolean = false,
+    /** La animación «buscando camino» del mapa (exploración al calcular rutas y camino probable en libre). */
+    val mostrarExploracion: Boolean = true,
     val velocidadHabla: VelocidadHabla = VelocidadHabla.NORMAL,
     /** Lo último que se oyó y respondió en esta apertura del mapa (para la burbuja de escucha); null si nada aún. */
     val dialogo: DialogoVoz? = null,
@@ -77,6 +90,12 @@ class CopilotoViewModel
         private val datos: RepositorioDatosMapa,
     ) : ViewModel() {
         private val pospuesta = MutableStateFlow(false)
+
+        /**
+         * Las escrituras de los ajustes leen y guardan la fila entera: una detrás de otra (el chip de radares cambia
+         * dos campos seguidos) no pueden pisarse, así que van en cola, en el orden en que se piden.
+         */
+        private val escritura = Mutex()
 
         /** La escucha que ya estaba resuelta al abrir el mapa: no se enseña otra vez. */
         private val dialogoPrevio = ordenes.dialogo.value?.id
@@ -107,6 +126,10 @@ class CopilotoViewModel
                     avisarRadares = ajustes.avisarRadares,
                     avisarIncidencias = ajustes.avisarIncidencias,
                     avisarVelocidad = ajustes.avisarVelocidad,
+                    tiposAvisoOcultos = ajustes.tiposAvisoOcultos,
+                    ocultarRadaresMapa = ajustes.ocultarRadaresMapa,
+                    ocultarIncidenciasMapa = ajustes.ocultarIncidenciasMapa,
+                    mostrarExploracion = ajustes.mostrarExploracion,
                     velocidadHabla = ajustes.velocidadHabla,
                     dialogo = dialogo?.takeIf { it.id != dialogoPrevio },
                 )
@@ -196,12 +219,40 @@ class CopilotoViewModel
             cambiar { it.copy(avisarVelocidad = avisar) }
         }
 
+        /** «Qué canta»: un tipo de aviso se canta y se ve (`true`) o se silencia (`false`). */
+        fun onAvisoVisible(
+            tipo: TipoAviso,
+            visible: Boolean,
+        ) {
+            viewModelScope.launch { escritura.withLock { repositorio.fijarAvisoVisible(tipo, visible) } }
+        }
+
+        /** «Qué canta»: oculta o enseña la capa de radares del mapa. */
+        fun onOcultarRadaresMapa(ocultar: Boolean) {
+            viewModelScope.launch { escritura.withLock { repositorio.fijarOcultarRadaresMapa(ocultar) } }
+        }
+
+        /** «Qué canta»: oculta o enseña la capa de incidencias del mapa. */
+        fun onOcultarIncidenciasMapa(ocultar: Boolean) {
+            viewModelScope.launch { escritura.withLock { repositorio.fijarOcultarIncidenciasMapa(ocultar) } }
+        }
+
+        /** «Qué canta»: enseña o apaga la animación «buscando camino» del mapa. */
+        fun onMostrarExploracion(mostrar: Boolean) {
+            viewModelScope.launch { escritura.withLock { repositorio.fijarMostrarExploracion(mostrar) } }
+        }
+
         /** Velocidad de habla: se guarda, se aplica al locutor al instante y suena la frase de ejemplo con ella. */
         fun onVelocidadHabla(velocidad: VelocidadHabla) {
             locutor.usarVelocidad(velocidad)
             viewModelScope.launch {
-                val nuevos = repositorio.ajustes.first().copy(velocidadHabla = velocidad)
-                repositorio.guardar(nuevos)
+                val nuevos =
+                    escritura.withLock {
+                        repositorio.ajustes
+                            .first()
+                            .copy(velocidadHabla = velocidad)
+                            .also { repositorio.guardar(it) }
+                    }
                 locutor.decirEjemplo(nuevos)
             }
         }
@@ -224,6 +275,6 @@ class CopilotoViewModel
         }
 
         private fun cambiar(cambio: (AjustesConduccion) -> AjustesConduccion) {
-            viewModelScope.launch { repositorio.guardar(cambio(repositorio.ajustes.first())) }
+            viewModelScope.launch { escritura.withLock { repositorio.guardar(cambio(repositorio.ajustes.first())) } }
         }
     }

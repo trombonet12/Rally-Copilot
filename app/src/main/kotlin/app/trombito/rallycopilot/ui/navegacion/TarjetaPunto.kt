@@ -36,16 +36,17 @@ const val ETIQUETA_PUNTO_IR = "nav-punto-ir"
 const val ETIQUETA_PUNTO_PARADA = "nav-punto-parada"
 const val ETIQUETA_PUNTO_CERRAR = "nav-punto-cerrar"
 const val ETIQUETA_PUNTO_CASA = "nav-punto-casa"
+const val ETIQUETA_PUNTO_TRABAJO = "nav-punto-trabajo"
 
 private const val OPACIDAD_SOBRE_MAPA = 0.94f
 private val ANCHO_MAXIMO_TARJETA = 520.dp
 private val TAMANO_ICONO_BOTON = 20.dp
 
-/** Relleno corto: con tres botones en la fila el texto no cabe con el relleno de 24 dp de Material. */
+/** Relleno corto: con dos o tres botones en la fila el texto no cabe con el relleno de 24 dp de Material. */
 private val RELLENO_BOTON = PaddingValues(horizontal = 10.dp, vertical = 8.dp)
 private const val PESO_IR = 1f
 private const val PESO_PARADA = 1.45f
-private const val PESO_CASA = 0.9f
+private const val PESO_GUARDAR = 1f
 
 /** Lo que la tarjeta del punto puede hacer, según haya ruta o no. */
 data class OpcionesPunto(
@@ -55,9 +56,9 @@ data class OpcionesPunto(
 
 /**
  * Tarjeta del punto elegido manteniendo pulsado el mapa: el nombre del lugar o la calle (o «Punto del mapa» con las
- * coordenadas cortas debajo) y tres botones con icono y texto corto, «Ir aquí», «Añadir parada» y «Casa» (lo guarda
- * como casa). La X la cierra; tocar
- * fuera (en el mapa) también, lo gestiona la pantalla.
+ * coordenadas cortas debajo) y, en dos filas, cuatro botones con icono y texto corto: «Ir aquí» y «Añadir parada», y
+ * debajo «Casa» y «Trabajo» (lo guardan como casa o como trabajo). La X la cierra; tocar fuera (en el mapa) también,
+ * lo gestiona la pantalla.
  */
 @Composable
 fun TarjetaPunto(
@@ -128,42 +129,55 @@ private fun BotonesPunto(
     opciones: OpcionesPunto,
     acciones: AccionesNavegacion,
 ) {
-    Row(
+    Column(
         modifier = Modifier.fillMaxWidth().padding(end = Espacio.s),
-        horizontalArrangement = Arrangement.spacedBy(Espacio.s),
+        verticalArrangement = Arrangement.spacedBy(Espacio.s),
     ) {
-        // Con ruta en vista previa abre las rutas; guiando cambia el destino y conserva las paradas pendientes.
-        BotonPunto(
-            etiqueta = ETIQUETA_PUNTO_IR,
-            texto = stringResource(R.string.navegacion_ui_punto_ir),
-            descripcion = stringResource(R.string.navegacion_ui_punto_ir_descripcion, titulo),
-            onClick = acciones.onIrAqui,
-            principal = true,
-            modifier = Modifier.weight(PESO_IR),
-        )
-        BotonPunto(
-            etiqueta = ETIQUETA_PUNTO_PARADA,
-            texto = stringResource(R.string.navegacion_ui_punto_parada),
-            descripcion =
-                if (opciones.puedeAnadir) {
-                    stringResource(R.string.navegacion_ui_punto_parada_descripcion, titulo)
-                } else {
-                    stringResource(R.string.navegacion_ui_paradas_llenas)
-                },
-            onClick = acciones.onAnadirParadaDelPunto,
-            principal = false,
-            habilitado = opciones.puedeAnadir,
-            modifier = Modifier.weight(PESO_PARADA),
-        )
-        BotonPunto(
-            etiqueta = ETIQUETA_PUNTO_CASA,
-            texto = stringResource(R.string.navegacion_ui_punto_casa),
-            descripcion = stringResource(R.string.navegacion_ui_punto_casa_descripcion, titulo),
-            onClick = acciones.onFijarCasa,
-            principal = false,
-            modifier = Modifier.weight(PESO_CASA),
-            icono = Iconos.Casa,
-        )
+        Row(horizontalArrangement = Arrangement.spacedBy(Espacio.s)) {
+            // Con ruta en vista previa abre las rutas; guiando cambia el destino y conserva las paradas pendientes.
+            BotonPunto(
+                etiqueta = ETIQUETA_PUNTO_IR,
+                texto = stringResource(R.string.navegacion_ui_punto_ir),
+                descripcion = stringResource(R.string.navegacion_ui_punto_ir_descripcion, titulo),
+                onClick = acciones.onIrAqui,
+                principal = true,
+                modifier = Modifier.weight(PESO_IR),
+            )
+            BotonPunto(
+                etiqueta = ETIQUETA_PUNTO_PARADA,
+                texto = stringResource(R.string.navegacion_ui_punto_parada),
+                descripcion =
+                    if (opciones.puedeAnadir) {
+                        stringResource(R.string.navegacion_ui_punto_parada_descripcion, titulo)
+                    } else {
+                        stringResource(R.string.navegacion_ui_paradas_llenas)
+                    },
+                onClick = acciones.onAnadirParadaDelPunto,
+                principal = false,
+                habilitado = opciones.puedeAnadir,
+                modifier = Modifier.weight(PESO_PARADA),
+            )
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(Espacio.s)) {
+            BotonPunto(
+                etiqueta = ETIQUETA_PUNTO_CASA,
+                texto = stringResource(R.string.navegacion_ui_punto_casa),
+                descripcion = stringResource(R.string.navegacion_ui_punto_casa_descripcion, titulo),
+                onClick = acciones.onFijarCasa,
+                principal = false,
+                modifier = Modifier.weight(PESO_GUARDAR),
+                icono = Iconos.Casa,
+            )
+            BotonPunto(
+                etiqueta = ETIQUETA_PUNTO_TRABAJO,
+                texto = stringResource(R.string.navegacion_ui_punto_trabajo),
+                descripcion = stringResource(R.string.navegacion_ui_punto_trabajo_descripcion, titulo),
+                onClick = acciones.onFijarTrabajo,
+                principal = false,
+                modifier = Modifier.weight(PESO_GUARDAR),
+                icono = Iconos.Trabajo,
+            )
+        }
     }
 }
 

@@ -29,6 +29,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import app.trombito.rallycopilot.R
 import app.trombito.rallycopilot.motor.geo.PuntoGeo
@@ -175,6 +176,7 @@ internal fun MapaCalorCarreteras(
     aviso: String,
     modifier: Modifier = Modifier,
     modo: ModoCalor = ModoCalor.USO,
+    alto: Dp = ALTO_MAPA_CALOR,
 ) {
     val encuadre = remember(trazos) { Encuadre.de(trazos) }
     val descripcion =
@@ -188,7 +190,7 @@ internal fun MapaCalorCarreteras(
     val fondo =
         Modifier
             .fillMaxWidth()
-            .height(ALTO_MAPA_CALOR)
+            .height(alto)
             .clip(RoundedCornerShape(Radios.tarjeta))
             .background(SobreMapa.panelOpaco)
     Box(modifier.then(fondo).testTag(ETIQUETA_CARRETERAS_MAPA), contentAlignment = Alignment.Center) {
@@ -274,7 +276,7 @@ internal fun LeyendaCalor(
     }
 }
 
-/** Leyenda de la escala de uso: una muestra del color de cada [NivelUso] con su rango de veces. */
+/** Leyenda corta de la escala de uso: una muestra del color de cada [NivelUso] con su rango de veces. */
 @Composable
 private fun LeyendaUso(modifier: Modifier = Modifier) {
     Row(
@@ -282,11 +284,6 @@ private fun LeyendaUso(modifier: Modifier = Modifier) {
         horizontalArrangement = Arrangement.spacedBy(Espacio.l, Alignment.CenterHorizontally),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text(
-            stringResource(R.string.carreteras_leyenda_titulo),
-            style = MaterialTheme.typography.labelMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
         NivelUso.entries.forEach { nivel ->
             Row(
                 verticalAlignment = Alignment.CenterVertically,
@@ -316,7 +313,6 @@ private fun LeyendaVelocidad(modifier: Modifier = Modifier) {
         horizontalArrangement = Arrangement.spacedBy(Espacio.s, Alignment.CenterHorizontally),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        TextoLeyenda(stringResource(R.string.carreteras_leyenda_velocidad_titulo), apagado = true)
         TextoLeyenda(stringResource(R.string.carreteras_leyenda_lenta))
         Box(
             Modifier
@@ -332,15 +328,8 @@ private fun LeyendaVelocidad(modifier: Modifier = Modifier) {
 }
 
 @Composable
-private fun TextoLeyenda(
-    texto: String,
-    apagado: Boolean = false,
-) {
-    Text(
-        texto,
-        style = MaterialTheme.typography.labelMedium,
-        color = if (apagado) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface,
-    )
+private fun TextoLeyenda(texto: String) {
+    Text(texto, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurface)
 }
 
 @Composable

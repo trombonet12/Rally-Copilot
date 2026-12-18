@@ -50,6 +50,9 @@ class BancoCompose {
         reposo()
     }
 
+    /** Si algún `BackHandler` está activo (si no, el «atrás» sigue a la navegación o cierra la actividad). */
+    fun hayAtrasCapturado(): Boolean = controlador.get().onBackPressedDispatcher.hasEnabledCallbacks()
+
     /** Deja correr composición, medida y dibujo pendientes. */
     fun reposo() {
         dejarCorrer()
@@ -292,6 +295,9 @@ class BancoCompose {
                 n.config.contains(SemanticsActions.OnClick) && textos(n).any { it == texto }
             },
         ) { "No hay botón con el texto $texto" }
+
+    /** Los nodos que cuelgan de [nodo] (sin él). */
+    fun descendientes(nodo: SemanticsNode): List<SemanticsNode> = aplanar(nodo).drop(1)
 
     private fun aplanar(nodo: SemanticsNode): List<SemanticsNode> = listOf(nodo) + nodo.children.flatMap(::aplanar)
 

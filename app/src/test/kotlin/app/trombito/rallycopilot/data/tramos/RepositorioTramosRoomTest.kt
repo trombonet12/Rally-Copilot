@@ -3,6 +3,7 @@ package app.trombito.rallycopilot.data.tramos
 import android.content.Context
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
+import app.trombito.rallycopilot.data.db.PASADAS_SECCION_MAX
 import app.trombito.rallycopilot.data.db.PasadaSectorEntity
 import app.trombito.rallycopilot.data.db.RallyDatabase
 import app.trombito.rallycopilot.data.db.RecorridoEntity
@@ -13,6 +14,7 @@ import app.trombito.rallycopilot.domain.tramos.EstadisticasPerfil
 import app.trombito.rallycopilot.domain.tramos.FiltroTramos
 import app.trombito.rallycopilot.domain.tramos.NombreAutomatico
 import app.trombito.rallycopilot.domain.tramos.OrigenPasada
+import app.trombito.rallycopilot.domain.tramos.PasadaDeSeccion
 import app.trombito.rallycopilot.domain.tramos.SubtramoGuardado
 import app.trombito.rallycopilot.motor.geo.PuntoGeo
 import app.trombito.rallycopilot.motor.tramos.MarcaTiempo
@@ -478,5 +480,82 @@ class RepositorioTramosRoomTest {
             repositorio.guardarPasada(pasada(t, 90.0), OrigenPasada(20L))
 
             assertEquals(EstadisticasPerfil(2, 4_000.0, 1_000L, 5_000L, 1, 2), repositorio.observarPerfil().first())
+        }
+
+    /** Pasada de una sección de 3 km (meta a 2.990 m) que tarda [totalMs]: tres marcas, ritmo constante. */
+    private fun deSeccion(
+        clave: String,
+        totalMs: Long,
+        longitudM: Double = 3_000.0,
+    ): PasadaDeSeccion {
+        val metaM = Tramo.metaDe(longitudM)
+        val marcas = listOf(MarcaTiempo(0.0, 0L), MarcaTiempo(metaM / 2, totalMs / 2), MarcaTiempo(metaM, totalMs))
+        return PasadaDeSeccion(clave, longitudM, Pasada(clave, marcas, totalMs))
+    }
+
+    @Test
+    fun `la pasada real de una seccion vuelve por clave, la mas rapida primero, sin ser pasada de ningun tramo`() =
+        runBlocking {
+            assertTrue(repositorio.pasadasDeSeccion().isEmpty())
+
+            repositorio.guardarPasadaDeSeccion(deSeccion("A+B", 150_000L), 1_000L)
+            repositorio.guardarPasadaDeSeccion(deSeccion("A+B", 140_000L), 2_000L)
+            repositorio.guardarPasadaDeSeccion(deSeccion("C+D", 90_000L, longitudM = 2_000.0), 3_000L)
+
+            val todas = repositorio.pasadasDeSeccion()
+            assertEquals(setOf("A+B", "C+D"), todas.keys)
+            assertEquals(listOf(140_000L, 150_000L), todas.getValue("A+B").map { it.pasada.totalMs })
+            val mejor = todas.getValue("A+B").first()
+            assertEquals(3_000.0, mejor.longitudM, 0.0)
+            assertEquals(deSeccion("A+B", 140_000L), mejor)
+            assertEquals(2_000.0, todas.getValue("C+D").single().longitudM, 0.0)
+            // Una sección no es un tramo: ni lista, ni perfil, ni pasadas sueltas.
+            assertTrue(repositorio.observarResumenes().first().isEmpty())
+            assertEquals(0, repositorio.observarPerfil().first().pasadas)
+            assertTrue(repositorio.pasadasParaSubtramos().isEmpty())
+        }
+
+    @Test
+    fun `una pasada de seccion repetida no se duplica y solo se guardan las mas rapidas`() =
+        runBlocking {
+            repositorio.guardarPasadaDeSeccion(deSeccion("S", 150_000L), 1_000L)
+            repositorio.guardarPasadaDeSeccion(deSeccion("S", 150_000L), 1_000L)
+            assertEquals(1, repositorio.pasadasDeSeccion().getValue("S").size)
+
+            // Doce más: se conservan las PASADAS_SECCION_MAX más rápidas y la mejor siempre.
+            for (i in 1..12) repositorio.guardarPasadaDeSeccion(deSeccion("S", 160_000L - i * 1_000L), 10_000L + i)
+
+            val guardadas = repositorio.pasadasDeSeccion().getValue("S").map { it.pasada.totalMs }
+            assertEquals(PASADAS_SECCION_MAX, guardadas.size)
+            assertEquals(148_000L, guardadas.first())
+            assertEquals(guardadas.sorted(), guardadas)
+        }
+
+    @Test
+    fun `la poda de pasadas de seccion no expulsa las de otra longitud con la misma clave`() =
+        runBlocking {
+            repositorio.guardarPasadaDeSeccion(deSeccion("S", 200_000L, longitudM = 2_000.0), 1_000L)
+
+            // Doce más rápidas de 3 km: llenan su cupo sin tocar la de 2 km, más lenta.
+            for (i in 1..12) repositorio.guardarPasadaDeSeccion(deSeccion("S", 150_000L - i * 1_000L), 10_000L + i)
+
+            val guardadas = repositorio.pasadasDeSeccion().getValue("S")
+            assertEquals(PASADAS_SECCION_MAX + 1, guardadas.size)
+            assertEquals(1, guardadas.count { it.longitudM == 2_000.0 })
+        }
+
+    @Test
+    fun `borrar un tramo borra las pasadas de seccion que lo nombran y no las de ids parecidos`() =
+        runBlocking {
+            val t = tramo("t1")
+            repositorio.crear(t, null, null, 5_000L, pasada(t, 100.0), OrigenPasada(4_000L))
+            repositorio.guardarPasadaDeSeccion(deSeccion("t1+t2", 150_000L), 1_000L)
+            repositorio.guardarPasadaDeSeccion(deSeccion("t0+t1", 150_000L), 2_000L)
+            repositorio.guardarPasadaDeSeccion(deSeccion("t10+t2", 150_000L), 3_000L)
+            repositorio.guardarPasadaDeSeccion(deSeccion("t1", 150_000L), 4_000L)
+
+            repositorio.borrar("t1")
+
+            assertEquals(setOf("t10+t2"), repositorio.pasadasDeSeccion().keys)
         }
 }

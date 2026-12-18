@@ -34,6 +34,8 @@ import app.trombito.rallycopilot.ui.ajustes.AjustesRoute
 import app.trombito.rallycopilot.ui.ajustes.AjustesSeccionRoute
 import app.trombito.rallycopilot.ui.ajustes.AyudaNotasScreen
 import app.trombito.rallycopilot.ui.ajustes.AyudaVozScreen
+import app.trombito.rallycopilot.ui.ajustes.IconoPosicionRoute
+import app.trombito.rallycopilot.ui.ajustes.ZonasPrivadasRoute
 import app.trombito.rallycopilot.ui.analisis.AnalisisRoute
 import app.trombito.rallycopilot.ui.comun.TransicionesWrc
 import app.trombito.rallycopilot.ui.comun.rememberReducirMovimiento
@@ -60,7 +62,11 @@ import app.trombito.rallycopilot.ui.mistramos.EditarTramoRoute
 import app.trombito.rallycopilot.ui.mistramos.ImportarViewModel
 import app.trombito.rallycopilot.ui.navegacion.NavegacionViewModel
 import app.trombito.rallycopilot.ui.perfil.PerfilRoute
+import app.trombito.rallycopilot.ui.perfil.vitrina.RutaTrofeo
+import app.trombito.rallycopilot.ui.perfil.vitrina.RutaVitrinas
+import app.trombito.rallycopilot.ui.perfil.vitrina.VitrinasRoute
 import app.trombito.rallycopilot.ui.reconocimiento.ReconocimientoViewModel
+import app.trombito.rallycopilot.ui.repeticion.RepeticionRoute
 import app.trombito.rallycopilot.ui.resumen.ResumenPendienteViewModel
 import app.trombito.rallycopilot.ui.resumen.ResumenViajeRoute
 import app.trombito.rallycopilot.ui.resumen.resumenAlParar
@@ -181,6 +187,7 @@ fun AppNavHost(
                     atajoPendiente = null
                 }
                 destinosComunidad(nav, unirse)
+                destinosVitrinas(nav)
             }
             SesionSobrePantalla(sesion, nav)
         }
@@ -225,9 +232,10 @@ private fun NavGraphBuilder.destinos(
             },
             onVerAnalisis = { tramoId, pasadaId -> nav.navigate(RutaAnalisis(tramoId, pasadaId)) },
             onVerResumen = { recorridoId -> nav.navigate(RutaResumenViaje(recorridoId)) },
+            onRepeticion = { recorridoId -> nav.navigate(RutaRepeticion(recorridoId)) },
         )
     }
-    composable<RutaResumenViaje> { ResumenViajeRoute(onVolver = { nav.popBackStack() }) }
+    destinosRepeticion(nav)
     composable<RutaEditarTramo> {
         EditarTramoRoute(onVolver = { nav.popBackStack() }, onAyudaNotas = { nav.navigate(RutaAyudaNotas) })
     }
@@ -237,8 +245,42 @@ private fun NavGraphBuilder.destinos(
             onVolver = { nav.popBackStack() },
             onVerViaje = { nav.navigate(RutaResumenViaje(it)) },
             onVerViajes = { nav.navigate(RutaMisCarreteras(PestanaCarreteras.VIAJES)) },
+            onVerRecords = { nav.navigate(RutaMisCarreteras(PestanaCarreteras.TRAMOS)) },
             onVerCarreteras = { nav.navigate(RutaMisCarreteras()) },
             onVerGrupos = { nav.navigate(RutaGrupos) },
+            onVerVitrinas = { nav.navigate(RutaVitrinas) },
+            onVerTrofeo = { nav.navigate(RutaTrofeo(it)) },
+        )
+    }
+}
+
+/**
+ * El resumen de un viaje (con su botón «Repetición»), la repetición en vídeo del viaje y las zonas privadas (Ajustes)
+ * que ocultan sitios en ella.
+ */
+private fun NavGraphBuilder.destinosRepeticion(nav: NavHostController) {
+    composable<RutaResumenViaje> { entrada ->
+        ResumenViajeRoute(
+            onVolver = { nav.popBackStack() },
+            onRepeticion = { nav.navigate(RutaRepeticion(entrada.toRoute<RutaResumenViaje>().recorridoId)) },
+        )
+    }
+    composable<RutaRepeticion> {
+        RepeticionRoute(
+            onVolver = { nav.popBackStack() },
+            onEditarZonas = { nav.navigate(RutaZonasPrivadas) },
+        )
+    }
+    composable<RutaZonasPrivadas> { ZonasPrivadasRoute(onVolver = { nav.popBackStack() }) }
+}
+
+/** La pantalla de vitrinas y la misma con el detalle de un trofeo ya abierto. */
+private fun NavGraphBuilder.destinosVitrinas(nav: NavHostController) {
+    composable<RutaVitrinas> { VitrinasRoute(onVolver = { nav.popBackStack() }) }
+    composable<RutaTrofeo> { entrada ->
+        VitrinasRoute(
+            onVolver = { nav.popBackStack() },
+            trofeoInicial = entrada.toRoute<RutaTrofeo>().trofeoId,
         )
     }
 }
@@ -379,6 +421,7 @@ private fun NavGraphBuilder.destinosAjustes(
             onVolver = { nav.popBackStack() },
         )
     }
+    composable<RutaIconoPosicion> { IconoPosicionRoute(onVolver = { nav.popBackStack() }) }
     composable<RutaAjustesSeccion> { entrada ->
         // Comparte el ViewModel con la portada: los valores ya están cargados al abrir la subpantalla.
         val portada = remember(entrada) { nav.getBackStackEntry<RutaAjustes>() }
@@ -387,6 +430,8 @@ private fun NavGraphBuilder.destinosAjustes(
             previa = entrada.toRoute<RutaAjustesSeccion>().previa,
             onMapasOffline = { nav.navigate(RutaMapasOffline) },
             onGrupos = { nav.navigate(RutaGrupos) },
+            onZonasPrivadas = { nav.navigate(RutaZonasPrivadas) },
+            onIconoPosicion = { nav.navigate(RutaIconoPosicion) },
             onVolver = { nav.popBackStack() },
             ayuda =
                 AccionesAyuda(

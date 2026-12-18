@@ -93,6 +93,7 @@ class DeltaTest {
     fun `solo el modo completo deja hablar al cronometraje`() {
         val frase = Delta.fraseMeta("t", "p1", 0)
         assertTrue(ModoCopiloto.COMPLETO.permite(frase.tipo))
-        assertFalse(ModoCopiloto.NOTAS.permite(frase.tipo))
+        assertFalse(ModoCopiloto.ALERTAS_Y_RUTA.permite(frase.tipo))
+        assertFalse(ModoCopiloto.SOLO_NOTAS.permite(frase.tipo))
     }
 }

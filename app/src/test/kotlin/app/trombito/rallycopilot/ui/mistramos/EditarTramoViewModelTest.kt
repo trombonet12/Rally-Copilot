@@ -1,5 +1,6 @@
 package app.trombito.rallycopilot.ui.mistramos
 
+import android.database.sqlite.SQLiteException
 import androidx.compose.ui.geometry.Offset
 import androidx.lifecycle.SavedStateHandle
 import app.trombito.rallycopilot.domain.ajustes.AjustesConduccion
@@ -16,6 +17,7 @@ import app.trombito.rallycopilot.motor.notas.TipoAviso
 import app.trombito.rallycopilot.motor.tramos.Tramo
 import app.trombito.rallycopilot.ui.comun.FalsoRepositorioAjustesConduccion
 import app.trombito.rallycopilot.ui.comun.FalsoRepositorioDatosMapa
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -49,6 +51,11 @@ class EditarTramoViewModelTest {
         val editadas = mutableListOf<Pair<Double, AccionEdicion>>()
         val cortes = mutableListOf<Pair<List<Double>, List<Double>>>()
         var restaurado = false
+        var deshechas = 0
+        val orden = mutableListOf<String>()
+
+        /** Lo que hace `editar` antes de guardar: esperar (toques rápidos) o fallar (escritura rota). */
+        var antesDeEditar: suspend () -> Unit = {}
 
         override fun observar(tramoId: String): Flow<TramoEditable?> = datos
 
@@ -57,11 +64,20 @@ class EditarTramoViewModelTest {
             posicionM: Double,
             accion: AccionEdicion,
         ) {
+            antesDeEditar()
             editadas += posicionM to accion
+            orden += "editar"
         }
 
         override suspend fun restaurar(tramoId: String) {
             restaurado = true
+        }
+
+        override suspend fun deshacer(tramoId: String): Boolean {
+            orden += "deshacer"
+            if (editadas.size - deshechas <= 0) return false
+            deshechas++
+            return true
         }
 
         override suspend fun guardarCortes(
@@ -166,6 +182,105 @@ class EditarTramoViewModelTest {
         vm.onDividir()
         vm.onAnadirAviso(TipoAviso.STOP)
         assertTrue(editor.editadas.isEmpty())
+    }
+
+    @Test
+    fun `cada edicion suma a la pila y deshacer la gasta de una en una hasta vaciarla`() {
+        val vm = viewModel()
+        val recogida = vm.uiState.collectAhora()
+        assertEquals(0, recogida().deshacibles)
+        vm.onDeshacer()
+        assertEquals(0, editor.deshechas)
+
+        vm.onTocarNota(curva)
+        vm.onFusionar()
+        vm.onTocarPunto(320.0)
+        vm.onDividir()
+        vm.onQuitarAviso(700.0)
+        assertEquals(3, recogida().deshacibles)
+
+        vm.onDeshacer()
+        vm.onDeshacer()
+        assertEquals(1, recogida().deshacibles)
+        assertEquals(2, editor.deshechas)
+        vm.onDeshacer()
+        vm.onDeshacer()
+        assertEquals(0, recogida().deshacibles)
+        assertEquals(3, editor.deshechas)
+    }
+
+    @Test
+    fun `restaurar vacia la pila y si el editor ya no tiene nada que deshacer tambien`() {
+        val vm = viewModel()
+        val recogida = vm.uiState.collectAhora()
+        vm.onTocarNota(curva)
+        vm.onQuitar()
+        assertEquals(1, recogida().deshacibles)
+        vm.onRestaurar()
+        assertEquals(0, recogida().deshacibles)
+
+        vm.onTocarNota(curva)
+        vm.onQuitar()
+        vm.onTocarNota(curva)
+        vm.onQuitar()
+        assertEquals(2, recogida().deshacibles)
+        editor.deshechas = editor.editadas.size // algo externo ya las borró
+        vm.onDeshacer()
+        assertEquals(0, recogida().deshacibles)
+    }
+
+    @Test
+    fun `una escritura que falla no sube la pila y las siguientes siguen funcionando`() {
+        val vm = viewModel()
+        val recogida = vm.uiState.collectAhora()
+        editor.antesDeEditar = { throw SQLiteException("disco lleno") }
+        vm.onTocarNota(curva)
+        vm.onQuitar()
+        assertEquals(0, recogida().deshacibles)
+        vm.onDeshacer()
+        assertEquals(0, editor.deshechas)
+
+        editor.antesDeEditar = {}
+        vm.onTocarNota(curva)
+        vm.onQuitar()
+        assertEquals(1, recogida().deshacibles)
+        vm.onDeshacer()
+        assertEquals(1, editor.deshechas)
+        assertEquals(0, recogida().deshacibles)
+    }
+
+    @Test
+    fun `los toques rapidos se escriben en el orden en que se tocan, deshacer espera a la edicion en curso`() {
+        val vm = viewModel()
+        val recogida = vm.uiState.collectAhora()
+        val liberar = CompletableDeferred<Unit>()
+        editor.antesDeEditar = { liberar.await() }
+
+        vm.onTocarNota(curva)
+        vm.onQuitar()
+        vm.onDeshacer() // la edición aún no se ha escrito
+        assertEquals(emptyList<String>(), editor.orden)
+        assertEquals(0, recogida().deshacibles)
+
+        liberar.complete(Unit)
+        assertEquals(listOf("editar", "deshacer"), editor.orden)
+        assertEquals(0, recogida().deshacibles)
+        assertEquals(1, editor.deshechas)
+    }
+
+    @Test
+    fun `restaurar y deshacer dejan sin seleccion la nota que ya no existe`() {
+        val vm = viewModel()
+        val recogida = vm.uiState.collectAhora()
+        vm.onSeleccionar(curva, centrar = false)
+        vm.onTocarNota(curva)
+        vm.onFusionar()
+        vm.onDeshacer()
+        assertNull(recogida().seleccionM)
+
+        vm.onSeleccionar(curva, centrar = false)
+        vm.onRestaurar()
+        assertNull(recogida().seleccionM)
     }
 
     @Test

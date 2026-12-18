@@ -1,26 +1,22 @@
 # Estado
 
-> Propósito: estado de la sesión y próxima acción exacta · Audiencia: agentes y Joan · Actualizado: 2026-12-06 · Relacionado: [../ROADMAP.md](../ROADMAP.md), [../QUESTIONS.md](../QUESTIONS.md)
+> Propósito: estado de la sesión y próxima acción exacta · Audiencia: agentes y Joan · Actualizado: 2026-12-18 · Relacionado: [../ROADMAP.md](../ROADMAP.md), [../QUESTIONS.md](../QUESTIONS.md)
 
 | Campo | Valor |
 |---|---|
-| Hito | **v2.2** (2026-12-06): fantasma de toda la ruta guiada, pasadas duplicadas, crono mínimo con sectores, cuaderno de notas, 3 botones a la derecha con el casco que solo cambia de modo, panel inferior arrastrable con acciones, avisos y sesión, grupos con pestañas y mapa, tema claro/oscuro y las 19 regiones |
-| Estado | **Publicada la 2.2.0 (2026-12-06)**: GitHub Release (Obtainium) y Play interna + alpha, con el visto bueno de Joan tras revisarla en el emulador. En marcha: run 47693829091 de rally-copilot-data con las 19 regiones y relieve |
+| Hito | **v2.5** (2026-12-13): repetición 3D en vídeo, iconografía unificada y 11 iconos de posición, descarga por capas, rutas entre comunidades, pasos de peatones y obras diarias, arreglos tras conducir con la 2.4 |
+| Estado | **2.5.0 publicada** (GitHub y Play interna/cerrada, 2026-12-13). Siguiente: ROADMAP § v2.6 |
 | Último commit | ver `git log -1` |
 
 ## Próxima acción
-0. ~~Publicar la v2.2~~ hecho (2.2.0 en GitHub y Play interna/alpha).
-1. **Datos**: vigilar el run 47693829091 (19 regiones con relieve; el arreglo de «Borradores huerfanos» ya está en `main`); si falla, logs y relanzar. No hacer push a `main` del repo de datos mientras corre un run.
-2. **Pendiente de Joan (con su permiso explícito en la herramienta)**: quitar Dependabot y cerrar sus PR; cambiar el texto «Claude» de los docs (las rutas `.claude/` y `CLAUDE.md` se quedan) y el nombre del workflow «Claude assets»; reescribir el historial.
-3. **Pendientes técnicos**:
-   - rutas entre comunidades (Valhalla con un solo `tile_extract`, [investigacion/enrutado-offline.md](investigacion/enrutado-offline.md));
-   - incidencias SCT/Trafikoa sin coordenadas; retención de relays a días;
-   - la sesión en vivo con dos móviles solo se ha probado en tests;
-   - Dependabot avisa de 3 vulnerabilidades en `video/package-lock.json` (herramienta del vídeo, no va en la app): `npm audit fix` en `video/`;
-   - guardar la pasada real de una sección completa (hoy fantasma ideal).
-4. **Joan prueba la 2.2 en el coche**: hoja inferior (arrastre y anclajes, umbral de lanzamiento 2.500 dp/s), casco con los 4 modos, avisos desde la hoja, crono mínimo con sectores, fantasma en toda la ruta guiada, cuaderno, «Salir juntos» y «Esperando al grupo».
+1. **v2.6** según ROADMAP § v2.6 (restos menores) y lo que Joan traiga tras conducir con la 2.5.
+2. Tests inestables en Windows: `InstaladorDatosTest`, `HojaConduccionTest` «mantener pulsados los km», `UncaughtExceptionsBeforeTest` (excepción de corrutina que se cuela entre tests); `test-hooks.sh` falla con `MSYS_NO_PATHCONV=1` exportado.
+3. Entorno: desde el 2026-12-18 se trabaja en **Orca IDE** (guía `c:\Github\APPS\GUIA-ORCA.md`, `orca.yaml` en la raíz, reglas comunes en `~/.claude/CLAUDE.md`). PR y alertas de Dependabot sin tocar por decisión de Joan.
 
 ## Completado
+- 2026-12-18 · Paso a Orca IDE: repos al día, worktrees viejos retirados, capturas v2.2 en `.gitignore`, capa global `~/.claude/CLAUDE.md` y `orca.yaml`.
+- 2026-12-13 · **v2.5.0**: ver ROADMAP § v2.5. Revisión independiente por frente y 10 gates.
+- 2026-12-11 · **v2.4.0**: ver ROADMAP § v2.4. Auditoría de Fable del Perfil, revisión independiente por frente y 8 gates.
 - 2026-12-06 · **v2.2.0** publicada: feedback de Joan tras usar la 2.1 (ver ROADMAP § v2.2 y DECISIONES § v2.2). Arreglos de fondo: pasadas duplicadas (intervalo en epoch, índice único y migración Room v27) y fuga de memoria del `ManejadorCrashes` en los tests. Pipeline de datos: una descarga de España recortada por región en tandas de 4, relieve por trozos, espejo de Maven y `regiones.json` con las 19.
 - 2026-12-04 · **v2.1.0**: tarjeta Grupos en Inicio y Regiones siempre visible. Play: 2.0.1 y 2.1.0 en interna y alpha.
 - 2026-12-03 · **H37–H47** (v2.0.0), noche desatendida:
@@ -117,7 +113,7 @@
 - 2026-10-28 · Respuestas de Joan a las 18 preguntas registradas en DECISIONES.md, QUESTIONS.md y ROADMAP.md. Casco más cuadrado. Licencia GPL-3.0 + README. Distribución por GitHub Release + Obtainium; Play pospuesto (`PLAY_HABILITADO`). `scripts/svg-a-vector.py` para regenerar los iconos.
 - 2026-10-28 · Keystore nueva en `~/.rallycopilot/`, secretos de firma en GitHub, push y repo público (con permiso de Joan). Primera release **v0.1.11** publicada por `workflow_dispatch` (APK + AAB + checksums), lista para Obtainium.
 - 2026-10-28 · `scripts/gps-replay.mjs` + traza real de la Ma-2141 ([rutas/](rutas/)), verificado en el emulador; `voice-lab/README.md` con dónde dejar el material de voz.
-- 2026-10-28 · **H1**: PRs #1 y #2 de Dependabot fusionados (con permiso). Repo público [`trombonet12/rally-copilot-data`](https://github.com/trombonet12/rally-copilot-data) con workflow mensual (decidir → build sin token → publicar) y release `datos-2026.10.28-2`. Motor: manifest, plan de descarga, vías/límites, velocidad. App: MapLibre 13.6.1, Room, WorkManager, descarga reanudable verificada, GPS sin GMS, mapa vectorial/satélite, velocidad y límite, Mapas offline, Ajustes/Acerca de. Revisión de seguridad aplicada. Capturas en [capturas/h1/](capturas/h1/).
+- 2026-10-28 · **H1**: PRs #1 y #2 del bot de dependencias fusionados (con permiso). Repo público [`trombonet12/rally-copilot-data`](https://github.com/trombonet12/rally-copilot-data) con workflow mensual (decidir → build sin token → publicar) y release `datos-2026.10.28-2`. Motor: manifest, plan de descarga, vías/límites, velocidad. App: MapLibre 13.6.1, Room, WorkManager, descarga reanudable verificada, GPS sin GMS, mapa vectorial/satélite, velocidad y límite, Mapas offline, Ajustes/Acerca de. Revisión de seguridad aplicada. Capturas en [capturas/h1/](capturas/h1/).
 
 - 2026-11-02 · **H10**: Ajustes con vista previa, hoja de copiloto, tema claro con mapa claro, notas grandes, menú simplificado, Room v12. Capturas en [capturas/h10/](capturas/h10/).
 - 2026-11-02 · **H9**: importar GPX/KML, dibujar rutas, satélite z18 en corredor y zona manual z18–19.
@@ -173,7 +169,7 @@
 
 ## Pendiente del usuario
 - Probar la 2.2 en el coche.
-- Permiso explícito para quitar Dependabot y reescribir el historial.
+- Permiso explícito para quitar el bot de dependencias y reescribir el historial.
 
 ## Archivos importantes
 `CLAUDE.md` · `ROADMAP.md` · `QUESTIONS.md` · `docs/DECISIONES.md` · `docs/HERENCIA.md` · `docs/MEMORIA.md` · `docs/investigacion/` · `app/build.gradle.kts` · `.github/workflows/android.yml`

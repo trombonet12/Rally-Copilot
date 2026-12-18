@@ -1,5 +1,7 @@
 package app.trombito.rallycopilot.data.region
 
+import app.trombito.rallycopilot.motor.region.CapaRegion
+
 /** Por qué falló una operación del gestor de regiones. */
 enum class ErrorRegiones {
     /** No hay `regiones.json` instalado ni se pudo bajar. */
@@ -50,6 +52,8 @@ data class InstalacionRegion(
     val legado: Boolean,
     /** Hay archivos opcionales (relieve, curvas...) que no se han bajado. */
     val opcionalesPendientes: Boolean,
+    /** El relieve (archivos opcionales de la región) está instalado: la región publica alguno y no falta ninguno. */
+    val relieveInstalado: Boolean = false,
 )
 
 /** Una región del índice con lo que cuesta bajarla y su instalación, si la hay. */
@@ -65,11 +69,22 @@ data class RegionDisponible(
     val disponible: Boolean = true,
 )
 
-/** La descarga en curso: la región que se instala (el pack base va dentro) y los bytes hechos y totales. */
+/** Bytes hechos y totales de una capa (datos o relieve) dentro de la descarga de una región. */
+data class ProgresoCapa(
+    val capa: CapaRegion,
+    val hechos: Long,
+    val totales: Long,
+)
+
+/**
+ * La descarga en curso: la región que se instala (el pack base va dentro) y los bytes hechos y totales. [capas]
+ * desglosa el progreso por capa (solo las que se están bajando: datos y/o relieve).
+ */
 data class DescargaRegion(
     val id: String,
     val hechos: Long,
     val totales: Long,
+    val capas: List<ProgresoCapa> = emptyList(),
 )
 
 /**
@@ -92,3 +107,17 @@ data class EstadoRegiones(
 ) {
     val instaladas: List<RegionDisponible> get() = disponibles.filter { it.instalacion != null }
 }
+
+/**
+ * El progreso de cada capa: [totales] por capa, lo ya [hechos] (unidades terminadas) y, de la capa [enCurso], los
+ * [parcial] bytes de la unidad que se está bajando.
+ */
+internal fun progresoPorCapa(
+    totales: Map<CapaRegion, Long>,
+    hechos: Map<CapaRegion, Long>,
+    enCurso: CapaRegion?,
+    parcial: Long,
+): List<ProgresoCapa> =
+    totales.map { (capa, total) ->
+        ProgresoCapa(capa, (hechos[capa] ?: 0L) + if (capa == enCurso) parcial else 0L, total)
+    }

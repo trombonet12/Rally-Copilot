@@ -8,6 +8,7 @@ import app.trombito.rallycopilot.motor.edicion.Indicacion
 import app.trombito.rallycopilot.motor.edicion.Orden
 import app.trombito.rallycopilot.motor.edicion.TipoPregunta
 import app.trombito.rallycopilot.motor.voz.ModoCopiloto
+import app.trombito.rallycopilot.ui.alertas.iconoRadarPropio
 import app.trombito.rallycopilot.ui.comun.Iconos
 
 /** El icono de una frase: un vector de [Iconos] o, si [vector] es nulo, un dibujo de roadbook. */
@@ -134,7 +135,7 @@ private fun iconoSuelto(
 @Suppress("CyclomaticComplexMethod") // una rama por tipo de orden: es una tabla de iconos
 private fun iconoOrden(orden: Orden): IconoVoz =
     when (orden) {
-        is Orden.Modo -> IconoVoz(if (orden.modo == ModoCopiloto.NOTAS) Iconos.Notas else Iconos.Auricular)
+        is Orden.Modo -> IconoVoz(if (orden.modo == ModoCopiloto.SOLO_NOTAS) Iconos.Notas else Iconos.Auricular)
         Orden.Silencio -> IconoVoz(Iconos.Pausa)
         is Orden.Volumen -> IconoVoz(Iconos.Volumen)
         is Orden.NotasSimplificadas -> IconoVoz(if (orden.activar) Iconos.CurvasSuaves else Iconos.Curvas)
@@ -144,7 +145,7 @@ private fun iconoOrden(orden: Orden): IconoVoz =
         is Orden.Zoom -> IconoVoz(if (orden.acercar) Iconos.Mas else Iconos.Menos)
         Orden.Salida -> IconoVoz(Iconos.Semaforo)
         Orden.ParaCrono -> IconoVoz(Iconos.Cronometro)
-        Orden.RadarAqui -> IconoVoz(dibujo = R.drawable.ic_nota_cuidado)
+        Orden.RadarAqui -> IconoVoz(dibujo = iconoRadarPropio())
         Orden.TripACero -> IconoVoz(Iconos.Repetir)
         Orden.NotaMal -> IconoVoz(Iconos.Deshacer)
         Orden.VolverACasa -> IconoVoz(Iconos.Casa)

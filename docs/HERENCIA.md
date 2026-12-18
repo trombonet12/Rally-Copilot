@@ -6,7 +6,7 @@
 - **Referencia principal: Sous Chef** (la más actual). Trombito sirve de apoyo; Sous Chef ya deriva de él y arrastra
   algunos restos suyos (Supabase, pnpm), que **no** se heredan.
 - Se hereda la **línea general**: stack Android, arquitectura por capas con un módulo de dominio puro, convenciones de
-  commits, skills/agentes/hooks de Claude Code, CI de release + Play, y marca (mascota Trombito, latón y rojo).
+  commits, skills/agentes/hooks del asistente, CI de release + Play, y marca (mascota Trombito, latón y rojo).
 - Se descarta todo lo del **dominio de cocina**, el vídeo promocional y la deuda técnica detectada.
 - Ante conflicto, mandan las reglas del prompt de Rally Copilot (push con permiso, dudas de producto a `QUESTIONS.md`).
 
@@ -27,7 +27,7 @@
 | Hooks: `protect-secrets`, `block-secret-commands`, `warn-generated`, `post-edit-lint` + `scripts/test-hooks.sh` | `.claude/hooks` | Secretos nunca leídos ni impresos |
 | Scripts: `check-claude-assets`, `gen-claude-index`, `check-docs`, `android-release`, `crear-keystore`, `subir-secretos-release`, `subir-secreto-play`, `play-promocionar` (+ test), `preparar-local-properties`, `gh`, `ficha-play` | `scripts/` | Utilidades sin dependencias |
 | CI `android.yml`: gate → release (solo lectura, ve el keystore) → github-release (escritura, sin keystore) → play (interna + promoción a cerrada) | `.github/workflows/` | Separación de permisos ya probada |
-| `claude-assets.yml`, `dependabot.yml` (minor/patch agrupados, prefijos `chore(deps)`/`chore(ci)`), acciones fijadas por SHA | `.github/` | Mantenimiento automático y supply chain |
+| `claude-assets.yml`, la configuración del bot de dependencias (minor/patch agrupados, prefijos `chore(deps)`/`chore(ci)`), acciones fijadas por SHA | `.github/` | Mantenimiento automático y supply chain |
 | Commits **Conventional Commits con resumen en español**, sin `Co-Authored-By` | historial de Sous Chef | Estilo común |
 | Plantillas `DOC`, `BRIEF`, `SKILL`, `AGENT` y formato de cabecera de documentos | `docs/_templates/` | Docs homogéneos |
 | Marca: mascota Trombito (trombón dorado, gafas rojas), grid 108, zona segura `translate(0 8.4) scale(0.75)`, icono solo vectorial con capa monocroma | `docs/assets/`, `res/drawable/` | Coherencia visual entre apps |

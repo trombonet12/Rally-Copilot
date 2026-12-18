@@ -103,6 +103,8 @@ class DetalleTramoViewModelTest {
 
             override suspend fun restaurar(tramoId: String) = Unit
 
+            override suspend fun deshacer(tramoId: String) = false
+
             override suspend fun guardarCortes(
                 tramoId: String,
                 sectores: List<Double>,

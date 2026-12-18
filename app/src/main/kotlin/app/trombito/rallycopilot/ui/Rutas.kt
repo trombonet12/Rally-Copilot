@@ -95,6 +95,20 @@ data class RutaResumenViaje(
     val recorridoId: Long,
 )
 
+/** Repetición en vídeo de un viaje: opciones, generación con progreso y vídeos ya generados de [idRecorrido]. */
+@Serializable
+data class RutaRepeticion(
+    val idRecorrido: Long,
+)
+
+/** Ajustes > Datos > Zonas privadas: los círculos que no salen en los vídeos de repetición. */
+@Serializable
+data object RutaZonasPrivadas
+
+/** Ajustes > Mapa > Icono de posición: elegir el marcador del mapa y personalizarlo, con vista previa en vivo. */
+@Serializable
+data object RutaIconoPosicion
+
 /** Normas de la comunidad y elección de seudónimo y color: pantalla única al activar los grupos. */
 @Serializable
 data object RutaNormasComunidad

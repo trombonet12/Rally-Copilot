@@ -53,4 +53,19 @@ class MonitorGpsTest {
         assertTrue(resumen, resumen.contains("precision_media_m=5.0"))
         assertFalse(FiltroRegistro.sospechosa(resumen))
     }
+
+    @Test
+    fun `el resumen trae la edad de las fijaciones, la heap y los GC sin coordenadas`() {
+        val alMapa = EdadPosicion()
+        alMapa.anotar(300)
+        alMapa.anotar(900)
+        val monitor = MonitorGps(registro, alMapa = alMapa, memoria = { "heap_mb=90 heap_max_mb=256 gc=12" })
+        // Las fijaciones llegan con 200 ms de retraso salvo una que llega con 2 s.
+        for (s in 0..60) monitor.fijacion(fijacion(s * 1_000L - if (s == 30) 1_800L else 0L), s * 1_000L + 200L)
+        val resumen = registro.lineas.single()
+        assertTrue(resumen, resumen.contains("edad_llegada_ms=229/2000"))
+        assertTrue(resumen, resumen.contains("edad_mapa_ms=600/900"))
+        assertTrue(resumen, resumen.contains("heap_mb=90 heap_max_mb=256 gc=12"))
+        assertFalse(FiltroRegistro.sospechosa(resumen))
+    }
 }

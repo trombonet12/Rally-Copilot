@@ -2,13 +2,17 @@ package app.trombito.rallycopilot.data.tramos
 
 import app.trombito.rallycopilot.data.region.RegionActiva
 import app.trombito.rallycopilot.data.vias.CargadorPk
+import app.trombito.rallycopilot.data.vias.CargadorViasConRef
 import app.trombito.rallycopilot.data.vias.DatosVias
 import app.trombito.rallycopilot.data.vias.FuenteVias
 import app.trombito.rallycopilot.motor.geo.PuntoGeo
+import app.trombito.rallycopilot.motor.region.Region
 import app.trombito.rallycopilot.motor.vias.EjesCarreteras
 import app.trombito.rallycopilot.motor.vias.IndicePuntosKm
 import app.trombito.rallycopilot.motor.vias.IndiceVias
 import app.trombito.rallycopilot.motor.vias.TroceadorVias
+import java.io.File
+import java.lang.ref.SoftReference
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -43,6 +47,13 @@ fun interface FuenteIndicesVias {
      * solo las vías y los hitos de las regiones que atraviesa, con el origen de PK de su primera región.
      */
     suspend fun indicesParaRuta(puntos: List<PuntoGeo>): IndicesDeVias? = indices()
+
+    /**
+     * Los ejes de carretera de una sola [region] (sus vías con `ref` y sus hitos, calibrados con el origen de su
+     * capital), sin juntarla con las demás ni cargar las vías sin `ref`. Se recuerdan por región. Null si la región no
+     * tiene vías instaladas. Sirve para situar incidencias que solo traen carretera y PK.
+     */
+    suspend fun ejesDeRegion(region: Region): EjesCarreteras? = null
 }
 
 /** Los índices de los datos instalados, los mismos que usan la vía actual y las notas. */
@@ -53,6 +64,7 @@ class FuenteIndicesViasOsm
         private val vias: FuenteVias,
         private val pk: CargadorPk,
         private val region: RegionActiva,
+        private val viasConRef: CargadorViasConRef,
     ) : FuenteIndicesVias {
         private class Memoria(
             val vias: IndiceVias,
@@ -67,6 +79,34 @@ class FuenteIndicesViasOsm
         override suspend fun indices(): IndicesDeVias? {
             val datos = vias.datos() ?: return null
             return montar(datos, pk.indice(), region.region().origenPk)
+        }
+
+        /** Ejes ya construidos por región con el estado de sus archivos; blandos: la memoria puede soltarlos. */
+        private class EjesDeRegion(
+            val firma: List<Triple<String, Long, Long>>,
+            val ejes: SoftReference<EjesCarreteras>,
+        )
+
+        private val ejesPorRegion = HashMap<String, EjesDeRegion>()
+
+        override suspend fun ejesDeRegion(region: Region): EjesCarreteras? {
+            val archivoVias = this.region.archivo(region, "vias", "tsv.gz")
+            val archivoPk = this.region.archivo(region, "pk", "tsv")
+            val firma = listOf(archivoVias, archivoPk).map { Triple(it.path, it.lastModified(), it.length()) }
+            val previo = synchronized(ejesPorRegion) { ejesPorRegion[region.id] }
+            val vigente = previo?.takeIf { it.firma == firma }?.ejes?.get()
+            return vigente ?: construirEjes(region, archivoVias, firma)
+        }
+
+        private suspend fun construirEjes(
+            region: Region,
+            archivoVias: File,
+            firma: List<Triple<String, Long, Long>>,
+        ): EjesCarreteras? {
+            val conRef = viasConRef.de(archivoVias)
+            return conRef?.let { EjesCarreteras(it, pk.indiceDe(listOf(region)), region.origenPk) }?.also {
+                synchronized(ejesPorRegion) { ejesPorRegion[region.id] = EjesDeRegion(firma, SoftReference(it)) }
+            }
         }
 
         override suspend fun indicesParaRuta(puntos: List<PuntoGeo>): IndicesDeVias? =

@@ -8,6 +8,7 @@ import app.trombito.rallycopilot.domain.ajustes.IconoPosicion
 import app.trombito.rallycopilot.domain.ajustes.Orientacion
 import app.trombito.rallycopilot.domain.voz.VozCopiloto
 import app.trombito.rallycopilot.motor.notas.NivelAnticipacion
+import app.trombito.rallycopilot.motor.voz.CanalVoz
 import app.trombito.rallycopilot.motor.voz.ModoCopiloto
 import app.trombito.rallycopilot.ui.comun.BancoCompose
 import app.trombito.rallycopilot.ui.comun.LimpiezaCompose
@@ -60,18 +61,19 @@ class AjustesConduccionScreenTest {
     }
 
     @Test
-    fun `hay una miniatura por icono de posicion y se puede elegir`() {
-        val pedidos = mutableListOf<IconoPosicion>()
-        poner(SeccionAjustes.MAPA, acciones = AccionesAjustes(onIcono = { pedidos += it }))
-        assertEquals(IconoPosicion.entries.size, banco.etiquetas(ETIQUETA_ICONO_PREFIJO).size)
-        IconoPosicion.entries.forEach { icono ->
-            val nodo = banco.conEtiqueta(ETIQUETA_ICONO_PREFIJO + icono.name.lowercase())
-            assertTrue(banco.textos(nodo).isEmpty())
-            assertFalse(banco.descripcion(nodo).isNullOrBlank())
-            assertTrue("La miniatura de $icono es un objetivo táctil de 48 dp", nodo.size.width >= 48 * 3)
-            banco.pulsar(nodo)
-        }
-        assertEquals(IconoPosicion.entries.toList(), pedidos)
+    fun `el icono de posicion es un enlace a su pantalla con el nombre del icono elegido`() {
+        var abierta = 0
+        poner(
+            SeccionAjustes.MAPA,
+            AjustesConduccion(icono = IconoPosicion.MONOPLAZA),
+            AccionesAjustes(onIconoPosicion = { abierta++ }),
+        )
+        // La rejilla de los once ya no está en esta pantalla: vive en la subpantalla «Icono de posición».
+        assertTrue(banco.etiquetas(ETIQUETA_ICONO_PREFIJO).isEmpty())
+        val fila = banco.conEtiqueta(ETIQUETA_AJUSTES_ICONO_POSICION)
+        assertTrue("Icono de posición" in banco.textos(fila) && "Monoplaza" in banco.textos(fila))
+        banco.pulsar(fila)
+        assertEquals(1, abierta)
     }
 
     @Test
@@ -133,27 +135,54 @@ class AjustesConduccionScreenTest {
     }
 
     @Test
-    fun `el copiloto ofrece cuatro modos con icono y texto y marca el elegido`() {
-        poner(SeccionAjustes.COPILOTO, AjustesConduccion(modoCopiloto = ModoCopiloto.NOTAS))
+    fun `el copiloto ofrece tres interruptores de canal y dos atajos con icono y texto`() {
+        poner(SeccionAjustes.COPILOTO, AjustesConduccion(modoCopiloto = ModoCopiloto.SOLO_NOTAS))
         val etiquetas = banco.etiquetas(ETIQUETA_AJUSTES_MODO_PREFIJO)
-        assertEquals(ModoCopiloto.entries.size, etiquetas.size)
+        assertEquals(5, etiquetas.size)
         val textos = banco.textos(banco.raiz())
-        listOf("Silencio", "Solo alertas", "Notas", "Completo").forEach { assertTrue("Falta $it", it in textos) }
+        listOf("Silencio", "Alertas", "Notas", "Ruta", "Completo").forEach { assertTrue("Falta $it", it in textos) }
         etiquetas.forEach { assertTrue("$it >= 48 dp", banco.conEtiqueta(it).size.height >= 48 * 3) }
-        val elegido = banco.conEtiqueta(ETIQUETA_AJUSTES_MODO_PREFIJO + "notas")
-        assertEquals(true, elegido.config.getOrNull(SemanticsProperties.Selected))
-        val otro = banco.conEtiqueta(ETIQUETA_AJUSTES_MODO_PREFIJO + "completo")
-        assertEquals(false, otro.config.getOrNull(SemanticsProperties.Selected))
+
+        fun estado(clave: String) =
+            banco
+                .conEtiqueta(ETIQUETA_AJUSTES_MODO_PREFIJO + clave)
+                .config
+                .getOrNull(SemanticsProperties.ToggleableState)
+        assertEquals(ToggleableState.On, estado("notas"))
+        assertEquals(ToggleableState.Off, estado("alertas"))
+        assertEquals(ToggleableState.Off, estado("ruta"))
+        val atajo = banco.conEtiqueta(ETIQUETA_AJUSTES_MODO_PREFIJO + "completo")
+        assertEquals(false, atajo.config.getOrNull(SemanticsProperties.Selected))
     }
 
     @Test
-    fun `elegir un modo en ajustes lo pide`() {
+    fun `los atajos marcan el modo cuando coincide`() {
+        poner(SeccionAjustes.COPILOTO, AjustesConduccion(modoCopiloto = ModoCopiloto.SILENCIO))
+        val silencio = banco.conEtiqueta(ETIQUETA_AJUSTES_MODO_PREFIJO + "silencio")
+        assertEquals(true, silencio.config.getOrNull(SemanticsProperties.Selected))
+    }
+
+    @Test
+    fun `tocar un canal pide el modo con ese canal cambiado (acumulando) y los atajos piden completo o silencio`() {
         val pedidos = mutableListOf<ModoCopiloto>()
-        poner(SeccionAjustes.COPILOTO, acciones = AccionesAjustes(onModoCopiloto = { pedidos += it }))
-        ModoCopiloto.entries.forEach {
-            banco.pulsar(banco.conEtiqueta(ETIQUETA_AJUSTES_MODO_PREFIJO + it.name.lowercase()))
+        poner(
+            SeccionAjustes.COPILOTO,
+            AjustesConduccion(modoCopiloto = ModoCopiloto.SOLO_NOTAS),
+            acciones = AccionesAjustes(onModoCopiloto = { pedidos += it }),
+        )
+        listOf("alertas", "ruta", "notas", "completo", "silencio").forEach {
+            banco.pulsar(banco.conEtiqueta(ETIQUETA_AJUSTES_MODO_PREFIJO + it))
         }
-        assertEquals(ModoCopiloto.entries.toList(), pedidos)
+        assertEquals(
+            listOf(
+                ModoCopiloto.de(CanalVoz.NOTAS, CanalVoz.ALERTAS),
+                ModoCopiloto.COMPLETO,
+                ModoCopiloto.ALERTAS_Y_RUTA,
+                ModoCopiloto.COMPLETO,
+                ModoCopiloto.SILENCIO,
+            ),
+            pedidos,
+        )
     }
 
     @Test

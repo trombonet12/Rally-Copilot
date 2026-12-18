@@ -12,6 +12,7 @@ import app.trombito.rallycopilot.domain.ajustes.AjustesConduccion
 import app.trombito.rallycopilot.domain.alertas.AlertasEnCurso
 import app.trombito.rallycopilot.domain.navegacion.Destino
 import app.trombito.rallycopilot.domain.navegacion.EstadoNavegacion
+import app.trombito.rallycopilot.domain.navegacion.OrdenParadas
 import app.trombito.rallycopilot.domain.ruta.Enrutador
 import app.trombito.rallycopilot.domain.ruta.PerfilRuta
 import app.trombito.rallycopilot.domain.ruta.ResultadoRuta
@@ -25,6 +26,7 @@ import app.trombito.rallycopilot.motor.alertas.Radar
 import app.trombito.rallycopilot.motor.alertas.TipoRadar
 import app.trombito.rallycopilot.motor.geo.PuntoGeo
 import app.trombito.rallycopilot.motor.geo.distanciaRecorrido
+import app.trombito.rallycopilot.motor.ruta.FrenoRecalculo
 import app.trombito.rallycopilot.motor.ruta.Maniobra
 import app.trombito.rallycopilot.motor.ruta.Ruta
 import app.trombito.rallycopilot.motor.ruta.TipoManiobra
@@ -35,6 +37,8 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.channels.ReceiveChannel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -115,6 +119,10 @@ private class EnrutadorFalso(
 ) : Enrutador {
     val llamadas = mutableListOf<Triple<PuntoGeo, PuntoGeo, Long>>()
 
+    /** Las peticiones «Tu camino» (sus puntos de paso) y lo que se contesta a cada una (sin soporte si no hay). */
+    val llamadasPorCamino = mutableListOf<List<PuntoGeo>>()
+    val respuestasPorCamino = mutableListOf<ResultadoRuta>()
+
     override suspend fun ruta(
         origen: PuntoGeo,
         destino: PuntoGeo,
@@ -123,6 +131,17 @@ private class EnrutadorFalso(
         llamadas += Triple(origen, destino, reloj())
         delay(tardaMs)
         return respuestas.removeAt(0)
+    }
+
+    override suspend fun rutaPorCamino(
+        origen: PuntoGeo,
+        pasoPor: List<PuntoGeo>,
+        destino: PuntoGeo,
+        rumboOrigenGrados: Double?,
+    ): ResultadoRuta {
+        llamadasPorCamino += pasoPor
+        delay(tardaMs)
+        return respuestasPorCamino.removeFirstOrNull() ?: ResultadoRuta.Error("sin soporte")
     }
 }
 
@@ -194,6 +213,8 @@ private class LocutorDeSesion : Locutor {
     override fun cerrar() = Unit
 }
 
+// LargeClass: una sola clase de prueba comparte el escenario (fuentes y sesión falsas) de todos los casos de la sesión.
+@Suppress("LargeClass")
 @OptIn(ExperimentalCoroutinesApi::class)
 class SesionNavegacionTest {
     // L: 1000 m al este y 500 m al norte; giro a la izquierda en el vértice.
@@ -232,10 +253,16 @@ class SesionNavegacionTest {
         copiloto: CopilotoVoz? = null,
         alTerminarViaje: (Recorrido) -> Unit = {},
         crono: SesionCrono? = null,
+        // Sin freno por defecto: las pruebas de salida de ruta fijan el instante exacto (el freno real, más abajo).
+        freno: () -> FrenoRecalculo = { FrenoRecalculo(minEntreMs = 0, arranqueMs = 0, arranqueM = 0.0) },
+        porCamino: List<ResultadoRuta> = emptyList(),
+        tardaMs: Long = 200,
+        ordenes: ReceiveChannel<OrdenParadas>? = null,
     ): Escenario {
         val estados = mutableListOf<EstadoNavegacion>()
         val recorridos = RecorridosFalso(enCurso)
-        val enrutador = EnrutadorFalso(respuestas.toMutableList(), reloj = { testScheduler.currentTime })
+        val enrutador = EnrutadorFalso(respuestas.toMutableList(), tardaMs, reloj = { testScheduler.currentTime })
+        enrutador.respuestasPorCamino += porCamino
         val sesion =
             SesionNavegacion(
                 fuente,
@@ -248,6 +275,8 @@ class SesionNavegacionTest {
                 alertas = alertas,
                 alTerminarViaje = alTerminarViaje,
                 crono = crono,
+                ordenes = ordenes,
+                frenoRecalculo = freno,
             )
         return Escenario(estados, recorridos, enrutador, sesion)
     }
@@ -426,6 +455,115 @@ class SesionNavegacionTest {
         }
 
     @Test
+    fun `un recalculo conserva tu camino con los puntos de paso que quedan por delante`() =
+        runTest {
+            val fuera = p(300.0, -200.0)
+            val nueva = rutaL(origen = fuera, esquina = p(1000.0, -200.0), fin = p(1000.0, 500.0))
+            val via = p(700.0, -200.0)
+            val e =
+                escenario(
+                    FuenteFalsa(listOf(p(0.0, 0.0), p(100.0, 0.0), p(200.0, 0.0)) + List(20) { fuera }),
+                    porCamino = listOf(ResultadoRuta.Ok(nueva, 50)),
+                )
+            val solicitud = SolicitudNavegacion.Guiada(destino, PerfilRuta.SINUOSA, rutaL(), pasoPor = listOf(via))
+            val trabajo = lanzar(e, solicitud)
+            advanceTimeBy(12_000)
+
+            assertEquals(listOf(listOf(via)), e.enrutador.llamadasPorCamino)
+            assertTrue(e.enrutador.llamadas.isEmpty())
+            assertEquals(nueva, (e.estados.last() as EstadoNavegacion.Guiando).ruta)
+            trabajo.cancel()
+        }
+
+    @Test
+    fun `un punto de paso de tu camino ya alcanzado no se vuelve a pedir al recalcular`() =
+        runTest {
+            val fuera = p(300.0, -200.0)
+            val nueva = rutaL(origen = fuera, esquina = p(1000.0, -200.0), fin = p(1000.0, 500.0))
+            val e =
+                escenario(
+                    FuenteFalsa(listOf(p(0.0, 0.0), p(100.0, 0.0), p(200.0, 0.0)) + List(20) { fuera }),
+                    listOf(ResultadoRuta.Ok(nueva, 50)),
+                    porCamino = listOf(ResultadoRuta.Ok(rutaL(), 50)),
+                )
+            // El punto de paso queda en la ruta, a la altura de la 2.ª posición: ya pasó cuando se sale.
+            val alcanzado = listOf(p(100.0, 0.0))
+            val solicitud = SolicitudNavegacion.Guiada(destino, PerfilRuta.SINUOSA, rutaL(), pasoPor = alcanzado)
+            val trabajo = lanzar(e, solicitud)
+            advanceTimeBy(12_000)
+
+            assertTrue(e.enrutador.llamadasPorCamino.isEmpty())
+            assertEquals(1, e.enrutador.llamadas.size)
+            assertEquals(nueva, (e.estados.last() as EstadoNavegacion.Guiando).ruta)
+            trabajo.cancel()
+        }
+
+    @Test
+    fun `cambiar el destino guiando descarta los puntos de paso de tu camino`() =
+        runTest {
+            val ordenes = Channel<OrdenParadas>(Channel.UNLIMITED)
+            val e =
+                escenario(
+                    FuenteFalsa(listOf(p(0.0, 0.0), p(100.0, 0.0), p(200.0, 0.0))),
+                    listOf(ResultadoRuta.Ok(rutaL(), 50)),
+                    ordenes = ordenes,
+                    porCamino = listOf(ResultadoRuta.Ok(rutaL(), 50)),
+                )
+            val vias = listOf(p(700.0, -200.0))
+            val trabajo = lanzar(e, SolicitudNavegacion.Guiada(destino, PerfilRuta.SINUOSA, rutaL(), pasoPor = vias))
+            advanceTimeBy(1_500)
+            ordenes.trySend(OrdenParadas.CambiarDestino(Destino("Otro", p(1000.0, 800.0))))
+            advanceTimeBy(3_000)
+
+            assertTrue(e.enrutador.llamadasPorCamino.isEmpty())
+            assertEquals(1, e.enrutador.llamadas.size)
+            trabajo.cancel()
+        }
+
+    @Test
+    fun `si el freno descarta el aviso de salida de ruta no dice recalculando`() =
+        runTest {
+            val fuera = p(300.0, -200.0)
+            val locutor = LocutorDeSesion()
+            val e =
+                escenario(
+                    FuenteFalsa(listOf(p(0.0, 0.0), p(100.0, 0.0), p(200.0, 0.0)) + List(80) { fuera }),
+                    List(5) { ResultadoRuta.Error("sin datos") },
+                    copiloto = copilotoCon(locutor, ModoCopiloto.ALERTAS_Y_RUTA),
+                    freno = { FrenoRecalculo() },
+                )
+            val trabajo = lanzar(e, guiada())
+            advanceTimeBy(70_000)
+            runCurrent()
+
+            // Fuera de la ruta 65 s, pero cada recálculo dura 200 ms: nunca hay un recálculo de más de 5 s que decir.
+            assertTrue(e.enrutador.llamadas.isNotEmpty())
+            assertEquals(0, locutor.dichas.count { it == "recalculando" })
+            trabajo.cancel()
+        }
+
+    @Test
+    fun `un recalculo que dura mas de 5 s se dice una sola vez`() =
+        runTest {
+            val fuera = p(300.0, -200.0)
+            val nueva = rutaL(origen = fuera, esquina = p(1000.0, -200.0), fin = p(1000.0, 500.0))
+            val locutor = LocutorDeSesion()
+            val e =
+                escenario(
+                    FuenteFalsa(listOf(p(0.0, 0.0), p(100.0, 0.0), p(200.0, 0.0)) + List(30) { fuera }),
+                    listOf(ResultadoRuta.Ok(nueva, 50)),
+                    copiloto = copilotoCon(locutor, ModoCopiloto.ALERTAS_Y_RUTA),
+                    tardaMs = 8_000,
+                )
+            val trabajo = lanzar(e, guiada())
+            advanceTimeBy(25_000)
+            runCurrent()
+
+            assertEquals(1, locutor.dichas.count { it == "recalculando" })
+            trabajo.cancel()
+        }
+
+    @Test
     fun `al adoptar la ruta recalculada nunca se publica sin progreso`() =
         runTest {
             // Regresión: sin progreso el banner enseña la primera maniobra de la ruta nueva (la salida, a 0 m).
@@ -514,6 +652,68 @@ class SesionNavegacionTest {
             val tras = e.estados.takeWhile { !(it is EstadoNavegacion.Guiando && it.ruta == nueva) }
             assertTrue(tras.filterIsInstance<EstadoNavegacion.Guiando>().all { it.ruta == vieja })
             assertEquals(nueva, (e.estados.last() as EstadoNavegacion.Guiando).ruta)
+            trabajo.cancel()
+        }
+
+    @Test
+    fun `con el freno un fallo no se reintenta antes de 20 s y el primer recalculo espera al desvio claro`() =
+        runTest {
+            // 3 posiciones en la ruta (200 m recorridos) y luego 200 m al sur: el desvío claro se cumple a los 11 s de
+            // salirse (t = 3 s -> 14 s); el enrutador falla siempre, y sin freno se reintentaría cada 10 s.
+            val fuera = p(300.0, -200.0)
+            val errores = List(5) { ResultadoRuta.Error("sin datos") }
+            val e =
+                escenario(
+                    FuenteFalsa(listOf(p(0.0, 0.0), p(100.0, 0.0), p(200.0, 0.0)) + List(80) { fuera }),
+                    errores,
+                    freno = { FrenoRecalculo() },
+                )
+            val trabajo = lanzar(e, guiada())
+            advanceTimeBy(70_000)
+
+            assertEquals(listOf(14_000L, 34_000L, 54_000L), e.enrutador.llamadas.map { it.third })
+            trabajo.cancel()
+        }
+
+    @Test
+    fun `al arrancar a 30 km h a 45 m de la ruta no recalcula hasta pasados 30 s y 100 m`() =
+        runTest {
+            // 45 m de la ruta (más que el umbral del detector, 40 m, pero no un desvío claro de 80 m): sin freno se
+            // recalculaba a los 2 s, 8 veces en los 2 primeros minutos de los guiados reales.
+            val nueva = rutaL(origen = p(240.0, 45.0), esquina = p(1000.0, 45.0), fin = p(1000.0, 500.0))
+            val e =
+                escenario(
+                    FuenteFalsa(List(33) { p(it * 8.0, 45.0) }),
+                    listOf(ResultadoRuta.Ok(nueva, 50)),
+                    freno = { FrenoRecalculo() },
+                )
+            val trabajo = lanzar(e, guiada())
+            advanceTimeBy(40_000)
+
+            val (_, _, cuando) = e.enrutador.llamadas.single()
+            assertEquals(30_000L, cuando)
+            trabajo.cancel()
+        }
+
+    @Test
+    fun `al arrancar un desvio claro de mas de 80 m recalcula a los 10 s sin esperar al fin del arranque`() =
+        runTest {
+            val nueva = rutaL(origen = p(88.0, -120.0), esquina = p(1000.0, -120.0), fin = p(1000.0, 500.0))
+            val e =
+                escenario(
+                    FuenteFalsa(List(20) { p(it * 8.0, -120.0) }),
+                    listOf(ResultadoRuta.Ok(nueva, 50)),
+                    freno = { FrenoRecalculo() },
+                )
+            val trabajo = lanzar(e, guiada())
+            advanceTimeBy(25_000)
+
+            assertEquals(
+                11_000L,
+                e.enrutador.llamadas
+                    .single()
+                    .third,
+            )
             trabajo.cancel()
         }
 
@@ -793,7 +993,7 @@ class SesionNavegacionTest {
                 escenario(
                     FuenteFalsa(List(10) { p(it * 100.0, 0.0) }),
                     alertas = sesionAlertas(publicadas, listOf(radar)),
-                    copiloto = copilotoCon(locutor, ModoCopiloto.SOLO_ALERTAS),
+                    copiloto = copilotoCon(locutor, ModoCopiloto.ALERTAS_Y_RUTA),
                 )
             val trabajo = lanzar(e, guiada())
             advanceTimeBy(5_500)
@@ -810,7 +1010,7 @@ class SesionNavegacionTest {
     fun `el exceso de velocidad suena una vez en solo alertas y en silencio solo se publica`() =
         runTest {
             val via = ViaActual("Ma-1", "Ma-1", 30)
-            for (modo in listOf(ModoCopiloto.SOLO_ALERTAS, ModoCopiloto.SILENCIO)) {
+            for (modo in listOf(ModoCopiloto.ALERTAS_Y_RUTA, ModoCopiloto.SILENCIO)) {
                 val publicadas = mutableListOf<AlertasEnCurso?>()
                 val locutor = LocutorDeSesion()
                 val e =
@@ -823,10 +1023,11 @@ class SesionNavegacionTest {
                 advanceTimeBy(7_500)
                 runCurrent()
 
-                val esperadas = if (modo == ModoCopiloto.SILENCIO) 0 else 1
-                assertEquals(modo.name, esperadas, locutor.dichas.count { it == "límite treinta" })
+                val esperadas = if (modo.silencio) 0 else 1
+                val nombreModo = modo.codigo().ifEmpty { "silencio" }
+                assertEquals(nombreModo, esperadas, locutor.dichas.count { it == "límite treinta" })
                 assertTrue(
-                    modo.name,
+                    nombreModo,
                     publicadas
                         .filterNotNull()
                         .last()
@@ -851,7 +1052,7 @@ class SesionNavegacionTest {
                     FuenteFalsa(listOf(p(0.0, 0.0), p(100.0, 0.0), p(200.0, 0.0)) + List(30) { fuera }),
                     respuestas = listOf(ResultadoRuta.Ok(nueva, 50)),
                     alertas = sesionAlertas(publicadas, listOf(radar)),
-                    copiloto = copilotoCon(locutor, ModoCopiloto.SOLO_ALERTAS),
+                    copiloto = copilotoCon(locutor, ModoCopiloto.ALERTAS_Y_RUTA),
                 )
             val trabajo = lanzar(e, guiada())
             advanceTimeBy(10_000)

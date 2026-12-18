@@ -1,11 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Salida o entrada de autopista. Icono monocromo del interruptor de indicaciones: se tiñe en la interfaz. -->
+<!-- Salida o entrada de autopista. Icono monocromo de trazo (rejilla de 24, trazo 2,5): se tiñe en la interfaz. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
-    android:width="48dp"
-    android:height="48dp"
-    android:viewportWidth="48"
-    android:viewportHeight="48">
-    <path android:pathData="M15,44 L15,6" android:strokeColor="#FFFFFF" android:strokeWidth="6" />
-    <path android:pathData="M15,32 L33,14" android:strokeColor="#FFFFFF" android:strokeWidth="6" />
-    <path android:pathData="M22,13 L35,13 L35,26" android:strokeColor="#FFFFFF" android:strokeWidth="6" />
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <path android:pathData="M8 21V3" android:strokeColor="#FFFFFF" android:strokeWidth="2.5" android:strokeLineCap="round" android:strokeLineJoin="round" />
+    <path android:pathData="M8 15l8.5 -8.5" android:strokeColor="#FFFFFF" android:strokeWidth="2.5" android:strokeLineCap="round" android:strokeLineJoin="round" />
+    <path android:pathData="M11.5 6.5h5v5" android:strokeColor="#FFFFFF" android:strokeWidth="2.5" android:strokeLineCap="round" android:strokeLineJoin="round" />
 </vector>

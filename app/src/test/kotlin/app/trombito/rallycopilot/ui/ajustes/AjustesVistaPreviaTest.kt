@@ -255,12 +255,12 @@ class AjustesVistaPreviaTest {
     @Test
     fun `el mapa de ejemplo muestra el icono de posicion elegido y lo describe`() {
         banco.ponerAjustes(seccion = SeccionAjustes.MAPA)
-        assertTrue(banco.hay(ETIQUETA_PREVISTA_MAPA_ICONO + IconoPosicion.FLECHA_WRC.name.lowercase()))
-        banco.pulsar(banco.conEtiqueta(ETIQUETA_ICONO_PREFIJO + IconoPosicion.CASCO.name.lowercase()))
+        assertTrue(banco.hay(ETIQUETA_PREVISTA_MAPA_ICONO + IconoPosicion.FLECHA.name.lowercase()))
+        banco.ponerAjustes(AjustesConduccion(icono = IconoPosicion.CASCO), SeccionAjustes.MAPA)
         assertTrue(banco.hay(ETIQUETA_PREVISTA_MAPA_ICONO + "casco"))
-        assertFalse(banco.hay(ETIQUETA_PREVISTA_MAPA_ICONO + "flecha_wrc"))
+        assertFalse(banco.hay(ETIQUETA_PREVISTA_MAPA_ICONO + "flecha"))
         assertEquals(
-            "Mapa de ejemplo: Rumbo arriba, Mapa, icono Casco de Trombito",
+            "Mapa de ejemplo: Rumbo arriba, Mapa, icono Casco",
             descripcionDe(ETIQUETA_PREVISTA_MAPA),
         )
     }
@@ -271,7 +271,7 @@ class AjustesVistaPreviaTest {
         banco.pulsar(banco.conEtiqueta(ETIQUETA_ORIENTACION_NORTE))
         banco.pulsar(banco.conEtiqueta(ETIQUETA_CAPA_PREFIJO + CapaMapa.SATELITE.name.lowercase()))
         assertEquals(
-            "Mapa de ejemplo: Norte arriba, Satélite, icono Flecha de rally",
+            "Mapa de ejemplo: Norte arriba, Satélite, icono Flecha",
             descripcionDe(ETIQUETA_PREVISTA_MAPA),
         )
     }

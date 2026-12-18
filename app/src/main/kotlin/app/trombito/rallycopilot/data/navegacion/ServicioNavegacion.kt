@@ -22,18 +22,23 @@ import app.trombito.rallycopilot.data.escucha.NotaDicha
 import app.trombito.rallycopilot.data.notas.FabricaNotasSesion
 import app.trombito.rallycopilot.data.notas.NotasEnVivoImpl
 import app.trombito.rallycopilot.data.recorridos.RepositorioRecorridos
+import app.trombito.rallycopilot.data.ruta.ValoradorRuta
+import app.trombito.rallycopilot.data.ruta.ViaPorDelanteDeVias
 import app.trombito.rallycopilot.data.tramos.FabricaCronoSesion
 import app.trombito.rallycopilot.data.voz.LiberadorModelos
 import app.trombito.rallycopilot.di.ApplicationScope
 import app.trombito.rallycopilot.di.DispatcherDefault
 import app.trombito.rallycopilot.domain.ajustes.RepositorioAjustesConduccion
 import app.trombito.rallycopilot.domain.copia.CopiaAutomaticaDatos
+import app.trombito.rallycopilot.domain.diagnostico.RegistroDiagnostico
 import app.trombito.rallycopilot.domain.escucha.ControlOrdenes
 import app.trombito.rallycopilot.domain.escucha.RepositorioEdiciones
 import app.trombito.rallycopilot.domain.navegacion.EstadoNavegacion
 import app.trombito.rallycopilot.domain.resumen.ViajeTerminado
 import app.trombito.rallycopilot.domain.resumen.ViajesTerminados
+import app.trombito.rallycopilot.domain.ritmo.ProveedorPerfilRitmo
 import app.trombito.rallycopilot.domain.ruta.Enrutador
+import app.trombito.rallycopilot.domain.ruta.ProveedorParadasRuta
 import app.trombito.rallycopilot.domain.tramos.RepositorioTramos
 import app.trombito.rallycopilot.domain.ubicacion.FuenteUbicacion
 import app.trombito.rallycopilot.domain.voz.Locutor
@@ -98,6 +103,16 @@ class ServicioNavegacion : Service() {
     @Inject lateinit var copiaAutomatica: CopiaAutomaticaDatos
 
     @Inject lateinit var viajesTerminados: ViajesTerminados
+
+    @Inject lateinit var perfilRitmo: ProveedorPerfilRitmo
+
+    @Inject lateinit var paradasRuta: ProveedorParadasRuta
+
+    @Inject lateinit var viaPorDelante: ViaPorDelanteDeVias
+
+    @Inject lateinit var valorador: ValoradorRuta
+
+    @Inject lateinit var registroDiagnostico: RegistroDiagnostico
 
     @Inject @ApplicationScope
     lateinit var alcanceApp: CoroutineScope
@@ -311,7 +326,7 @@ private fun ServicioNavegacion.alHiloPrincipal(accion: () -> Unit) {
     ContextCompat.getMainExecutor(this).execute { if (!destruido) accion() }
 }
 
-private fun ServicioNavegacion.crearSesion(id: Long) =
+internal fun ServicioNavegacion.crearSesion(id: Long) =
     SesionNavegacion(
         fuente,
         enrutador,
@@ -343,6 +358,14 @@ private fun ServicioNavegacion.crearSesion(id: Long) =
         // En el alcance de la app: la sesión (y el servicio) pueden haber acabado antes de que termine la copia.
         alGuardarRecorrido = { alcanceApp.launch { copiaAutomatica.copiarAlTerminar() } },
         alTerminarViaje = { viajesTerminados.publicar(ViajeTerminado(it.id, System.currentTimeMillis())) },
+        // Sin el perfil aprendido la sesión estimaría siempre con el factor de partida (Valhalla × 1,12).
+        perfilRitmo = perfilRitmo,
+        paradasRuta = paradasRuta,
+        // El recálculo prueba también la ruta que sigue por la vía actual y anota en el registro cómo elige.
+        viaPorDelante = viaPorDelante,
+        registro = registroDiagnostico,
+        // El tiempo personal total (ritmo, paradas e incidencias): el mismo con que se eligió la ruta.
+        valorador = valorador,
     )
 
 /** Solo en un APK depurable: una línea por frase dicha para medir la anticipación (sin coordenadas). */

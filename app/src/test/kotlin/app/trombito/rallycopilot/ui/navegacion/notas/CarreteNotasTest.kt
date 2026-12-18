@@ -103,19 +103,23 @@ class CarreteNotasTest : CarreteNotasBase() {
     }
 
     @Test
-    fun `la actual va grande con texto y distancia y la siguiente va a la derecha mas pequena`() {
+    fun `la actual va a la izquierda con texto y distancia y la siguiente a la derecha, compacta y sin palabras`() {
         poner(tres)
         assertEquals("DERECHA 4 LARGA", textoFila(0))
-        assertEquals("IZQ 2 CIERRA", textoFila(1))
+        assertEquals("2", textoFila(1))
         assertEquals("120 m", distanciaFila(0))
         assertNull(distanciaFila(1))
+        assertTrue(banco.hay(ETIQUETA_NOTA_MODIFICADOR_PREFIJO + "1-CIERRA"))
+        assertTrue(banco.descripcion(fila(1))!!.startsWith("izquierda dos cierra"))
         assertFalse("solo dos notas en el carrete", banco.hay(ETIQUETA_NOTA_PREFIJO + 2))
         val (actual, siguiente) = (0..1).map { fila(it).boundsInRoot }
-        assertTrue("la actual es más alta: $actual vs $siguiente", actual.height > siguiente.height * 1.3f)
-        assertTrue("la siguiente va a la derecha de la actual", siguiente.left >= actual.right)
         val franja = banco.conEtiqueta(ETIQUETA_FRANJA_NOTAS).boundsInRoot
-        assertTrue("la actual sigue siendo la más ancha: $actual", actual.width > franja.width * 0.55f)
-        assertTrue("la actual mide unos 72 dp: ${actual.height}", actual.height in 64 * 3f..80 * 3f)
+        assertTrue("la siguiente va a la derecha de la actual: $actual vs $siguiente", siguiente.left >= actual.right)
+        assertEquals("misma altura", actual.height, siguiente.height, 1f)
+        assertEquals("centradas entre sí", actual.center.y, siguiente.center.y, 1f)
+        assertEquals("la actual ocupa el 70 % de la fila", 0.7f, actual.width / (actual.width + siguiente.width), 0.01f)
+        assertTrue("la siguiente no se sale: $siguiente vs $franja", siguiente.right <= franja.right + 1f)
+        assertTrue("la actual mide unos 89 dp: ${actual.height}", actual.height in 80 * 3f..96 * 3f)
     }
 
     @Test
@@ -124,8 +128,8 @@ class CarreteNotasTest : CarreteNotasBase() {
         val franja = banco.conEtiqueta(ETIQUETA_FRANJA_NOTAS).boundsInRoot
         val siguiente = fila(1).boundsInRoot
         assertTrue("la siguiente no se sale: $siguiente vs $franja", siguiente.right <= franja.right + 1f)
-        assertTrue("la siguiente mide su ancho entero: ${siguiente.width}", siguiente.width >= 120 * 3f)
         assertTrue("la siguiente es legible: ${siguiente.height}", siguiente.height >= 44 * 3f)
+        assertTrue("la siguiente no se sale por abajo: $siguiente vs $franja", siguiente.bottom <= franja.bottom + 1f)
     }
 
     @Test
@@ -190,13 +194,12 @@ class CarreteNotasTest : CarreteNotasBase() {
             ),
         )
         assertEquals("HORQUILLA DERECHA MUY LARGA", textoFila(0))
-        assertEquals("CEDA EL PASO", textoFila(1))
+        assertTrue(banco.descripcion(fila(1))!!.startsWith("ceda el paso"))
     }
 
     @Test
     fun `un aviso suelto de cuidado va como nota del carrete`() {
         poner(NotasUiState(listOf(visible(deNota(nota(3))), visible(deAviso(TipoAviso.BACHE)))))
-        assertEquals("CUIDADO, RESALTO", textoFila(1))
         assertTrue(banco.descripcion(fila(1))!!.startsWith("cuidado, resalto"))
     }
 
@@ -209,12 +212,12 @@ class CarreteNotasTest : CarreteNotasBase() {
             ),
         )
         assertEquals("DERECHA CERRADA", textoFila(0))
-        assertEquals("IZQ MEDIA", textoFila(1))
+        assertEquals("", textoFila(1))
         assertTrue(banco.descripcion(fila(1))!!.startsWith("izquierda media"))
     }
 
     @Test
-    fun `con las notas simplificadas el grado 1 se ve muy cerrada y abreviada en la siguiente`() {
+    fun `con las notas simplificadas el grado 1 se ve muy cerrada y la siguiente va solo con su icono`() {
         poner(
             NotasUiState(
                 listOf(visible(deNota(nota(1))), visible(deNota(nota(1, Direccion.IZQUIERDA)))),
@@ -222,7 +225,7 @@ class CarreteNotasTest : CarreteNotasBase() {
             ),
         )
         assertEquals("DERECHA MUY CERRADA", textoFila(0))
-        assertEquals("IZQ MUY CERR.", textoFila(1))
+        assertEquals("", textoFila(1))
         assertTrue(banco.descripcion(fila(0))!!.startsWith("derecha muy cerrada"))
     }
 
@@ -243,7 +246,7 @@ class CarreteNotasTest : CarreteNotasBase() {
         banco.reposo()
         assertEquals("IZQUIERDA 2 CIERRA", textoFila(0))
         assertEquals("250 m", distanciaFila(0))
-        assertEquals("PUENTE", textoFila(1))
+        assertTrue(banco.descripcion(fila(1))!!.startsWith("puente"))
         assertEquals("solo queda un carrete", 1, banco.etiquetas(ETIQUETA_FRANJA_NOTAS).size)
     }
 
@@ -321,7 +324,7 @@ class CarreteNotasHorizontalTest : CarreteNotasBase() {
     fun `en horizontal compacta es mas bajo y la siguiente cabe a la derecha`() {
         banco.poner { RallyCopilotTheme { CarreteNotas(tres, compacta = true) } }
         assertEquals("DERECHA 4 LARGA", textoFila(0))
-        assertEquals("IZQ 2 CIERRA", textoFila(1))
+        assertEquals("2", textoFila(1))
         assertEquals("120 m", distanciaFila(0))
         assertNull(distanciaFila(1))
         assertFalse("sin tercera nota", banco.hay(ETIQUETA_NOTA_PREFIJO + 2))
@@ -331,6 +334,6 @@ class CarreteNotasHorizontalTest : CarreteNotasBase() {
         assertTrue("la siguiente cabe entera: $segunda vs $franja", segunda.right <= franja.right + 1f)
         assertTrue("la siguiente mide su ancho entero: ${segunda.width}", segunda.width >= 120 * 3f)
         assertTrue("alineadas en vertical", kotlin.math.abs(primera.center.y - segunda.center.y) < 8 * 3f)
-        assertTrue("más baja que la vertical: $primera", primera.height < 64 * 3f)
+        assertTrue("más baja que la vertical: $primera", primera.height < 60 * 3f)
     }
 }

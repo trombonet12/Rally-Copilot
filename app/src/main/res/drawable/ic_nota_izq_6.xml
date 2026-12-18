@@ -1,10 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Nota de izquierda grado 6. Icono monocromo de la franja de notas: se tiñe en la interfaz. -->
+<!-- Nota de izquierda grado 6 (espejo de la derecha). Icono monocromo de trazo (rejilla de 24, trazo 2,5): se tiñe en la interfaz. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
-    android:width="48dp"
-    android:height="48dp"
-    android:viewportWidth="48"
-    android:viewportHeight="48">
-    <path android:pathData="M24,44 V28 A40,40 0 0 0 20.25,11.1" android:fillColor="#00000000" android:strokeColor="#FFFFFF" android:strokeWidth="5" android:strokeLineCap="round" android:strokeLineJoin="round" />
-    <path android:pathData="M15.6,1.13 L26.6,8.14 L13.91,14.05 Z" android:fillColor="#FFFFFF" />
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <group android:pivotX="12" android:scaleX="-1">
+        <path android:pathData="M10.44 20.75L10.44 14.08A16.68 16.68 0 0 1 12 7.03" android:strokeColor="#FFFFFF" android:strokeWidth="2.5" android:strokeLineCap="round" android:strokeLineJoin="round" />
+        <path android:pathData="M13.76 3.25L14.42 8.16L9.58 5.9z" android:fillColor="#FFFFFF" android:strokeColor="#FFFFFF" android:strokeWidth="2.5" android:strokeLineCap="round" android:strokeLineJoin="round" />
+    </group>
 </vector>

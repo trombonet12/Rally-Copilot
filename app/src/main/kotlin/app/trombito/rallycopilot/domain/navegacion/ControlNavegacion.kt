@@ -103,6 +103,13 @@ interface ControlNavegacion {
     fun empezarLibre()
 
     /**
+     * La bandera verde de «Conducir» (modo libre sin destino): como [empezarLibre] pero con la cuenta atrás de salida
+     * sola al empezar y el cronómetro listo, como en un guiado. Sustituye al modo libre que hubiera. Por defecto es
+     * [empezarLibre].
+     */
+    fun empezarLibreConBandera() = empezarLibre()
+
+    /**
      * Empieza el reconocimiento del tramo [tramoId]: el copiloto lee sus notas (fusionadas con las editadas) y lo que
      * se dicta se anota en él. Sustituye a cualquier otra sesión; no hace nada si ya se reconoce ese tramo.
      */
@@ -124,6 +131,19 @@ interface ControlNavegacion {
         ruta: Ruta,
         paradas: List<Destino> = emptyList(),
     )
+
+    /**
+     * Como [empezar] hacia el camino habitual de Joan: la [ruta] se calculó por los [pasoPor] («Tu camino» o su
+     * aproximación al destino) y el guiado los conserva (los que queden por delante) al recalcular. Por defecto es
+     * [empezar], sin recordarlos.
+     */
+    fun empezarPorCamino(
+        destino: Destino,
+        perfil: PerfilRuta,
+        ruta: Ruta,
+        pasoPor: List<PuntoGeo>,
+        paradas: List<Destino> = emptyList(),
+    ) = empezar(destino, perfil, ruta, paradas)
 
     /**
      * Edita las paradas pendientes del guiado en curso y recalcula la ruta desde la posición actual (mientras tanto

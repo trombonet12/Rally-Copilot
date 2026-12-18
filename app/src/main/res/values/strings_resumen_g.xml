@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Rosa de fuerzas G (compartida con el Perfil): rótulos de maniobra, descripción y nombres de pico -->
+    <string name="rosa_etiqueta_frenando">Frenando</string>
+    <string name="rosa_etiqueta_acelerando">Acelerando</string>
+    <string name="rosa_etiqueta_curva_izq">Curva izq.</string>
+    <string name="rosa_etiqueta_curva_dcha">Curva dcha.</string>
+
+    <string name="rosa_man_frenando">frenando</string>
+    <string name="rosa_man_acelerando">acelerando</string>
+    <string name="rosa_man_curva_izq">en curva a izquierdas</string>
+    <string name="rosa_man_curva_dcha">en curva a derechas</string>
+    <string name="rosa_man_frenando_curva_izq">frenando en curva a izquierdas</string>
+    <string name="rosa_man_frenando_curva_dcha">frenando en curva a derechas</string>
+    <string name="rosa_man_acelerando_curva_izq">acelerando en curva a izquierdas</string>
+    <string name="rosa_man_acelerando_curva_dcha">acelerando en curva a derechas</string>
+
+    <string name="rosa_tipo_frenada">frenada</string>
+    <string name="rosa_tipo_aceleracion">aceleración</string>
+    <string name="rosa_tipo_curva_izq">curva a izquierdas</string>
+    <string name="rosa_tipo_curva_dcha">curva a derechas</string>
+    <string name="rosa_tipo_frenada_curva_izq">frenada en curva a izquierdas</string>
+    <string name="rosa_tipo_frenada_curva_dcha">frenada en curva a derechas</string>
+
+    <string name="rosa_descripcion_vacia">Rosa de fuerzas G sin datos: conducción muy tranquila.</string>
+    <string name="rosa_descripcion_dominante">Rosa de fuerzas G: la mayor parte del tiempo fuiste %1$s.</string>
+    <string name="rosa_descripcion_picos">El pico mayor, %2$s, de %1$s g.</string>
+
+    <!-- Resumen del viaje: tarjeta Fuerzas G -->
+    <string name="resumen_g_titulo">Fuerzas G</string>
+    <string name="resumen_g_sin_bruscas">Sin bruscas</string>
+    <string name="resumen_g_mas_tiempo">Más tiempo: %1$s</string>
+    <string name="resumen_g_sin_rosa">Sin rosa: viaje anterior a la 2.4</string>
+
+    <!-- Resumen del viaje: lista de picos -->
+    <string name="resumen_picos_titulo">Picos</string>
+    <string name="resumen_picos_subtitulo">de mayor a menor</string>
+    <string name="resumen_pico_minuto">min %1$d</string>
+    <string name="resumen_pico_descripcion">Pico %1$d: %2$s, %3$s g, minuto %4$d. Ver en el mapa</string>
+    <string name="resumen_pico_enfocado">Mostrado en el mapa</string>
+    <string name="resumen_picos_linea_descripcion">Línea de tiempo con los picos del viaje</string>
+    <string name="resumen_picos_inicio">0</string>
+    <string name="resumen_picos_fin">%1$d min</string>
+</resources>

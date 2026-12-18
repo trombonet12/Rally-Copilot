@@ -31,6 +31,17 @@ internal fun iconoRuta(perfil: PerfilRuta): ImageVector =
         PerfilRuta.SINUOSA -> Iconos.Curvas
     }
 
+/** Título corto, nombre completo, icono y etiqueta de «Tu camino» (el camino habitual), que no es un [PerfilRuta]. */
+internal const val ETIQUETA_HABITUAL = "habitual"
+
+@StringRes
+internal fun tituloHabitual(): Int = R.string.navegacion_ui_ruta_habitual_titulo
+
+@StringRes
+internal fun nombreHabitual(): Int = R.string.navegacion_ui_ruta_habitual
+
+internal fun iconoHabitual(): ImageVector = Iconos.Estrella
+
 internal fun etiquetaRuta(perfil: PerfilRuta): String =
     when (perfil) {
         PerfilRuta.MAS_RAPIDA -> ETIQUETA_RUTA_RAPIDA

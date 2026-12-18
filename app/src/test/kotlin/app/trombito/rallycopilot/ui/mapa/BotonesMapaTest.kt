@@ -56,7 +56,7 @@ class BotonesMapaTest {
     @get:Rule val limpieza = LimpiezaCompose()
 
     private val banco = BancoCompose()
-    private var copiloto by mutableStateOf(CopilotoUiState(cargado = true, modo = ModoCopiloto.NOTAS))
+    private var copiloto by mutableStateOf(CopilotoUiState(cargado = true, modo = ModoCopiloto.SOLO_NOTAS))
     private val datos = EstadoDatosMapa(instalados = DatosInstalados("2026.10.1", 1_000_000, conSatelite = false))
 
     private var velocidad by mutableStateOf<Int?>(0)
@@ -129,8 +129,8 @@ class BotonesMapaTest {
     /** Los tres de la derecha: capas, modo del copiloto y brújula. */
     private val derecha = listOf(ETIQUETA_CAPAS_BOTON, ETIQUETA_MODO_BOTON, ETIQUETA_ORIENTACION)
 
-    /** Los del desplegable: micrófono y notas grandes (el silencio es un modo del menú del casco). */
-    private val acciones = listOf(ETIQUETA_MICROFONO_BOTON, ETIQUETA_NOTAS_GRANDES_BOTON)
+    /** Los del desplegable: notas grandes (el micrófono va en la fila de la hoja; el silencio es un modo del casco). */
+    private val acciones = listOf(ETIQUETA_NOTAS_GRANDES_BOTON)
 
     private fun arriba(etiqueta: String) = banco.conEtiqueta(etiqueta).boundsInRoot.top
 
@@ -139,6 +139,7 @@ class BotonesMapaTest {
         poner(velocidadKmh = 0)
         derecha.forEach { assertTrue("falta $it", banco.hay(it)) }
         acciones.forEach { assertFalse("$it no va a la derecha ni plegado", banco.hay(it)) }
+        assertTrue("el micrófono va en la fila de la hoja, a la vista plegada", banco.hay(ETIQUETA_MICROFONO_BOTON))
         assertEquals(3, banco.conEtiqueta(ETIQUETA_COLUMNA_BOTONES).children.size)
     }
 
@@ -195,7 +196,7 @@ class BotonesMapaTest {
 
     @Test
     fun `con el copiloto en silencio y la hoja plegada el asa lo recuerda con el altavoz tachado`() {
-        copiloto = copiloto.copy(modo = ModoCopiloto.NOTAS)
+        copiloto = copiloto.copy(modo = ModoCopiloto.SOLO_NOTAS)
         poner(velocidadKmh = 0)
         assertFalse(banco.hay(ETIQUETA_DESPLEGABLE_SILENCIO))
         copiloto = copiloto.copy(modo = ModoCopiloto.SILENCIO)

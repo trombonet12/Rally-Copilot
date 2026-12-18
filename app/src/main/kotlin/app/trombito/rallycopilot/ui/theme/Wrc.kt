@@ -8,24 +8,25 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
+import app.trombito.rallycopilot.domain.marca.PaletaMarca
 
 // Sistema visual común «WRC premium». Todas las pantallas usan estos tokens y los componentes de `ui/comun`
 // (TarjetaWrc, BotonRedondoMapa, PildoraVelocidad…). El rojo es solo acento: nunca relleno de tarjeta, banner o botón.
 
 /** Carbón translúcido de las tarjetas y botones que flotan sobre el mapa (90 % de opacidad). */
-val CarbonTranslucido = Color(0xE60E0F12)
+val CarbonTranslucido = Color(PaletaMarca.CARBON_TRANSLUCIDO)
 
 /** Carbón opaco: el mismo tono sin transparencia (iconos y bordes que deben leerse sobre cualquier mapa). */
-val CarbonOpaco = Color(0xFF0E0F12)
+val CarbonOpaco = Color(PaletaMarca.CARBON)
 
 /** Texto principal sobre el carbón fijo (póster compartido, ilustraciones del tutorial, mapa de calor). */
-val TextoSobreCarbon = Color(0xFFECEDEF)
+val TextoSobreCarbon = Color(PaletaMarca.TEXTO_SOBRE_CARBON)
 
 /** Texto secundario sobre el carbón. */
-val TextoSecundarioSobreCarbon = Color(0xFFBFC3C9)
+val TextoSecundarioSobreCarbon = Color(PaletaMarca.TEXTO_SECUNDARIO_SOBRE_CARBON)
 
 /** Ámbar de la marca sobre el carbón fijo (el `primary` del tema oscuro). */
-val AmbarSobreCarbon = Color(0xFFE5AB46)
+val AmbarSobreCarbon = Color(PaletaMarca.AMBAR_SOBRE_CARBON)
 
 /** Opacidad del panel claro que flota sobre el mapa (el oscuro ya trae su 90 % en [CarbonTranslucido]). */
 private const val OPACIDAD_PANEL_CLARO = 0.92f
@@ -71,7 +72,7 @@ object SobreMapa {
  * El único rojo de la marca: barras de acento, aros de señal, franja de cabecera, exceso y ruta (nunca como relleno).
  * `ColoresRally.franja` y `RojoRuta` apuntan aquí; no se definen más rojos de marca.
  */
-val RojoAcento = Color(0xFFE02A32)
+val RojoAcento = Color(PaletaMarca.ROJO_ACENTO)
 
 /** Radios de esquina: la única tabla; el tema de Material ([formasMaterial]) se deriva de ella. */
 object Radios {

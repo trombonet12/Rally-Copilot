@@ -33,7 +33,7 @@ internal fun DesplegableDePrueba(
     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.BottomCenter) {
         HojaConduccion(
             datos = DatosHoja(MapaUiState(), EstadoNavegacion.Libre(0L, 0.0), null),
-            acciones = AccionesHoja(onSalir = {}, onTerminar = {}, onBuscarDestino = null, onBuscarGuiando = {}),
+            acciones = AccionesHoja(onSalir = {}, onTerminar = {}, onEscuchar = {}),
             desplegable =
                 HojaDesplegable(control, estado) {
                     DesplegableConduccion(botones, control, parado, compacto)

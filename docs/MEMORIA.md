@@ -1,6 +1,6 @@
 # Memoria del proyecto
 
-> Propósito: lo que Joan ha pedido que se recuerde entre sesiones · Audiencia: Claude (se carga desde CLAUDE.md) · Actualizado: 2026-12-02 · Relacionado: skill `recordar`
+> Propósito: lo que Joan ha pedido que se recuerde entre sesiones · Audiencia: el asistente (se carga desde CLAUDE.md) · Actualizado: 2026-12-18 · Relacionado: skill `recordar`
 
 Formato: `- AAAA-MM-DD · ámbito · lo que pidió el usuario · porqué/cómo aplicarlo`. La entrada más reciente manda;
 las contradicciones se reescriben, no se acumulan. Se mantiene con la skill `recordar`.
@@ -18,12 +18,15 @@ las contradicciones se reescriben, no se acumulan. Se mantiene con la skill `rec
 - 2026-10-28 · dudas · Las preguntas de QUESTIONS.md se hacen en el chat, de 4 en 4 (AskUserQuestion), hasta acabarlas; también las dudas que no estén en QUESTIONS y los problemas encontrados · el usuario prefiere responder en el chat a editar el archivo.
 - 2026-10-28 · firma · Keystore nueva y propia de Rally Copilot (`~/.rallycopilot/`); nunca reutilizar la de otro proyecto · regla del usuario.
 - 2026-11-01 · alcance de sesión · Hitos encadenados «sin parar», muy desatendido: se para solo si hay dudas, al principio o al final de cada hito (todas juntas, de 4 en 4); sin dudas, se publica la versión y se sigue con el siguiente · sustituye a la entrada del 2026-10-31 (parar en cada cierre para pedir push).
-- 2026-10-28 · delegación · El agente principal es el jefe y orquestador: decide la arquitectura, reparte, revisa e integra; los subagentes (sonnet/haiku) hacen la implementación. Opus como subagente solo con una justificación clara (análisis exhaustivo, seguridad) · petición de Joan; no implementar en el principal lo que puede hacer un currante.
+- 2026-12-11 · delegación · «Tú no tienes que currar en nada; todo con subagentes» · el principal no ejecuta trabajo (ni adb, ni análisis de datos, ni código, ni compilar): solo reparte, responde a los agentes y a Joan, y hace commits/push. Todo lo demás va a subagentes con el modelo justificado (haiku mecánico, sonnet ingeniería, fable/opus auditorías justificadas) · sustituye a la entrada del 2026-10-28.
+- 2026-12-13 · gate · «Para el gate, a partir de ahora, no reutilizar agentes» · cada pasada de gate la hace un agente nuevo y limpio (no se continúa uno anterior con SendMessage), con su brief completo.
 - 2026-11-23 · pruebas · «Solo se prueba una vez al final»: emulador y capturas una sola vez al cerrar el bloque de hitos, no en cada arreglo; sin parches intermedios (la 1.7.2 va dentro de la 1.8.0) · refuerza «emulador y capturas solo al cierre».
 - 2026-11-23 · delegación · Con 8 agentes compilando a la vez el PC se quedó sin RAM (0 de 31 GB, CPU 90 %) y todo fue 3-4 veces más lento; Joan notó el cuello de botella y quiere ir rápido · los agentes en paralelo escriben código y tests SIN ejecutar Gradle; como mucho 2 compilaciones a la vez; el principal hace una sola compilación de integración y reparte los fallos.
 - 2026-11-02 · consumo · Queda ~12 % del límite semanal y Joan quiere acabar todos los hitos con eso: ahorrar tokens y no repetir tareas · un agente por frente e hito con brief corto y respuesta ≤ 6 líneas; gate completo y push solo al cerrar el hito; emulador y capturas solo al cierre; sin revisiones opus salvo seguridad imprescindible. Preguntar no es problema: ante la duda, preguntar en vez de asumir.
-- 2026-11-14 · datos · Joan no quiere exportar nada a mano para que Claude analice sus datos: la app debe dejar copias y registros donde se puedan sacar por adb/USB sin tocar el móvil (copia automática en la carpeta externa de la app, con interruptor) · «no quiero exportar yo nada manualmente… a partir de ahora que venga con una opción». Para analizar, `adb pull` de esa carpeta; si falta algo, se compila e instala una versión que lo exporte.
+- 2026-11-14 · datos · Joan no quiere exportar nada a mano para que el asistente analice sus datos: la app debe dejar copias y registros donde se puedan sacar por adb/USB sin tocar el móvil (copia automática en la carpeta externa de la app, con interruptor) · «no quiero exportar yo nada manualmente… a partir de ahora que venga con una opción». Para analizar, `adb pull` de esa carpeta; si falta algo, se compila e instala una versión que lo exporte.
 - 2026-12-02 · release · Play activado: «hazlo tú, es el mismo que de Sous Chef» · cada versión menor va a GitHub Release (Obtainium) y a Play (interna + cerrada) con la cuenta de servicio de Sous Chef; `PLAY_ESTADO=completed` (ya hay versión publicada) · sustituye a «Play más adelante, no activar sin que lo pida» (2026-10-28).
+- 2026-12-18 · herramientas · Joan pasa de Claude Code en VS Code a **Orca IDE** (orca.dev, ejecuta Claude Code por debajo): permisos en modo **Auto** por defecto (los hooks de secretos siguen activos); el «bot general» de las tres apps es la capa global `~/.claude/CLAUDE.md` (sin Orca Bots ni disparadores); cada repo lleva `orca.yaml` para preparar worktrees · guía en `c:\Github\APPS\GUIA-ORCA.md`. Lo durable va a esta memoria: la memoria automática de Claude va por ruta y no sigue a los worktrees.
+- 2026-12-18 · dependencias · «No tocarlas»: las PR y alertas de Dependabot (incluido `/video`) se dejan como están hasta que Joan diga · no fusionar ni cerrar por iniciativa propia.
 
 ## Producto
 - 2026-10-28 · idioma · App solo en español.
@@ -44,7 +47,10 @@ las contradicciones se reescriben, no se acumulan. Se mantiene con la skill `rec
 
 - 2026-12-02 · interfaz · En el móvil de Joan (Poco F3, ~440 dpi, letra normal) se cortaban textos que en el emulador no · antes de cerrar algo de interfaz, probarlo a 440 dpi (`adb shell wm density 440` o tests con esa densidad) además del emulador por defecto.
 
+- 2026-12-13 · interfaz · Las **notas** de rally (nota grande del centro, la siguiente y el cuaderno): texto completo sin abreviar («derecha cinco muy larga», nunca «DER 5»), nunca partir una palabra («IZQUIE/RDA» es inaceptable), sin «…» y sin letra que cambie según la nota; tamaño fijo elegido para el peor caso de todas las notas posibles (440 dpi, letra 1,3), hasta 2 líneas cortando solo entre palabras, caja de alto fijo · «me refería a las notas, no a la guía de la ruta». El banner de maniobra de la ruta debe quedar compacto, equilibrado y alineado, sin huecos («casi vacío y desnivelado, tirado todo por ahí» no vale); ahí los nombres de calle sí pueden acabar en «…». Nada de marquesinas. Comprobarlo siempre en el emulador a 440 dpi · sustituye a la entrada del 2026-12-11.
 - 2026-12-06 · interfaz · «Antes de publicar, quiero capturas de todo lo nuevo de la interfaz» · antes de subir una versión con cambios de interfaz, capturas de cada pantalla nueva o cambiada en tema claro y oscuro a 440 dpi, enseñarlas (página) y esperar su visto bueno; y todo botón o panel debe seguir el tema claro/oscuro.
+
+- 2026-12-11 · audio · Efecto walkie de la radio del grupo: solo modular la voz (banda de radio, compresión, saturación) y clic/bip de inicio y fin; sin estática ni ruido de fondo, salvo una ráfaga corta de estática al final (cola de squelch, «cambio, corto») · «no le metería estática de fondo… simplemente quiero el efecto».
 
 ## Correcciones
 - 2026-10-28 · git · «El push no es que esté prohibido» · no bloquear el push con deny ni hooks (cuándo se hace: ver la entrada de permisos del 2026-11-01).

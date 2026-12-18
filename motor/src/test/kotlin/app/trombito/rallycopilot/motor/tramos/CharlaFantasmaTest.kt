@@ -204,7 +204,8 @@ class CharlaFantasmaTest {
     @Test
     fun `sin hablar en 3 km suelta un comentario de relleno`() {
         val c = charla()
-        val a = situacion(tiempoMs = 0L, recorridoM = 0.0)
+        // Sin deltas (no se sabe de qué lado va el jugador): solo puede hablar el relleno, por metros.
+        val a = situacion(tiempoMs = 0L, recorridoM = 0.0, deltaRecordMs = null, deltaMediaMs = null)
         c.decidir(null, a)
         assertNull(c.decidir(a, a.copy(tiempoMs = 100_000L, recorridoM = 2_900.0)))
         val dicha = c.decidir(a, a.copy(tiempoMs = 110_000L, recorridoM = 3_050.0))
@@ -280,7 +281,7 @@ class CharlaFantasmaTest {
     }
 
     @Test
-    fun `cada fantasma tiene al menos seis frases por evento y son cortas y limpias`() {
+    fun `cada fantasma tiene muchas frases por situacion y son cortas y limpias`() {
         val prohibidas = listOf("mierda", "joder", "coño", "puta", "cabron", "gilipollas", "idiota", "imbecil")
         val casos =
             QuienHabla.entries.flatMap { quien ->
@@ -288,12 +289,228 @@ class CharlaFantasmaTest {
             }
         for ((quien, motivo, favor) in casos) {
             val frases = FrasesCharla.de(quien, motivo, favor)
-            assertTrue("$quien $motivo $favor", frases.size >= 6)
+            assertTrue("$quien $motivo $favor: ${frases.size}", frases.size >= minimoDeFrases(quien, motivo))
             assertEquals(frases.size, frases.toSet().size)
+            // El bocadillo del amigo lleva además su nombre: sus frases son aún más cortas.
+            val tope = if (quien == QuienHabla.AMIGO) 30 else 40
             frases.forEach { f ->
-                assertTrue("larga: $f", f.length <= 40)
+                assertTrue("larga: $f", f.length <= tope)
                 assertTrue("grosera: $f", prohibidas.none { f.lowercase().contains(it) })
             }
         }
+    }
+
+    /**
+     * Las situaciones de antes (salida, meta, adelantamientos, sector y relleno) tenían 6 o 7 frases: ahora al menos 24
+     * el récord y la media y 20 el amigo (3 o 4 veces más); las nuevas (carretera, ir por delante o por detrás), 14.
+     */
+    private fun minimoDeFrases(
+        quien: QuienHabla,
+        motivo: MotivoCharla,
+    ): Int =
+        when {
+            motivo in nuevas -> 14
+            quien == QuienHabla.AMIGO -> 20
+            else -> 24
+        }
+
+    private val nuevas =
+        setOf(
+            MotivoCharla.CURVA,
+            MotivoCharla.RECTA,
+            MotivoCharla.FRENADA,
+            MotivoCharla.VELOCIDAD_ALTA,
+            MotivoCharla.VELOCIDAD_BAJA,
+            MotivoCharla.POR_DELANTE,
+            MotivoCharla.POR_DETRAS,
+        )
+
+    @Test
+    fun `hay frases en todas las situaciones pedidas y el caracter de cada fantasma se mantiene`() {
+        // Récord vacilón, media buena gente y amigo de colega: cada uno con sus propias frases.
+        val deRecord = MotivoCharla.entries.flatMap { FrasesCharla.de(QuienHabla.RECORD, it, true) }.toSet()
+        val deMedia = MotivoCharla.entries.flatMap { FrasesCharla.de(QuienHabla.MEDIA, it, true) }.toSet()
+        val deAmigo = MotivoCharla.entries.flatMap { FrasesCharla.de(QuienHabla.AMIGO, it, true) }.toSet()
+        assertTrue(deRecord.any { "pringao" in it })
+        assertTrue(deMedia.any { "colega" in it || "campeón" in it })
+        assertTrue(deAmigo.any { "colega" in it })
+        assertTrue(deRecord.intersect(deMedia).isEmpty())
+        assertTrue(deMedia.intersect(deAmigo).isEmpty())
+    }
+
+    // --- Comentarios de la carretera, por delante o por detrás ------------------------------------------------------
+
+    /** Solo el récord, sin deltas: así solo puede hablar por lo que diga su marcha. */
+    private fun soloRecord(
+        tiempoMs: Long,
+        marcha: MarchaFantasma? = null,
+    ) = situacion(tiempoMs = tiempoMs, deltaRecordMs = null, deltaMediaMs = null, hayMedia = false)
+        .copy(marchaRecord = marcha)
+
+    @Test
+    fun `segun como vaya el fantasma comenta la carretera`() {
+        val casos =
+            listOf(
+                MarchaFantasma(50.0, frenada = true) to MotivoCharla.FRENADA,
+                MarchaFantasma(120.0) to MotivoCharla.VELOCIDAD_ALTA,
+                MarchaFantasma(15.0) to MotivoCharla.VELOCIDAD_BAJA,
+                MarchaFantasma(60.0, curva = true) to MotivoCharla.CURVA,
+                MarchaFantasma(70.0, recta = true) to MotivoCharla.RECTA,
+            )
+        for ((marcha, motivo) in casos) {
+            val c = charla()
+            val a = soloRecord(10_000L)
+            c.decidir(null, a)
+            val dicha = c.decidir(a, soloRecord(11_000L, marcha))
+            assertEquals("$marcha", motivo, dicha?.motivo)
+            assertEquals(QuienHabla.RECORD, dicha?.quien)
+            assertTrue(dicha!!.texto in FrasesCharla.de(QuienHabla.RECORD, motivo, false))
+        }
+    }
+
+    @Test
+    fun `a ritmo normal en una recta suave no comenta nada`() {
+        val c = charla()
+        val a = soloRecord(10_000L)
+        c.decidir(null, a)
+        assertNull(c.decidir(a, soloRecord(11_000L, MarchaFantasma(70.0))))
+        // Parado (menos de 3 km/h) tampoco: no es «ir despacio».
+        assertNull(c.decidir(a, soloRecord(60_000L, MarchaFantasma(0.5))))
+    }
+
+    @Test
+    fun `una frenada tiene prioridad sobre la curva`() {
+        val c = charla()
+        val a = soloRecord(10_000L)
+        c.decidir(null, a)
+        val dicha = c.decidir(a, soloRecord(11_000L, MarchaFantasma(50.0, frenada = true, curva = true)))
+        assertEquals(MotivoCharla.FRENADA, dicha?.motivo)
+    }
+
+    @Test
+    fun `un mismo comentario de carretera espera su enfriamiento`() {
+        val c = charla()
+        val frenada = MarchaFantasma(50.0, frenada = true)
+        val a = soloRecord(10_000L)
+        c.decidir(null, a)
+        assertNotNull(c.decidir(a, soloRecord(11_000L, frenada)))
+        // El fantasma ya puede hablar a los 15 s, pero otra frenada tiene que esperar sus 45 s.
+        assertNull(c.decidir(a, soloRecord(30_000L, frenada)))
+        assertEquals(MotivoCharla.FRENADA, c.decidir(a, soloRecord(60_000L, frenada))?.motivo)
+        // Una curva, en cambio, no espera a la frenada.
+        val curva = c.decidir(a, soloRecord(80_000L, MarchaFantasma(50.0, curva = true)))
+        assertEquals(MotivoCharla.CURVA, curva?.motivo)
+    }
+
+    @Test
+    fun `tras un buen rato por delante o por detras lo comenta`() {
+        val casos =
+            listOf(
+                Triple(-1_000L, MotivoCharla.POR_DELANTE, true),
+                Triple(1_000L, MotivoCharla.POR_DETRAS, false),
+            )
+        for ((delta, motivo, favor) in casos) {
+            val c = charla()
+            val a = situacion(deltaRecordMs = delta, deltaMediaMs = null, hayMedia = false)
+            c.decidir(null, a)
+            assertNull(c.decidir(a, a.copy(tiempoMs = 40_000L)))
+            val dicha = c.decidir(a, a.copy(tiempoMs = 56_000L))
+            assertEquals(motivo, dicha?.motivo)
+            assertTrue(dicha!!.texto in FrasesCharla.de(QuienHabla.RECORD, motivo, favor))
+            // Y vuelve a esperar: hasta pasado su enfriamiento (60 s) no repite.
+            assertNull(c.decidir(a, a.copy(tiempoMs = 105_000L)))
+            assertEquals(motivo, c.decidir(a, a.copy(tiempoMs = 120_000L))?.motivo)
+        }
+    }
+
+    @Test
+    fun `con otro bocadillo en el mapa callan todos menos la meta y no gastan el turno`() {
+        val c = charla()
+        val a = situacion(deltaRecordMs = -500L, deltaMediaMs = null, hayMedia = false)
+        c.decidir(null, a)
+        val sector = a.copy(tiempoMs = 11_000L, sectoresCerrados = 1)
+        assertNull(c.decidir(a, sector, silencio = true))
+        // Sin silencio, el fantasma habla enseguida: no gastó su turno.
+        assertNotNull(c.decidir(sector, sector.copy(tiempoMs = 12_000L, sectoresCerrados = 2)))
+        val meta = sector.copy(tiempoMs = 13_000L, meta = true)
+        assertEquals(MotivoCharla.META, c.decidir(sector, meta, silencio = true)?.motivo)
+    }
+
+    // --- Historial: no se repite la misma frase en un rato -----------------------------------------------------------
+
+    @Test
+    fun `no se repite ninguna frase del historial`() {
+        val c = charla(semilla = 11)
+        var previa = situacion(deltaRecordMs = -500L, deltaMediaMs = null, hayMedia = false)
+        c.decidir(null, previa)
+        val dichas = mutableListOf<String>()
+        var tiempo = 10_000L
+        repeat(60) {
+            tiempo += 25_000L
+            val actual = previa.copy(tiempoMs = tiempo, sectoresCerrados = previa.sectoresCerrados + 1)
+            val texto = c.decidir(previa, actual)!!.texto
+            val recientes = dichas.takeLast(CAPACIDAD_HISTORIAL_FRASES)
+            assertTrue("«$texto» repetida en $recientes", texto !in recientes)
+            dichas += texto
+            previa = actual
+        }
+        // Con 60 frases dichas de 24 posibles salen casi todas (variedad real, no un par de frases).
+        assertTrue(dichas.toSet().size >= 16)
+    }
+
+    @Test
+    fun `dos fantasmas que comparten historial no dicen lo mismo seguidos`() {
+        val historial = HistorialFrases()
+        val uno = CharlaFantasma(Random(1), historial = historial)
+        val otro = CharlaFantasma(Random(1), historial = historial)
+        val a = conAmigo(deltaAmigoMs = -500L)
+        uno.decidir(null, a)
+        otro.decidir(null, a)
+        val sector = a.copy(tiempoMs = 11_000L)
+        val primera = uno.decidir(a, sector.copy(sectoresCerrados = 1))
+        val segunda = otro.decidir(a, sector.copy(sectoresCerrados = 1))
+        assertNotNull(primera)
+        assertNotEquals(primera!!.texto, segunda!!.texto)
+    }
+
+    @Test
+    fun `el historial olvida lo mas antiguo al llenarse`() {
+        val h = HistorialFrases(capacidad = 3)
+        listOf("a", "b", "c", "d").forEach(h::anotar)
+        assertEquals(listOf("b", "c", "d"), h.recordadas)
+        assertTrue("a" !in h)
+        assertEquals("d", h.ultima)
+        h.limpiar()
+        assertNull(h.ultima)
+    }
+
+    @Test
+    fun `si todas las frases estan en el historial elige otra que la ultima`() {
+        val h = HistorialFrases(capacidad = 10)
+        listOf("x", "y").forEach(h::anotar)
+        repeat(20) {
+            assertEquals("x", h.elegir(listOf("x", "y"), Random(it)))
+        }
+    }
+
+    @Test
+    fun `el bocadillo dura 4500 ms mas 60 ms por caracter con tope de 8000`() {
+        assertEquals(4_500L, duracionCharlaMs(""))
+        assertEquals(4_500L + 60L * 10, duracionCharlaMs("0123456789"))
+        assertEquals(4_500L + 60L * 40, duracionCharlaMs("x".repeat(40)))
+        // 58 caracteres llegan justo a 7980 ms; 59 ya rozan el tope y 100 se quedan en 8000 ms.
+        assertEquals(7_980L, duracionCharlaMs("x".repeat(58)))
+        assertEquals(TOPE_CHARLA_MS, duracionCharlaMs("x".repeat(59)))
+        assertEquals(TOPE_CHARLA_MS, duracionCharlaMs("x".repeat(100)))
+    }
+
+    @Test
+    fun `la charla que decide el motor trae la duracion de su texto`() {
+        val c = charla()
+        val lista = situacion(tiempoMs = 0L, recorridoM = 0.0, enMarcha = false)
+        c.decidir(null, lista)
+        val dicha = c.decidir(lista, lista.copy(enMarcha = true))
+        assertEquals(duracionCharlaMs(dicha!!.texto), dicha.duracionMs)
+        assertTrue(dicha.duracionMs in BASE_CHARLA_MS..TOPE_CHARLA_MS)
     }
 }

@@ -78,6 +78,11 @@ import app.trombito.rallycopilot.ui.comun.VarianteTarjeta
 import app.trombito.rallycopilot.ui.comun.VarianteVacio
 import app.trombito.rallycopilot.ui.copiloto.BurbujaEscucha
 import app.trombito.rallycopilot.ui.copiloto.CopilotoEnMapa
+import app.trombito.rallycopilot.ui.fuerzas.EstadoMedidorG
+import app.trombito.rallycopilot.ui.fuerzas.LADO_MEDIDOR_G_AMPLIADO
+import app.trombito.rallycopilot.ui.fuerzas.LADO_MEDIDOR_G_AMPLIADO_APAISADO
+import app.trombito.rallycopilot.ui.fuerzas.LocalEstadoMedidorG
+import app.trombito.rallycopilot.ui.fuerzas.MedidorGAmpliado
 import app.trombito.rallycopilot.ui.mapa.cuaderno.ConduccionRoadbook
 import app.trombito.rallycopilot.ui.navegacion.AccesosDestino
 import app.trombito.rallycopilot.ui.navegacion.AccionesNavegacion
@@ -104,6 +109,7 @@ import kotlin.math.roundToInt
 
 const val ETIQUETA_CARGANDO = "mapa-cargando"
 const val ETIQUETA_IR_A_CASA = "mapa-ir-a-casa"
+const val ETIQUETA_IR_AL_TRABAJO = "mapa-ir-al-trabajo"
 const val ETIQUETA_SIN_DATOS = "mapa-sin-datos"
 const val ETIQUETA_DANADOS = "mapa-danados"
 const val ETIQUETA_AVISO = "mapa-aviso"
@@ -153,6 +159,8 @@ data class AccionesMapa(
     val onModoCalor: (ModoCalor) -> Unit = {},
     /** Cierra la ficha de la carretera de la capa de calor tocada en el mapa. */
     val onCerrarCalor: () -> Unit = {},
+    /** Cierra la tarjeta del fantasma o del coche del grupo tocado en el mapa. */
+    val onCerrarMarcador: () -> Unit = {},
     /** La ✕ de la hoja en modo libre: sale del mapa. */
     val onSalir: () -> Unit = {},
     /** Píxeles que tapa la tarjeta del punto elegido (su alto más el margen; 0 sin tarjeta): el mapa los reserva. */
@@ -227,7 +235,13 @@ fun MapaScreen(
     LaunchedEffect(zonaInferior) {
         snapshotFlow { zonaInferior.medidaPx.intValue }.sinRebotes().collect { zonaInferior.establePx.intValue = it }
     }
-    CompositionLocalProvider(LocalSinSenalGps provides estado.sinSenalGps, LocalZonaInferior provides zonaInferior) {
+    // El medidor G ampliado lo conmuta el medidor de la hoja y lo pinta la zona de abajo sobre ella.
+    val medidorG = remember { EstadoMedidorG() }
+    CompositionLocalProvider(
+        LocalSinSenalGps provides estado.sinSenalGps,
+        LocalZonaInferior provides zonaInferior,
+        LocalEstadoMedidorG provides medidorG,
+    ) {
         BoxWithConstraints(modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
             val horizontal = maxWidth > maxHeight
             ZonaMapa(zona.orientada(horizontal), mapa, Modifier.fillMaxSize())
@@ -354,7 +368,7 @@ private fun ZonaConMapa(
         }
         // Con la hoja subida, tocar el mapa la pliega (el fondo va bajo la zona de abajo y los menús).
         if (contenido.desplegableAbierto()) FondoQueCierraElDesplegable { contenido.desplegable.onAbrir(false) }
-        ZonaInferior(contenido, barra)
+        ZonaInferior(contenido)
     }
 }
 
@@ -367,7 +381,7 @@ private fun ZonaMapaContenido.hayDesplegable(): Boolean =
  * ruta o llegada en lugar de la hoja no hay asa: se pliega.
  */
 private fun ZonaMapaContenido.desplegableAbierto(): Boolean =
-    desplegable.abierto && hayDesplegable() && !hayFaseInferior(navegacion.estado)
+    desplegable.abierto && hayDesplegable() && !hayFaseInferior(navegacion.estado) && !esperandoBandera(navegacion)
 
 /**
  * El modo de notas grandes en lugar del mapa: el cuaderno a pantalla casi completa, sin hoja de conducción ni columna
@@ -429,17 +443,15 @@ internal fun hayFaseInferior(nav: NavegacionUiState): Boolean =
  * izquierda con la píldora y los avisos encima y los botones a la derecha. La hoja es arrastrable: su borde sube con
  * el dedo hasta casi arriba del todo y descubre las acciones y la salida en vivo ([ZonaInferiorElastica]); la píldora
  * sube con ella y siempre queda a la vista. Cuando hay una tarjeta de punto, vista previa, llegada o error, ella
- * ocupa el sitio de la hoja. [barra] es el campo «¿A dónde?» (null en el modo de notas grandes, que no lo tiene).
+ * ocupa el sitio de la hoja; en reposo, antes de la bandera, no hay hoja y la tarjeta es la bandera verde.
  */
 @Composable
-private fun BoxScope.ZonaInferior(
-    contenido: ZonaMapaContenido,
-    barra: EstadoBarraDestino?,
-) {
+private fun BoxScope.ZonaInferior(contenido: ZonaMapaContenido) {
     val vista = contenido.vista
     val estado = contenido.estado
     val nav = contenido.navegacion.estado
-    val hoja = !hayFaseInferior(nav)
+    // Sin hoja ni con una tarjeta de fase ni en reposo antes de la bandera.
+    val hoja = !hayFaseInferior(nav) && !esperandoBandera(contenido.navegacion)
     val confirmacion = rememberConfirmacionTerminar()
     // El «atrás» del sistema también pide el segundo toque con el crono o la grabación en marcha, como la ✕.
     val requiere = terminarPideConfirmacion(nav.control, contenido.crono)
@@ -465,9 +477,12 @@ private fun BoxScope.ZonaInferior(
         } else {
             null
         }
-    val laHoja: @Composable () -> Unit = { HojaDeLaZona(contenido, barra, confirmacion, desplegable) }
+    val laHoja: @Composable () -> Unit = { HojaDeLaZona(contenido, confirmacion, desplegable) }
+    // El medidor G ampliado crece sobre la hoja; en apaisado, más pequeño porque sobra menos alto.
+    val ladoMedidor = if (vista.horizontal) LADO_MEDIDOR_G_AMPLIADO_APAISADO else LADO_MEDIDOR_G_AMPLIADO
+    val medidor: @Composable () -> Unit = { MedidorGAmpliado(lado = ladoMedidor) }
     val laterales = insetsSinTeclado().only(WindowInsetsSides.Horizontal)
-    val partes = PartesInferiores(hoja, avisos, pildora, fase, laHoja, estadoHoja)
+    val partes = PartesInferiores(hoja, avisos, pildora, fase, laHoja, estadoHoja, medidor)
     if (vista.horizontal) {
         ZonaInferiorApaisada(contenido, partes, laterales)
     } else {
@@ -498,6 +513,7 @@ internal fun SincronizarHoja(
 }
 
 /** Lo que se pinta abajo del mapa, ya preparado: [hoja] dice si la hoja sustituye a la tarjeta de fase. */
+@Suppress("LongParameterList") // un hueco por cada zona de abajo, agrupados para no pasarlos uno a uno
 private class PartesInferiores(
     val hoja: Boolean,
     val avisos: @Composable () -> Unit,
@@ -505,6 +521,7 @@ private class PartesInferiores(
     val fase: @Composable () -> Unit,
     val laHoja: @Composable () -> Unit,
     val estadoHoja: EstadoHoja,
+    val medidor: @Composable () -> Unit,
 )
 
 /**
@@ -522,7 +539,7 @@ private fun ZonaInferiorApaisada(
     val bordes = laterales.union(insetsSinTeclado().only(WindowInsetsSides.Top))
     Row(Modifier.fillMaxSize().windowInsetsPadding(bordes), verticalAlignment = Alignment.Bottom) {
         if (hoja) {
-            val piezas = PiezasZonaInferior(partes.avisos, partes.pildora, null, partes.laHoja)
+            val piezas = PiezasZonaInferior(partes.avisos, partes.pildora, null, partes.laHoja, partes.medidor)
             ZonaInferiorElastica(piezas, Modifier.width(ANCHO_HOJA_LATERAL).then(medida.fondo), medida.pildora)
         } else {
             Column(Modifier.width(ANCHO_FASE_LATERAL).then(medida.fondo)) {
@@ -559,7 +576,14 @@ private fun BoxScope.ZonaInferiorVertical(
         val compacta = partes.estadoHoja.compacta
         val botones: (@Composable () -> Unit)? =
             if (compacta || contenido.botones.fijos.isEmpty()) null else ({ GrupoDerecho(contenido, Modifier) })
-        val piezas = PiezasZonaInferior(if (compacta) ({}) else partes.avisos, partes.pildora, botones, partes.laHoja)
+        val piezas =
+            PiezasZonaInferior(
+                if (compacta) ({}) else partes.avisos,
+                partes.pildora,
+                botones,
+                partes.laHoja,
+                partes.medidor,
+            )
         ZonaInferiorElastica(piezas, columna.then(medida.fondo), medida.pildora)
     } else {
         Column(columna.then(medida.fondo)) {
@@ -614,11 +638,10 @@ private fun PildoraDelPie(contenido: ZonaMapaContenido) {
     }
 }
 
-/** La hoja de conducción con lo que hace cada uno de sus botones. */
+/** La hoja de conducción con lo que hace cada uno de sus botones (buscar destino lo hace la barra «¿A dónde?»). */
 @Composable
 private fun HojaDeLaZona(
     contenido: ZonaMapaContenido,
-    barra: EstadoBarraDestino?,
     confirmacion: ConfirmacionTerminar,
     desplegable: HojaDesplegable?,
 ) {
@@ -626,12 +649,17 @@ private fun HojaDeLaZona(
     // Con el cronómetro o la grabación en marcha la ✕ pide un segundo toque; si no, un toque basta.
     val requiere = terminarPideConfirmacion(nav.control, contenido.crono)
     HojaConduccion(
-        DatosHoja(contenido.estado, nav.control, contenido.crono, cierreArmado = confirmacion.armada),
+        DatosHoja(
+            contenido.estado,
+            nav.control,
+            contenido.crono,
+            cierreArmado = confirmacion.armada,
+            escuchando = contenido.copiloto.estado.escuchando,
+        ),
         AccionesHoja(
             onSalir = { confirmacion.pulsar(requiere, contenido.acciones.onSalir) },
             onTerminar = { confirmacion.pulsar(requiere, contenido.navegacion.acciones.onTerminar) },
-            onBuscarDestino = barra?.let { { it.pedirFoco() } },
-            onBuscarGuiando = contenido.navegacion.acciones.onAbrirBusqueda,
+            onEscuchar = contenido.copiloto.acciones.onEscuchar,
             onTripACero = contenido.navegacion.acciones.onTripACero,
         ),
         desplegable = desplegable,
@@ -667,6 +695,7 @@ private fun AvisosDelPie(contenido: ZonaMapaContenido) {
     var paradasAbiertas by rememberSaveable { mutableStateOf(false) }
     val fichaCalor = contenido.estado.calor.ficha
     if (fichaCalor != null) TarjetaCalor(fichaCalor, acciones.onCerrarCalor)
+    contenido.estado.marcador?.let { TarjetaMarcadorMapa(it, acciones.onCerrarMarcador) }
     if (vista.permiso != EstadoPermisoUbicacion.CONCEDIDO) {
         TarjetaPermiso(vista.permiso, acciones.onPedirPermiso, acciones.onAbrirAjustes)
     }
@@ -705,6 +734,20 @@ private fun FaseInferior(contenido: ZonaMapaContenido) {
             )
         }
         PanelInferiorNavegacion(nav, navegacion.acciones, contenido.vista.horizontal)
+        // Mapa en reposo (sin tarjeta de punto ni vista previa): la bandera verde arranca la conducción.
+        val sinFase = esperandoBandera(navegacion) && !hayFaseInferior(nav)
+        // Sin permiso de ubicación la bandera no arranca nada: pide el permiso (o abre los ajustes si está bloqueado).
+        val permiso = contenido.vista.permiso
+        val bandera =
+            when {
+                !sinFase -> null
+                permiso == EstadoPermisoUbicacion.CONCEDIDO -> navegacion.acciones.onEmpezarLibre
+                permiso == EstadoPermisoUbicacion.DENEGADO_PERMANENTE -> acciones.onAbrirAjustes
+                else -> acciones.onPedirPermiso
+            }
+        bandera?.let {
+            Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { BanderaDeSalida(it) }
+        }
     }
 }
 
@@ -804,7 +847,7 @@ private fun CabeceraMapa(
                 AccesosDestino(
                     estado = navegacion.estado,
                     onElegir = navegacion.acciones.onElegirDestino,
-                    inicio = { AccesoACasa(navegacion) },
+                    inicio = { AccesosCasaYTrabajo(navegacion) },
                 )
             }
             ListaDestinos(
@@ -830,19 +873,35 @@ private fun CabeceraMapa(
     }
 }
 
-/** Primer acceso rápido bajo la barra «¿A dónde?»: «Ir a casa», si hay casa y no hay nada escrito ni abierto. */
+/**
+ * Primeros accesos rápidos bajo la barra «¿A dónde?»: «Ir a casa» y «Ir al trabajo», cada uno si está fijado y no hay
+ * nada escrito ni abierto.
+ */
 @Composable
-private fun AccesoACasa(navegacion: NavegacionEnMapa) {
+private fun AccesosCasaYTrabajo(navegacion: NavegacionEnMapa) {
     val estado = navegacion.estado
-    val casa = estado.casa ?: return
     if (estado.texto.isNotEmpty() || estado.busqueda !is BusquedaDestino.Inactiva || estado.vistaPrevia != null) return
-    val nombre = stringResource(R.string.navegacion_ui_casa_nombre)
-    ChipIconoWrc(
-        Iconos.Casa,
-        stringResource(R.string.navegacion_ui_ir_a_casa),
-        modifier = Modifier.testTag(ETIQUETA_IR_A_CASA),
-        onClick = { navegacion.acciones.onElegirDestino(Destino(nombre, casa)) },
-    )
+    if (estado.casa == null && estado.trabajo == null) return
+    Row(horizontalArrangement = Arrangement.spacedBy(Espacio.s), verticalAlignment = Alignment.CenterVertically) {
+        estado.casa?.let { casa ->
+            val nombre = stringResource(R.string.navegacion_ui_casa_nombre)
+            ChipIconoWrc(
+                Iconos.Casa,
+                stringResource(R.string.navegacion_ui_ir_a_casa),
+                modifier = Modifier.testTag(ETIQUETA_IR_A_CASA),
+                onClick = { navegacion.acciones.onElegirDestino(Destino(nombre, casa)) },
+            )
+        }
+        estado.trabajo?.let { trabajo ->
+            val nombre = stringResource(R.string.navegacion_ui_trabajo_nombre)
+            ChipIconoWrc(
+                Iconos.Trabajo,
+                stringResource(R.string.navegacion_ui_ir_al_trabajo),
+                modifier = Modifier.testTag(ETIQUETA_IR_AL_TRABAJO),
+                onClick = { navegacion.acciones.onElegirDestino(Destino(nombre, trabajo)) },
+            )
+        }
+    }
 }
 
 /**

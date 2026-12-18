@@ -122,7 +122,20 @@ data class Temporada(
     val records: List<RecordBatido>,
     /** Resumen del mes de `ahoraMs`. */
     val resumenMes: ResumenMes,
+    /** Acumulado por viaje de km, curvas, horquillas, carreteras y racha: lo llevado hasta cada fecha (epoch ms). */
+    val historial: Map<CategoriaHito, List<Pair<Long, Double>>> = emptyMap(),
+    /**
+     * Resumen de cada mes con algún viaje y del mes de `ahoraMs` (aunque no tenga), del más antiguo al más reciente.
+     * Se calcula una vez con los datos ya agregados, sin releer ni reanalizar ningún viaje.
+     */
+    val resumenesPorMes: Map<YearMonth, ResumenMes> = emptyMap(),
 ) {
+    /** Los meses de [resumenesPorMes], del más antiguo al más reciente. */
+    val mesesConResumen: List<YearMonth> get() = resumenesPorMes.keys.toList()
+
+    /** El resumen del [mes] (con viajes, o el de `ahoraMs`); null si no hay nada de ese mes. */
+    fun resumenDe(mes: YearMonth): ResumenMes? = resumenesPorMes[mes]
+
     companion object {
         /**
          * Calcula la temporada con [recorridos] y las [tramos] con sus pasadas, en la [zona] dada y con [ahoraMs]
@@ -139,15 +152,19 @@ data class Temporada(
             val lunes = ordenados.map { lunesDe(fecha(it.fechaMs, zona)) }.distinct()
             val rachas = Progreso.rachasPorSemana(lunes)
             val carreteras = carreterasDistintas(ordenados)
-            val hitos = Progreso.catalogo(series(ordenados, zona, lunes, rachas, carreteras))
+            val series = series(ordenados, zona, lunes, rachas, carreteras)
+            val hitos = Progreso.catalogo(series)
             val km = ordenados.sumOf { it.distanciaM } / M_POR_KM
             val puntos = Progreso.puntos(km, ordenados.sumOf { it.curvas.total }, carreteras.size, lunes.size)
             val records = records(tramos)
+            val porMes = kmPorMes(ordenados, zona)
+            val mesActual = YearMonth.from(hoy)
+            val mesesConResumen = (porMes.map { it.mes } + mesActual).distinct().sorted()
             return Temporada(
                 kmTotales = km,
                 viajes = ordenados.size,
                 kmPorSemana = kmPorSemana(ordenados, zona, hoy),
-                kmPorMes = kmPorMes(ordenados, zona),
+                kmPorMes = porMes,
                 racha = Racha(rachaActual(lunes, rachas, hoy), rachas.maxOrNull() ?: 0),
                 hitos = hitos,
                 siguienteHito = hitos.filter { !it.conseguido }.maxByOrNull { it.progreso },
@@ -155,7 +172,9 @@ data class Temporada(
                 puntos = puntos,
                 nivel = Progreso.nivel(puntos),
                 records = records,
-                resumenMes = resumenMes(ordenados, zona, YearMonth.from(hoy), hitos, records),
+                resumenMes = resumenMes(ordenados, zona, mesActual, hitos, records),
+                historial = series.mapValues { it.value.puntos },
+                resumenesPorMes = mesesConResumen.associateWith { resumenMes(ordenados, zona, it, hitos, records) },
             )
         }
 

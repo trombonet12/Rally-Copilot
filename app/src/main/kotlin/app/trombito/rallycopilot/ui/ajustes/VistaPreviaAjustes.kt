@@ -60,7 +60,7 @@ private const val PASO_METROS = 10
  * (baja la fuente hasta unos 13 sp o pasa a dos líneas) en vez de acabar en «DERECHA 4 LAR…».
  */
 private val MEDIDAS_PREVISTA_REDUCIDA =
-    Medidas(32.dp, 20.sp, 22.dp, ParalelogramoShape(6.dp), 14.dp, lineas = 2, abreviar = false, distancia = true)
+    Medidas(32.dp, 20.sp, 22.dp, ParalelogramoShape(6.dp), 14.dp, lineas = 2, distancia = true)
 
 /** La nota que se enseña y se canta de ejemplo: «derecha 4 larga, cincuenta». */
 internal object NotaEjemplo {

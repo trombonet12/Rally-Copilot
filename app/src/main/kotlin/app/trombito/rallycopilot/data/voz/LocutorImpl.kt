@@ -7,6 +7,7 @@ import app.trombito.rallycopilot.domain.voz.PrioridadVoz
 import app.trombito.rallycopilot.domain.voz.VelocidadHabla
 import app.trombito.rallycopilot.domain.voz.VozCopiloto
 import app.trombito.rallycopilot.motor.voz.LlamadasNotas
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
@@ -87,6 +88,9 @@ class LocutorImpl(
 
     @Volatile private var velocidad = VelocidadHabla.NORMAL
 
+    /** La última voz pedida y no instalada de la que ya se avisó en el registro (una sola vez por voz). */
+    @Volatile private var vozSustituidaAvisada: VozCopiloto? = null
+
     @Volatile private var volumenPorcentaje = GananciaPcm.NORMAL
 
     private val turnoSintesis = Mutex()
@@ -157,7 +161,12 @@ class LocutorImpl(
         if (limpio.isBlank()) return
         if (limpio != texto.trimEnd()) registro.info(ETIQUETA, "voz conector colgante quitado original=$texto")
         registro.info(ETIQUETA, "voz dice=$limpio prioridad=${prioridad.name.lowercase()}")
-        encolar(Peticion(vozDisponible(voz), limpio, velocidad, caducaMs), prioridad)
+        val efectiva = vozDisponible(voz)
+        if (efectiva != voz && vozSustituidaAvisada != voz) {
+            registro.aviso(ETIQUETA, "voz no instalada voz=${voz.name} se usa=${efectiva.name}")
+            vozSustituidaAvisada = voz
+        }
+        encolar(Peticion(efectiva, limpio, velocidad, caducaMs), prioridad)
     }
 
     private fun encolar(
@@ -296,6 +305,16 @@ class LocutorImpl(
     private suspend fun hablar(peticion: Peticion) {
         try {
             reproducirVigente(peticion)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (
+            @Suppress("TooGenericExceptionCaught") e: Exception,
+        ) {
+            // Cualquier otro fallo (audio, nativo, disco) no puede matar el bucle del hablante: sin esto la voz
+            // quedaba muda el resto del viaje y el registro no decía por qué.
+            Log.w(TAG, "Fallo inesperado al hablar", e)
+            registro.error(TAG, "voz error inesperado tipo=${e.javaClass.simpleName}")
+            registrarCortada(peticion, "error_inesperado")
         } finally {
             synchronized(lockTurnos) { estaHablando.value = esperaDeVoz.isNotEmpty() }
         }
@@ -308,6 +327,7 @@ class LocutorImpl(
                 val conGanancia = GananciaPcm.aplicar(muestras, volumenPorcentaje)
                 reproductor.reproducir(conGanancia, sintetizador.frecuenciaHz(peticion.voz))
             } else {
+                registro.aviso(ETIQUETA, "voz foco de audio denegado")
                 registrarCortada(peticion, "sin_foco")
             }
         } catch (e: ErrorSintesis) {

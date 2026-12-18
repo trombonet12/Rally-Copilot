@@ -38,6 +38,25 @@ class EdicionesFalsas : RepositorioEdiciones {
         visibles.value = visibles.value.filterNot { it.tramoId == tramoId }
     }
 
+    // Como el DAO: la de mayor marca de tiempo del tramo (a igualdad, la guardada más tarde).
+    override suspend fun borrarUltimaDeTramo(tramoId: String): Boolean {
+        val ultima =
+            visibles.value
+                .withIndex()
+                .filter { it.value.tramoId == tramoId }
+                .maxWithOrNull(compareBy({ it.value.marcaTiempoMs }, { it.index }))
+                ?: return false
+        visibles.value = visibles.value.filterIndexed { i, _ -> i != ultima.index }
+        return true
+    }
+
+    override suspend fun borrarUltimaSinTramo(): Boolean {
+        val ultima =
+            sinTramo.withIndex().maxWithOrNull(compareBy({ it.value.marcaTiempoMs }, { it.index })) ?: return false
+        sinTramo.removeAt(ultima.index)
+        return true
+    }
+
     /** Los tramos a los que se pidió anclar las pendientes (null = descartarlas). */
     val anclajes = mutableListOf<String?>()
 

@@ -26,7 +26,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
@@ -57,7 +56,6 @@ import app.trombito.rallycopilot.motor.notas.FrasesNota
 import app.trombito.rallycopilot.motor.notas.Nota
 import app.trombito.rallycopilot.motor.notas.TipoAviso
 import app.trombito.rallycopilot.ui.analisis.formatearKmDesdeM
-import app.trombito.rallycopilot.ui.comun.CargandoWrc
 import app.trombito.rallycopilot.ui.comun.ChipIconoWrc
 import app.trombito.rallycopilot.ui.comun.EstadoVacioWrc
 import app.trombito.rallycopilot.ui.comun.Iconos
@@ -111,6 +109,7 @@ data class AccionesEditarTramo(
     val onSoltarCorte: () -> Unit = {},
     val onMicrosectores: (Int) -> Unit = {},
     val onRestaurar: () -> Unit = {},
+    val onDeshacer: () -> Unit = {},
     val onAplicar: (Nota) -> Unit = {},
     val onQuitar: () -> Unit = {},
     val onFusionar: () -> Unit = {},
@@ -152,6 +151,7 @@ fun EditarTramoScreen(
         onVolver = acciones.onVolver,
         modifier = modifier,
         acciones = {
+            BotonDeshacer(estado.deshacibles, acciones.onDeshacer)
             IconButton(
                 onClick = acciones.onAyudaNotas,
                 modifier = Modifier.size(48.dp).testTag(ETIQUETA_EDITAR_AYUDA),
@@ -167,7 +167,7 @@ fun EditarTramoScreen(
         val datos = estado.datos
         when {
             estado.cargando || (datos == null && estado.encontrado) -> {
-                Cargando()
+                CargandoTramo(ETIQUETA_EDITAR_CARGANDO)
             }
 
             datos == null -> {
@@ -193,13 +193,6 @@ fun EditarTramoScreen(
                 extras = extrasDelEditor(abierto, datos?.hoja?.notas.orEmpty(), acciones),
             )
         }
-    }
-}
-
-@Composable
-private fun Cargando() {
-    Box(Modifier.fillMaxSize().testTag(ETIQUETA_EDITAR_CARGANDO), contentAlignment = Alignment.Center) {
-        CargandoWrc(stringResource(R.string.edicion_cargando))
     }
 }
 
@@ -414,11 +407,7 @@ private fun ListaNotas(
         }
         item { SelectorMicrosectores(estado.microsectoresPorKm, acciones.onMicrosectores) }
         if ((estado.datos?.editadas ?: 0) > 0) {
-            item {
-                TextButton(onClick = acciones.onRestaurar, modifier = Modifier.testTag(ETIQUETA_EDITAR_RESTAURAR)) {
-                    Text(stringResource(R.string.edicion_restaurar))
-                }
-            }
+            item { BotonRestaurar(estado.datos?.editadas ?: 0, acciones.onRestaurar) }
         }
     }
 }

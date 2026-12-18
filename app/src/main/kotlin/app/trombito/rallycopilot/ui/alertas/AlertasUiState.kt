@@ -2,6 +2,9 @@ package app.trombito.rallycopilot.ui.alertas
 
 import androidx.annotation.DrawableRes
 import androidx.compose.runtime.Immutable
+import app.trombito.rallycopilot.motor.alertas.GravedadIncidencia
+import app.trombito.rallycopilot.motor.alertas.MatizIncidencia
+import app.trombito.rallycopilot.motor.alertas.SubtipoIncidencia
 import app.trombito.rallycopilot.motor.alertas.TipoIncidencia
 import app.trombito.rallycopilot.motor.geo.PuntoGeo
 import java.time.Instant
@@ -26,6 +29,7 @@ sealed interface AvisoAlerta {
         val tipo: TipoIncidencia,
         val carretera: String?,
         override val distanciaM: Int,
+        val subtipo: SubtipoIncidencia? = null,
     ) : AvisoAlerta
 }
 
@@ -66,7 +70,11 @@ data class DetalleIncidencia(
     val comentario: String? = null,
 )
 
-/** Un marcador de incidencia en el mapa. [lat]/[lon] es el punto (el inicio si es un tramo). */
+/**
+ * Un marcador de incidencia en el mapa. [lat]/[lon] es el punto (el inicio si es un tramo). [subtipo] y [matiz] afinan
+ * el icono y el bocadillo; [gravedad] decide el rombo rojo (junto al tipo) y [programada] es una obra que aún no ha
+ * empezado (borde discontinuo).
+ */
 @Immutable
 data class MarcadorIncidencia(
     val id: String,
@@ -79,6 +87,10 @@ data class MarcadorIncidencia(
     val detalle: DetalleIncidencia = DetalleIncidencia(),
     /** De qué fuente viene («DGT», «SCT», «Trafikoa»); null si no se sabe (se dice DGT). */
     val fuente: String? = null,
+    val subtipo: SubtipoIncidencia? = null,
+    val matiz: MatizIncidencia? = null,
+    val gravedad: GravedadIncidencia? = null,
+    val programada: Boolean = false,
 )
 
 /**
@@ -163,6 +175,9 @@ sealed interface ContenidoBocadillo {
         val completo: Boolean = false,
         val antiguedadMs: Long? = null,
         val fuente: String? = null,
+        val subtipo: SubtipoIncidencia? = null,
+        val matiz: MatizIncidencia? = null,
+        val programada: Boolean = false,
     ) : ContenidoBocadillo
 
     /** Radar fijo o zona de radar móvil tocados: su [clase], el límite y el sentido que vigila ([rumboGrados]). */

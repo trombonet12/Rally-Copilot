@@ -151,12 +151,12 @@ private fun PasoDeNormas(onAceptar: () -> Unit) {
                 R.string.comunidad_norma_datos,
             )
             FilaNorma(
-                IconosComunidad.Grupo,
+                Iconos.Grupo,
                 R.string.comunidad_norma_quien_titulo,
                 R.string.comunidad_norma_quien,
             )
             FilaNorma(
-                IconosComunidad.Candado,
+                Iconos.Candado,
                 R.string.comunidad_norma_movil_titulo,
                 R.string.comunidad_norma_movil,
             )

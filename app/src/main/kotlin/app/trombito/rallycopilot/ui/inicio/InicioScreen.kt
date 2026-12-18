@@ -47,7 +47,6 @@ import app.trombito.rallycopilot.R
 import app.trombito.rallycopilot.ui.comun.FondoWrc
 import app.trombito.rallycopilot.ui.comun.Iconos
 import app.trombito.rallycopilot.ui.comun.TarjetaWrc
-import app.trombito.rallycopilot.ui.comunidad.IconosComunidad
 import app.trombito.rallycopilot.ui.theme.Ayuda
 import app.trombito.rallycopilot.ui.theme.Espacio
 import app.trombito.rallycopilot.ui.theme.EtiquetaIcono
@@ -280,7 +279,7 @@ private fun EntradaInicio.icono(): ImageVector =
     when (this) {
         EntradaInicio.CONDUCIR -> Iconos.Rumbo
         EntradaInicio.MIS_CARRETERAS -> Iconos.Curvas
-        EntradaInicio.GRUPOS -> IconosComunidad.Grupo
+        EntradaInicio.GRUPOS -> Iconos.Grupo
         EntradaInicio.PERFIL -> Iconos.Piloto
         EntradaInicio.AJUSTES -> Iconos.Deslizadores
     }

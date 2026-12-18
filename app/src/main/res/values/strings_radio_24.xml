@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Ajustes > Voz: efecto walkie de las notas de voz del grupo. -->
+    <string name="ajustes_efecto_walkie_titulo">Efecto walkie</string>
+    <string name="ajustes_efecto_walkie_corto">Voz del grupo con sonido de radio</string>
+    <string name="ajustes_efecto_walkie_info">Las notas de voz de tu grupo suenan como por un walkie: voz filtrada, un bip al empezar y, al acabar, un pitido seguido de un instante de estática. Apagado, suenan tal cual se grabaron. Vale desde la siguiente nota que llegue.</string>
+</resources>

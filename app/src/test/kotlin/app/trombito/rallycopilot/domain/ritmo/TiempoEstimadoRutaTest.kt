@@ -33,6 +33,13 @@ class TiempoEstimadoRutaTest {
     }
 
     @Test
+    fun `la espera de las paradas se suma multiplicada por el factor personal`() {
+        assertEquals(150.0 * 1.2 + 26.0 * 1.2, ruta.tiempoEstimadoS(PerfilRitmo(factorPersonal = 1.2), 26.0), 1e-9)
+        val sinManiobras = ruta.copy(maniobras = emptyList())
+        assertEquals(150.0 * 1.12 + 10.0 * 1.12, sinManiobras.tiempoEstimadoS(PerfilRitmo(), 10.0), 1e-9)
+    }
+
+    @Test
     fun `una via conocida y lenta alarga el tiempo`() {
         val lenta = PerfilRitmo(mapOf(IdVia("Ma-13") to RitmoVia(25.0, pasadas = 3, km = 9.0)))
 

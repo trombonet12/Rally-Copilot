@@ -55,6 +55,8 @@ data class EditarTramoUiState(
     val centrarVersion: Int = 0,
     /** La elección actual pide centrar el mapa (viene de la lista); la del mapa no mueve la cámara. */
     val centrarSeleccion: Boolean = false,
+    /** Ediciones hechas en esta sesión que se pueden deshacer (la pila vive solo mientras se edita). */
+    val deshacibles: Int = 0,
 )
 
 /** La nota elegida y cuántas veces se ha pedido centrarla. */
@@ -70,6 +72,7 @@ private class Locales(
     val microsectores: Int?,
     val estilo: String?,
     val seleccion: Seleccion,
+    val deshacibles: Int,
 )
 
 /**
@@ -96,10 +99,13 @@ class EditarTramoViewModel
         private val estiloMapa = MutableStateFlow<String?>(null)
         private val seleccion = MutableStateFlow(Seleccion())
 
+        /** Las escrituras en serie y la pila en memoria de lo guardado en esta sesión (se borra al salir). */
+        private val escrituras = PilaEdiciones(editor, tramoId, viewModelScope)
+
         private val tramoEditable = editor.observar(tramoId)
 
         private val locales =
-            combine(sectoresLocales, microsectoresLocales, estiloMapa, seleccion, ::Locales)
+            combine(sectoresLocales, microsectoresLocales, estiloMapa, seleccion, escrituras.deshacibles, ::Locales)
 
         val uiState: StateFlow<EditarTramoUiState> =
             combine(tramoEditable, editando, locales, ajustes.ajustes) { datos, abierto, local, preferencias ->
@@ -121,6 +127,7 @@ class EditarTramoViewModel
                     seleccionM = local.seleccion.posicionM,
                     centrarVersion = local.seleccion.centrarVersion,
                     centrarSeleccion = local.seleccion.centrar,
+                    deshacibles = local.deshacibles,
                 )
             }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(PARADA_MS), EditarTramoUiState())
 
@@ -180,12 +187,18 @@ class EditarTramoViewModel
         }
 
         /** Quita el aviso suelto que está en [posicionM]. */
-        fun onQuitarAviso(posicionM: Double) {
-            viewModelScope.launch { editor.editar(tramoId, posicionM, AccionEdicion.QuitarAviso) }
+        fun onQuitarAviso(posicionM: Double) = escrituras.editar(posicionM, AccionEdicion.QuitarAviso)
+
+        /** Deshace la última edición de esta sesión; se puede repetir hasta vaciar la pila. */
+        fun onDeshacer() {
+            seleccion.value = Seleccion() // la nota elegida puede haber dejado de existir
+            escrituras.deshacer()
         }
 
+        /** Borra todas las ediciones del tramo (la pantalla ya ha pedido confirmación). */
         fun onRestaurar() {
-            viewModelScope.launch { editor.restaurar(tramoId) }
+            seleccion.value = Seleccion()
+            escrituras.restaurar()
         }
 
         /** Arrastra el corte [indice] a [metros] (sin pasar de los vecinos); no se guarda hasta [onSoltarCorte]. */
@@ -225,7 +238,7 @@ class EditarTramoViewModel
             accion: AccionEdicion,
         ) {
             editando.value = null
-            viewModelScope.launch { editor.editar(tramoId, posicionM, accion) }
+            escrituras.editar(posicionM, accion)
         }
 
         private fun volverALosGuardados() {

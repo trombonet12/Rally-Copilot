@@ -47,10 +47,10 @@ import androidx.compose.ui.text.style.TextOverflow
 import app.trombito.rallycopilot.R
 import app.trombito.rallycopilot.ui.comun.CuerpoBotonMapa
 import app.trombito.rallycopilot.ui.comun.HojaInferiorWrc
+import app.trombito.rallycopilot.ui.comun.Iconos
 import app.trombito.rallycopilot.ui.comun.TarjetaWrc
 import app.trombito.rallycopilot.ui.comun.VarianteTarjeta
 import app.trombito.rallycopilot.ui.comunidad.GrupoElegible
-import app.trombito.rallycopilot.ui.comunidad.IconosComunidad
 import app.trombito.rallycopilot.ui.comunidad.SalirJuntosUi
 import app.trombito.rallycopilot.ui.theme.Ayuda
 import app.trombito.rallycopilot.ui.theme.Espacio
@@ -115,7 +115,7 @@ internal fun BotonSalirJuntos(
         etiqueta = etiqueta,
     ) {
         Icon(
-            imageVector = IconosComunidad.Grupo,
+            imageVector = Iconos.Grupo,
             contentDescription = null,
             tint = if (salir.conRutaGuiada) SobreMapa.acento else SobreMapa.texto,
             modifier = Modifier.size(Medidas.iconoCabecera),
@@ -217,7 +217,7 @@ private fun FilaGrupo(
         horizontalArrangement = Arrangement.spacedBy(Espacio.m),
     ) {
         Icon(
-            imageVector = IconosComunidad.Grupo,
+            imageVector = Iconos.Grupo,
             contentDescription = null,
             tint = MaterialTheme.colorScheme.primary,
             modifier = Modifier.size(Medidas.iconoLista),

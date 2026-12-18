@@ -1,5 +1,6 @@
 package app.trombito.rallycopilot.ui.mapa
 
+import android.Manifest
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -13,6 +14,7 @@ import app.trombito.rallycopilot.domain.vias.ViaActual
 import app.trombito.rallycopilot.motor.ruta.EstadoRuta
 import app.trombito.rallycopilot.ui.comun.BancoCompose
 import app.trombito.rallycopilot.ui.comun.LimpiezaCompose
+import app.trombito.rallycopilot.ui.copiloto.ETIQUETA_MICROFONO_BOTON
 import app.trombito.rallycopilot.ui.navegacion.ETIQUETA_BUSCAR_GUIANDO
 import app.trombito.rallycopilot.ui.navegacion.ETIQUETA_SALIR_MAPA
 import app.trombito.rallycopilot.ui.navegacion.ETIQUETA_TERMINAR
@@ -36,6 +38,8 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
+import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 
 private const val ETIQUETA_HOJA_PRUEBA = "panel"
@@ -48,15 +52,13 @@ class HojaConduccionTest {
     private val banco = BancoCompose()
     private var salidas = 0
     private var terminadas = 0
-    private var busquedasLibres = 0
-    private var busquedasGuiando = 0
+    private var escuchas = 0
 
     private val acciones =
         AccionesHoja(
             onSalir = { salidas++ },
             onTerminar = { terminadas++ },
-            onBuscarDestino = { busquedasLibres++ },
-            onBuscarGuiando = { busquedasGuiando++ },
+            onEscuchar = { escuchas++ },
         )
 
     private val via = ViaActual("Carretera de Valldemossa", "Ma-1110", 50)
@@ -118,7 +120,7 @@ class HojaConduccionTest {
     @Test
     fun `mantener pulsados los km pone el trip a cero y confirma un momento`() {
         var reinicios = 0
-        poner(libre, acc = AccionesHoja({}, {}, {}, {}, onTripACero = { reinicios++ }))
+        poner(libre, acc = AccionesHoja({}, {}, {}, onTripACero = { reinicios++ }))
 
         banco.mantener(banco.conEtiqueta(ETIQUETA_KM_RECORRIDOS))
 
@@ -135,7 +137,7 @@ class HojaConduccionTest {
     @Test
     fun `un toque corto en los km no reinicia el trip`() {
         var reinicios = 0
-        poner(libre, acc = AccionesHoja({}, {}, {}, {}, onTripACero = { reinicios++ }))
+        poner(libre, acc = AccionesHoja({}, {}, {}, onTripACero = { reinicios++ }))
 
         banco.mantener(banco.conEtiqueta(ETIQUETA_KM_RECORRIDOS), ms = 50L)
 
@@ -146,7 +148,7 @@ class HojaConduccionTest {
     @Test
     fun `la accion de accesibilidad pone el trip a cero igual que la pulsacion larga`() {
         var reinicios = 0
-        poner(libre, acc = AccionesHoja({}, {}, {}, {}, onTripACero = { reinicios++ }))
+        poner(libre, acc = AccionesHoja({}, {}, {}, onTripACero = { reinicios++ }))
         val acciones = banco.conEtiqueta(ETIQUETA_KM_RECORRIDOS).config.getOrNull(SemanticsActions.CustomActions)
 
         assertEquals(listOf("Poner el trip a cero"), acciones!!.map { it.label })
@@ -159,7 +161,7 @@ class HojaConduccionTest {
 
     @Test
     fun `sin accion de reinicio los km no se pueden pulsar ni tienen accion de accesibilidad`() {
-        poner(libre, acc = AccionesHoja({}, {}, {}, {}))
+        poner(libre, acc = AccionesHoja({}, {}, {}))
 
         banco.mantener(banco.conEtiqueta(ETIQUETA_KM_RECORRIDOS))
 
@@ -221,8 +223,8 @@ class HojaConduccionTest {
         poner(libre, estado { copy(via = largo) })
         val km = banco.conEtiqueta(ETIQUETA_KM_RECORRIDOS).boundsInRoot
         val via = banco.conEtiqueta(ETIQUETA_VIA).boundsInRoot
-        val buscar = banco.conEtiqueta(ETIQUETA_BUSCAR_DESTINO).boundsInRoot
-        assertTrue("los km no se meten bajo la lupa", km.right <= buscar.left)
+        val microfono = banco.conEtiqueta(ETIQUETA_MICROFONO_BOTON).boundsInRoot
+        assertTrue("los km no se meten bajo el micrófono", km.right <= microfono.left)
         assertTrue("la vía cede ancho a los km", via.right <= km.left)
     }
 
@@ -234,28 +236,44 @@ class HojaConduccionTest {
     }
 
     @Test
-    fun `la X de libre cierra el mapa y la lupa lleva al campo de destino`() {
+    fun `la X de libre cierra el mapa y el microfono de la derecha escucha`() {
+        shadowOf(RuntimeEnvironment.getApplication()).grantPermissions(Manifest.permission.RECORD_AUDIO)
         poner(libre)
         assertFalse(banco.hay(ETIQUETA_TERMINAR))
         val salir = banco.conEtiqueta(ETIQUETA_SALIR_MAPA)
         assertTrue(salir.size.width >= 48 * 3 && salir.size.height >= 48 * 3)
         assertEquals("Cerrar el mapa", banco.descripcion(salir))
         banco.pulsar(salir)
-        banco.pulsar(banco.conEtiqueta(ETIQUETA_BUSCAR_DESTINO))
+        val microfono = banco.conEtiqueta(ETIQUETA_MICROFONO_BOTON)
+        assertTrue(microfono.size.width >= 48 * 3 && microfono.size.height >= 48 * 3)
+        banco.pulsar(microfono)
         assertEquals(1, salidas)
-        assertEquals(1, busquedasLibres)
+        assertEquals(1, escuchas)
         assertEquals(0, terminadas)
     }
 
     @Test
-    fun `sin campo de destino la lupa no se pinta pero el hueco se conserva`() {
-        poner(libre, acc = AccionesHoja({}, {}, null, {}))
-        assertFalse(banco.hay(ETIQUETA_BUSCAR_DESTINO))
-        assertTrue(banco.hay(ETIQUETA_SALIR_MAPA))
+    fun `la lupa ya no esta en la hoja, buscar es la barra de destino o una accion del desplegable`() {
+        poner(libre)
+        assertFalse(banco.hay(ETIQUETA_BUSCAR_GUIANDO))
+        poner(guiando())
+        assertFalse(banco.hay(ETIQUETA_BUSCAR_GUIANDO))
+        assertTrue("el micrófono sigue guiando", banco.hay(ETIQUETA_MICROFONO_BOTON))
     }
 
     @Test
-    fun `guiando enseña el tiempo restante, los km y la hora, la X termina y la lupa busca`() {
+    fun `el microfono va a la derecha de la fila, dentro de la hoja`() {
+        poner(libre)
+        val salir = banco.conEtiqueta(ETIQUETA_SALIR_MAPA).boundsInRoot
+        val microfono = banco.conEtiqueta(ETIQUETA_MICROFONO_BOTON).boundsInRoot
+        val hoja = banco.conEtiqueta(ETIQUETA_HOJA_PRUEBA).boundsInRoot
+        assertTrue("el micrófono a la derecha de la ✕", microfono.left > salir.right)
+        assertTrue("dentro de la hoja", microfono.right <= hoja.right)
+    }
+
+    @Test
+    fun `guiando enseña el tiempo restante, los km y la hora, la X termina y el microfono escucha`() {
+        shadowOf(RuntimeEnvironment.getApplication()).grantPermissions(Manifest.permission.RECORD_AUDIO)
         poner(guiando())
         assertEquals(listOf("17 min"), textos(ETIQUETA_PIE_TIEMPO))
         assertEquals(listOf("9,6 km"), textos(ETIQUETA_PIE_DISTANCIA))
@@ -263,9 +281,9 @@ class HojaConduccionTest {
         assertTrue(banco.hay(ETIQUETA_PIE_GUIADO))
         assertFalse(banco.hay(ETIQUETA_SALIR_MAPA))
         banco.pulsar(banco.conEtiqueta(ETIQUETA_TERMINAR))
-        banco.pulsar(banco.conEtiqueta(ETIQUETA_BUSCAR_GUIANDO))
+        banco.pulsar(banco.conEtiqueta(ETIQUETA_MICROFONO_BOTON))
         assertEquals(1, terminadas)
-        assertEquals(1, busquedasGuiando)
+        assertEquals(1, escuchas)
         assertEquals(0, salidas)
     }
 

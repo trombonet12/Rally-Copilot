@@ -11,6 +11,7 @@ import app.trombito.rallycopilot.domain.ruta.ResultadoRuta
 import app.trombito.rallycopilot.domain.ubicacion.FuenteUbicacion
 import app.trombito.rallycopilot.motor.geo.PuntoGeo
 import app.trombito.rallycopilot.motor.notas.TipoAviso
+import app.trombito.rallycopilot.motor.ruta.FrenoRecalculo
 import app.trombito.rallycopilot.motor.vias.NodoAviso
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -66,6 +67,7 @@ class NotasSesionTest {
                 publicar = { _: EstadoNavegacion -> },
                 motivoSinGps = "sin GPS",
                 fabricaNotas = fabrica,
+                frenoRecalculo = { FrenoRecalculo(0, 0, 0.0) },
             )
         return Escenario(notas, fallos, fuenteContexto, sesion)
     }

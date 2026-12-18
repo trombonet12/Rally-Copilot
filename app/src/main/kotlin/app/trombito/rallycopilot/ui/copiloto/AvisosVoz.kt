@@ -10,10 +10,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.graphics.vector.addPathNodes
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -66,7 +63,7 @@ internal fun InterruptoresAvisos(
             prueba = ETIQUETA_AVISAR_INCIDENCIAS,
         )
         InterruptorAviso(
-            icono = { Icon(IconosVoz.Velocimetro, null, Modifier.size(LADO_ICONO)) },
+            icono = { Icon(Iconos.Velocimetro, null, Modifier.size(LADO_ICONO)) },
             descripcion = stringResource(R.string.avisos_velocidad_descripcion),
             etiqueta = stringResource(R.string.avisos_velocidad),
             activado = velocidad,
@@ -206,33 +203,5 @@ private fun VelocidadHabla.descripcion(): Int =
 private fun VelocidadHabla.icono(): ImageVector =
     when (this) {
         VelocidadHabla.NORMAL -> Iconos.Empezar
-        VelocidadHabla.RAPIDA -> IconosVoz.Rapida
+        VelocidadHabla.RAPIDA -> Iconos.AvanceRapido
     }
-
-/** Iconos de Material (Apache 2.0) como vectores propios: velocímetro y avance rápido (▶▶). */
-internal object IconosVoz {
-    val Velocimetro: ImageVector by lazy {
-        icono(
-            "Velocimetro",
-            "M20.38,8.57l-1.23,1.85a8,8 0,0 1,-0.22 7.58H5.07A8,8 0,0 1,15.58 6.85l1.85,-1.23A10,10 0,0 0,3.35 19" +
-                "a2,2 0,0 0,1.72 1h13.85a2,2 0,0 0,1.74 -1,10 10,0 0,0 -0.27,-10.44zM10.59,15.41a2,2 0,0 0,2.83 0" +
-                "l5.66,-8.49 -8.49,5.66a2,2 0,0 0,0 2.83z",
-        )
-    }
-
-    val Rapida: ImageVector by lazy { icono("Rapida", "M4,18l8.5,-6L4,6v12zM13,6v12l8.5,-6L13,6z") }
-
-    private fun icono(
-        nombre: String,
-        trazado: String,
-    ): ImageVector =
-        ImageVector
-            .Builder(
-                name = nombre,
-                defaultWidth = 24.dp,
-                defaultHeight = 24.dp,
-                viewportWidth = 24f,
-                viewportHeight = 24f,
-            ).apply { addPath(pathData = addPathNodes(trazado), fill = SolidColor(Color.Black)) }
-            .build()
-}

@@ -38,6 +38,7 @@ import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import app.trombito.rallycopilot.R
 import app.trombito.rallycopilot.ui.comun.EstadoVacioWrc
+import app.trombito.rallycopilot.ui.comun.Iconos
 import app.trombito.rallycopilot.ui.comun.PantallaWrc
 import app.trombito.rallycopilot.ui.comun.VarianteVacio
 import app.trombito.rallycopilot.ui.theme.Ayuda
@@ -81,7 +82,7 @@ fun EscanearScreen(
         when {
             permiso.estado == EstadoPermisoCamara.EXPLICAR -> {
                 EstadoVacioWrc(
-                    icono = IconosComunidad.Camara,
+                    icono = Iconos.Camara,
                     titulo = stringResource(R.string.comunidad_camara_titulo),
                     texto = stringResource(R.string.comunidad_camara_texto),
                     etiqueta = ETIQUETA_ESCANEAR_EXPLICAR,
@@ -94,7 +95,7 @@ fun EscanearScreen(
 
             permiso.estado == EstadoPermisoCamara.DENEGADO_PERMANENTE -> {
                 EstadoVacioWrc(
-                    icono = IconosComunidad.Camara,
+                    icono = Iconos.Camara,
                     titulo = stringResource(R.string.comunidad_camara_denegada_titulo),
                     texto = stringResource(R.string.comunidad_camara_denegada_texto),
                     etiqueta = ETIQUETA_ESCANEAR_DENEGADO,
@@ -107,7 +108,7 @@ fun EscanearScreen(
 
             fallo -> {
                 EstadoVacioWrc(
-                    icono = IconosComunidad.Camara,
+                    icono = Iconos.Camara,
                     titulo = stringResource(R.string.comunidad_camara_titulo),
                     texto = stringResource(R.string.comunidad_camara_fallo),
                     etiqueta = ETIQUETA_ESCANEAR_FALLO,

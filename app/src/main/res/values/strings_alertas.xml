@@ -12,6 +12,27 @@
     <string name="alerta_incidencia_corte">Carretera cortada</string>
     <string name="alerta_incidencia_meteo">Peligro por el tiempo</string>
     <string name="alerta_incidencia_otra">Incidencia</string>
+    <!-- Subtipos de incidencia (título del banner y del bocadillo, y descripción de TalkBack) -->
+    <string name="alerta_subtipo_desprendimiento">Desprendimientos</string>
+    <string name="alerta_subtipo_inundacion">Inundación</string>
+    <string name="alerta_subtipo_nieve">Nieve o hielo</string>
+    <string name="alerta_subtipo_niebla">Niebla</string>
+    <string name="alerta_subtipo_viento">Viento fuerte</string>
+    <string name="alerta_subtipo_averiado">Vehículo averiado</string>
+    <string name="alerta_subtipo_incendio">Incendio</string>
+    <string name="alerta_subtipo_objeto">Objeto en la calzada</string>
+    <string name="alerta_subtipo_vertido">Vertido en la calzada</string>
+    <string name="alerta_subtipo_evento">Prueba o evento</string>
+    <string name="alerta_subtipo_vehiculo_especial">Vehículo especial</string>
+    <string name="alerta_subtipo_firme">Firme en mal estado</string>
+    <!-- Matices de una incidencia (junto al tipo en el bocadillo) -->
+    <string name="alerta_matiz_carril_cortado">Carril cortado</string>
+    <string name="alerta_matiz_circulacion_alterna">Circulación alterna</string>
+    <string name="alerta_matiz_desvio">Desvío</string>
+    <string name="alerta_matiz_carril_estrecho">Carril estrecho</string>
+    <string name="alerta_matiz_limite">Límite temporal de velocidad</string>
+    <!-- Título del bocadillo de una obra programada (aún no ha empezado; su rombo lleva borde discontinuo) -->
+    <string name="alerta_incidencia_programada">%1$s, programada</string>
     <string name="alerta_descripcion_a_distancia">%1$s, a %2$s</string>
     <string name="alerta_descripcion_aqui">%1$s, en este punto</string>
     <string name="alerta_descripcion_en_carretera">%1$s en %2$s</string>

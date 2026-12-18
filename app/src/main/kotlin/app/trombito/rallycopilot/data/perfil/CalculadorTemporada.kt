@@ -6,6 +6,7 @@ import app.trombito.rallycopilot.data.vias.DatosVias
 import app.trombito.rallycopilot.data.vias.FuenteVias
 import app.trombito.rallycopilot.data.vias.PuntosDeViajes
 import app.trombito.rallycopilot.data.vias.datosDeViajes
+import app.trombito.rallycopilot.domain.perfil.AporteViaje
 import app.trombito.rallycopilot.domain.perfil.CalculoTemporada
 import app.trombito.rallycopilot.domain.perfil.CarneCarreteras
 import app.trombito.rallycopilot.domain.perfil.TemporadaPiloto
@@ -17,6 +18,7 @@ import app.trombito.rallycopilot.motor.analisis.AnalisisRecorrido
 import app.trombito.rallycopilot.motor.analisis.RecorridoTemporada
 import app.trombito.rallycopilot.motor.analisis.Temporada
 import app.trombito.rallycopilot.motor.geo.PuntoGeo
+import app.trombito.rallycopilot.motor.perfil.ResumenVias
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.currentCoroutineContext
@@ -82,7 +84,17 @@ class CalculadorTemporada(
                 zona = zona(),
                 ahoraMs = ahoraMs(),
             )
-        return TemporadaPiloto(temporada, CarneCarreteras.de(analizados.map { it.second.usos }))
+        val usos = analizados.map { it.second.usos }
+        return TemporadaPiloto(
+            temporada = temporada,
+            carne = CarneCarreteras.de(usos),
+            vias = ResumenVias.de(usos),
+            tramosGuardados = resumenes.size,
+            curvas = analizados.sumOf { it.second.curvas.total },
+            horquillas = analizados.sumOf { it.second.curvas.horquillas },
+            aportes =
+                analizados.map { (r, a) -> AporteViaje(r.inicioMs, a.curvas.total, a.curvas.horquillas) },
+        )
     }
 
     private suspend fun analisisDe(

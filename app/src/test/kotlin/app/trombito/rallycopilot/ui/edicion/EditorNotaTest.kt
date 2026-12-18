@@ -81,8 +81,8 @@ class EditorNotaTest {
                 assertTrue("$it no es pulsable", banco.esPulsable(nodo))
                 assertTrue("$it mide ${nodo.size.height}", nodo.size.height >= minimo)
             }
-        assertTrue("Fusionar con la siguiente" in banco.todosLosTextos())
-        assertTrue("Dividir en dos" in banco.todosLosTextos())
+        assertEquals("Fusionar con la siguiente", banco.descripcion(banco.conEtiqueta(ETIQUETA_EDITOR_FUSIONAR)))
+        assertEquals("Dividir en dos", banco.descripcion(banco.conEtiqueta(ETIQUETA_EDITOR_DIVIDIR)))
         assertTrue(banco.pulsablesSinNombre().isEmpty())
 
         banco.pulsar(banco.conEtiqueta(ETIQUETA_EDITOR_FUSIONAR))

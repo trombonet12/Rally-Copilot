@@ -13,6 +13,7 @@ import app.trombito.rallycopilot.ui.comunidad.EjemploComunidad
 import app.trombito.rallycopilot.ui.comunidad.FalsoRepositorioComunidad
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
@@ -57,13 +58,62 @@ class SesionVivoConexionTest {
         }
     }
 
+    /**
+     * Un relay que acepta la conexión y la corta él mismo: la apertura número `n` (0, 1, 2... por URL) dura
+     * [duracionMs]`(n)` ms virtuales (el reloj de la sesión sigue al virtual) y acaba en [IOException].
+     */
+    private inner class AbridorQueCae(
+        private val ahoraVirtualMs: () -> Long,
+        private val duracionMs: (Int) -> Long = { 0L },
+    ) : AbridorRelay {
+        val aperturas = mutableMapOf<String, MutableList<Long>>()
+        private val inicioMs = reloj.ms
+
+        override suspend fun abrir(url: String): EnlaceRelay {
+            sincronizarReloj()
+            val lista = aperturas.getOrPut(url) { mutableListOf() }
+            val duracion = duracionMs(lista.size)
+            lista += ahoraVirtualMs()
+            return object : EnlaceRelay {
+                override suspend fun enviar(texto: String) = Unit
+
+                override suspend fun recibir(): String? {
+                    delay(duracion)
+                    sincronizarReloj()
+                    throw IOException("relay que cae")
+                }
+
+                override fun cerrar() = Unit
+            }
+        }
+
+        /** El reloj de la sesión sigue al tiempo virtual (se fija, no se suma: varios relays comparten reloj). */
+        private fun sincronizarReloj() {
+            reloj.ms = inicioMs + ahoraVirtualMs()
+        }
+
+        fun huecos(url: String): List<Long> = aperturas.getValue(url).zipWithNext { a, b -> b - a }
+    }
+
+    private val tiemposBackoff =
+        TiemposVivo(
+            graciaNavegacionMs = 600_000,
+            refrescoMs = 1_000,
+            reconexionBaseMs = 1_000,
+            reconexionMaxMs = 8_000,
+            conexionEstableMs = 60_000,
+            plazoEnvioMs = 1_000,
+        )
+
     private inner class Movil(
         escena: TestScope,
         yo: Miembro,
         abridor: AbridorRelay,
+        tiemposMovil: TiemposVivo = tiempos,
     ) {
         private val ambito = escena.backgroundScope
         val ubicacion = UbicacionFalsa()
+        val registro = RegistroEnMemoria()
         val sesion =
             SesionVivoNostr(
                 repositorio = FalsoRepositorioComunidad(EstadoComunidad(true, yo), listOf(grupo)),
@@ -71,9 +121,9 @@ class SesionVivoConexionTest {
                 estadoNavegacion = { MutableStateFlow<EstadoNavegacion>(EstadoNavegacion.Libre(0, 0.0)) },
                 relays = FuenteRelays { listOf("wss://a", "wss://b") },
                 abridor = abridor,
-                registro = RegistroEnMemoria(),
+                registro = registro,
                 ambito = ambito,
-                tiempos = tiempos,
+                tiempos = tiemposMovil,
                 ahoraMs = { reloj.ms },
                 monotonicoMs = { reloj.ms },
             )
@@ -182,6 +232,64 @@ class SesionVivoConexionTest {
             assertEquals("dos coches: yo y Ana", 2, activa.coches.size + 1)
             assertFalse(activa.sinConexion)
         }
+
+    @Test
+    fun `un relay que cae nada mas conectar se reintenta con backoff exponencial hasta el tope`() =
+        runTest {
+            val abridor = AbridorQueCae({ testScheduler.currentTime })
+            val movil = Movil(this, joan, abridor, tiemposBackoff)
+
+            movil.sesion.convocar(grupo.id, null)
+            pasar(40_000)
+
+            assertEquals(listOf(1_000L, 2_000L, 4_000L, 8_000L, 8_000L), abridor.huecos("wss://a").take(5))
+        }
+
+    @Test
+    fun `el backoff solo vuelve a la base si la conexion aguanto al menos 60 s`() =
+        runTest {
+            val abridor = AbridorQueCae({ testScheduler.currentTime }, { n -> if (n == 3) 60_000L else 0L })
+            val movil = Movil(this, joan, abridor, tiemposBackoff)
+
+            movil.sesion.convocar(grupo.id, null)
+            pasar(75_000)
+
+            val huecos = abridor.huecos("wss://a")
+            assertEquals(listOf(1_000L, 2_000L, 4_000L, 61_000L, 2_000L), huecos.take(5))
+        }
+
+    @Test
+    fun `una conexion de menos de 60 s no reinicia el backoff aunque llegara a suscribirse`() =
+        runTest {
+            val abridor = AbridorQueCae({ testScheduler.currentTime }, { n -> if (n == 3) 59_000L else 0L })
+            val movil = Movil(this, joan, abridor, tiemposBackoff)
+
+            movil.sesion.convocar(grupo.id, null)
+            pasar(75_000)
+
+            assertEquals(listOf(1_000L, 2_000L, 4_000L, 67_000L), abridor.huecos("wss://a").take(4))
+        }
+
+    @Test
+    fun `el log identifica el relay por su indice y no por la URL`() =
+        runTest {
+            val abridor = AbridorQueCae({ testScheduler.currentTime })
+            val movil = Movil(this, joan, abridor, tiemposBackoff)
+
+            movil.sesion.convocar(grupo.id, null)
+            pasar(2_000)
+
+            val avisos = movil.registro.lineas.filter { it.startsWith("Relay del vivo") }
+            assertTrue(avisos.any { it.startsWith("Relay del vivo #0 sin conexión") })
+            assertTrue(avisos.any { it.startsWith("Relay del vivo #1 sin conexión") })
+            assertTrue("sin URLs en el log: $avisos", avisos.none { it.contains("wss://") })
+        }
+
+    @Test
+    fun `por defecto el tope del backoff es de 5 min y la conexion estable de 60 s`() {
+        assertEquals(300_000L, TiemposVivo().reconexionMaxMs)
+        assertEquals(60_000L, TiemposVivo().conexionEstableMs)
+    }
 
     private companion object {
         const val LAT = 39.6

@@ -18,6 +18,8 @@ data class AccionesNavegacion(
     /** Borra el campo o, con una vista previa abierta, la cancela. */
     val onCancelar: () -> Unit = {},
     val onPerfil: (PerfilRuta) -> Unit = {},
+    /** Elige «Tu camino» (el camino habitual) en la vista previa. */
+    val onHabitual: () -> Unit = {},
     val onEmpezar: () -> Unit = {},
     /** «Probar otra vez» cuando ninguna ruta se pudo calcular. */
     val onReintentar: () -> Unit = {},
@@ -32,6 +34,14 @@ data class AccionesNavegacion(
     val onAnadirParadaDelPunto: () -> Unit = {},
     /** «Casa» de la tarjeta del punto: lo guarda como casa. */
     val onFijarCasa: () -> Unit = {},
+    /** «Trabajo» de la tarjeta del punto: lo guarda como trabajo. */
+    val onFijarTrabajo: () -> Unit = {},
+    /**
+     * La bandera verde del mapa en reposo: empieza la conducción libre con su cuenta atrás (en el ViewModel,
+     * `empezarLibreConBandera()`). null (por defecto) = sin bandera: el mapa se comporta como siempre. Con ella, el
+     * mapa parado no tiene hoja de conducción hasta pulsarla.
+     */
+    val onEmpezarLibre: (() -> Unit)? = null,
     /** La lupa del panel (solo guiando): abre la búsqueda encima del mapa. */
     val onAbrirBusqueda: () -> Unit = {},
     /** Cierra esa búsqueda (X o atrás). */

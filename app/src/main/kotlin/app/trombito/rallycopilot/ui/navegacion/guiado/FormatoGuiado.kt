@@ -48,3 +48,40 @@ internal fun separarViaDeFrase(
             .firstOrNull { REFERENCIA_PLACA.matches(it) && frase.endsWith(", $it") }
     return if (via == null) frase to null else frase.removeSuffix(", $via") to via
 }
+
+/** Si [via] es una referencia de carretera (Ma-10, AP-1) y no un nombre de calle. */
+internal fun esReferenciaPlaca(via: String): Boolean = REFERENCIA_PLACA.matches(via.trim())
+
+/**
+ * El nombre de calle (no una referencia de carretera) con que acaba la [frase] del motor («cruce, izquierda, Carrer
+ * Major» -> «Carrer Major»), para pintarlo aparte de la frase; null si la frase no acaba en una calle de [vias].
+ */
+internal fun calleDeFrase(
+    frase: String,
+    vias: List<String>,
+): String? =
+    vias
+        .map { it.trim() }
+        .firstOrNull { it.isNotEmpty() && !REFERENCIA_PLACA.matches(it) && frase.endsWith(" $it") }
+
+/** La [frase] sin la [calle] final ni la coma que la unía («cruce, izquierda, Carrer Major» -> «cruce, izquierda»). */
+internal fun quitarCalle(
+    frase: String,
+    calle: String?,
+): String = if (calle == null || !frase.endsWith(calle)) frase else frase.removeSuffix(calle).trimEnd(',', ' ')
+
+/**
+ * Abreviaturas de los tipos de vía del banner (caja de tamaño fijo): Carrer/Calle, Avinguda/Avenida, Carretera,
+ * Camí/Camino.
+ */
+private val ABREVIATURAS_VIA =
+    listOf(
+        Regex("""(?<!\p{L})(carrer|calle)(?!\p{L})""", RegexOption.IGNORE_CASE) to "C/",
+        Regex("""(?<!\p{L})(avinguda|avenida)(?!\p{L})""", RegexOption.IGNORE_CASE) to "Av.",
+        Regex("""(?<!\p{L})carretera(?!\p{L})""", RegexOption.IGNORE_CASE) to "Ctra.",
+        Regex("""(?<!\p{L})(cam[ií]|camino)(?!\p{L})""", RegexOption.IGNORE_CASE) to "Cº",
+    )
+
+/** «Carrer de Sant Miquel» -> «C/ de Sant Miquel» (y Av., Ctra., Cº) para que la frase del banner no desborde. */
+internal fun abreviarVias(texto: String): String =
+    ABREVIATURAS_VIA.fold(texto) { acumulado, (regla, abreviatura) -> regla.replace(acumulado, abreviatura) }

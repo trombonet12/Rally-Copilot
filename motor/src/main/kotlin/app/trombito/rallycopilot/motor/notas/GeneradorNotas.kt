@@ -6,11 +6,19 @@ import kotlin.math.min
 /**
  * Convierte las curvas detectadas en notas de rally: grado según el ángulo girado ([TablaGrados.gradoPorAngulo]),
  * modificadores, encadenado con «y» y distancias redondeadas. Puro y determinista. Una curva de menos de
- * [TablaGrados.anguloMinimoGrados] no genera nota; una de más de 180° es una horquilla (sin grado).
+ * [TablaGrados.anguloMinimoGrados] no genera nota. Horquilla (sin grado): más de 180°, o bien 165° o más con un arco
+ * de 75 m o menos y un radio mínimo de 12 m o menos (una horquilla de verdad sale de la traza suavizada con 170–180°,
+ * 40–70 m de arco y radio mínimo de 4–9 m; un 180° perfecto mide 179,7°, justo por debajo del corte). Una curva de
+ * 165–180° más abierta (arco largo o radio mayor de 12 m) sigue siendo un grado 1. Las curvas de una rotonda no
+ * llegan aquí: la hoja las descarta y canta la rotonda con su salida ([GeneradorHoja]).
  *
  * Modificadores:
- * - «escuadra»: curva de 70–110° con arco de 30 m o menos y radio mínimo de 15 m o menos (un ángulo recto cerrado).
- *   Es grado 3 con [Modificador.ESCUADRA] y sin «larga».
+ * - «escuadra»: curva de 75–110° con arco de 65 m o menos, radio mínimo de 20 m o menos y radio central de 27 m o
+ *   menos (un giro de unos 90° con un radio real de 15 m o menos). Los umbrales son los de la traza ya suavizada
+ *   ([Remuestreo], sigma 10 m): una esquina de 90° perfecta sale con un arco de 50 m y un radio mínimo de 13 m, una
+ *   curva redondeada de R 15 m con 60 m y 19 m, y una de R 20 m con 70 m y 22 m (esa ya no es escuadra), así que no
+ *   hay escuadras de 30 m de arco ni de 15 m de radio. Es grado 3 con [Modificador.ESCUADRA] y sin «larga»; para la
+ *   precaución cuenta como grado 1 ([gradoEfectivo]).
  * - «larga» / «muy larga» por longitud de arco (fin − inicio): ≥ 100 m / ≥ 200 m. Vale también para las horquillas,
  *   que no llevan otros modificadores.
  * - «cierra» / «abre» solo en grado 4 o más cerrado, con arco de al menos 40 m, un salto de grado entre la entrada y
@@ -28,7 +36,7 @@ class GeneradorNotas(
     /**
      * Genera las notas de [curvas] (ordenadas por posición). [vRefKmh] da la velocidad de referencia (límite de la
      * vía o del piloto) en una posición en metros: solo afecta a «cierra» / «abre» y al encadenado; el grado de la
-     * nota depende únicamente del ángulo.
+     * nota depende únicamente del ángulo y de la forma de la curva.
      */
     fun generar(
         curvas: List<Curva>,
@@ -43,7 +51,7 @@ class GeneradorNotas(
 
     private fun gradoDe(curva: Curva): Int? =
         when {
-            tabla.esHorquilla(curva.anguloGrados) -> null
+            tabla.esHorquilla(curva.anguloGrados) || esHorquillaCerrada(curva) -> null
             esEscuadra(curva) -> GRADO_ESCUADRA
             else -> tabla.gradoPorAngulo(curva.anguloGrados)
         }
@@ -51,7 +59,14 @@ class GeneradorNotas(
     private fun esEscuadra(curva: Curva): Boolean =
         curva.anguloGrados in ESCUADRA_ANGULO_MIN..ESCUADRA_ANGULO_MAX &&
             curva.finM - curva.inicioM <= ESCUADRA_ARCO_MAX_M &&
-            curva.radioMinM <= ESCUADRA_RADIO_MIN_M
+            curva.radioMinM <= ESCUADRA_RADIO_MIN_M &&
+            curva.radioCentralM <= ESCUADRA_RADIO_CENTRAL_MAX_M
+
+    /** Giro de 165° o más, corto y de radio pequeño: una horquilla aunque la traza suavizada no pase de 180°. */
+    private fun esHorquillaCerrada(curva: Curva): Boolean =
+        curva.anguloGrados >= HORQUILLA_ANGULO_MIN &&
+            curva.finM - curva.inicioM <= HORQUILLA_ARCO_MAX_M &&
+            curva.radioMinM <= HORQUILLA_RADIO_MIN_M
 
     private fun nota(
         c: Candidata,
@@ -134,10 +149,20 @@ class GeneradorNotas(
         const val ARCO_LARGA_M = 100.0
         const val ARCO_MUY_LARGA_M = 200.0
         const val GRADO_ESCUADRA = 3
-        const val ESCUADRA_ANGULO_MIN = 70.0
+        const val ESCUADRA_ANGULO_MIN = 75.0
         const val ESCUADRA_ANGULO_MAX = 110.0
-        const val ESCUADRA_ARCO_MAX_M = 30.0
-        const val ESCUADRA_RADIO_MIN_M = 15.0
+
+        /** Sobre la traza suavizada (sigma 10 m): R 15 m a 90° da arco 60 m, radio mínimo 19 m y central 23 m. */
+        const val ESCUADRA_ARCO_MAX_M = 65.0
+        const val ESCUADRA_RADIO_MIN_M = 20.0
+
+        /** Descarta la curva ancha con un solo punto cerrado (ruido, valor atípico del GPS). */
+        const val ESCUADRA_RADIO_CENTRAL_MAX_M = 27.0
+
+        /** Horquilla cerrada, medida sobre la traza suavizada (170–180° reales salen con 40–70 m y 4–9 m de radio). */
+        const val HORQUILLA_ANGULO_MIN = 165.0
+        const val HORQUILLA_ARCO_MAX_M = 75.0
+        const val HORQUILLA_RADIO_MIN_M = 12.0
         const val GRADO_MAX_ABRE_CIERRA = 4
         const val ARCO_MIN_TENDENCIA_M = 40.0
         const val RATIO_CIERRA = 1.4

@@ -28,6 +28,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -39,6 +40,7 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.trombito.rallycopilot.R
@@ -46,10 +48,10 @@ import app.trombito.rallycopilot.domain.navegacion.EstadoNavegacion
 import app.trombito.rallycopilot.domain.tramos.CronoEnCurso
 import app.trombito.rallycopilot.ui.comun.FormatoEs
 import app.trombito.rallycopilot.ui.comun.Iconos
-import app.trombito.rallycopilot.ui.comun.LADO_TACTIL
 import app.trombito.rallycopilot.ui.comun.PlacaCarretera
 import app.trombito.rallycopilot.ui.comun.TamanoPlaca
-import app.trombito.rallycopilot.ui.navegacion.BotonBuscarGuiando
+import app.trombito.rallycopilot.ui.copiloto.BotonMicrofono
+import app.trombito.rallycopilot.ui.fuerzas.MedidorGEnVivo
 import app.trombito.rallycopilot.ui.navegacion.BotonSalirMapa
 import app.trombito.rallycopilot.ui.navegacion.BotonTerminar
 import app.trombito.rallycopilot.ui.navegacion.guiado.PieGuiado
@@ -62,11 +64,8 @@ import app.trombito.rallycopilot.ui.tramos.CronoMiniEnPanel
 import app.trombito.rallycopilot.ui.tramos.EscalaCronoMini
 import kotlinx.coroutines.delay
 
-/** La hoja de conducción (96-112 dp): ✕ a la izquierda, el centro de cada modo y la lupa a la derecha. */
+/** La hoja de conducción (96-112 dp): ✕ a la izquierda, el centro de cada modo y el micrófono a la derecha. */
 const val ETIQUETA_HOJA = "panel"
-
-/** Etiqueta de la lupa de la hoja en el modo libre, que lleva al campo «¿A dónde?». */
-const val ETIQUETA_BUSCAR_DESTINO = "mapa-buscar-destino"
 
 /** Etiqueta de los kilómetros recorridos del modo libre. */
 const val ETIQUETA_KM_RECORRIDOS = "hoja-km-recorridos"
@@ -86,16 +85,16 @@ internal class DatosHoja(
     val crono: CronoEnCurso?,
     /** Tras el primer toque a la ✕ (con crono o grabación en marcha): espera el segundo; la ✕ se resalta en ámbar. */
     val cierreArmado: Boolean = false,
+    /** El copiloto está escuchando una orden: el micrófono del extremo derecho se resalta y late. */
+    val escuchando: Boolean = false,
 )
 
-/** Lo que hace cada botón de la hoja. */
+/** Lo que hace cada botón de la hoja (buscar destino ya no está aquí: es la barra «¿A dónde?» o el desplegable). */
 internal class AccionesHoja(
     val onSalir: () -> Unit,
     val onTerminar: () -> Unit,
-    /** La lupa en modo libre: lleva al campo «¿A dónde?»; null (sin campo, en notas grandes) no la pinta. */
-    val onBuscarDestino: (() -> Unit)?,
-    /** La lupa guiando: abre la búsqueda sobre el mapa. */
-    val onBuscarGuiando: () -> Unit,
+    /** El micrófono: el copiloto escucha una orden (pide el permiso la primera vez). */
+    val onEscuchar: () -> Unit,
     /** Mantener pulsado el trip del modo libre lo pone a cero; null (sin acción) no deja reiniciarlo desde aquí. */
     val onTripACero: (() -> Unit)? = null,
 )
@@ -122,8 +121,8 @@ internal fun refsDePlaca(ref: String?): List<String> =
 
 /**
  * La hoja compacta de la conducción, anclada abajo. Libre: ✕ (cierra el mapa) · cronómetro grande ámbar (o «LISTO» y
- * el botón «SALIDA» de la salida manual) con, debajo, la carretera y los kilómetros recorridos · lupa. Guiado: ✕
- * (termina) · tiempo restante, kilómetros y hora de llegada con el cronómetro pequeño al lado · lupa. Sin señal de
+ * el botón «SALIDA» de la salida manual) con, debajo, la carretera y los kilómetros recorridos · micrófono. Guiado: ✕
+ * (termina) · tiempo restante, kilómetros y hora de llegada con el cronómetro pequeño al lado · micrófono. Sin señal de
  * GPS el cronómetro lleva un icono de pausa. Con tramo conocido el cronómetro grande va arriba (HUD): aquí no se
  * repite. Con [desplegable] la hoja es arrastrable: su borde de arriba sube con el dedo hasta casi arriba del todo de
  * la pantalla y descubre debajo de su fila las acciones y la salida en vivo.
@@ -191,7 +190,7 @@ private fun CuerpoSubible(
     )
 }
 
-/** La fila del panel: ✕ a la izquierda, el centro de cada modo y la lupa a la derecha. */
+/** La fila del panel: ✕ a la izquierda, el centro de cada modo y el micrófono a la derecha. */
 @Composable
 private fun FilaDeLaHoja(
     datos: DatosHoja,
@@ -216,17 +215,7 @@ private fun FilaDeLaHoja(
                 CentroLibre(datos, reloj, acciones.onTripACero)
             }
         }
-        if (guiando != null) {
-            BotonBuscarGuiando(acciones.onBuscarGuiando)
-        } else if (acciones.onBuscarDestino != null) {
-            BotonBuscarGuiando(
-                onClick = acciones.onBuscarDestino,
-                etiqueta = ETIQUETA_BUSCAR_DESTINO,
-                descripcion = R.string.mapa_buscar_destino,
-            )
-        } else {
-            Spacer(Modifier.size(LADO_TACTIL))
-        }
+        BotonMicrofono(datos.escuchando, acciones.onEscuchar, enFila = true)
     }
 }
 
@@ -343,25 +332,45 @@ private fun CentroGuiado(
     }
 }
 
-/** El cronómetro pequeño con el icono de pausa si se perdió el GPS; con HUD arriba no se repite aquí. */
+/**
+ * El cronómetro con el icono de pausa si se perdió el GPS y, al lado, el medidor G; con HUD arriba no se repite. El
+ * medidor solo se pinta si tras las cifras queda su ancho: si no cabe, se esconde él, nunca los datos.
+ */
 @Composable
 private fun Cronometro(
     datos: DatosHoja,
     escala: EscalaCronoMini,
     reloj: () -> Long,
 ) {
-    Row(horizontalArrangement = Arrangement.spacedBy(Espacio.xs), verticalAlignment = Alignment.CenterVertically) {
-        CronoMiniEnPanel(datos.crono, reloj = reloj, escala = escala)
-        if (datos.estado.sinSenalGps && datos.crono != null) {
-            Icon(
-                imageVector = Iconos.Pausa,
-                contentDescription = stringResource(R.string.hoja_crono_en_pausa),
-                tint = LocalColoresRally.current.aviso,
-                modifier = Modifier.size(if (escala == EscalaCronoMini.GRANDE) 28.dp else 20.dp),
-            )
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Row(horizontalArrangement = Arrangement.spacedBy(Espacio.xs), verticalAlignment = Alignment.CenterVertically) {
+            CronoMiniEnPanel(datos.crono, reloj = reloj, escala = escala)
+            if (datos.estado.sinSenalGps && datos.crono != null) {
+                Icon(
+                    imageVector = Iconos.Pausa,
+                    contentDescription = stringResource(R.string.hoja_crono_en_pausa),
+                    tint = LocalColoresRally.current.aviso,
+                    modifier = Modifier.size(if (escala == EscalaCronoMini.GRANDE) 28.dp else 20.dp),
+                )
+            }
         }
+        // Junto al cronómetro: solo conduciendo, con la fuerza G de ahora y solo si cabe tras las cifras.
+        MedidorGEnVivo(Modifier.soloSiCabe(Espacio.s))
     }
 }
+
+/** Mide el contenido con [separacion] a la izquierda solo si cabe en el ancho que sobra; si no, no ocupa nada. */
+private fun Modifier.soloSiCabe(separacion: Dp): Modifier =
+    layout { medible, restricciones ->
+        val hueco = separacion.roundToPx()
+        val ancho = medible.maxIntrinsicWidth(restricciones.maxHeight)
+        if (!restricciones.hasBoundedWidth || ancho + hueco > restricciones.maxWidth) {
+            layout(0, 0) {}
+        } else {
+            val colocable = medible.measure(restricciones.copy(maxWidth = restricciones.maxWidth - hueco))
+            layout(colocable.width + hueco, colocable.height) { colocable.placeRelative(hueco, 0) }
+        }
+    }
 
 /**
  * La placa (28 dp) de la vía en la que se va, o su nombre si no tiene `ref`. Solo con la vía que coincide con el

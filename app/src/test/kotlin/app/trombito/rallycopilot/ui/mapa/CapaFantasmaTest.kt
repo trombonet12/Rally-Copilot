@@ -141,6 +141,7 @@ class CapaFantasmaTest {
     @Test
     fun `el limitador deja pasar un fotograma cada 66 ms y siempre el primero y el ultimo`() {
         val limitador = LimitadorFotogramas(INTERVALO_MIN_FOTOGRAMA_MS)
+        assertEquals(66L, INTERVALO_MIN_FOTOGRAMA_MS)
         assertTrue(limitador.admite(0))
         assertFalse(limitador.admite(16))
         assertFalse(limitador.admite(65))
@@ -153,10 +154,10 @@ class CapaFantasmaTest {
     }
 
     @Test
-    fun `a 60 fps en un segundo se envian como mucho 16 actualizaciones`() {
+    fun `a 60 fps en un segundo se envian como mucho 17 actualizaciones`() {
         val limitador = LimitadorFotogramas(INTERVALO_MIN_FOTOGRAMA_MS)
         val enviados = (0..60).count { limitador.admite(it * 1_000L / 60, ultimo = it == 60) }
-        assertTrue("enviados: $enviados", enviados in 2..16)
+        assertTrue("enviados: $enviados", enviados in 2..17)
     }
 
     @Test

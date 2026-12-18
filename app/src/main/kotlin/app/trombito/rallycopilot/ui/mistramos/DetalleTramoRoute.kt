@@ -25,6 +25,7 @@ fun DetalleTramoRoute(
     onReconocer: (tramoId: String) -> Unit,
     onVerResumen: (recorridoId: Long) -> Unit,
     modifier: Modifier = Modifier,
+    onRepeticion: (recorridoId: Long) -> Unit = {},
     viewModel: DetalleTramoViewModel = hiltViewModel(),
     grupo: GrupoTramoViewModel = hiltViewModel(),
 ) {
@@ -48,6 +49,7 @@ fun DetalleTramoRoute(
                 onCancelarRenombrar = viewModel::onCancelarRenombrar,
                 onVerAnalisis = { pasadaId -> estado.tramo?.let { onVerAnalisis(it.id, pasadaId) } },
                 onVerResumen = onVerResumen,
+                onRepeticion = onRepeticion,
                 onEditarNotas = { estado.tramo?.let { onEditarNotas(it.id) } },
                 onReconocer = { estado.tramo?.let { onReconocer(it.id) } },
                 onCompartir = viewModel::onCompartir,

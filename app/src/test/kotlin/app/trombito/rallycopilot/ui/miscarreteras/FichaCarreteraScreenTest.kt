@@ -60,6 +60,7 @@ class FichaCarreteraScreenTest {
         mejorMs: Long? = 192_400L,
         mediaMs: Long? = 210_100L,
         nombrePropio: String? = null,
+        idealMs: Long? = null,
     ) = resumenFalso(
         id,
         pasadas = pasadas,
@@ -67,12 +68,13 @@ class FichaCarreteraScreenTest {
         longitudM = 5_000.0,
         mediaMs = mediaMs,
         nombrePropio = nombrePropio,
+        idealMs = idealMs,
         via = DatosVia("MA10", desde, hasta, sentido, destino, null),
     )
 
     private val tramos =
         listOf(
-            tramo("a", 62.0, 71.0, SentidoVia.CRECIENTE, "Sóller"),
+            tramo("a", 62.0, 71.0, SentidoVia.CRECIENTE, "Sóller", idealMs = 187_500L),
             tramo("b", 71.0, 76.0, SentidoVia.CRECIENTE, "Sóller", pasadas = 1, mejorMs = 99_000L, mediaMs = 99_000L),
             tramo("c", 62.0, 108.0, SentidoVia.DECRECIENTE, "Andratx", mejorMs = null, mediaMs = null),
         )
@@ -96,11 +98,20 @@ class FichaCarreteraScreenTest {
     ) = banco.poner { RallyCopilotTheme { FichaCarreteraScreen(estado, acciones, mapa = mapaFalso) } }
 
     @Test
-    fun `la cabecera dice kilometros, viajes, ritmo y curvas por km de la carretera`() {
+    fun `arriba cuatro cifras con su etiqueta y sin frase de resumen`() {
         poner(lleno)
         val textos = banco.textos(banco.conEtiqueta(ETIQUETA_FICHA_CABECERA))
-        assertTrue("Carretera de Valldemossa" in textos)
-        assertTrue("86,0 km en 6 viajes · 56 km/h · 7,1 curvas/km" in textos)
+        // 86 km en 6 viajes; 80 km en marcha en 5 100 s = 56 km/h; 608 curvas en 86 km = 7,1 curvas/km.
+        assertEquals(listOf("86", "km", "6", "viajes", "56", "km/h", "7,1", "c/km"), textos)
+        assertTrue("Carretera de Valldemossa" in banco.todosLosTextos())
+        assertFalse(banco.todosLosTextos().any { it.contains(" en 6 viajes") || it.startsWith("Última vez") })
+    }
+
+    @Test
+    fun `sin ritmo ni curvas fiables las cifras salen con raya`() {
+        poner(lleno.copy(ficha = FichaCarretera("X", "Ma-1", null, 1, 400.0, CurvasPorGrado.VACIO, null)))
+        val textos = banco.textos(banco.conEtiqueta(ETIQUETA_FICHA_CABECERA))
+        assertEquals(listOf("0,4", "km", "1", "viaje", "—", "km/h", "—", "c/km"), textos)
     }
 
     @Test
@@ -109,7 +120,7 @@ class FichaCarreteraScreenTest {
         val creciente = banco.textos(banco.conEtiqueta("${ETIQUETA_FICHA_SENTIDO_PREFIJO}CRECIENTE"))
         assertTrue("Hacia Sóller" in creciente)
         assertTrue("60 km/h" in creciente)
-        assertTrue("4 viajes" in creciente)
+        assertTrue("×4" in creciente)
         val decreciente = banco.textos(banco.conEtiqueta("${ETIQUETA_FICHA_SENTIDO_PREFIJO}DECRECIENTE"))
         assertTrue("Hacia Andratx" in decreciente)
         assertTrue("53 km/h" in decreciente)
@@ -147,14 +158,17 @@ class FichaCarreteraScreenTest {
     }
 
     @Test
-    fun `las curvas por grado de la carretera dicen que 1 es la mas cerrada`() {
+    fun `las curvas por grado de la carretera son ocho columnas`() {
         poner(lleno)
         assertEquals(
             "Grado 2: 200 curvas",
             banco.descripcion(banco.conEtiqueta("${ETIQUETA_FICHA_CURVAS_FILA_PREFIJO}g2")),
         )
         assertEquals(8, banco.etiquetas(ETIQUETA_FICHA_CURVAS_FILA_PREFIJO).size)
-        assertTrue("1 = la más cerrada · 6 = la más suave" in banco.todosLosTextos())
+        assertEquals(
+            "Horquilla: 5 curvas",
+            banco.descripcion(banco.conEtiqueta("${ETIQUETA_FICHA_CURVAS_FILA_PREFIJO}horquilla")),
+        )
     }
 
     @Test
@@ -169,6 +183,58 @@ class FichaCarreteraScreenTest {
         )
         // Las marcas de la regla: de 62 a 108 km en cuatro tramos iguales.
         assertTrue(banco.todosLosTextos().containsAll(listOf("62", "74", "85", "97", "108")))
+    }
+
+    @Test
+    fun `el sparkline sale por sentido solo con dos o mas viajes`() {
+        val ritmos =
+            mapOf(SentidoVia.CRECIENTE to listOf(60.0, 62.0, 66.0), SentidoVia.DECRECIENTE to listOf(70.0))
+        poner(lleno.copy(ritmos = ritmos))
+        assertTrue(banco.hay("${ETIQUETA_FICHA_SPARKLINE_PREFIJO}CRECIENTE"))
+        assertFalse(banco.hay("${ETIQUETA_FICHA_SPARKLINE_PREFIJO}DECRECIENTE"))
+        poner(lleno)
+        assertFalse(banco.hay(ETIQUETA_FICHA_SPARKLINE_PREFIJO))
+    }
+
+    @Test
+    fun `un tramo contenido en otro del mismo sentido tiene su franja en otro carril`() {
+        val grande = FranjaRegla("grande", 62.0, 108.0, SentidoVia.CRECIENTE)
+        val dentro = FranjaRegla("dentro", 62.0, 71.0, SentidoVia.CRECIENTE)
+        val aparte = FranjaRegla("aparte", 108.0, 115.0, SentidoVia.CRECIENTE)
+        val carriles = carrilesSinSolape(listOf(grande, dentro, aparte))
+        assertEquals(2, carriles.size)
+        assertEquals(listOf("dentro", "aparte"), carriles[0].map { it.tramoId })
+        assertEquals(listOf("grande"), carriles[1].map { it.tramoId })
+        // Y en pantalla las dos franjas existen.
+        val solapados =
+            listOf(
+                tramo("grande", 62.0, 108.0, SentidoVia.CRECIENTE, "Sóller"),
+                tramo("dentro", 62.0, 71.0, SentidoVia.CRECIENTE, "Sóller"),
+            )
+        poner(lleno.copy(grupos = agruparCarreteras(solapados), regla = reglaDe(solapados)))
+        assertEquals(2, banco.etiquetas(ETIQUETA_FICHA_FRANJA_PREFIJO).size)
+    }
+
+    @Test
+    fun `las cifras largas de arriba se ensenan enteras`() {
+        val larga = ficha.copy(viajes = 1234, metros = 437_500.0)
+        poner(lleno.copy(ficha = larga))
+        val textos = banco.textos(banco.conEtiqueta(ETIQUETA_FICHA_CABECERA))
+        assertTrue("438" in textos)
+        assertTrue("1234" in textos)
+    }
+
+    @Test
+    fun `los recuentos grandes de curvas se abrevian en la columna`() {
+        val muchas = ficha.copy(curvas = CurvasPorGrado(listOf(1_540, 12_300, 150, 90, 40, 20), 3, 5))
+        poner(lleno.copy(ficha = muchas))
+        val textos = banco.textos(banco.conEtiqueta(ETIQUETA_FICHA_CURVAS))
+        assertTrue("1,5k" in textos)
+        assertTrue("12k" in textos)
+        assertEquals(
+            "Grado 1: 1540 curvas",
+            banco.descripcion(banco.conEtiqueta("${ETIQUETA_FICHA_CURVAS_FILA_PREFIJO}g1")),
+        )
     }
 
     @Test
@@ -190,37 +256,37 @@ class FichaCarreteraScreenTest {
     }
 
     @Test
-    fun `el detalle del tramo elegido da rango, sentido, medidas y mejor tiempo`() {
+    fun `el detalle del tramo elegido da rango, tiempo, pasadas, media e ideal y abre el tramo`() {
         val abiertos = mutableListOf<String>()
         poner(lleno.copy(seleccionado = "a"), AccionesFichaCarretera(onAbrirTramo = { abiertos += it }))
         val detalle = banco.textos(banco.conEtiqueta(ETIQUETA_FICHA_DETALLE))
         assertTrue("km 62,0 → 71,0" in detalle)
-        assertTrue("Hacia Sóller" in detalle)
-        assertTrue("5,0 km · 3 pasadas · Media 03:30,1" in detalle)
-        assertTrue("Mejor 03:12,4" in detalle)
-        assertEquals(
-            "km 62,0 → 71,0, Hacia Sóller. Toca para ver el tramo.",
-            banco.descripcion(banco.conEtiqueta("${ETIQUETA_FICHA_FRANJA_PREFIJO}a")),
-        )
+        assertTrue("03:12,4" in detalle)
+        assertTrue("3 pasadas · media 03:30,1 · ideal 03:07,5" in detalle)
         banco.pulsar(banco.conEtiqueta(ETIQUETA_FICHA_ABRIR_TRAMO))
         assertEquals(listOf("a"), abiertos)
     }
 
     @Test
-    fun `la lista de tramos da kilometros, mejor tiempo y media y abre el tramo`() {
+    fun `una sola pasada no tiene media que ensenar`() {
+        poner(lleno.copy(seleccionado = "b"))
+        assertTrue("1 pasada" in banco.textos(banco.conEtiqueta(ETIQUETA_FICHA_DETALLE)))
+    }
+
+    @Test
+    fun `los tramos sin kilometros salen como filas debajo de la regla y abren el tramo`() {
         val abiertos = mutableListOf<String>()
-        poner(lleno, AccionesFichaCarretera(onAbrirTramo = { abiertos += it }))
-        val a = banco.conEtiqueta("${ETIQUETA_FICHA_TRAMO_PREFIJO}a")
-        val textos = banco.textos(a)
-        assertTrue("km 62,0 → 71,0" in textos)
-        assertTrue("5,0 km · 3 pasadas · Media 03:30,1" in textos)
-        assertTrue("Mejor 03:12,4" in textos)
-        // Una sola pasada no tiene media que enseñar.
-        assertTrue("5,0 km · 1 pasada" in banco.textos(banco.conEtiqueta("${ETIQUETA_FICHA_TRAMO_PREFIJO}b")))
-        assertTrue("Sin tiempo" in banco.textos(banco.conEtiqueta("${ETIQUETA_FICHA_TRAMO_PREFIJO}c")))
-        banco.pulsar(a)
-        assertEquals(listOf("a"), abiertos)
-        assertTrue(banco.etiquetas(ETIQUETA_FICHA_GRUPO_PREFIJO).size == 2)
+        val conSinKm = tramos + tramo("sin-km", null, null, SentidoVia.DESCONOCIDO, null, mejorMs = 150_000L)
+        poner(
+            lleno.copy(grupos = agruparCarreteras(conSinKm), regla = reglaDe(conSinKm)),
+            AccionesFichaCarretera(onAbrirTramo = { abiertos += it }),
+        )
+        // Los de la regla no se repiten en filas; el que no tiene kilómetros sí.
+        assertEquals(listOf("${ETIQUETA_FICHA_TRAMO_PREFIJO}sin-km"), banco.etiquetas(ETIQUETA_FICHA_TRAMO_PREFIJO))
+        val fila = banco.conEtiqueta("${ETIQUETA_FICHA_TRAMO_PREFIJO}sin-km")
+        assertTrue("Mejor 02:30,0" in banco.textos(fila))
+        banco.pulsar(fila)
+        assertEquals(listOf("sin-km"), abiertos)
     }
 
     @Test

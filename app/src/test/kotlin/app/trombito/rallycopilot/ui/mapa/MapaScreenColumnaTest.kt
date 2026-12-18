@@ -15,8 +15,12 @@ import kotlin.math.abs
 
 private const val DENSIDAD = 2.75f
 
-/** Con la hoja subida a media altura, la línea ocupa al menos esta parte del hueco que le queda. */
-private const val MINIMO_CON_HOJA = 0.6f
+/**
+ * Con la hoja subida a media altura, la línea ocupa al menos esta parte del hueco que le queda. «Qué canta» ahora es
+ * una rejilla de unos 20 chips: la media llega a su tope (el 55 % de lo que sube la hoja) y el hueco baja a ~90 dp,
+ * donde los márgenes fijos de la línea pesan más (algo más de la mitad del hueco).
+ */
+private const val MINIMO_CON_HOJA = 0.5f
 
 /**
  * La línea del tramo de la ruta guiada dentro de la pantalla del mapa, a 392 dp y 440 dpi: ocupa casi todo el hueco

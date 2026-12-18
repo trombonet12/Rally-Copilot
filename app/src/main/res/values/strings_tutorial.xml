@@ -8,12 +8,14 @@
 
     <string name="tutorial_notas_titulo">Notas de rally en cada curva</string>
     <string name="tutorial_notas_a">«Derecha 4»: dirección y grado, del 6 (casi recta) al 1 (la más cerrada).</string>
-    <string name="tutorial_notas_b">La escuadra y la horquilla tienen su propio icono.</string>
+    <string name="tutorial_notas_b">La escuadra, la horquilla y los avisos del camino tienen su propio icono.</string>
     <string name="tutorial_notas_nota">DERECHA 4</string>
     <string name="tutorial_notas_suave">Suave</string>
     <string name="tutorial_notas_cerrada">Cerrada</string>
     <string name="tutorial_notas_escuadra">Escuadra</string>
     <string name="tutorial_notas_horquilla">Horquilla</string>
+    <string name="tutorial_notas_cambio_rasante">Cambio de rasante</string>
+    <string name="tutorial_notas_peatones">Paso de peatones</string>
 
     <string name="tutorial_voz_titulo">Di «Copiloto» y pregunta</string>
     <string name="tutorial_voz_a">Funciona sin conexión y sin tocar el móvil.</string>
@@ -104,13 +106,16 @@
     <string name="ayuda_aviso_tunel">Túnel</string>
     <string name="ayuda_aviso_rotonda">Rotonda</string>
     <string name="ayuda_aviso_estrecha">Estrecha</string>
-    <string name="ayuda_aviso_bache">Bache</string>
+    <string name="ayuda_aviso_bache">Resalto</string>
     <string name="ayuda_aviso_baden">Badén</string>
+    <string name="ayuda_aviso_bandas">Bandas sonoras</string>
     <string name="ayuda_aviso_paso_nivel">Paso a nivel</string>
     <string name="ayuda_aviso_stop">Stop</string>
     <string name="ayuda_aviso_ceda">Ceda el paso</string>
     <string name="ayuda_aviso_semaforo">Semáforo</string>
+    <string name="ayuda_aviso_peatones">Paso de peatones</string>
     <string name="ayuda_aviso_cruce">Cruce</string>
+    <string name="ayuda_aviso_cambio_rasante">Cambio de rasante</string>
     <string name="ayuda_aviso_rasante">Rasante</string>
     <string name="ayuda_aviso_salto">Salto</string>
     <string name="ayuda_aviso_compresion">Compresión</string>

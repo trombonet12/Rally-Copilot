@@ -1,19 +1,10 @@
 package app.trombito.rallycopilot.ui.mapa
 
 import android.content.Context
-import android.graphics.Bitmap
-import android.graphics.Canvas
-import android.graphics.Color
-import android.graphics.Paint
 import android.graphics.RectF
-import androidx.annotation.DrawableRes
-import androidx.compose.ui.graphics.toArgb
-import androidx.core.content.ContextCompat
-import app.trombito.rallycopilot.motor.alertas.TipoIncidencia
 import app.trombito.rallycopilot.ui.alertas.MarcadorIncidencia
-import app.trombito.rallycopilot.ui.alertas.colorIncidencia
-import app.trombito.rallycopilot.ui.alertas.iconoIncidencia
-import app.trombito.rallycopilot.ui.alertas.imagenMarcador
+import app.trombito.rallycopilot.ui.alertas.imagenDeMarcador
+import app.trombito.rallycopilot.ui.alertas.imagenesDeIncidencias
 import org.maplibre.android.geometry.LatLng
 import org.maplibre.android.maps.MapLibreMap
 import org.maplibre.android.maps.Style
@@ -30,16 +21,14 @@ private const val ID_CAPA = "incidencias-capa"
 internal const val PROPIEDAD_ID = "id"
 internal const val PROPIEDAD_ICONO = "icono"
 
-private const val LADO_MARCADOR_DP = 40f
-private const val BORDE_MARCADOR_DP = 3f
-private const val RELLENO_ICONO_DP = 8f
 private const val TOLERANCIA_TOQUE_DP = 24f
 
 /**
- * Marcadores de las incidencias de tráfico: un `GeoJsonSource` con una `SymbolLayer` que pinta, por tipo, una insignia
- * redonda (carbón con borde ámbar o rojo) con el icono ic_alerta_* dentro. Se coloca encima de todo lo del estilo y
- * debajo del componente de ubicación (que se activa después). Se vuelve a instalar al cargar cada estilo; la fuente
- * siempre existe (vacía sin incidencias), así que cambiar los marcadores solo cambia sus datos.
+ * Marcadores de las incidencias de tráfico: un `GeoJsonSource` con una `SymbolLayer` que pinta, por icono (tipo o
+ * subtipo), un rombo ([romboIncidencia]: carbón con borde ámbar, rojo si es grave, discontinuo si es una obra
+ * programada) con el icono ic_alerta_* dentro. Se coloca encima de todo lo del estilo y debajo del componente de
+ * ubicación (que se activa después). Se vuelve a instalar al cargar cada estilo; la fuente siempre existe (vacía sin
+ * incidencias), así que cambiar los marcadores solo cambia sus datos.
  */
 internal object CapaIncidencias {
     fun instalar(
@@ -47,7 +36,9 @@ internal object CapaIncidencias {
         contexto: Context,
         marcadores: List<MarcadorIncidencia>,
     ) {
-        TipoIncidencia.entries.forEach { estilo.addImage(imagenMarcador(it), insigniaDe(contexto, it)) }
+        imagenesDeIncidencias().forEach {
+            estilo.addImage(it.nombre, romboIncidencia(contexto, it.icono, it.grave, it.programada))
+        }
         estilo.addSource(GeoJsonSource(ID_FUENTE, featuresIncidencias(marcadores)))
         estilo.addLayer(
             SymbolLayer(ID_CAPA, ID_FUENTE).withProperties(
@@ -115,42 +106,7 @@ internal fun featuresIncidencias(marcadores: List<MarcadorIncidencia>): FeatureC
         marcadores.map { m ->
             Feature.fromGeometry(Point.fromLngLat(m.lon, m.lat)).also {
                 it.addStringProperty(PROPIEDAD_ID, m.id)
-                it.addStringProperty(PROPIEDAD_ICONO, imagenMarcador(m.tipo))
+                it.addStringProperty(PROPIEDAD_ICONO, imagenDeMarcador(m))
             }
         },
     )
-
-private fun insigniaDe(
-    contexto: Context,
-    tipo: TipoIncidencia,
-): Bitmap = insignia(contexto, iconoIncidencia(tipo), colorIncidencia(tipo).toArgb())
-
-/** Insignia redonda: fondo carbón, borde de [colorBorde] e icono [icono] en blanco. */
-internal fun insignia(
-    contexto: Context,
-    @DrawableRes icono: Int,
-    colorBorde: Int,
-): Bitmap {
-    val densidad = contexto.resources.displayMetrics.density
-    val lado = (LADO_MARCADOR_DP * densidad).toInt()
-    val borde = BORDE_MARCADOR_DP * densidad
-    val bitmap = Bitmap.createBitmap(lado, lado, Bitmap.Config.ARGB_8888)
-    val lienzo = Canvas(bitmap)
-    val radio = lado / 2f
-    val pincel = Paint(Paint.ANTI_ALIAS_FLAG)
-    pincel.color = FONDO_INSIGNIA
-    lienzo.drawCircle(radio, radio, radio - borde / 2, pincel)
-    pincel.style = Paint.Style.STROKE
-    pincel.strokeWidth = borde
-    pincel.color = colorBorde
-    lienzo.drawCircle(radio, radio, radio - borde / 2, pincel)
-    ContextCompat.getDrawable(contexto, icono)?.mutate()?.let { dibujo ->
-        val relleno = (RELLENO_ICONO_DP * densidad).toInt()
-        dibujo.setBounds(relleno, relleno, lado - relleno, lado - relleno)
-        dibujo.setTint(Color.WHITE)
-        dibujo.draw(lienzo)
-    }
-    return bitmap
-}
-
-private const val FONDO_INSIGNIA = 0xF00E0F12.toInt()

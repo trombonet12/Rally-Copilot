@@ -1,7 +1,10 @@
 package app.trombito.rallycopilot.ui.mapa
 
 import app.trombito.rallycopilot.domain.comunidad.AmigoEnCelda
+import app.trombito.rallycopilot.domain.comunidad.MiembroEnCelda
+import app.trombito.rallycopilot.domain.comunidad.MiembrosEnCelda
 import app.trombito.rallycopilot.domain.comunidad.ProveedorFantasmaAmigo
+import app.trombito.rallycopilot.domain.comunidad.ProveedorFantasmasGrupo
 import app.trombito.rallycopilot.domain.tramos.AmigoFantasma
 import app.trombito.rallycopilot.domain.tramos.CronoEnCurso
 import app.trombito.rallycopilot.domain.tramos.FantasmaEnCurso
@@ -12,12 +15,13 @@ import app.trombito.rallycopilot.domain.tramos.TipoCorte
 import app.trombito.rallycopilot.domain.tramos.TipoFantasma
 import app.trombito.rallycopilot.domain.tramos.TramoCronometrado
 import app.trombito.rallycopilot.motor.geo.PuntoGeo
+import app.trombito.rallycopilot.motor.tramos.BASE_CHARLA_MS
 import app.trombito.rallycopilot.motor.tramos.CharlaFantasma
-import app.trombito.rallycopilot.motor.tramos.DURACION_CHARLA_MS
 import app.trombito.rallycopilot.motor.tramos.FrasesCharla
 import app.trombito.rallycopilot.motor.tramos.MotivoCharla
 import app.trombito.rallycopilot.motor.tramos.PosicionFantasma
 import app.trombito.rallycopilot.motor.tramos.QuienHabla
+import app.trombito.rallycopilot.motor.tramos.TOPE_CHARLA_MS
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -37,6 +41,11 @@ import kotlin.random.Random
 private class ProveedorCronoFalso : ProveedorCrono {
     val estado = MutableStateFlow<CronoEnCurso?>(null)
     override val crono: StateFlow<CronoEnCurso?> = estado
+}
+
+private class ProveedorGrupoFalso : ProveedorFantasmasGrupo {
+    val estado = MutableStateFlow<MiembrosEnCelda?>(null)
+    override val miembros: StateFlow<MiembrosEnCelda?> = estado
 }
 
 private class ProveedorAmigoFalso : ProveedorFantasmaAmigo {
@@ -110,9 +119,9 @@ class CharlaFantasmasViewModelTest {
         proveedor.estado.value = crono(tiempoMs = 0L, enMarcha = false)
         proveedor.estado.value = crono(tiempoMs = 0L)
         assertNotNull(viewModel.charla.value)
-        avanzar(DURACION_CHARLA_MS - 100)
+        avanzar(BASE_CHARLA_MS - 100)
         assertNotNull(viewModel.charla.value)
-        avanzar(200)
+        avanzar(TOPE_CHARLA_MS)
         assertNull(viewModel.charla.value)
     }
 
@@ -221,7 +230,7 @@ class CharlaFantasmasViewModelTest {
 
         amigos.estado.value = amigoEn(50.0, 5_000L)
         assertNotNull(vm.charla.value)
-        avanzar(DURACION_CHARLA_MS + 100)
+        avanzar(TOPE_CHARLA_MS + 100)
         assertNull(vm.charla.value)
     }
 
@@ -239,7 +248,7 @@ class CharlaFantasmasViewModelTest {
     fun `al acabar la celda el amigo habla en la meta desde donde se le vio`() {
         val vm = conAmigos()
         amigos.estado.value = amigoEn(1_000.0, 50_000L)
-        avanzar(DURACION_CHARLA_MS + 100)
+        avanzar(TOPE_CHARLA_MS + 100)
         amigos.estado.value = amigoEn(1_950.0, 98_000L, deltaMs = -400L)
         amigos.estado.value = null
         val charla = vm.charla.value
@@ -247,6 +256,147 @@ class CharlaFantasmasViewModelTest {
         assertEquals(TipoFantasma.AMIGO, charla?.tipo)
         assertEquals(posicionAmigo, charla?.ancla)
         assertTrue(charla!!.texto.removeSuffix(" —Pep") in FrasesCharla.de(QuienHabla.AMIGO, MotivoCharla.META, true))
+    }
+
+    // --- Los demás miembros del grupo: hablan con su propio motor, firmados, de uno en uno ---------------------------
+
+    private val grupo = ProveedorGrupoFalso()
+    private var ahoraMs = 1_000L
+    private val colorAna = 0xFFCC6633.toInt()
+    private val posicionAna = PuntoGeo(39.5, 2.6)
+    private val posicionLuis = PuntoGeo(39.4, 2.5)
+
+    private fun conGrupo() =
+        CharlaFantasmasViewModel(
+            proveedor,
+            CharlaFantasma(Random(1)),
+            amigos,
+            CharlaFantasma(Random(2)),
+            grupo,
+            CharlaMiembros(reloj = { ahoraMs }, nuevoMotor = { CharlaFantasma(Random(3), historial = it) }),
+        )
+
+    private fun miembro(
+        autor: String,
+        nombre: String,
+        punto: PuntoGeo,
+        deltaMs: Long? = -1_000L,
+        color: Int = colorAna,
+    ) = MiembroEnCelda(
+        FantasmaEnCurso(
+            TipoFantasma.AMIGO,
+            PosicionFantasma(punto, 90.0, 700.0),
+            AmigoFantasma(autor, nombre, color),
+        ),
+        deltaMs,
+    )
+
+    private fun celda(
+        distanciaM: Double,
+        vararg miembros: MiembroEnCelda,
+    ) = MiembrosEnCelda("es.07.ma-10.c.001", distanciaM, miembros.toList())
+
+    private fun ana(deltaMs: Long? = -1_000L) = miembro("aaaaaaaaaaaaaaaa", "Ana", posicionAna, deltaMs)
+
+    private fun luis(deltaMs: Long? = -1_000L) =
+        miembro("cccccccccccccccc", "Luis", posicionLuis, deltaMs, color = 0xFF22AA55.toInt())
+
+    @Test
+    fun `un miembro del grupo habla con su nombre, su color y anclado a el`() {
+        val vm = conGrupo()
+        grupo.estado.value = celda(50.0, ana())
+        val charla = vm.charla.value
+        assertNotNull(charla)
+        assertEquals(TipoFantasma.AMIGO, charla?.tipo)
+        assertEquals("aaaaaaaaaaaaaaaa", charla?.autor)
+        assertEquals(colorAna, charla?.color)
+        assertEquals(posicionAna, charla?.ancla)
+        assertTrue(charla!!.texto.endsWith(" —Ana"))
+        val frases = FrasesCharla.de(QuienHabla.AMIGO, MotivoCharla.SALIDA, false)
+        assertTrue(charla.texto.removeSuffix(" —Ana") in frases)
+    }
+
+    @Test
+    fun `varios miembros hablan de uno en uno, sin pisarse, y cada uno con lo suyo`() {
+        val vm = conGrupo()
+        grupo.estado.value = celda(50.0, ana(), luis())
+        // Solo habla uno (el primero): el otro se queda callado aunque también salude.
+        assertEquals("aaaaaaaaaaaaaaaa", vm.charla.value?.autor)
+        val texto = vm.charla.value?.texto
+        // Con el bocadillo de Ana en el mapa, Luis pasa a Ana pero no lo pisa.
+        grupo.estado.value = celda(60.0, ana(), luis(800L))
+        assertEquals(texto, vm.charla.value?.texto)
+        // Al retirarse y pasar el respiro, Luis habla (cruza de nuevo) y Ana, que habló antes, no.
+        avanzar(TOPE_CHARLA_MS + 100)
+        assertNull(vm.charla.value)
+        ahoraMs += 30_000L
+        grupo.estado.value = celda(70.0, ana(), luis(-800L))
+        val deLuis = vm.charla.value
+        assertEquals("cccccccccccccccc", deLuis?.autor)
+        assertEquals(posicionLuis, deLuis?.ancla)
+        assertTrue(deLuis!!.texto.endsWith(" —Luis"))
+        val frases = FrasesCharla.de(QuienHabla.AMIGO, MotivoCharla.LO_ADELANTAS, true)
+        assertTrue(deLuis.texto.removeSuffix(" —Luis") in frases)
+    }
+
+    @Test
+    fun `tras retirarse un bocadillo los miembros esperan un respiro antes de hablar`() {
+        val vm = conGrupo()
+        grupo.estado.value = celda(50.0, ana(), luis())
+        avanzar(TOPE_CHARLA_MS + 100)
+        assertNull(vm.charla.value)
+        // Justo al retirarse otro, Luis cruza pero se calla.
+        grupo.estado.value = celda(60.0, ana(), luis(800L))
+        assertNull(vm.charla.value)
+        ahoraMs += 4_000L
+        grupo.estado.value = celda(70.0, ana(), luis(-800L))
+        assertEquals("cccccccccccccccc", vm.charla.value?.autor)
+    }
+
+    @Test
+    fun `el lider o rival no habla dos veces por estar tambien en el grupo`() {
+        val vm = conGrupo()
+        amigos.estado.value = amigoEn(50.0, 5_000L)
+        assertEquals("bbbbbbbbbbbbbbbb", vm.charla.value?.autor)
+        avanzar(TOPE_CHARLA_MS + 100)
+        ahoraMs += 30_000L
+        // Pep ya habla por su camino: el grupo, con solo él dentro, no lo duplica.
+        grupo.estado.value = celda(60.0, miembro("bbbbbbbbbbbbbbbb", "Pep", posicionAmigo))
+        assertNull(vm.charla.value)
+    }
+
+    @Test
+    fun `cada miembro habla anclado a si mismo y al acabar la celda se les olvida`() {
+        val vm = conGrupo()
+        grupo.estado.value = celda(50.0, luis())
+        assertEquals(posicionLuis, vm.charla.value?.ancla)
+        avanzar(TOPE_CHARLA_MS + 100)
+        grupo.estado.value = null
+        ahoraMs += 30_000L
+        // Otra celda: Luis vuelve a saludar (empieza de cero).
+        grupo.estado.value = celda(40.0, luis()).copy(celdaId = "es.07.ma-10.c.002")
+        assertEquals("cccccccccccccccc", vm.charla.value?.autor)
+    }
+
+    @Test
+    fun `el fantasma comenta una frenada fuerte que se deduce de su posicion`() {
+        fun conDistancia(
+            tiempoMs: Long,
+            distanciaM: Double,
+        ) = crono(
+            tiempoMs = tiempoMs,
+            fantasmas = listOf(FantasmaEnCurso(TipoFantasma.RECORD, PosicionFantasma(posicionAmigo, 90.0, distanciaM))),
+        )
+        proveedor.estado.value = conDistancia(10_000L, 500.0)
+        // 90 km/h, 90 km/h y, de golpe, unos 29 km/h.
+        proveedor.estado.value = conDistancia(11_000L, 525.0)
+        proveedor.estado.value = conDistancia(12_000L, 550.0)
+        assertNull(viewModel.charla.value)
+        proveedor.estado.value = conDistancia(13_000L, 558.0)
+        val charla = viewModel.charla.value
+        assertNotNull(charla)
+        assertEquals(TipoFantasma.RECORD, charla?.tipo)
+        assertTrue(charla!!.texto in FrasesCharla.de(QuienHabla.RECORD, MotivoCharla.FRENADA, false))
     }
 
     @Test

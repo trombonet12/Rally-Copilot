@@ -1,6 +1,7 @@
 package app.trombito.rallycopilot.ui.navegacion.notas
 
 import app.trombito.rallycopilot.motor.notas.Direccion
+import app.trombito.rallycopilot.motor.notas.Modificador
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -20,8 +21,20 @@ class TextoNotaTest {
     }
 
     @Test
-    fun `abreviado conserva solo la curva`() {
-        val elemento = deNota(nota(2, direccion = Direccion.IZQUIERDA, siguienteM = 30))
-        assertEquals("IZQ 2", textoNota(elemento, false, abreviar = true).text)
+    fun `nunca se abrevia, ni izquierda ni derecha ni horquilla ni muy cerrada`() {
+        val izquierda = deNota(nota(2, direccion = Direccion.IZQUIERDA, siguienteM = 30))
+        assertEquals("IZQUIERDA 2", textoNota(izquierda, false).text)
+        val muyCerrada = deNota(nota(1, direccion = Direccion.IZQUIERDA))
+        assertEquals("IZQUIERDA MUY CERRADA", textoNota(muyCerrada, true).text)
+        val horquilla = deNota(nota(null, direccion = Direccion.DERECHA, modificadores = setOf(Modificador.MUY_LARGA)))
+        assertEquals("HORQUILLA DERECHA MUY LARGA", textoNota(horquilla, false).text)
+    }
+
+    @Test
+    fun `ninguna nota posible lleva abreviaturas`() {
+        elementosPosiblesDeNota().forEach { (elemento, simplificada) ->
+            val texto = textoNota(elemento, simplificada).text
+            assertTrue(texto, !Regex("""(IZQ|DER|HORQ)|\.""").containsMatchIn(texto))
+        }
     }
 }

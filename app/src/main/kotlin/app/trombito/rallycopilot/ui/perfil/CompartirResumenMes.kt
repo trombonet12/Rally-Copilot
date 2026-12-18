@@ -23,6 +23,16 @@ private const val CALIDAD_PNG = 100
 internal fun nombreArchivoPoster(resumen: ResumenMes): String =
     "$PREFIJO_ARCHIVO${resumen.mes.year}-${"%02d".format(resumen.mes.monthValue)}.png"
 
+/** Dibuja el póster del [resumen] en memoria (la imagen que se comparte y la vista previa de la hoja). */
+internal fun crearPoster(
+    contexto: Context,
+    resumen: ResumenMes,
+): Bitmap {
+    val contenido = ContenidoPoster.de(resumen, contexto.resources)
+    val mascota = ContextCompat.getDrawable(contexto, R.drawable.mascota_bandera)?.mutate()
+    return dibujarPoster(contenido, mascota)
+}
+
 /**
  * Dibuja el póster del [resumen] y lo guarda en `cache/compartir/` (la única carpeta que sirve el FileProvider),
  * borrando antes los pósters de otras veces para no acumular imágenes; null si no se pudo escribir. Es trabajo de CPU
@@ -33,9 +43,7 @@ internal fun escribirPoster(
     resumen: ResumenMes,
 ): File? =
     try {
-        val contenido = ContenidoPoster.de(resumen, contexto.resources)
-        val mascota = ContextCompat.getDrawable(contexto, R.drawable.mascota_bandera)?.mutate()
-        val mapa = dibujarPoster(contenido, mascota)
+        val mapa = crearPoster(contexto, resumen)
         val carpeta = File(contexto.cacheDir, SUBCARPETA).apply { mkdirs() }
         carpeta.listFiles { archivo -> archivo.name.startsWith(PREFIJO_ARCHIVO) }?.forEach { it.delete() }
         File(carpeta, nombreArchivoPoster(resumen)).also { archivo ->

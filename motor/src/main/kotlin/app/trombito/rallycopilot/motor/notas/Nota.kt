@@ -62,6 +62,18 @@ data class Nota(
         }
 }
 
+/**
+ * Grado para comparar y decidir la precaución: la horquilla es más cerrada que el 1 (0) y la escuadra cuenta como un
+ * grado 1, aunque su [Nota.grado] sea 3.
+ */
+internal val Nota.gradoEfectivo: Int
+    get() =
+        when {
+            grado == null -> 0
+            Modificador.ESCUADRA in modificadores -> 1
+            else -> grado
+        }
+
 /** Texto libre listo para guardar: una línea, sin espacios sobrantes y de [LONGITUD_MAX_TEXTO_LIBRE] como mucho. */
 fun limpiarTextoLibre(texto: String?): String? =
     texto

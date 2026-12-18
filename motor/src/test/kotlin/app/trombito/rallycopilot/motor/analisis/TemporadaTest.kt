@@ -429,6 +429,34 @@ class TemporadaTest {
     }
 
     @Test
+    fun `cada mes con viajes y el actual tienen su resumen y el de un mes pasado sale igual que si fuera el actual`() {
+        val recorridos =
+            listOf(
+                viaje("2026-09-10T10:00", km = 40.0, usos = listOf(uso(1, "Ma-10"))),
+                viaje("2026-10-20T10:00", km = 90.0, usos = listOf(uso(1, "Ma-10"), uso(2, "Ma-11"))),
+                viaje("2026-10-25T10:00", km = 10.0, usos = listOf(uso(2, "Ma-11"))),
+            )
+        val tramos =
+            listOf(tramo(pasada("p1", "2026-09-11T10:00", 100_000L), pasada("p2", "2026-10-21T10:00", 98_000L)))
+        val t = temporada(recorridos, tramos)
+        // Septiembre y octubre tienen viajes; noviembre es el mes de «ahora» y sale aunque esté vacío.
+        assertEquals(
+            listOf(YearMonth.of(2026, 9), YearMonth.of(2026, 10), YearMonth.of(2026, 11)),
+            t.mesesConResumen,
+        )
+        assertEquals(t.resumenMes, t.resumenDe(YearMonth.of(2026, 11)))
+        assertEquals(0, t.resumenDe(YearMonth.of(2026, 11))?.viajes)
+        assertNull(t.resumenDe(YearMonth.of(2026, 8)))
+        val octubre = checkNotNull(t.resumenDe(YearMonth.of(2026, 10)))
+        assertEquals(100.0, octubre.km, 1e-9)
+        assertEquals(2, octubre.viajes)
+        assertEquals(listOf("Ma-11"), octubre.carreterasNuevas)
+        assertEquals(listOf("p2"), octubre.records.map { it.pasadaId })
+        // Igual que si «ahora» fuera octubre, salvo lo que depende del futuro (nada en un resumen de mes).
+        assertEquals(temporada(recorridos, tramos, ahoraMs = ms("2026-10-30T10:00")).resumenMes, octubre)
+    }
+
+    @Test
     fun `se construye desde un AnalisisRecorrido usando su distancia salvo que se indique otra`() {
         val analisis = AnalisisRecorrido(2_500.0, listOf(uso(1, "Ma-10")), curvas(total = 3, horquillas = 1))
         val r = RecorridoTemporada.de(ms("2026-11-02T10:00"), analisis)

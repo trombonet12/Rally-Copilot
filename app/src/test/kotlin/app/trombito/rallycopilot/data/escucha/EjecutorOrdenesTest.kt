@@ -70,14 +70,14 @@ class EjecutorOrdenesTest {
     @Test
     fun `silencio pasa al modo silencio sin decir nada y habla vuelve al modo anterior`() =
         runBlocking {
-            ajustes.mutable.value = ajustes.mutable.value.copy(modoCopiloto = ModoCopiloto.NOTAS)
+            ajustes.mutable.value = ajustes.mutable.value.copy(modoCopiloto = ModoCopiloto.SOLO_NOTAS)
 
             ejecutor.ejecutar(entendido(Orden.Silencio))
             assertEquals(ModoCopiloto.SILENCIO, ajustes.mutable.value.modoCopiloto)
             assertEquals(emptyList<String>(), locutor.dichas)
 
             ejecutor.ejecutar(entendido(Orden.Habla))
-            assertEquals(ModoCopiloto.NOTAS, ajustes.mutable.value.modoCopiloto)
+            assertEquals(ModoCopiloto.SOLO_NOTAS, ajustes.mutable.value.modoCopiloto)
             assertEquals(listOf("hecho"), locutor.dichas)
         }
 
