@@ -1,6 +1,7 @@
 """Genera local.properties de Rally Copilot sin imprimir valores.
 
-- sdk.dir: %LOCALAPPDATA%/Android/Sdk (o ANDROID_HOME).
+- sdk.dir: en Windows, %LOCALAPPDATA%/Android/Sdk (o ANDROID_HOME) escapado (C\\:\\\\Users\\\\...);
+  en POSIX, ANDROID_HOME (o /home/orca/android-sdk) tal cual.
 Uso: python -I scripts/preparar-local-properties.py
 """
 
@@ -23,9 +24,13 @@ def leer(path: pathlib.Path) -> dict:
 
 def main() -> None:
     actual = leer(DESTINO)
-    sdk = os.environ.get("ANDROID_HOME") or str(pathlib.Path(os.environ["LOCALAPPDATA"]) / "Android" / "Sdk")
-    # Formato de Android Studio (lint PropertyEscape): C\:\\Users\\...
-    actual["sdk.dir"] = sdk.replace("/", "\\").replace("\\", "\\\\").replace(":", "\\:")
+    if os.name == "nt":
+        sdk = os.environ.get("ANDROID_HOME") or str(pathlib.Path(os.environ["LOCALAPPDATA"]) / "Android" / "Sdk")
+        # Formato de Android Studio (lint PropertyEscape): C\:\\Users\\...
+        actual["sdk.dir"] = sdk.replace("/", "\\").replace("\\", "\\\\").replace(":", "\\:")
+    else:
+        # POSIX: ruta tal cual, sin escapar.
+        actual["sdk.dir"] = os.environ.get("ANDROID_HOME") or "/home/orca/android-sdk"
     lineas = ["# Generado por scripts/preparar-local-properties.py. No se versiona (secretos)."]
     lineas += [f"{k}={v}" for k, v in actual.items()]
     DESTINO.write_text("\n".join(lineas) + "\n", encoding="utf-8", newline="\n")
