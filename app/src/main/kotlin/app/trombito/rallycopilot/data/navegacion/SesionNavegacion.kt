@@ -88,16 +88,11 @@ sealed interface SolicitudNavegacion {
         val tramoId: String,
     ) : SolicitudNavegacion
 
-    /**
-     * [pasoPor] son los puntos de paso con que se calculó [ruta] si va por «Tu camino» o su aproximación al destino
-     * (vacío si no): un recálculo los conserva, los que queden por delante.
-     */
     data class Guiada(
         val destino: Destino,
         val perfil: PerfilRuta,
         val ruta: Ruta,
         val paradas: List<Destino> = emptyList(),
-        val pasoPor: List<PuntoGeo> = emptyList(),
     ) : SolicitudNavegacion
 }
 
@@ -484,7 +479,6 @@ class SesionNavegacion(
             }
             if (guia != null) {
                 val progreso = guia.situar(fijacion.punto, ahora, fijacion.tiempoMs)
-                guia.vias.alcanzada(fijacion.punto)
                 paradasAlcanzadas(guia, progreso, alcance)
                 // Siguiendo al coche del líder, llegar a su última posición no acaba la guía: queda esperando a que el
                 // seguidor recalcule hacia donde está ahora.
@@ -600,8 +594,8 @@ class SesionNavegacion(
         }
 
         /**
-         * La ruta del recálculo (ver [EleccionRutaRecalculo]): la de siempre, con «Tu camino» (los puntos de paso que
-         * queden por delante) si lo hay, o la que sigue la vía actual; gana la de menor tiempo personal.
+         * La ruta del recálculo (ver [EleccionRutaRecalculo]): la del perfil elegido o la que sigue la vía actual; gana
+         * la de menor tiempo personal.
          */
         private suspend fun elegirRuta(
             guia: Guia,
@@ -610,9 +604,8 @@ class SesionNavegacion(
             paradas: List<Destino>,
             destino: Destino,
         ): Ruta? {
-            val vias = if (paradas.isEmpty()) guia.vias.porDelante(origen, rumbo) else emptyList()
             val ritmo = perfilCargado ?: PerfilRitmo()
-            val peticion = PeticionRecalculo(origen, rumbo, destino, paradas, guia.perfil, vias, ritmo)
+            val peticion = PeticionRecalculo(origen, rumbo, destino, paradas, guia.perfil, ritmo)
             return eleccionRecalculo.elegir(peticion)
         }
 
@@ -631,8 +624,6 @@ class SesionNavegacion(
                 }
             if (cambio) {
                 editada = true
-                // Otro destino o paradas: «Tu camino» ya no vale.
-                guia.vias.puntos = emptyList()
                 relanzarRecalculo(guia, alcance)
             }
         }

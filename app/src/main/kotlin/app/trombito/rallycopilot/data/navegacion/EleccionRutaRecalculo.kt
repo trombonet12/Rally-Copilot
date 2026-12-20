@@ -17,8 +17,8 @@ import kotlinx.coroutines.CancellationException
 
 /**
  * Lo que pide un recálculo: desde [origen] (con el [rumbo] del coche si va en marcha) hasta [destino] pasando por las
- * [paradas], con el [perfil] elegido en la vista previa. [vias] son los puntos de paso de «Tu camino» que quedan por
- * delante (vacío si no va por él) y [ritmo] el perfil con que se mide el tiempo personal de cada candidata.
+ * [paradas], con el [perfil] elegido en la vista previa. [ritmo] es el perfil con que se mide el tiempo personal de
+ * cada candidata.
  */
 @Suppress("LongParameterList") // la petición entera de un recálculo: el estado del coche y lo que se quiere
 internal class PeticionRecalculo(
@@ -27,7 +27,6 @@ internal class PeticionRecalculo(
     val destino: Destino,
     val paradas: List<Destino>,
     val perfil: PerfilRuta,
-    val vias: List<PuntoGeo>,
     val ritmo: PerfilRitmo,
 )
 
@@ -35,8 +34,7 @@ internal class PeticionRecalculo(
  * La ruta de un recálculo. Con el rumbo del coche la ruta nueva sale hacia delante en vez de mandar una media vuelta.
  * Candidatas:
  *
- * - **La de siempre**: «Tu camino» (o su aproximación al destino) por los puntos de paso que queden por delante, si los
- *   hay y no hay paradas; si no, la ruta del perfil elegido, con las paradas pendientes.
+ * - **La de siempre**: la ruta del perfil elegido, con las paradas pendientes.
  * - **La que sigue la vía actual**: pasa por un punto [DISTANCIA_VIA_M] metros por delante en la misma vía
  *   ([ViaPorDelante]). Solo en marcha y sin paradas.
  *
@@ -70,8 +68,16 @@ internal class EleccionRutaRecalculo(
         val nombre = elegida?.first?.origen
         registro.info(
             ETIQUETA_DIAGNOSTICO,
-            "navegacion recalculo elegida=${nombre ?: "ninguna"} vias=${p.vias.size} candidatas=$usadas",
+            "navegacion recalculo elegida=${nombre ?: "ninguna"} candidatas=$usadas " +
+                "paso=${if (nombre == VIA_ACTUAL) 1 else 0}",
         )
+        candidatas.forEachIndexed { i, c ->
+            registro.info(
+                ETIQUETA_DIAGNOSTICO,
+                "navegacion recalculo candidata i=$i origen=${c.origen} valhalla_s=${c.ruta.tiempoS.toLong()} " +
+                    "valhalla_m=${c.ruta.longitudM.toLong()} paso=${if (c.origen == VIA_ACTUAL) 1 else 0}",
+            )
+        }
         if (elegida != null) {
             registro.info(ETIQUETA_DIAGNOSTICO, lineaEleccion(valoradas.size, elegida.first.origen, elegida.second))
         }
@@ -94,18 +100,11 @@ internal class EleccionRutaRecalculo(
         tiempo: TiempoRuta,
     ) = "eleccion candidatas=$candidatas elegida=$origen ${tiempo.enRegistro()}"
 
-    /** «Tu camino» por los puntos de paso que quedan o, sin ellos (o si falla), la ruta del perfil. */
+    /** La ruta del perfil elegido, con las paradas pendientes. */
     private suspend fun deSiempre(p: PeticionRecalculo): Candidata? {
-        val habitual =
-            if (p.vias.isEmpty() || p.paradas.isNotEmpty()) {
-                null
-            } else {
-                ruta(enrutador.rutaPorCamino(p.origen, p.vias, p.destino.punto, p.rumbo))
-            }
         val paradas = p.paradas.map { it.punto }
-        val ruta =
-            habitual ?: ruta(enrutador.rutaConParadas(p.origen, paradas, p.destino.punto, p.perfil, p.rumbo))
-        return ruta?.let { Candidata(if (habitual != null) HABITUAL else PERFIL, it) }
+        val ruta = ruta(enrutador.rutaConParadas(p.origen, paradas, p.destino.punto, p.perfil, p.rumbo))
+        return ruta?.let { Candidata(PERFIL, it) }
     }
 
     /** La ruta que no abandona la vía por la que va el coche: pasa por un punto de ella más adelante. */
@@ -140,7 +139,6 @@ internal class EleccionRutaRecalculo(
         /** Distancia (m) por delante, en la vía actual, del punto por el que se prueba la ruta que la sigue. */
         const val DISTANCIA_VIA_M = 1_500.0
 
-        private const val HABITUAL = "habitual"
         private const val PERFIL = "perfil"
         private const val VIA_ACTUAL = "via_actual"
     }

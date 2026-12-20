@@ -10,9 +10,6 @@ import app.trombito.rallycopilot.ui.navegacion.NavegacionUiState
 import app.trombito.rallycopilot.ui.navegacion.OpcionRuta
 import app.trombito.rallycopilot.ui.navegacion.VistaPrevia
 
-/** Id de la candidata «Tu camino» (las demás llevan el nombre de su perfil). */
-internal const val ID_CANDIDATA_HABITUAL = "habitual"
-
 /** Id de la ruta que sale de un recálculo en marcha (una sola candidata: la nueva ruta del guiado). */
 internal const val ID_CANDIDATA_RECALCULADA = "recalculada"
 
@@ -105,23 +102,16 @@ private fun situacionVistaPrevia(
 }
 
 /**
- * Las rutas de la vista previa que se enseñan como chip, en este orden: la rápida, las variantes y «Tu camino». Cada
+ * Las rutas de la vista previa que se enseñan como chip, en este orden: la rápida y las variantes. Cada
  * una con su ruta para poder emparejar la elegida (una repetida detrás de otra no tiene chip).
  */
-private fun candidatasDe(previa: VistaPrevia): List<Pair<CandidataExploracion, Ruta>> {
-    val porPerfil =
-        previa.perfilesVisibles.mapNotNull { perfil ->
-            (previa.opciones[perfil] as? OpcionRuta.Lista)?.let { opcion ->
-                val tipo = if (perfil == PerfilRuta.MAS_RAPIDA) TipoCandidata.RAPIDA else TipoCandidata.VARIANTE
-                CandidataExploracion(perfil.name, tipo, opcion.ruta.puntos) to opcion.ruta
-            }
+private fun candidatasDe(previa: VistaPrevia): List<Pair<CandidataExploracion, Ruta>> =
+    previa.perfilesVisibles.mapNotNull { perfil ->
+        (previa.opciones[perfil] as? OpcionRuta.Lista)?.let { opcion ->
+            val tipo = if (perfil == PerfilRuta.MAS_RAPIDA) TipoCandidata.RAPIDA else TipoCandidata.VARIANTE
+            CandidataExploracion(perfil.name, tipo, opcion.ruta.puntos) to opcion.ruta
         }
-    val habitual =
-        previa.habitual?.let {
-            CandidataExploracion(ID_CANDIDATA_HABITUAL, TipoCandidata.TU_CAMINO, it.ruta.puntos) to it.ruta
-        }
-    return porPerfil + listOfNotNull(habitual)
-}
+    }
 
 /** Es la misma ruta que [otra]: la misma instancia o la misma geometría. */
 private fun Ruta.esLa(otra: Ruta): Boolean = this === otra || ComparadorRutas.sonIguales(this, otra)

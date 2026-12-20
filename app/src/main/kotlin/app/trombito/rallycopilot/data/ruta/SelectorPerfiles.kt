@@ -3,6 +3,7 @@ package app.trombito.rallycopilot.data.ruta
 import app.trombito.rallycopilot.domain.ruta.PerfilRuta
 import app.trombito.rallycopilot.motor.ruta.ComparadorRutas
 import app.trombito.rallycopilot.motor.ruta.Ruta
+import java.util.Locale
 
 /**
  * Una ruta candidata de Valhalla con sus metros «de curvas» ya medidos (`PuntuacionCurvas`), los metros que recorre
@@ -37,11 +38,16 @@ internal data class Candidata(
  *   la de mejor relación metros de curvas ganados / minutos extra (con un mínimo de [MINUTOS_EXTRA_MIN] min en el
  *   divisor, para que una candidata igual de rápida no dé una relación infinita). Si ninguna gana curvas, la rápida.
  *
- * Preferencia suave por vías conocidas (H24): entre las candidatas que el perfil admite (mismos topes de duración y,
- * en Equilibrada, ganar curvas a la rápida; en Curvas, no tener menos curvas que la de siempre) y que duran como mucho
- * [FACTOR_MAX_CONOCIDAS] veces (en tiempo personal) la que se elegiría sin histórico, gana la de más
- * [Candidata.conocidosM]; a igualdad (o sin ninguna conocida) la de siempre. En Rápida compiten todas las candidatas
- * dentro de ese 10 %.
+ * Carreteras conocidas (H24, rehecha en la 2.6.x): una puntuación por fracción conocida, no un filtro. Entre las
+ * candidatas que el perfil admite (mismos topes de duración y, en Equilibrada, ganar curvas a la rápida; en Curvas, no
+ * tener menos curvas que la de siempre) gana la de menor puntuación
+ * `tiempoPersonalS × (1 − [PESO_CONOCIDAS] × fracción conocida)`, con `fracción = conocidosM / longitudM`: una ruta
+ * larga no gana por serlo. Solo sustituye a la de siempre (la que se
+ * elegiría sin histórico) una candidata con más fracción conocida que ella y puntuación estrictamente menor. Topes de
+ * desvío, sobre el tiempo y los km reales (no los bonificados) y en los tres perfiles: como mucho [TOPE_TIEMPO] más de
+ * tiempo personal y [TOPE_MINUTOS] min más que la de siempre, y [TOPE_DISTANCIA] más de km. En Rápida, la de siempre es
+ * la rápida personal; en Equilibrada y Curvas, la elegida del perfil sin histórico (su propio techo ya es ×1,25 y
+ * ×1,6 la rápida de Valhalla: medirlo contra la rápida anularía el perfil).
  *
  * Por construcción Curvas ≥ Equilibrada ≥ Rápida en metros de curvas.
  *
@@ -52,12 +58,27 @@ internal data class Candidata(
  * Equilibrada (si no, no sería «Curvas»). Si ninguna candidata es distinta, devuelve la de siempre (repetida) y la
  * vista previa oculta ese chip.
  */
+@Suppress("TooManyFunctions") // un selector puro: un paso por perfil y por criterio
 internal object SelectorPerfiles {
     const val FACTOR_MAX_CURVAS = 1.6
     const val FACTOR_MAX_CURVAS_REINTENTO = 2.0
     const val FACTOR_MAX_EQUILIBRADA = 1.25
     const val MINUTOS_EXTRA_MIN = 0.5
-    const val FACTOR_MAX_CONOCIDAS = 1.10
+
+    /**
+     * Peso de la fracción conocida en la puntuación: una ruta toda conocida «vale» un 20 % menos de tiempo. Mayor que
+     * [TOPE_TIEMPO] a propósito: así el tope de desvío es el que manda y no la puntuación.
+     */
+    const val PESO_CONOCIDAS = 0.20
+
+    /** Tope de desvío por conocidas: fracción de tiempo personal extra sobre la de siempre. */
+    const val TOPE_TIEMPO = 0.15
+
+    /** Tope de desvío por conocidas: minutos extra como mucho sobre la de siempre (el menor de los dos topes manda). */
+    const val TOPE_MINUTOS = 8.0
+
+    /** Tope de desvío por conocidas: fracción de km extra sobre la de siempre. */
+    const val TOPE_DISTANCIA = 0.25
 
     /** Tope de cordura: la rápida personal solo se mira entre las de Valhalla de hasta esta razón de duración. */
     const val FACTOR_CORDURA = 1.6
@@ -72,14 +93,47 @@ internal object SelectorPerfiles {
         perfil: PerfilRuta,
         referencia: Candidata,
         candidatas: List<Candidata>,
-    ): Candidata {
+    ): Candidata = elegirConDetalle(perfil, referencia, candidatas).elegida
+
+    /** Como [elegir], más lo que sirve al registro: la de siempre del perfil y si un tope recortó a las conocidas. */
+    fun elegirConDetalle(
+        perfil: PerfilRuta,
+        referencia: Candidata,
+        candidatas: List<Candidata>,
+    ): EleccionPerfil {
         val (rapida, otras) = sinCortadas(referencia, candidatas)
-        val mostradaRapida = masRapidaPersonal(rapida, otras).conMasConocidas(otras)
-        return when (perfil) {
-            PerfilRuta.MAS_RAPIDA -> mostradaRapida
-            PerfilRuta.EQUILIBRADA -> equilibrada(rapida, otras, mostradaRapida)
-            PerfilRuta.SINUOSA -> curvas(rapida, otras, mostradaRapida, equilibrada(rapida, otras, mostradaRapida))
-        }
+        val basePersonal = masRapidaPersonal(rapida, otras)
+        val trazaRapida = Traza()
+        val mostradaRapida = basePersonal.conMasConocidas(listOf(rapida) + otras, trazaRapida)
+        val traza = if (perfil == PerfilRuta.MAS_RAPIDA) trazaRapida else Traza()
+        val resultado =
+            when (perfil) {
+                PerfilRuta.MAS_RAPIDA -> {
+                    mostradaRapida
+                }
+
+                PerfilRuta.EQUILIBRADA -> {
+                    equilibrada(rapida, otras, mostradaRapida, traza)
+                }
+
+                PerfilRuta.SINUOSA -> {
+                    curvas(rapida, otras, mostradaRapida, equilibrada(rapida, otras, mostradaRapida, Traza()), traza)
+                }
+            }
+        return EleccionPerfil(resultado, traza.base ?: basePersonal, traza.topeRecorto)
+    }
+
+    /** El resultado de [elegirConDetalle]: [base] es la que se habría elegido sin histórico. */
+    internal class EleccionPerfil(
+        val elegida: Candidata,
+        val base: Candidata,
+        val topeRecorto: Boolean,
+    )
+
+    /** Anotaciones de una elección: la de siempre y si algún tope dejó fuera a una candidata mejor puntuada. */
+    private class Traza {
+        var base: Candidata? = null
+        var topeRecorto = false
     }
 
     /**
@@ -100,10 +154,11 @@ internal object SelectorPerfiles {
         rapida: Candidata,
         otras: List<Candidata>,
         mostradaRapida: Candidata,
+        traza: Traza,
     ): Candidata {
-        val hoy =
-            (mejorRelacion(rapida, otras, FACTOR_MAX_EQUILIBRADA) ?: rapida)
-                .conMasConocidas(admitidasEquilibrada(rapida, otras))
+        val base = mejorRelacion(rapida, otras, FACTOR_MAX_EQUILIBRADA) ?: rapida
+        traza.base = base
+        val hoy = base.conMasConocidas(admitidasEquilibrada(rapida, otras), traza)
         if (!hoy.repite(mostradaRapida)) return hoy
         return FACTORES_REINTENTO_EQUILIBRADA.firstNotNullOfOrNull {
             mejorRelacion(rapida, otras, it, excluir = listOf(mostradaRapida))
@@ -115,10 +170,12 @@ internal object SelectorPerfiles {
         otras: List<Candidata>,
         mostradaRapida: Candidata,
         equilibrada: Candidata,
+        traza: Traza,
     ): Candidata {
         val hoy =
             (masCurvas(rapida, otras, FACTOR_MAX_CURVAS) ?: rapida).let { base ->
-                base.conMasConocidas(admitidasCurvas(rapida, otras).filter { it.curvasM >= base.curvasM })
+                traza.base = base
+                base.conMasConocidas(admitidasCurvas(rapida, otras).filter { it.curvasM >= base.curvasM }, traza)
             }
         val ocupadas = listOf(mostradaRapida, equilibrada)
         if (ocupadas.none { hoy.repite(it) }) return hoy
@@ -139,15 +196,21 @@ internal object SelectorPerfiles {
         otras.filter { it.ruta.tiempoS <= FACTOR_MAX_EQUILIBRADA * rapida.ruta.tiempoS && it.curvasM > rapida.curvasM }
 
     /**
-     * La admitida con más metros conocidos dentro del [FACTOR_MAX_CONOCIDAS] (en tiempo personal) de `this`; a empate,
-     * `this`.
+     * La admitida de menor puntuación (ver [puntuacion]) entre las que dentro de los topes de desvío ([TOPE_TIEMPO],
+     * [TOPE_MINUTOS], [TOPE_DISTANCIA], sobre `this`) tienen más fracción conocida que `this`; a empate, `this`.
+     * Anota en [traza] si un tope dejó fuera a una candidata que habría ganado.
      */
-    private fun Candidata.conMasConocidas(admitidas: List<Candidata>): Candidata {
-        val tope = FACTOR_MAX_CONOCIDAS * tiempoPersonalS
-        return admitidas
-            .filter { it.tiempoPersonalS <= tope && it.conocidosM > conocidosM }
-            .sortedBy { it.tiempoPersonalS }
-            .maxByOrNull { it.conocidosM } ?: this
+    private fun Candidata.conMasConocidas(
+        admitidas: List<Candidata>,
+        traza: Traza,
+    ): Candidata {
+        val topeS = minOf(tiempoPersonalS * (1.0 + TOPE_TIEMPO), tiempoPersonalS + TOPE_MINUTOS * SEGUNDOS_POR_MINUTO)
+        val topeM = ruta.longitudM * (1.0 + TOPE_DISTANCIA)
+        val conMas = admitidas.filter { it !== this && it.fraccionConocida > fraccionConocida }
+        val dentro = conMas.filter { it.tiempoPersonalS <= topeS && it.ruta.longitudM <= topeM }
+        val elegida = (listOf(this) + dentro).minByOrNull { it.puntuacion } ?: this
+        if (conMas.any { it !in dentro && it.puntuacion < elegida.puntuacion }) traza.topeRecorto = true
+        return elegida
     }
 
     /**
@@ -208,5 +271,53 @@ private fun sinCortadas(
     return referencia to libres.filterNot { it === referencia }
 }
 
+/** Fracción (0–1) de la ruta que va por vías que Joan ya ha conducido. */
+internal val Candidata.fraccionConocida: Double
+    get() = if (ruta.longitudM > 0.0) (conocidosM / ruta.longitudM).coerceIn(0.0, 1.0) else 0.0
+
+/** Tiempo personal bonificado por lo conocido (menor es mejor): solo ordena, los topes miran el tiempo real. */
+internal val Candidata.puntuacion: Double
+    get() = tiempoPersonalS * (1.0 - SelectorPerfiles.PESO_CONOCIDAS * fraccionConocida)
+
 /** Misma ruta por geometría ([ComparadorRutas]): lo que se vería dos veces en la vista previa. */
 internal fun Candidata.repite(otra: Candidata): Boolean = this === otra || ComparadorRutas.sonIguales(ruta, otra.ruta)
+
+/**
+ * Línea del registro de diagnóstico (sin coordenadas) con lo que decidió lo conocido: la rápida personal de las
+ * [medidas] (`rapida_*`), la de siempre del perfil (`base_*`), la elegida (`elegida_*`), su fracción conocida y si un
+ * tope de desvío dejó fuera a una candidata mejor puntuada (`tope_recorto`). Con ella se ve, sin más datos, cuánto se
+ * apartó la ruta de la más rápida y por qué.
+ */
+internal fun lineaConocidas(
+    medidas: List<Candidata>,
+    eleccion: SelectorPerfiles.EleccionPerfil,
+    historial: Boolean,
+): String {
+    val rapida = medidas.minByOrNull { it.tiempoPersonalS } ?: eleccion.base
+    val elegida = eleccion.elegida
+    val base = eleccion.base
+    return "conocidas rapida_s=${rapida.tiempoPersonalS.toLong()} rapida_m=${rapida.ruta.longitudM.toLong()} " +
+        "base_s=${base.tiempoPersonalS.toLong()} base_m=${base.ruta.longitudM.toLong()} " +
+        "elegida_s=${elegida.tiempoPersonalS.toLong()} elegida_m=${elegida.ruta.longitudM.toLong()} " +
+        "fraccion_conocida=${String.format(Locale.ROOT, "%.2f", elegida.fraccionConocida)} " +
+        "tope_recorto=${if (eleccion.topeRecorto) 1 else 0} historial=${if (historial) 1 else 0} " +
+        "use_distance=${VarianteRuta.USE_DISTANCE_DESEMPATE} peso=${SelectorPerfiles.PESO_CONOCIDAS} " +
+        "tope_tiempo=${SelectorPerfiles.TOPE_TIEMPO} tope_min=${SelectorPerfiles.TOPE_MINUTOS.toInt()} " +
+        "tope_km=${SelectorPerfiles.TOPE_DISTANCIA} paso=0"
+}
+
+/**
+ * Una línea por candidata para el registro (sin coordenadas): su duración y longitud según Valhalla, el tiempo
+ * personal, los metros de curvas y de vías conducidas con su fracción; `elegida=1` marca la que salió. Sin ella no se
+ * puede saber qué había entre lo que elegir ni cuánto se apartó la ruta de la más rápida.
+ */
+internal fun lineasCandidatas(
+    medidas: List<Candidata>,
+    elegida: Candidata,
+): List<String> =
+    medidas.mapIndexed { i, c ->
+        "candidata i=$i elegida=${if (c === elegida) 1 else 0} valhalla_s=${c.ruta.tiempoS.toLong()} " +
+            "valhalla_m=${c.ruta.longitudM.toLong()} personal_s=${c.tiempoPersonalS.toLong()} " +
+            "curvas_m=${c.curvasM.toLong()} conocidos_m=${c.conocidosM.toLong()} " +
+            "fraccion_conocida=${String.format(Locale.ROOT, "%.2f", c.fraccionConocida)}"
+    }

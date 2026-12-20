@@ -16,6 +16,7 @@ import app.trombito.rallycopilot.motor.alertas.TipoIncidencia
 import app.trombito.rallycopilot.motor.geo.PuntoGeo
 import app.trombito.rallycopilot.motor.ruta.FrasesManiobra
 import app.trombito.rallycopilot.motor.ruta.IdVia
+import app.trombito.rallycopilot.motor.ruta.PasoPorConocida
 import app.trombito.rallycopilot.motor.ruta.PerfilRitmo
 import app.trombito.rallycopilot.motor.ruta.Polyline6
 import app.trombito.rallycopilot.motor.ruta.RitmoVia
@@ -317,23 +318,128 @@ class EnrutadorValhallaTest {
         )
 
     @Test
-    fun `rapida prefiere la conocida dentro del 10 por ciento y curvas no cambia a una con menos curvas`() =
+    fun `rapida prefiere la conocida dentro del tope y curvas no cambia a una con menos curvas`() =
         runTest {
             val e = enrutadorConConocidas(conocidoSiTiempoS = 650.0)
             val curvas = e.rutaMedida(a, emptyList(), b, PerfilRuta.SINUOSA) as ResultadoRuta.Ok
             assertEquals(800.0, curvas.ruta.tiempoS, 0.0) // 650 es conocida pero tiene menos curvas que la de 800 s
             val rapida = e.rutaMedida(a, emptyList(), b, PerfilRuta.MAS_RAPIDA) as ResultadoRuta.Ok
-            assertEquals(650.0, rapida.ruta.tiempoS, 0.0) // 650 ≤ 1,1 × 600
+            assertEquals(650.0, rapida.ruta.tiempoS, 0.0) // +8 %: dentro de +15 % y +8 min
         }
 
     @Test
-    fun `una ruta conocida que pasa del tope del 10 por ciento no cambia la eleccion`() =
+    fun `una ruta conocida que pasa del tope de desvio no cambia la eleccion`() =
         runTest {
             val e = enrutadorConConocidas(conocidoSiTiempoS = 1_300.0)
             val curvas = e.rutaMedida(a, emptyList(), b, PerfilRuta.SINUOSA) as ResultadoRuta.Ok
             val equilibrada = e.rutaMedida(a, emptyList(), b, PerfilRuta.EQUILIBRADA) as ResultadoRuta.Ok
             assertEquals(800.0, curvas.ruta.tiempoS, 0.0)
             assertEquals(650.0, equilibrada.ruta.tiempoS, 0.0)
+        }
+
+    // --- Candidatas extra por vías conocidas (decisión de Joan, 2026-12-20) ---------------------------------------
+
+    private val pasoConocido = PasoPorConocida(PuntoGeo(39.65, 2.70), 45.0, 3_000.0)
+
+    /** La forma de la ruta que sale al forzar el paso por la vía conocida (serpiente de 190 m, 150 m de desvío). */
+    private val formaConocida = forma(serpentinaM = 190.0)
+
+    private fun fabricaConPasoConocido(tiempoConocidaS: Double) =
+        FabricaFalsa { peticion ->
+            if ("\"through\"" in peticion) {
+                respuestaDe(formaConocida, tiempoS = tiempoConocidaS)
+            } else {
+                respuestaDe(forma(serpentinaM = 0.0), tiempoS = 600.0)
+            }
+        }
+
+    /** Las vías conocidas son las de la ruta por el paso: la rápida normal no lleva ningún metro conocido. */
+    private fun conocidasPorElPaso(pasos: List<PasoPorConocida> = listOf(pasoConocido)) =
+        object : ViasConocidas {
+            val consultas = mutableListOf<Int>()
+
+            override suspend fun metrosConocidos(puntos: List<PuntoGeo>): Double {
+                val distanciaA = { f: List<PuntoGeo> ->
+                    f.zip(puntos).sumOf { (x, y) -> kotlin.math.abs(x.lon - y.lon) }
+                }
+                return if (distanciaA(formaConocida) < distanciaA(forma(serpentinaM = 0.0))) 3_000.0 else 0.0
+            }
+
+            override suspend fun pasosPorConocidas(rapida: List<PuntoGeo>): List<PasoPorConocida> {
+                consultas += rapida.size
+                return pasos
+            }
+        }
+
+    @Test
+    fun `una via conocida junto a la ruta genera una candidata forzada por ella con su rumbo y la rapida la elige`() =
+        runTest {
+            val fabrica = fabricaConPasoConocido(tiempoConocidaS = 640.0)
+            val e =
+                EnrutadorValhalla(
+                    tarExistente(),
+                    fabrica,
+                    UnconfinedTestDispatcher(),
+                    System::nanoTime,
+                    conocidas = conocidasPorElPaso(),
+                )
+
+            val rapida = e.rutaMedida(a, emptyList(), b, PerfilRuta.MAS_RAPIDA) as ResultadoRuta.Ok
+
+            assertEquals(640.0, rapida.ruta.tiempoS, 0.0)
+            val forzada = fabrica.motores[0].peticiones.single { "\"through\"" in it }
+            assertTrue(forzada, "\"heading\":45" in forzada)
+        }
+
+    @Test
+    fun `una candidata por una via conocida que pasa del tope de desvio no se elige`() =
+        runTest {
+            // 760 s es un 26,7 % más que los 600 s de la rápida (tope +15 %), aunque toda su ruta sea conocida.
+            val fabrica = fabricaConPasoConocido(tiempoConocidaS = 760.0)
+            val e =
+                EnrutadorValhalla(
+                    tarExistente(),
+                    fabrica,
+                    UnconfinedTestDispatcher(),
+                    System::nanoTime,
+                    conocidas = conocidasPorElPaso(),
+                )
+
+            val rapida = e.rutaMedida(a, emptyList(), b, PerfilRuta.MAS_RAPIDA) as ResultadoRuta.Ok
+
+            assertEquals(600.0, rapida.ruta.tiempoS, 0.0)
+        }
+
+    @Test
+    fun `sin pasos por conocidas no se piden rutas extra y con paradas ni se preguntan`() =
+        runTest {
+            val tar = tarExistente()
+            val sinPasos = fabricaConPasoConocido(tiempoConocidaS = 640.0)
+            val conocidasSin = conocidasPorElPaso(pasos = emptyList())
+            val e =
+                EnrutadorValhalla(
+                    tar,
+                    sinPasos,
+                    UnconfinedTestDispatcher(),
+                    System::nanoTime,
+                    conocidas = conocidasSin,
+                )
+            e.rutaMedida(a, emptyList(), b, PerfilRuta.MAS_RAPIDA)
+            assertTrue(sinPasos.motores[0].peticiones.none { "\"through\"" in it })
+
+            val conParadas = fabricaConPasoConocido(tiempoConocidaS = 640.0)
+            val conocidas = conocidasPorElPaso()
+            val e2 =
+                EnrutadorValhalla(
+                    tar,
+                    conParadas,
+                    UnconfinedTestDispatcher(),
+                    System::nanoTime,
+                    conocidas = conocidas,
+                )
+            e2.rutaConParadas(a, listOf(PuntoGeo(39.65, 2.69)), b, PerfilRuta.MAS_RAPIDA)
+            assertTrue(conParadas.motores[0].peticiones.none { "\"through\"" in it })
+            assertTrue(conocidas.consultas.isEmpty())
         }
 
     /** Ruta de [puntos] que dura [tiempoS] y va entera por la vía [via] (el ritmo de Joan se aprende por vía). */

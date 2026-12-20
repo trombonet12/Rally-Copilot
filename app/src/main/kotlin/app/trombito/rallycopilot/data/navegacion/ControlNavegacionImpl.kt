@@ -160,27 +160,11 @@ class ControlNavegacionImpl
             perfil: PerfilRuta,
             ruta: Ruta,
             paradas: List<Destino>,
-        ) = guiar(destino, perfil, ruta, paradas, emptyList())
-
-        override fun empezarPorCamino(
-            destino: Destino,
-            perfil: PerfilRuta,
-            ruta: Ruta,
-            pasoPor: List<PuntoGeo>,
-            paradas: List<Destino>,
-        ) = guiar(destino, perfil, ruta, paradas, pasoPor)
-
-        private fun guiar(
-            destino: Destino,
-            perfil: PerfilRuta,
-            ruta: Ruta,
-            paradas: List<Destino>,
-            pasoPor: List<PuntoGeo>,
         ) {
             val yaGuiando = _estado.value is EstadoNavegacion.Guiando
             alRuta(ruta.puntos)
             arrancar(
-                SolicitudNavegacion.Guiada(destino, perfil, ruta, paradas, pasoPor),
+                SolicitudNavegacion.Guiada(destino, perfil, ruta, paradas),
                 EstadoNavegacion.Guiando(
                     destino,
                     perfil,

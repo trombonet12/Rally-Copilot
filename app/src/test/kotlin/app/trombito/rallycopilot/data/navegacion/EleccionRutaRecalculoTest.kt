@@ -27,8 +27,6 @@ class EleccionRutaRecalculoTest {
     private val origen = PuntoGeo(39.60, 2.90)
     private val destino = Destino("Casa", PuntoGeo(39.65, 2.95))
     private val porDelante = PuntoGeo(39.61, 2.91)
-    private val via1 = PuntoGeo(39.62, 2.92)
-    private val via2 = PuntoGeo(39.63, 2.93)
 
     /** Una ruta sin maniobras que dura [tiempoS] (el tiempo personal es entonces tiempoS por el factor personal). */
     private fun ruta(
@@ -94,8 +92,7 @@ class EleccionRutaRecalculoTest {
     private fun peticion(
         rumbo: Double? = 90.0,
         paradas: List<Destino> = emptyList(),
-        vias: List<PuntoGeo> = emptyList(),
-    ) = PeticionRecalculo(origen, rumbo, destino, paradas, PerfilRuta.MAS_RAPIDA, vias, PerfilRitmo())
+    ) = PeticionRecalculo(origen, rumbo, destino, paradas, PerfilRuta.MAS_RAPIDA, PerfilRitmo())
 
     private fun eleccion(
         enrutador: Enrutador,
@@ -113,7 +110,7 @@ class EleccionRutaRecalculoTest {
     }
 
     @Test
-    fun `sin tu camino ni via por delante usa la ruta del perfil con el rumbo`() =
+    fun `sin via por delante usa la ruta del perfil con el rumbo`() =
         runTest {
             val normal = ruta(600.0)
             val enrutador = EnrutadorFalso(ResultadoRuta.Ok(normal, 10))
@@ -121,41 +118,6 @@ class EleccionRutaRecalculoTest {
             assertEquals(normal, elegida)
             assertTrue(enrutador.caminosPedidos.isEmpty())
             assertEquals(listOf<Double?>(90.0), enrutador.rumbosPedidos)
-        }
-
-    @Test
-    fun `conserva tu camino con los puntos de paso que quedan`() =
-        runTest {
-            val habitual = ruta(700.0, desvio = 0.01)
-            val enrutador =
-                EnrutadorFalso(ResultadoRuta.Ok(ruta(600.0), 10)) { ResultadoRuta.Ok(habitual, 10) }
-            val registro = RegistroFalso()
-            val elegida = eleccion(enrutador, registro).elegir(peticion(rumbo = null, vias = listOf(via1, via2)))
-            assertEquals(habitual, elegida)
-            assertEquals(listOf(listOf(via1, via2)), enrutador.caminosPedidos)
-            assertTrue(enrutador.paradasPedidas.isEmpty())
-            assertEquals("navegacion recalculo elegida=habitual vias=2 candidatas=habitual", registro.lineas.first())
-        }
-
-    @Test
-    fun `con paradas pendientes los puntos de tu camino no se usan`() =
-        runTest {
-            val normal = ruta(600.0)
-            val enrutador = EnrutadorFalso(ResultadoRuta.Ok(normal, 10)) { ResultadoRuta.Ok(ruta(700.0), 10) }
-            val parada = Destino("Parada", PuntoGeo(39.62, 2.93))
-            val pedida = peticion(rumbo = null, paradas = listOf(parada), vias = listOf(via1))
-            val elegida = eleccion(enrutador).elegir(pedida)
-            assertEquals(normal, elegida)
-            assertTrue(enrutador.caminosPedidos.isEmpty())
-            assertEquals(listOf(listOf(parada.punto)), enrutador.paradasPedidas)
-        }
-
-    @Test
-    fun `si tu camino falla cae a la ruta del perfil`() =
-        runTest {
-            val normal = ruta(600.0)
-            val enrutador = EnrutadorFalso(ResultadoRuta.Ok(normal, 10)) { ResultadoRuta.Error("no path") }
-            assertEquals(normal, eleccion(enrutador).elegir(peticion(rumbo = null, vias = listOf(via1))))
         }
 
     @Test
@@ -169,7 +131,7 @@ class EleccionRutaRecalculoTest {
             assertEquals(porLaVia, elegida)
             // La de la vía actual pasa por el punto de delante, solo por él.
             assertEquals(listOf(listOf(porDelante)), enrutador.caminosPedidos)
-            val esperada = "navegacion recalculo elegida=via_actual vias=0 candidatas=via_actual,perfil"
+            val esperada = "navegacion recalculo elegida=via_actual candidatas=via_actual,perfil paso=1"
             assertEquals(esperada, registro.lineas.first())
             // Cada parte del tiempo personal queda en el registro: 700 s de Valhalla por el factor 1,12 = 784.
             val partes = "personal_s=784 factor=1.12 paradas_s=0 incidencias_s=0"
@@ -205,19 +167,6 @@ class EleccionRutaRecalculoTest {
             val claramente = EnrutadorFalso(ResultadoRuta.Ok(mejor, 10)) { ResultadoRuta.Ok(porLaVia, 10) }
             // 580 s es un 3,3 % menos: gana la de siempre.
             assertEquals(mejor, eleccion(claramente, via = via).elegir(peticion()))
-        }
-
-    @Test
-    fun `tu camino y la via actual compiten por tiempo personal`() =
-        runTest {
-            val habitual = ruta(800.0, desvio = 0.02)
-            val porLaVia = ruta(650.0, desvio = 0.01)
-            val enrutador =
-                EnrutadorFalso(ResultadoRuta.Ok(ruta(500.0), 10)) { pasoPor ->
-                    ResultadoRuta.Ok(if (pasoPor == listOf(porDelante)) porLaVia else habitual, 10)
-                }
-            val elegida = eleccion(enrutador, via = { _, _, _ -> porDelante }).elegir(peticion(vias = listOf(via1)))
-            assertEquals(porLaVia, elegida)
         }
 
     @Test
@@ -292,6 +241,6 @@ class EleccionRutaRecalculoTest {
     fun `si ninguna candidata da ruta devuelve null`() =
         runTest {
             val enrutador = EnrutadorFalso(ResultadoRuta.Error("sin datos")) { ResultadoRuta.Error("no path") }
-            assertNull(eleccion(enrutador, via = { _, _, _ -> porDelante }).elegir(peticion(vias = listOf(via1))))
+            assertNull(eleccion(enrutador, via = { _, _, _ -> porDelante }).elegir(peticion()))
         }
 }

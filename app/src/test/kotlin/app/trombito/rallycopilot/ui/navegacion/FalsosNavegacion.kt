@@ -140,20 +140,6 @@ class FalsoControlNavegacion : ControlNavegacion {
         mutable.value = EstadoNavegacion.Libre(0L, 0.0)
     }
 
-    /** Los puntos de paso de «Tu camino» con que se empezó cada guiado por él. */
-    val pasoPorAlEmpezar = mutableListOf<List<PuntoGeo>>()
-
-    override fun empezarPorCamino(
-        destino: Destino,
-        perfil: PerfilRuta,
-        ruta: Ruta,
-        pasoPor: List<PuntoGeo>,
-        paradas: List<Destino>,
-    ) {
-        pasoPorAlEmpezar += pasoPor
-        empezar(destino, perfil, ruta, paradas)
-    }
-
     val reconocidos = mutableListOf<String>()
 
     override fun empezarReconocimiento(tramoId: String) {

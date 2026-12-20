@@ -233,25 +233,6 @@ class ControlNavegacionImplTest {
     }
 
     @Test
-    fun `empezar por tu camino lleva los puntos de paso en la solicitud`() {
-        val pasoPor = listOf(PuntoGeo(39.61, 2.91), PuntoGeo(39.62, 2.92))
-
-        control.empezarPorCamino(destinoPrueba, PerfilRuta.MAS_RAPIDA, rutaPrueba, pasoPor)
-
-        val solicitud = checkNotNull(control.tomarSolicitud()).solicitud as SolicitudNavegacion.Guiada
-        assertEquals(pasoPor, solicitud.pasoPor)
-        assertTrue(control.estado.value is EstadoNavegacion.Guiando)
-    }
-
-    @Test
-    fun `empezar sin tu camino no lleva puntos de paso`() {
-        control.empezar(destinoPrueba, PerfilRuta.MAS_RAPIDA, rutaPrueba)
-
-        val solicitud = checkNotNull(control.tomarSolicitud()).solicitud as SolicitudNavegacion.Guiada
-        assertTrue(solicitud.pasoPor.isEmpty())
-    }
-
-    @Test
     fun `repetir el mismo tipo de sesion no hace nada`() {
         control.empezarLibre()
         checkNotNull(control.tomarSolicitud())

@@ -18,9 +18,7 @@ import app.trombito.rallycopilot.domain.ritmo.ProveedorPerfilRitmo
 import app.trombito.rallycopilot.domain.ritmo.SinPerfilRitmo
 import app.trombito.rallycopilot.domain.ruta.Enrutador
 import app.trombito.rallycopilot.domain.ruta.PerfilRuta
-import app.trombito.rallycopilot.domain.ruta.ProveedorCaminoHabitual
 import app.trombito.rallycopilot.domain.ruta.ResultadoRuta
-import app.trombito.rallycopilot.domain.ruta.SinCaminoHabitual
 import app.trombito.rallycopilot.domain.ruta.SoloRitmo
 import app.trombito.rallycopilot.domain.ruta.ValoracionRuta
 import app.trombito.rallycopilot.motor.geo.EnlaceUbicacion
@@ -56,9 +54,6 @@ private const val ESPERA_BUSQUEDA_MS = 250L
 private const val MS_SEGUNDO = 1_000.0
 private const val LONGITUD_MINIMA_BUSQUEDA = 2
 
-/** Etiqueta con la que se anotan en el registro de diagnóstico los avisos de las rutas. */
-private const val ETIQUETA_DIAGNOSTICO = "Diagnostico"
-
 /** Lo máximo que la vista previa espera al perfil de ritmo; pasado, enseña el tiempo con el perfil de partida. */
 private const val ESPERA_PERFIL_MS = 1_500L
 
@@ -85,7 +80,6 @@ class NavegacionViewModel
         private val perfilRitmo: ProveedorPerfilRitmo = SinPerfilRitmo,
         private val destinosRecientes: DestinosRecientes = SinDestinosRecientes,
         private val valorador: ValoracionRuta = SoloRitmo,
-        private val caminoHabitual: ProveedorCaminoHabitual = SinCaminoHabitual,
         private val registro: RegistroDiagnostico = RegistroDiagnostico.Nulo,
         private val reloj: () -> Long = System::currentTimeMillis,
     ) : ViewModel() {
@@ -101,7 +95,6 @@ class NavegacionViewModel
             perfilRitmo: ProveedorPerfilRitmo,
             destinosRecientes: DestinosRecientes,
             valorador: ValoracionRuta,
-            caminoHabitual: ProveedorCaminoHabitual,
             registro: RegistroDiagnostico,
         ) : this(
             buscador,
@@ -113,7 +106,6 @@ class NavegacionViewModel
             perfilRitmo,
             destinosRecientes,
             valorador,
-            caminoHabitual,
             registro,
             System::currentTimeMillis,
         )
@@ -409,22 +401,12 @@ class NavegacionViewModel
             vistaPrevia.update { it?.conPerfil(perfil) }
         }
 
-        /** «Tu camino»: elige la ruta por el camino habitual de la vista previa (si la hay). */
-        fun elegirHabitual() {
-            vistaPrevia.update { it?.conHabitualElegido() }
-        }
-
         fun empezar() {
             val previa = vistaPrevia.value ?: return
             val ruta = previa.rutaElegida ?: return
             cancelar()
             destinosRecientes.registrar(previa.destino)
-            if (previa.habitualElegida && previa.habitualPasoPor.isNotEmpty()) {
-                // «Tu camino»: los puntos de paso viajan con el guiado para que un recálculo los conserve.
-                control.empezarPorCamino(previa.destino, previa.perfil, ruta, previa.habitualPasoPor, previa.paradas)
-            } else {
-                control.empezar(previa.destino, previa.perfil, ruta, previa.paradas)
-            }
+            control.empezar(previa.destino, previa.perfil, ruta, previa.paradas)
         }
 
         /**
@@ -555,75 +537,7 @@ class NavegacionViewModel
                             }
                         }
                     }
-                    // «Tu camino» solo va a un destino sin paradas intermedias.
-                    if (paradas.isEmpty()) launch { calcularHabitual(origen, destino) }
                 }
-        }
-
-        /**
-         * Si hay 3 o más viajes al mismo destino por el mismo camino (o, al menos, por la misma carretera de llegada),
-         * calcula la ruta por ese camino (puntos de paso `through`) y la pone primera en la vista previa, elegida
-         * salvo que Joan ya haya tocado otro chip. Es un extra: sin camino, sin ruta o con un fallo, la vista previa
-         * queda como estaba, pero el fallo se anota en el registro (`habitual error=…`, sin coordenadas).
-         */
-        @Suppress("TooGenericExceptionCaught")
-        private suspend fun calcularHabitual(
-            origen: PuntoGeo,
-            destino: Destino,
-        ) {
-            // Un fallo leyendo los recorridos no debe romper la vista previa.
-            try {
-                opcionHabitual(origen, destino)?.let { habitual ->
-                    vistaPrevia.update {
-                        if (it?.destino == destino && it.paradas.isEmpty()) {
-                            it.conHabitual(habitual.opcion, habitual.pasoPor)
-                        } else {
-                            it
-                        }
-                    }
-                }
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                registro.aviso(ETIQUETA_DIAGNOSTICO, "habitual error=${e.javaClass.simpleName}")
-            }
-        }
-
-        /** La ruta por el camino habitual y los puntos de paso con que se calculó. */
-        private class HabitualCalculado(
-            val opcion: OpcionRuta.Lista,
-            val pasoPor: List<PuntoGeo>,
-        )
-
-        private suspend fun opcionHabitual(
-            origen: PuntoGeo,
-            destino: Destino,
-        ): HabitualCalculado? {
-            // La rápida de la vista previa, una vez calculada, es la referencia de los desvíos.
-            val previa =
-                vistaPrevia.first {
-                    it?.destino != destino || it.opciones[PerfilRuta.MAS_RAPIDA] != OpcionRuta.Cargando
-                }
-            val rapida = (previa?.opciones?.get(PerfilRuta.MAS_RAPIDA) as? OpcionRuta.Lista)?.ruta?.puntos
-            val camino =
-                previa?.takeIf { it.destino == destino }?.let { caminoHabitual.camino(origen, destino.punto, rapida) }
-                    ?: return null
-            return when (val resultado = enrutador.rutaPorCamino(origen, camino.pasoPor, destino.punto)) {
-                is ResultadoRuta.Ok -> {
-                    (opcionDe(resultado) as? OpcionRuta.Lista)?.let { HabitualCalculado(it, camino.pasoPor) }
-                }
-
-                ResultadoRuta.SinDatos -> {
-                    registro.aviso(ETIQUETA_DIAGNOSTICO, "habitual error=sin_datos")
-                    null
-                }
-
-                is ResultadoRuta.Error -> {
-                    // Solo la categoría: el texto del motor no tiene garantía de llevar solo palabras.
-                    registro.aviso(ETIQUETA_DIAGNOSTICO, "habitual error=sin_ruta")
-                    null
-                }
-            }
         }
     }
 

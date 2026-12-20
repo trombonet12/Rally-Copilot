@@ -86,9 +86,8 @@ data class MarcadorParada(
 
 /**
  * Las tres rutas candidatas (rápida, equilibrada y con curvas) hacia [destino] pasando por las [paradas] intermedias,
- * en orden; [perfil] es la elegida (por defecto, la más rápida). Si hay un camino habitual hacia [destino] ([habitual],
- * «Tu camino»), se ofrece el primero y es el elegido ([habitualElegida]) mientras Joan no toque otro chip
- * ([elegidaAMano]).
+ * en orden; [perfil] es la elegida (siempre la más rápida al empezar, ya con lo conocido ponderado; después, la que
+ * Joan toque: [elegidaAMano]).
  */
 data class VistaPrevia(
     val destino: Destino,
@@ -98,20 +97,11 @@ data class VistaPrevia(
     val sinPosicion: Boolean = false,
     /** Paradas intermedias, en el orden del viaje. */
     val paradas: List<Destino> = emptyList(),
-    /** La ruta por el camino habitual de Joan; null si no hay (o aún no se ha calculado). */
-    val habitual: OpcionRuta.Lista? = null,
-    /**
-     * Los puntos de paso con que se calculó [habitual] (el camino habitual o su aproximación): al empezar a guiar se
-     * guardan para que un recálculo los conserve, con los que queden por delante.
-     */
-    val habitualPasoPor: List<PuntoGeo> = emptyList(),
-    /** La ruta elegida es [habitual], no la de [perfil]. */
-    val habitualElegida: Boolean = false,
-    /** Joan ha tocado un chip: la ruta habitual, si llega después, no le cambia la elección. */
+    /** Joan ha tocado un chip. */
     val elegidaAMano: Boolean = false,
 ) {
     val rutaElegida: Ruta?
-        get() = if (habitualElegida) habitual?.ruta else (opciones[perfil] as? OpcionRuta.Lista)?.ruta
+        get() = (opciones[perfil] as? OpcionRuta.Lista)?.ruta
 
     val puedeEmpezar: Boolean get() = rutaElegida != null
 
@@ -141,44 +131,12 @@ data class VistaPrevia(
      */
     fun igualA(perfil: PerfilRuta): PerfilRuta? = repetidas[perfil]
 
-    /** Los perfiles cuya ruta es la misma (por geometría) que la del camino habitual: «Tu camino» ya la ofrece. */
-    private val comoElHabitual: Set<PerfilRuta> by lazy {
-        val ruta = habitual?.ruta ?: return@lazy emptySet()
-        PerfilRuta.entries
-            .filter { p ->
-                (opciones[p] as? OpcionRuta.Lista)?.ruta?.let { ComparadorRutas.sonIguales(it, ruta) } == true
-            }.toSet()
-    }
-
-    /**
-     * Los perfiles que se muestran como chip: todos menos los que repiten la ruta de uno anterior o la del camino
-     * habitual, que va delante de todos.
-     */
+    /** Los perfiles que se muestran como chip: todos menos los que repiten la ruta de uno anterior. */
     val perfilesVisibles: List<PerfilRuta>
-        get() = PerfilRuta.entries.filter { it !in repetidas && it !in comoElHabitual }
+        get() = PerfilRuta.entries.filter { it !in repetidas }
 
-    /** Hay «Tu camino» para elegir. */
-    val hayHabitual: Boolean get() = habitual != null
-
-    /** Elige [perfil] (a mano): deja de ser «Tu camino» la elegida. */
-    fun conPerfil(perfil: PerfilRuta): VistaPrevia = copy(perfil = perfil, habitualElegida = false, elegidaAMano = true)
-
-    /** Elige «Tu camino» (a mano). */
-    fun conHabitualElegido(): VistaPrevia =
-        if (habitual == null) this else copy(habitualElegida = true, elegidaAMano = true)
-
-    /**
-     * Guarda el camino habitual calculado. Es la elegida si Joan aún no ha tocado nada o si la que tenía elegida es
-     * la misma ruta (su chip desaparece detrás de «Tu camino»).
-     */
-    fun conHabitual(
-        ruta: OpcionRuta.Lista,
-        pasoPor: List<PuntoGeo> = emptyList(),
-    ): VistaPrevia {
-        val nueva = copy(habitual = ruta, habitualPasoPor = pasoPor)
-        val laMismaQueLaElegida = perfil in nueva.comoElHabitual
-        return nueva.copy(habitualElegida = !elegidaAMano || laMismaQueLaElegida)
-    }
+    /** Elige [perfil] (a mano). */
+    fun conPerfil(perfil: PerfilRuta): VistaPrevia = copy(perfil = perfil, elegidaAMano = true)
 
     /**
      * Guarda el resultado de [de]. Si la ruta elegida no existe (sin datos o con error) y otra sí, se elige esa: el
