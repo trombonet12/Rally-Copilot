@@ -276,10 +276,12 @@ class EnrutadorValhalla internal constructor(
         private suspend fun calcularOtras(): List<Ruta> {
             val rutaRapida = rapidaOk?.ruta
             val resultados =
-                listOf(
-                    pedir(VarianteRuta.POCAS_AUTOVIAS),
-                    calcularConTuneles(s.origen, s.destino, VarianteRuta.SINUOSA, s.paradas, s.rumbo),
-                    pedir(VarianteRuta.MUY_SINUOSA),
+                (
+                    listOf(
+                        pedir(VarianteRuta.POCAS_AUTOVIAS),
+                        calcularConTuneles(s.origen, s.destino, VarianteRuta.SINUOSA, s.paradas, s.rumbo),
+                        pedir(VarianteRuta.MUY_SINUOSA),
+                    ) + porConocidas(rutaRapida)
                 ).filterIsInstance<ResultadoRuta.Ok>()
             totalMs.addAndGet(resultados.sumOf { it.calculoMs })
             val distintas = ArrayList<Ruta>()
@@ -288,6 +290,31 @@ class EnrutadorValhalla internal constructor(
                 if (!repetida && distintas.none { ComparadorRutas.sonIguales(ruta, it) }) distintas += ruta
             }
             return distintas
+        }
+
+        /**
+         * Rutas rápidas forzadas por vías que Joan conoce junto a la [rapida] (decisión de Joan, 2026-12-20): una por
+         * cada paso de [ViasConocidas.pasosPorConocidas], con su rumbo. Solo sin paradas (con ellas el orden de los
+         * puntos de paso no está claro). Son candidatas más: el selector las valora y las limita con sus topes.
+         */
+        private suspend fun porConocidas(rapida: Ruta?): List<ResultadoRuta> {
+            val pasos =
+                if (rapida == null || s.paradas.isNotEmpty()) {
+                    emptyList()
+                } else {
+                    withContext(dispatcher) { conocidas.pasosPorConocidas(rapida.puntos) }
+                }
+            return pasos.map {
+                calcular(
+                    s.origen,
+                    s.destino,
+                    VarianteRuta.RAPIDA,
+                    excluirTuneles = false,
+                    rumbo = s.rumbo,
+                    pasoPor = listOf(it.punto),
+                    rumbosPaso = listOf(it.rumboGrados),
+                )
+            }
         }
 
         /** [ruta] con sus metros de curvas y de vías ya conducidas y el tiempo que Joan tardaría en hacerla. */
@@ -388,11 +415,12 @@ class EnrutadorValhalla internal constructor(
         rumbo: Double? = null,
         pasoPor: List<PuntoGeo> = emptyList(),
         conRotondas: Boolean = true,
+        rumbosPaso: List<Double?> = emptyList(),
     ): ResultadoRuta =
         withContext(dispatcher) {
             siembra.esperar()
             if (!tar.isFile) return@withContext ResultadoRuta.SinDatos
-            val opciones = OpcionesPeticion(excluirTuneles, paradas, rumbo, pasoPor)
+            val opciones = OpcionesPeticion(excluirTuneles, paradas, rumbo, pasoPor, rumbosPaso)
             val peticion = PeticionRuta.json(origen, destino, variante, opciones)
             cerrojo.withLock {
                 val inicio = reloj()

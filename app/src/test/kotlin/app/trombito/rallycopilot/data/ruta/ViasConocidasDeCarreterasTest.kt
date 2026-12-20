@@ -2,6 +2,7 @@ package app.trombito.rallycopilot.data.ruta
 
 import app.trombito.rallycopilot.motor.analisis.AgregadoCarreteras
 import app.trombito.rallycopilot.motor.geo.PuntoGeo
+import app.trombito.rallycopilot.motor.ruta.SentidoPaso
 import app.trombito.rallycopilot.motor.vias.SentidoUnico
 import app.trombito.rallycopilot.motor.vias.Via
 import org.junit.Assert.assertEquals
@@ -43,6 +44,23 @@ class ViasConocidasDeCarreterasTest {
         assertEquals(origen.distanciaA(medio), m, 1.0)
         val todo = ViasConocidasDeCarreteras.medir(listOf(origen, medio, fin), setOf(1L, 2L), viaDe)
         assertEquals(total, todo, 1e-6)
+    }
+
+    @Test
+    fun `solo las vias conocidas pasan a candidatas y conservan su sentido`() {
+        val doble = via(1L)
+        val unica = via(2L).copy(sentidoUnico = SentidoUnico.ADELANTE)
+        val inversa = via(3L).copy(sentidoUnico = SentidoUnico.ATRAS)
+        val ajena = via(4L)
+
+        val conocidas =
+            ViasConocidasDeCarreteras.viasConocidas(listOf(doble, unica, inversa, ajena), setOf(1L, 2L, 3L))
+
+        assertEquals(
+            listOf(SentidoPaso.AMBOS, SentidoPaso.SOLO_ADELANTE, SentidoPaso.SOLO_ATRAS),
+            conocidas.map { it.sentido },
+        )
+        assertEquals(doble.puntos, conocidas[0].puntos)
     }
 
     @Test

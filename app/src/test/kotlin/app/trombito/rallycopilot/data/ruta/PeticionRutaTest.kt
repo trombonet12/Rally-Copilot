@@ -5,6 +5,7 @@ import app.trombito.rallycopilot.motor.geo.PuntoGeo
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.double
+import kotlinx.serialization.json.int
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
@@ -232,5 +233,27 @@ class PeticionRutaTest {
         assertEquals(listOf(null, "through", "through", null), puntos.map { it["type"]?.jsonPrimitive?.content })
         assertTrue(puntos[0].containsKey("heading"))
         assertFalse(puntos[1].containsKey("heading"))
+    }
+
+    @Test
+    fun `cada punto de paso lleva su rumbo si se da y los demas no`() {
+        val paso = listOf(PuntoGeo(39.62, 2.66), PuntoGeo(39.70, 2.69))
+        val peticion =
+            Json
+                .parseToJsonElement(
+                    PeticionRuta.json(
+                        palma,
+                        soller,
+                        PerfilRuta.MAS_RAPIDA,
+                        OpcionesPeticion(pasoPor = paso, rumbosPaso = listOf(45.4, null)),
+                    ),
+                ).jsonObject
+        val puntos = peticion.getValue("locations").jsonArray.map { it.jsonObject }
+        assertEquals(45, puntos[1].getValue("heading").jsonPrimitive.int)
+        assertEquals(PeticionRuta.TOLERANCIA_RUMBO_GRADOS, puntos[1].getValue("heading_tolerance").jsonPrimitive.int)
+        assertEquals("through", puntos[1].getValue("type").jsonPrimitive.content)
+        assertFalse(puntos[2].containsKey("heading"))
+        assertFalse(puntos[0].containsKey("heading"))
+        assertFalse(puntos[3].containsKey("heading"))
     }
 }

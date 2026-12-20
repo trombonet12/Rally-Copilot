@@ -6,6 +6,11 @@ import app.trombito.rallycopilot.domain.ruta.ViasConocidas
 import app.trombito.rallycopilot.motor.analisis.AgregadoCarreteras
 import app.trombito.rallycopilot.motor.geo.PuntoGeo
 import app.trombito.rallycopilot.motor.geo.Rumbo
+import app.trombito.rallycopilot.motor.ruta.PasoPorConocida
+import app.trombito.rallycopilot.motor.ruta.PasosPorConocidas
+import app.trombito.rallycopilot.motor.ruta.SentidoPaso
+import app.trombito.rallycopilot.motor.ruta.ViaConocida
+import app.trombito.rallycopilot.motor.vias.SentidoUnico
 import app.trombito.rallycopilot.motor.vias.Via
 import kotlinx.coroutines.flow.first
 import javax.inject.Inject
@@ -36,6 +41,26 @@ class ViasConocidasDeCarreteras
             }
         }
 
+        override suspend fun pasosPorConocidas(rapida: List<PuntoGeo>): List<PasoPorConocida> {
+            val conocidas = idsConducidos()
+            val datos =
+                if (conocidas.isEmpty()) {
+                    null
+                } else {
+                    vias.datosParaRuta(
+                        rapida,
+                        PasosPorConocidas.CORREDOR_M + MARGEN_RUTA_M,
+                    )
+                }
+            return if (datos ==
+                null
+            ) {
+                emptyList()
+            } else {
+                PasosPorConocidas.buscar(rapida, viasConocidas(datos.vias, conocidas))
+            }
+        }
+
         override suspend fun hayHistorial(): Boolean =
             vias.datosParaRuta(emptyList(), 0.0) != null && idsConducidos().isNotEmpty()
 
@@ -49,6 +74,21 @@ class ViasConocidasDeCarreteras
             private const val PASO_M = AgregadoCarreteras.PASO_M
             private const val MITAD = 0.5
             private const val MARGEN_RUTA_M = 200.0
+
+            /** Las [vias] de [conocidas] como [ViaConocida], con el sentido en que se pueden recorrer. */
+            internal fun viasConocidas(
+                vias: List<Via>,
+                conocidas: Set<Long>,
+            ): List<ViaConocida> =
+                vias.filter { it.id in conocidas }.map {
+                    val sentido =
+                        when (it.sentidoUnico) {
+                            SentidoUnico.NO -> SentidoPaso.AMBOS
+                            SentidoUnico.ADELANTE -> SentidoPaso.SOLO_ADELANTE
+                            SentidoUnico.ATRAS -> SentidoPaso.SOLO_ATRAS
+                        }
+                    ViaConocida(it.puntos, sentido)
+                }
 
             /**
              * Metros de [puntos] cuya vía ([viaDe]) está en [conocidas]: cada segmento se reparte en trozos de unos

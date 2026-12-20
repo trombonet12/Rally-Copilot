@@ -55,13 +55,16 @@ internal data class VarianteRuta(
 
 /**
  * Lo opcional de una petición: [excluirTuneles], las [paradas] (entre el origen y el destino, en orden), el
- * [rumboOrigenGrados] del coche (para que la ruta salga hacia delante) y los puntos [pasoPor] del camino habitual.
+ * [rumboOrigenGrados] del coche (para que la ruta salga hacia delante) y los puntos [pasoPor] por los que se fuerza la
+ * ruta (la vía actual por delante, una vía conocida), cada uno con su rumbo de marcha en [rumbosPaso] (mismo índice;
+ * sin rumbo si falta o es null) para que Valhalla no pida una media vuelta.
  */
 internal data class OpcionesPeticion(
     val excluirTuneles: Boolean = false,
     val paradas: List<PuntoGeo> = emptyList(),
     val rumboOrigenGrados: Double? = null,
     val pasoPor: List<PuntoGeo> = emptyList(),
+    val rumbosPaso: List<Double?> = emptyList(),
 )
 
 /**
@@ -91,18 +94,14 @@ internal object PeticionRuta {
     ): String =
         buildJsonObject {
             // Origen, paradas y destino son break (por defecto): cada parada cierra una leg con su «has llegado».
-            // Los [pasoPor] (el camino habitual) son `through`: la ruta pasa por ellos sin cerrar leg ni anunciar
-            // llegada. El origen lleva el rumbo del coche (si va en marcha) para que la ruta salga hacia delante.
-            val puntos =
-                listOf(origen to false) + opciones.pasoPor.map { it to true } + opciones.paradas.map { it to false } +
-                    (destino to false)
-            val rumbo = opciones.rumboOrigenGrados
-            put(
-                "locations",
-                JsonArray(
-                    puntos.mapIndexed { i, (p, through) -> punto(p, rumbo.takeIf { i == 0 }, through) },
-                ),
-            )
+            // Los [pasoPor] son `through`: la ruta pasa por ellos sin cerrar leg ni anunciar llegada, con su rumbo si
+            // lo hay. El origen lleva el rumbo del coche (si va en marcha) para que la ruta salga hacia delante.
+            val pasos = opciones.pasoPor.mapIndexed { i, p -> p to opciones.rumbosPaso.getOrNull(i) }
+            val locations =
+                listOf(punto(origen, opciones.rumboOrigenGrados)) +
+                    pasos.map { (p, rumbo) -> punto(p, rumbo, through = true) } +
+                    opciones.paradas.map { punto(it) } + punto(destino)
+            put("locations", JsonArray(locations))
             put("costing", "auto")
             costingOptions(variante, opciones.excluirTuneles)?.let { put("costing_options", it) }
             put("units", "kilometers")
