@@ -553,7 +553,7 @@ class SelectorPerfilesTest {
     }
 
     @Test
-    fun `los topes de minutos cuentan minutos personales: con factor 1,25 el tope de equilibrada son 12 minutos de Valhalla`() {
+    fun `los topes de minutos son personales: con factor 1,25 equilibrada admite 12 min de Valhalla`() {
         val lenta = cand(120.0, 2.0, marca = 500.0, personalMin = 150.0) // Valhalla 120 min, Joan 150 (×1,25)
         val dentro = cand(132.0, 6.0, marca = 1.0, personalMin = 165.0) // +12 de Valhalla = +15 personales: entra
         val fuera = cand(133.0, 12.0, marca = 2.0, personalMin = 166.25) // +13 de Valhalla = +16,25 personales: fuera
