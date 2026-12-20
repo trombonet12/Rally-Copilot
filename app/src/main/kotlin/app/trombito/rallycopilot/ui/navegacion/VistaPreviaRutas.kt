@@ -272,7 +272,9 @@ private fun OpcionRutaTarjeta(
     val seleccionada = chip.seleccionada
     val colores = MaterialTheme.colorScheme
     val nombre = stringResource(nombreRuta(perfil))
-    val resumen = resumenOpcion(opcion, chip.ahoraMs, chip.rapidaS?.let { r -> (opcion as? OpcionRuta.Lista)?.let { minutosMasLenta(it.tiempoS, r) } })
+    val extraMin =
+        chip.rapidaS?.let { r -> (opcion as? OpcionRuta.Lista)?.let { minutosMasLenta(it.tiempoS, r) } }
+    val resumen = resumenOpcion(opcion, chip.ahoraMs, extraMin)
     val descripcion = stringResource(R.string.navegacion_ui_ruta_descripcion, nombre, resumen)
     val estado = if (seleccionada) stringResource(R.string.navegacion_ui_ruta_seleccionada) else null
     val disponible = opcion is OpcionRuta.Lista || opcion is OpcionRuta.Cargando

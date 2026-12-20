@@ -547,7 +547,8 @@ class SelectorPerfilesTest {
     @Test
     fun `la conocida de equilibrada y curvas tampoco rompe el tope absoluto`() {
         val base = cand(130.0, 6.0, marca = 1.0)
-        val conocidaFuera = cand(137.5, 7.0, marca = 2.0, conocidosKm = 10.0) // +8 min sobre la base, pero +17,5 sobre la rápida
+        val conocidaFuera =
+            cand(137.5, 7.0, marca = 2.0, conocidosKm = 10.0) // +8 min sobre la base, +17,5 sobre la rápida
         assertSame(base, enLarga(PerfilRuta.EQUILIBRADA, base, conocidaFuera))
     }
 }

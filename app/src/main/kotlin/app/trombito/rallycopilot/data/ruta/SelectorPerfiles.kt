@@ -49,10 +49,10 @@ internal data class Candidata(
  * la rápida personal; en Equilibrada y Curvas, la elegida del perfil sin histórico (su propio techo ya es ×1,25 y
  * ×1,6 la rápida de Valhalla: medirlo contra la rápida anularía el perfil).
  *
- * Topes absolutos (decisión de Joan, 2026-12-20): además de su factor, Equilibrada dura como mucho [MINUTOS_MAX_EQUILIBRADA]
- * min más que la rápida de Valhalla y Curvas [MINUTOS_MAX_CURVAS] min más (manda el menor de los dos). En trayectos cortos
- * no cambia nada (30 min × 1,6 = +18 min); en largos evita las vueltas enormes (3 h × 1,6 serían +108 min). Valen
- * también en los reintentos por ruta repetida y en las candidatas conocidas.
+ * Topes absolutos (decisión de Joan, 2026-12-20): además de su factor, Equilibrada dura como mucho
+ * [MINUTOS_MAX_EQUILIBRADA] min más que la rápida de Valhalla y Curvas [MINUTOS_MAX_CURVAS] min más (manda el menor
+ * de los dos). En trayectos cortos no cambia nada (30 min × 1,6 = +18 min); en largos evita las vueltas enormes (3 h
+ * × 1,6 serían +108 min). Valen también en los reintentos por ruta repetida y en las candidatas conocidas.
  *
  * Por construcción Curvas ≥ Equilibrada ≥ Rápida en metros de curvas.
  *
@@ -198,7 +198,10 @@ internal object SelectorPerfiles {
     private fun admitidasCurvas(
         rapida: Candidata,
         otras: List<Candidata>,
-    ): List<Candidata> = (listOf(rapida) + otras).filter { it.ruta.tiempoS <= topeDuracion(rapida, FACTOR_MAX_CURVAS, MINUTOS_MAX_CURVAS) }
+    ): List<Candidata> {
+        val tope = topeDuracion(rapida, FACTOR_MAX_CURVAS, MINUTOS_MAX_CURVAS)
+        return (listOf(rapida) + otras).filter { it.ruta.tiempoS <= tope }
+    }
 
     private fun admitidasEquilibrada(
         rapida: Candidata,
@@ -262,7 +265,7 @@ internal object SelectorPerfiles {
             }.maxByOrNull { relacion(rapida, it) }
     }
 
-    /** Duración máxima (s) para un perfil: [factor] veces la rápida de Valhalla, sin pasar de [minutosMax] min extra. */
+    /** Duración máxima (s): [factor] veces la rápida de Valhalla, sin pasar de [minutosMax] min extra. */
     private fun topeDuracion(
         rapida: Candidata,
         factor: Double,
