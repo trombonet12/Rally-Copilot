@@ -214,6 +214,9 @@ Marcar cada paso al hacerlo.
 - `scripts/play-promocionar.mjs` copia la release de la interna a la cerrada con la API de edits (el mismo AAB no se
   puede subir dos veces). Rechaza `production`. Probar sin tocar Play:
   `PLAY_SERVICE_ACCOUNT_JSON="$(cat <ruta>)" node scripts/play-promocionar.mjs --paquete app.trombito.rallycopilot --version-code <n> --seco`.
+- **Reintentar solo la promoción:** si Play falla (p. ej. 503) tras subir el AAB, basta relanzar el job `play`
+  (`gh run rerun <id> --failed`). El paso «Comprobar si el versionCode ya está en internal» (`--comprobar`) ve que la
+  versión ya está en la interna, salta «Subir el AAB» y sigue con la promoción.
 - La prueba cerrada pasa la revisión de Google en cada versión; la interna no.
 
 ## Notas de versión
