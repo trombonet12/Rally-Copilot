@@ -87,7 +87,7 @@ test('construirCuerpoTrack copia la release y aplica el estado', () => {
 
 test('leerArgs aplica valores por defecto y valida', () => {
   const o = leerArgs(['--paquete=a.b', '--version-code', '5']);
-  assert.deepEqual(o, { de: 'internal', a: 'alpha', estado: 'draft', seco: false, paquete: 'a.b', versionCode: '5' });
+  assert.deepEqual(o, { de: 'internal', a: 'alpha', estado: 'draft', seco: false, comprobar: false, paquete: 'a.b', versionCode: '5' });
   assert.equal(leerArgs([...ARGS, '--seco']).seco, true);
   assert.throws(() => leerArgs(['--version-code', '5']), /--paquete/);
   assert.throws(() => leerArgs(['--paquete', 'a', '--version-code', 'x']), /entero/);
@@ -189,4 +189,20 @@ test('JSON de cuenta inválido: error sin volcar el contenido', async () => {
   });
   assert.equal(codigo, 1);
   assert.ok(!salida.lineas.join('\n').includes('SECRETO-PARCIAL'));
+});
+
+test('--comprobar dice si el versionCode ya está en la pista, sin promocionar ni commit', async () => {
+  for (const [version, esperado] of [['221', 'presente=true'], ['999', 'presente=false']]) {
+    const { fetch, llamadas } = falso();
+    const salida = capturar();
+    const codigo = await main(['--paquete', 'app.x', '--version-code', version, '--comprobar'], {
+      fetch,
+      env: { PLAY_SERVICE_ACCOUNT_JSON: CUENTA },
+      ...salida,
+    });
+    assert.equal(codigo, 0, salida.lineas.join('\n'));
+    assert.deepEqual(salida.lineas, [esperado]);
+    assert.ok(!llamadas.some((l) => l.metodo === 'PUT' || l.ruta.endsWith(':commit')));
+    assert.equal(llamadas.filter((l) => l.metodo === 'DELETE').length, 1);
+  }
 });
