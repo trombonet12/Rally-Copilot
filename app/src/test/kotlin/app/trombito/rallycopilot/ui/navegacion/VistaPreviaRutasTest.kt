@@ -119,6 +119,9 @@ class VistaPreviaRutasTest {
             assertEquals(listOf("+72 min"), banco.textos(banco.conEtiqueta(ETIQUETA_MAS_LENTA + "sinuosa")))
             val aviso = banco.conEtiqueta(ETIQUETA_MAS_LENTA + "sinuosa").size.width
             assertTrue(aviso in 1..banco.conEtiqueta(ETIQUETA_RUTA_SINUOSA).size.width)
+            // La letra del chip no pasa del tamaño normal (labelMedium: 16 sp de interlineado a 2,75 px/dp): con 1,3
+            // sin tope mediría 57 px y los textos de los chips se cortaban.
+            assertTrue(banco.conEtiqueta(ETIQUETA_MAS_LENTA + "sinuosa").size.height <= 46)
         }
     }
 

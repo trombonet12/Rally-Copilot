@@ -23,11 +23,13 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -43,6 +45,7 @@ import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.trombito.rallycopilot.R
@@ -76,6 +79,9 @@ const val ETIQUETA_HORA_LLEGADA = "nav-hora-llegada-"
 
 /** Prefijo del aviso «+X min» de las rutas más lentas que la Rápida (+ el perfil en minúsculas). */
 const val ETIQUETA_MAS_LENTA = "nav-mas-lenta-"
+
+/** Escala de letra máxima dentro de un chip de ruta (1,0: el tamaño normal, el único en que caben tres a 440 dpi). */
+private const val ESCALA_LETRA_MAX_CHIP = 1.0f
 
 private const val OPACIDAD_NO_DISPONIBLE = 0.6f
 private const val OPACIDAD_ICONO_TENUE = 0.6f
@@ -294,21 +300,27 @@ private fun OpcionRutaTarjeta(
                     estado?.let { stateDescription = it }
                 },
     ) {
-        Column(
-            modifier = Modifier.padding(horizontal = Espacio.m, vertical = Espacio.s),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(Espacio.xs),
-        ) {
-            val colorIcono = if (seleccionada) colores.primary else colores.onSurface
-            val icono = iconoRuta(perfil)
-            Icon(icono, contentDescription = null, tint = colorIcono)
-            Text(
-                text = stringResource(tituloRuta(perfil)),
-                style = MaterialTheme.typography.labelLarge,
-                color = if (seleccionada) colores.primary else colores.onSurface,
-                maxLines = 1,
-            )
-            ContenidoOpcion(chip)
+        // Tres chips comparten el ancho de la pantalla: con letra grande «Equilibrada», la hora y los km no caben (se
+        // cortaban). El texto del chip no crece más que el tamaño normal; el resto de la pantalla sí escala.
+        val densidad = LocalDensity.current
+        val acotada = Density(densidad.density, densidad.fontScale.coerceAtMost(ESCALA_LETRA_MAX_CHIP))
+        CompositionLocalProvider(LocalDensity provides acotada) {
+            Column(
+                modifier = Modifier.padding(horizontal = Espacio.m, vertical = Espacio.s),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(Espacio.xs),
+            ) {
+                val colorIcono = if (seleccionada) colores.primary else colores.onSurface
+                val icono = iconoRuta(perfil)
+                Icon(icono, contentDescription = null, tint = colorIcono)
+                Text(
+                    text = stringResource(tituloRuta(perfil)),
+                    style = MaterialTheme.typography.labelLarge,
+                    color = if (seleccionada) colores.primary else colores.onSurface,
+                    maxLines = 1,
+                )
+                ContenidoOpcion(chip)
+            }
         }
     }
 }
