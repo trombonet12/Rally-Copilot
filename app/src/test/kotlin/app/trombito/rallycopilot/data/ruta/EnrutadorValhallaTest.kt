@@ -490,7 +490,7 @@ class EnrutadorValhallaTest {
     fun `rapida elige por el tiempo personal de Joan y no por el de Valhalla`() =
         runTest {
             // Joan rueda la Ma-13 a 30 km/h de media (Valhalla da unos 22): 650 s de Valhalla son para él unos 480 s,
-            // y la Ma-11, sin histórico, 600 × 1,12 = 672 s.
+            // y la Ma-11, sin histórico, 600 × 1,0 = 600 s.
             val perfil = PerfilRitmo(vias = mapOf(IdVia("Ma-13") to RitmoVia(30.0, pasadas = 5, km = 20.0)))
             val e = enrutadorConRitmo(perfil)
             val suya = e.rutaMedida(a, emptyList(), b, PerfilRuta.MAS_RAPIDA) as ResultadoRuta.Ok

@@ -41,8 +41,8 @@ class IniciarRutaATest {
 
             val resultado = iniciar(destino)
 
-            // Sin histórico: Valhalla × 1,12.
-            assertEquals(ResultadoInicioRuta.Iniciada(1_500.0 * 1.12, 18_000.0), resultado)
+            // Sin histórico: Valhalla × 1,0.
+            assertEquals(ResultadoInicioRuta.Iniciada(1_500.0 * 1.0, 18_000.0), resultado)
             assertEquals(listOf(Triple(PuntoGeo(39.7, 2.9), SOLLER, PerfilRuta.MAS_RAPIDA)), enrutador.peticiones)
             assertEquals(destino, control.empezadas.single().first)
             assertEquals(PerfilRuta.MAS_RAPIDA, control.empezadas.single().second)
@@ -107,9 +107,9 @@ class IniciarRutaATest {
 
             val resultado = IniciarRutaA(control, enrutador, ubicacion, paradasRuta = paradas)(destino)
 
-            // Valhalla × 1,12 más (18 + 8) s de paradas por el mismo factor.
+            // Valhalla × 1,0 más (18 + 8) s de paradas por el mismo factor.
             val iniciada = resultado as ResultadoInicioRuta.Iniciada
-            assertEquals((1_500.0 + 26.0) * 1.12, iniciada.tiempoS, 1e-6)
+            assertEquals((1_500.0 + 26.0) * 1.0, iniciada.tiempoS, 1e-6)
             assertEquals(18_000.0, iniciada.distanciaM, 0.0)
         }
 
@@ -169,7 +169,7 @@ class IniciarRutaATest {
 
             val resultado = IniciarRutaA(control, enrutador, ubicacion, valoracion = null)(destino)
 
-            assertEquals(ResultadoInicioRuta.Iniciada(1_500.0 * 1.12, 18_000.0), resultado)
+            assertEquals(ResultadoInicioRuta.Iniciada(1_500.0 * 1.0, 18_000.0), resultado)
         }
 
     @Test
@@ -190,7 +190,7 @@ class IniciarRutaATest {
 
             val resultado = iniciar(destino)
 
-            assertEquals(ResultadoInicioRuta.Iniciada(2_400.0 * 1.12, 18_000.0), resultado)
+            assertEquals(ResultadoInicioRuta.Iniciada(2_400.0 * 1.0, 18_000.0), resultado)
             assertEquals(listOf(listOf(parada.punto)), enrutador.peticionesConParadas)
             assertEquals(listOf(OrdenParadas.CambiarDestino(destino)), control.ordenes)
             assertTrue(control.empezadas.isEmpty())

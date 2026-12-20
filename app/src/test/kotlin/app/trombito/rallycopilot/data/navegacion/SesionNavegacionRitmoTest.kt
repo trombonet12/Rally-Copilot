@@ -207,14 +207,14 @@ class SesionNavegacionRitmoTest {
     ) = List(km + 1) { fijacion(it * 1_000.0, it * segundosPorKm) }
 
     @Test
-    fun `sin historico la llegada es el tiempo de Valhalla por 1,12`() =
+    fun `sin historico la llegada es el tiempo de Valhalla por 1,0`() =
         runTest {
             val e = escenario(listOf(fijacion(0.0, 0.0)))
             val trabajo = launch { e.sesion.correr(guiada()) }
             advanceTimeBy(100)
 
             // 30 km a 36 km/h para Valhalla son 3 000 s; con el factor personal de partida, 3 360 s.
-            assertEquals(3_360.0, e.progreso().tiempoRestanteS, 1.0)
+            assertEquals(3_000.0, e.progreso().tiempoRestanteS, 1.0)
             // La hora de pared de la primera fijación es 0 en el reloj virtual.
             assertEquals(3_360_000.0, e.progreso().llegadaMs.toDouble(), 1_500.0)
             trabajo.cancel()
@@ -232,8 +232,8 @@ class SesionNavegacionRitmoTest {
             val trabajo = launch { e.sesion.correr(guiada()) }
             advanceTimeBy(100)
 
-            // Valhalla con el factor de partida (0,112 s/m) más (18 + 8) s de paradas por el mismo 1,12.
-            val esperado = 29_990.0 * 0.112 + 26.0 * 1.12
+            // Valhalla con el factor de partida (0,112 s/m) más (18 + 8) s de paradas por el mismo 1,0.
+            val esperado = 29_990.0 * 0.1 + 26.0 * 1.0
             assertEquals(esperado, e.progreso().tiempoRestanteS, 2.0)
             assertEquals(esperado * 1_000.0, e.progreso().llegadaMs.toDouble(), 3_000.0)
             trabajo.cancel()
@@ -251,8 +251,8 @@ class SesionNavegacionRitmoTest {
             val b = launch { despues.sesion.correr(guiada()) }
             advanceTimeBy(100)
 
-            assertEquals(21_000.0 * 0.112 + 26.0 * 1.12, antes.progreso().tiempoRestanteS, 1.0)
-            assertEquals((19_000.0 * 0.112 + 8.0 * 1.12) * 0.989, despues.progreso().tiempoRestanteS, 2.0)
+            assertEquals(21_000.0 * 0.1 + 26.0 * 1.0, antes.progreso().tiempoRestanteS, 1.0)
+            assertEquals((19_000.0 * 0.1 + 8.0 * 1.0) * 0.989, despues.progreso().tiempoRestanteS, 2.0)
             a.cancel()
             b.cancel()
         }
@@ -268,7 +268,7 @@ class SesionNavegacionRitmoTest {
             // El factor personal se aprende sobre Valhalla + esperas (3 000 + 26 s), no sobre Valhalla solo.
             assertEquals(RecorridosQueGuardan.ID to ruta.tiempoS + 26.0, e.recorridos.previstos.last())
             assertEquals(
-                3_360.0 + 26.0 * 1.12,
+                3_000.0 + 26.0 * 1.0,
                 checkNotNull(
                     e.recorridos.llegadasEstimadas
                         .last()
@@ -293,8 +293,8 @@ class SesionNavegacionRitmoTest {
             val trabajo = launch { e.sesion.correr(guiada(ruta)) }
             advanceTimeBy(100)
 
-            // Ritmo de partida (3 360 s) más paradas (26 s por 1,12) más los 300 s de la retención.
-            val esperada = 3_360.0 + 26.0 * 1.12 + 300.0
+            // Ritmo de partida (3 360 s) más paradas (26 s por 1,0) más los 300 s de la retención.
+            val esperada = 3_000.0 + 26.0 * 1.0 + 300.0
             assertEquals(
                 esperada,
                 checkNotNull(
@@ -325,11 +325,11 @@ class SesionNavegacionRitmoTest {
             advanceTimeBy(100)
 
             // Ritmo de partida de 0,112 s/m sobre lo que falta, más los 300 s sin multiplicar por el ritmo.
-            assertEquals(29_990.0 * 0.112 + 300.0, antes.progreso().tiempoRestanteS, 2.0)
+            assertEquals(29_990.0 * 0.1 + 300.0, antes.progreso().tiempoRestanteS, 2.0)
             assertEquals(antes.progreso().tiempoRestanteS * 1_000.0, antes.progreso().llegadaMs.toDouble(), 3_000.0)
             // Pasada la retención ya no cuenta: solo queda el ritmo de lo que falta (el del viaje lo corrige un poco).
             val restante = despues.progreso().tiempoRestanteS
-            assertEquals(14_000.0 * 0.112, restante, 0.1 * restante)
+            assertEquals(14_000.0 * 0.1, restante, 0.1 * restante)
             a.cancel()
             b.cancel()
         }
@@ -354,7 +354,7 @@ class SesionNavegacionRitmoTest {
     @Test
     fun `yendo mas lento de lo previsto la llegada se retrasa y al ritmo previsto no`() =
         runTest {
-            // Lo previsto son 112 s por km (0,1 s/m × 1,12). Lento = 200 s por km; a ritmo = 112 s por km. Se recorren
+            // Lo previsto son 100 s por km (0,1 s/m × 1,0). Lento = 200 s por km; a ritmo = 112 s por km. Se recorren
             // 5 km pero el primero no cuenta: al llegar las paradas de la ruta (aquí ninguna) el ritmo se reinicia
             // en la referencia, porque el restante cambia de golpe y ese intervalo no es comparable. Miden 4 km.
             val lento = escenario(avanzando(5, 200.0))
@@ -363,7 +363,7 @@ class SesionNavegacionRitmoTest {
             val b = launch { aRitmo.sesion.correr(guiada()) }
             advanceTimeBy(100)
 
-            val base = 25_000.0 * 0.112
+            val base = 25_000.0 * 0.1
             assertEquals(base, aRitmo.progreso().tiempoRestanteS, 1.0)
             // r = 200/112 = 1,79 -> acotado a 1,6; con 4 km el peso es 0,4: factor 1 + 0,4 × 0,6 = 1,24.
             assertEquals(base * 1.24, lento.progreso().tiempoRestanteS, 2.0)
@@ -381,7 +381,7 @@ class SesionNavegacionRitmoTest {
             advanceTimeBy(100)
 
             // r = 70/112 = 0,625 -> acotado a 0,7; factor 1 + 0,4 × (0,7 - 1) = 0,88.
-            assertEquals(25_000.0 * 0.112 * 0.88, rapido.progreso().tiempoRestanteS, 2.0)
+            assertEquals(25_000.0 * 0.1 * 0.88, rapido.progreso().tiempoRestanteS, 2.0)
             a.cancel()
         }
 
@@ -402,7 +402,7 @@ class SesionNavegacionRitmoTest {
             val restante = checkNotNull(ultima.progreso).tiempoRestanteS
             // La ruta nueva tarda lo que dice Valhalla (3 360 s con el perfil de partida) y sigue el factor 1,24 del
             // viaje: no vuelve a 1.
-            assertTrue("restante $restante", restante > 26_000.0 * 0.112 * 1.2)
+            assertTrue("restante $restante", restante > 26_000.0 * 0.1 * 1.2)
             trabajo.cancel()
         }
 

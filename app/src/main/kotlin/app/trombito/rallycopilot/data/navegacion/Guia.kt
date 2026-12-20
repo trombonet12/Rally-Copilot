@@ -56,12 +56,16 @@ internal class Guia(
     var alcanzadasEnRuta = 0
 
     /** Cómo se estima cada tramo: el perfil de ritmo (el de partida hasta que se carga el aprendido). */
-    private var ajuste: AjusteTiempo = EstimadorLlegada().comoAjuste()
+    private var estimador = EstimadorLlegada()
+    private var ajuste: AjusteTiempo = estimador.comoAjuste()
+
+    /** Calibración del tiempo de la ruta vigente con los viajes reales ([EstimadorLlegada.escalaCalibrada]). */
+    private var escala = estimador.escalaCalibrada(ruta.maniobras)
 
     /** Ritmo real del viaje frente al estimado, que corrige en vivo lo que queda ([conRitmo]). */
     private val ritmo = RitmoViaje()
     private var referencia: ReferenciaRitmo? = null
-    private val ajusteVigente = AjusteTiempo { maniobra, fraccion -> ajuste.tiempoS(maniobra, fraccion) }
+    private val ajusteVigente = AjusteTiempo { maniobra, fraccion -> ajuste.tiempoS(maniobra, fraccion) * escala }
     var seguidor = SeguidorRuta(ruta, ajusteVigente)
     var rutaVoz = rutaVoz(ruta, seguidor)
     var detector = DetectorSalidaRuta()
@@ -101,6 +105,7 @@ internal class Guia(
         destinoEnRuta = destinoNuevo
         alcanzadasEnRuta = 0
         ruta = nueva
+        escala = estimador.escalaCalibrada(nueva.maniobras)
         seguidor = SeguidorRuta(nueva, ajusteVigente)
         rutaVoz = rutaVoz(nueva, seguidor)
         detector = DetectorSalidaRuta()
@@ -114,7 +119,9 @@ internal class Guia(
 
     /** Usa el perfil aprendido de ahora en adelante (el ritmo del viaje se conserva). */
     fun fijarPerfil(perfil: PerfilRitmo) {
-        ajuste = EstimadorLlegada(perfil).comoAjuste()
+        estimador = EstimadorLlegada(perfil)
+        ajuste = estimador.comoAjuste()
+        escala = estimador.escalaCalibrada(ruta.maniobras)
         factorPersonal = perfil.factorAcotado()
         referencia = null
     }
