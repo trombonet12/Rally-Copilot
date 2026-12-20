@@ -97,7 +97,6 @@ private val GUIONES_PROBABLE = arrayOf(1.6f, 1.6f)
 internal const val COLOR_EXPLORA: Int = 0xFFE5AB46.toInt()
 private const val COLOR_RAPIDA: Int = 0xFFF2EDE0.toInt()
 private const val COLOR_VARIANTE: Int = 0xFF7CC4FF.toInt()
-private const val COLOR_TU_CAMINO: Int = 0xFF3DDC84.toInt()
 
 /** Qué candidata es: decide su color mientras compiten (la elegida pasa al rojo de la ruta, [COLOR_RUTA]). */
 enum class TipoCandidata(
@@ -105,7 +104,6 @@ enum class TipoCandidata(
 ) {
     RAPIDA(COLOR_RAPIDA),
     VARIANTE(COLOR_VARIANTE),
-    TU_CAMINO(COLOR_TU_CAMINO),
 }
 
 /** Una ruta candidata ya calculada: su [id] (el de la elegida en [EntradaExploracion.elegida]), su tipo y su línea. */

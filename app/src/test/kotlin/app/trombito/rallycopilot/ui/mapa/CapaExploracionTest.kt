@@ -20,7 +20,7 @@ class CapaExploracionTest {
         listOf(
             CandidataExploracion("rapida", TipoCandidata.RAPIDA, linea(1.0)),
             CandidataExploracion("curvas", TipoCandidata.VARIANTE, linea(2.0)),
-            CandidataExploracion("tu-camino", TipoCandidata.TU_CAMINO, linea(3.0)),
+            CandidataExploracion("equilibrada", TipoCandidata.VARIANTE, linea(3.0)),
         )
 
     private fun animacion(

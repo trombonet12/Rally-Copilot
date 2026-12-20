@@ -46,7 +46,8 @@ interface Enrutador {
 
     /**
      * La ruta rápida de [origen] a [destino] forzada a pasar por los puntos de [pasoPor], en orden, sin anunciar
-     * llegada en ellos (locations `through`): es el camino habitual de Joan. Sale hacia [rumboOrigenGrados] si se da.
+     * llegada en ellos (locations `through`): hoy, el punto de la vía actual por delante con que un recálculo evita la
+     * media vuelta. Sale hacia [rumboOrigenGrados] si se da.
      * Con los metros de curvas medidos. Por defecto no hay soporte.
      */
     suspend fun rutaPorCamino(
@@ -54,7 +55,7 @@ interface Enrutador {
         pasoPor: List<PuntoGeo>,
         destino: PuntoGeo,
         rumboOrigenGrados: Double? = null,
-    ): ResultadoRuta = ResultadoRuta.Error("Sin soporte de camino habitual")
+    ): ResultadoRuta = ResultadoRuta.Error("Sin soporte de ruta por puntos")
 
     /**
      * Como [rutaConParadas] pero con los metros de curvas medidos (`Ok.curvasM`), para los chips de la vista previa.

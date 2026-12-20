@@ -125,28 +125,6 @@ class RepositorioRecorridosRoom(
             dao.puntos(id).map { PuntoRecorrido(it.lat, it.lon, it.tiempoMs, it.velocidadMs) }
         }
 
-    override suspend fun trazasHacia(
-        destino: PuntoGeo,
-        radioM: Double,
-        limite: Int,
-    ): List<TrazaViaje> =
-        withContext(dispatcher) {
-            // Caja alrededor del destino (con el radio entero en cada eje); el motor afina con la distancia real.
-            val dLat = Math.toDegrees(radioM / PuntoGeo.RADIO_TIERRA_M)
-            val dLon = dLat / cos(Math.toRadians(destino.lat)).coerceAtLeast(MIN_COS_LAT)
-            val ids =
-                dao.idsTerminadosHacia(
-                    latMin = destino.lat - dLat,
-                    latMax = destino.lat + dLat,
-                    lonMin = destino.lon - dLon,
-                    lonMax = destino.lon + dLon,
-                    limite = limite,
-                )
-            ids.map { id ->
-                TrazaViaje(id, dao.puntosMuestreados(id, CADA_N_PUNTOS).map { PuntoGeo(it.lat, it.lon) })
-            }
-        }
-
     override suspend fun trazasPorZona(
         centro: PuntoGeo,
         radioM: Double,

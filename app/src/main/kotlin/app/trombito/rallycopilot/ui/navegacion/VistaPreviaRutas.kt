@@ -64,7 +64,6 @@ const val ETIQUETA_VISTA_PREVIA = "nav-vista-previa"
 const val ETIQUETA_RUTA_RAPIDA = "nav-ruta-rapida"
 const val ETIQUETA_RUTA_EQUILIBRADA = "nav-ruta-equilibrada"
 const val ETIQUETA_RUTA_SINUOSA = "nav-ruta-sinuosa"
-const val ETIQUETA_RUTA_HABITUAL = "nav-ruta-habitual"
 const val ETIQUETA_SIN_POSICION = "nav-sin-posicion"
 const val ETIQUETA_SIN_RUTA = "nav-sin-ruta"
 const val ETIQUETA_REINTENTAR_RUTA = "nav-reintentar-ruta"
@@ -200,20 +199,13 @@ private fun Opciones(
         return
     }
     Row(modifier, horizontalArrangement = Arrangement.spacedBy(Espacio.s)) {
-        vista.habitual?.let { habitual ->
-            OpcionRutaTarjeta(
-                chip = ChipRuta(null, habitual, seleccionada = vista.habitualElegida, ahoraMs = ahoraMs),
-                onClick = acciones.onHabitual,
-                modifier = Modifier.weight(1f),
-            )
-        }
         vista.perfilesVisibles.forEach { perfil ->
             OpcionRutaTarjeta(
                 chip =
                     ChipRuta(
                         perfil = perfil,
                         opcion = vista.opciones[perfil] ?: OpcionRuta.Cargando,
-                        seleccionada = vista.perfil == perfil && !vista.habitualElegida,
+                        seleccionada = vista.perfil == perfil,
                         ahoraMs = ahoraMs,
                     ),
                 onClick = { acciones.onPerfil(perfil) },
@@ -223,8 +215,8 @@ private fun Opciones(
     }
 }
 
-/** El sufijo de las etiquetas de un chip: el perfil en minúsculas o `habitual`. */
-private fun claveRuta(perfil: PerfilRuta?): String = perfil?.name?.lowercase() ?: ETIQUETA_HABITUAL
+/** El sufijo de las etiquetas de un chip: el perfil en minúsculas. */
+private fun claveRuta(perfil: PerfilRuta): String = perfil.name.lowercase()
 
 /** Ninguna ruta se pudo calcular (sin datos o con error): icono, mensaje y «Probar otra vez». */
 @Composable
@@ -254,9 +246,9 @@ private fun SinRutaPosible(
     }
 }
 
-/** Lo que pinta un chip: su perfil (null: «Tu camino», el habitual), el resultado y si es el elegido. */
+/** Lo que pinta un chip: su perfil, el resultado y si es el elegido. */
 private data class ChipRuta(
-    val perfil: PerfilRuta?,
+    val perfil: PerfilRuta,
     val opcion: OpcionRuta,
     val seleccionada: Boolean,
     val ahoraMs: Long,
@@ -272,7 +264,7 @@ private fun OpcionRutaTarjeta(
     val opcion = chip.opcion
     val seleccionada = chip.seleccionada
     val colores = MaterialTheme.colorScheme
-    val nombre = stringResource(if (perfil == null) nombreHabitual() else nombreRuta(perfil))
+    val nombre = stringResource(nombreRuta(perfil))
     val resumen = resumenOpcion(opcion, chip.ahoraMs)
     val descripcion = stringResource(R.string.navegacion_ui_ruta_descripcion, nombre, resumen)
     val estado = if (seleccionada) stringResource(R.string.navegacion_ui_ruta_seleccionada) else null
@@ -285,7 +277,7 @@ private fun OpcionRutaTarjeta(
             modifier
                 .heightIn(min = ALTO_OPCION)
                 .alpha(if (disponible) 1f else OPACIDAD_NO_DISPONIBLE)
-                .testTag(if (perfil == null) ETIQUETA_RUTA_HABITUAL else etiquetaRuta(perfil))
+                .testTag(etiquetaRuta(perfil))
                 .selectable(selected = seleccionada, enabled = opcion is OpcionRuta.Lista, role = Role.RadioButton) {
                     onClick()
                 }.semantics(mergeDescendants = true) {
@@ -299,10 +291,10 @@ private fun OpcionRutaTarjeta(
             verticalArrangement = Arrangement.spacedBy(Espacio.xs),
         ) {
             val colorIcono = if (seleccionada) colores.primary else colores.onSurface
-            val icono = if (perfil == null) iconoHabitual() else iconoRuta(perfil)
+            val icono = iconoRuta(perfil)
             Icon(icono, contentDescription = null, tint = colorIcono)
             Text(
-                text = stringResource(if (perfil == null) tituloHabitual() else tituloRuta(perfil)),
+                text = stringResource(tituloRuta(perfil)),
                 style = MaterialTheme.typography.labelLarge,
                 color = if (seleccionada) colores.primary else colores.onSurface,
                 maxLines = 1,
@@ -353,7 +345,7 @@ private fun EsqueletoOpcion() {
  */
 @Composable
 private fun ContenidoLista(
-    perfil: PerfilRuta?,
+    perfil: PerfilRuta,
     opcion: OpcionRuta.Lista,
     ahoraMs: Long,
 ) {
@@ -395,7 +387,7 @@ private fun ContenidoLista(
 /** Tramo ámbar sobre gris con los km de curvas respecto al total: se ve cuál es la revirada sin leer cifras. */
 @Composable
 private fun BarraCurvas(
-    perfil: PerfilRuta?,
+    perfil: PerfilRuta,
     curvasM: Double,
     distanciaM: Double,
 ) {

@@ -23,49 +23,6 @@ import app.trombito.rallycopilot.motor.voz.AvisosManiobra
 import kotlinx.coroutines.Job
 import kotlin.math.roundToLong
 
-/**
- * Los puntos de paso de «Tu camino» (o de su aproximación) que quedan por alcanzar, en orden; vacío si la guía no va
- * por él. Los escribe la corrutina de la conducción y los lee la del recálculo: la lista es inmutable y se sustituye
- * entera.
- */
-internal class ViasPendientes(
-    inicial: List<PuntoGeo>,
-) {
-    @Volatile
-    var puntos: List<PuntoGeo> = inicial
-
-    /** El coche pasó por un punto de paso: él y los anteriores dejan de estar pendientes. */
-    fun alcanzada(punto: PuntoGeo) {
-        val i = puntos.indexOfFirst { punto.distanciaA(it) <= RADIO_ALCANZADA_M }
-        if (i >= 0) puntos = puntos.drop(i + 1)
-    }
-
-    /**
-     * Los pendientes que quedan por delante de [origen]: con rumbo, los que no están a más de [ANGULO_DELANTE_GRADOS]
-     * de él; sin rumbo (parado), desde el más cercano en adelante (los de detrás no se vuelven a pedir). Los que están
-     * encima ya se dan por alcanzados.
-     */
-    fun porDelante(
-        origen: PuntoGeo,
-        rumbo: Double?,
-    ): List<PuntoGeo> {
-        val actuales = puntos
-        val desde = if (rumbo == null) actuales.indices.minByOrNull { origen.distanciaA(actuales[it]) } ?: 0 else 0
-        return actuales.drop(desde).filter { via ->
-            val giro = rumbo?.let { Rumbo.diferencia(it, Rumbo.entre(origen, via)) } ?: 0.0
-            giro <= ANGULO_DELANTE_GRADOS && origen.distanciaA(via) > RADIO_ALCANZADA_M
-        }
-    }
-
-    companion object {
-        /** A esta distancia (m) de un punto de paso de «Tu camino» se da por alcanzado. */
-        const val RADIO_ALCANZADA_M = 80.0
-
-        /** Un punto de paso queda «por delante» si su rumbo difiere como mucho esto (grados) del del coche. */
-        const val ANGULO_DELANTE_GRADOS = 100.0
-    }
-}
-
 /** Dónde estaba el conductor en la fijación anterior: progreso, instante monótono y tiempo estimado que quedaba. */
 private class ReferenciaRitmo(
     val progresoM: Double,
@@ -97,9 +54,6 @@ internal class Guia(
     var paradasEnRuta: List<Destino> = paradas
     var paradasHechas = 0
     var alcanzadasEnRuta = 0
-
-    /** Puntos de paso de «Tu camino» que quedan; los recálculos conservan los que queden por delante. */
-    val vias = ViasPendientes(solicitud.pasoPor)
 
     /** Cómo se estima cada tramo: el perfil de ritmo (el de partida hasta que se carga el aprendido). */
     private var ajuste: AjusteTiempo = EstimadorLlegada().comoAjuste()

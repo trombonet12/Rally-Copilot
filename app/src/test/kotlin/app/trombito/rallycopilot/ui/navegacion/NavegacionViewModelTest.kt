@@ -469,6 +469,22 @@ class NavegacionViewModelTest {
         }
 
     @Test
+    fun `la vista previa preselecciona siempre la rapida y solo ofrece los tres perfiles`() =
+        runTest {
+            rutasOk()
+            val vm = crear()
+            recoger(vm)
+            vm.onPosicion(PALMA)
+            vm.elegirDestino(destino)
+
+            val previa = vm.uiState.value.vistaPrevia!!
+            assertEquals(PerfilRuta.MAS_RAPIDA, previa.perfil)
+            assertFalse(previa.elegidaAMano)
+            assertEquals(PerfilRuta.entries, previa.perfilesVisibles)
+            assertEquals(previa.opciones.getValue(PerfilRuta.MAS_RAPIDA), previa.opciones[previa.perfil])
+        }
+
+    @Test
     fun `la ruta de la vista previa se dibuja y se encuadra`() =
         runTest {
             rutasOk()

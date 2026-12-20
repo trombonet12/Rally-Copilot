@@ -79,16 +79,6 @@ interface RepositorioRecorridos {
     suspend fun puntos(id: Long): List<PuntoRecorrido>
 
     /**
-     * Trazas (muestreadas) de los recorridos terminados que acaban a [radioM] o menos de [destino], el más reciente
-     * primero y como mucho [limite]: la materia prima de «Tu camino» (`RutaHabitual`). Por defecto no hay ninguna.
-     */
-    suspend fun trazasHacia(
-        destino: PuntoGeo,
-        radioM: Double,
-        limite: Int = LIMITE_TRAZAS,
-    ): List<TrazaViaje> = emptyList()
-
-    /**
      * Trazas (muestreadas) de los recorridos terminados que pasan a [radioM] o menos de [centro], el más reciente
      * primero y como mucho [limite]: la materia prima del camino probable en libre. Por defecto no hay ninguna.
      */
@@ -115,9 +105,6 @@ interface RepositorioRecorridos {
 
         /** Cuántos recorridos recientes entran en la calibración. */
         const val MAX_CALIBRACION = 30
-
-        /** Cuántos recorridos al mismo destino se leen como mucho para buscar el camino habitual. */
-        const val LIMITE_TRAZAS = 40
 
         /** Trazas que se leen por zona para el camino probable (pocas: se leen enteras, muestreadas). */
         const val LIMITE_TRAZAS_ZONA = 8
