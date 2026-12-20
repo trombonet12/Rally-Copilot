@@ -116,7 +116,11 @@ class EstimadorLlegadaTest {
         val ritmo = RitmoViaje()
         ritmo.registrar(5000.0, 400.0, 300.0)
         val maniobra = Maniobra(TipoManiobra.DERECHA, "", emptyList(), 0, 1, 10_000.0, 600.0, null)
-        assertEquals(672.0 * (1 + 0.5 / 3), EstimadorLlegada(PerfilRitmo(factorPersonal = 1.12)).comoAjuste(ritmo).tiempoS(maniobra, 1.0), 1e-6)
+        assertEquals(
+            672.0 * (1 + 0.5 / 3),
+            EstimadorLlegada(PerfilRitmo(factorPersonal = 1.12)).comoAjuste(ritmo).tiempoS(maniobra, 1.0),
+            1e-6,
+        )
     }
 
     @Test
@@ -141,11 +145,23 @@ class EstimadorLlegadaTest {
     @Test
     fun `la escala calibrada nunca baja y vale 1 con factor 1 o menor o sin maniobras`() {
         val via = RitmoVia(72.0, pasadas = 5, km = 50.0)
-        assertEquals(1.0, EstimadorLlegada(perfil(via, factor = 1.0)).escalaCalibrada(listOf(maniobra("Ma-13", 600.0))), 1e-9)
-        assertEquals(1.0, EstimadorLlegada(perfil(via, factor = 0.9)).escalaCalibrada(listOf(maniobra("Ma-13", 600.0))), 1e-9)
+        assertEquals(
+            1.0,
+            EstimadorLlegada(perfil(via, factor = 1.0)).escalaCalibrada(listOf(maniobra("Ma-13", 600.0))),
+            1e-9,
+        )
+        assertEquals(
+            1.0,
+            EstimadorLlegada(perfil(via, factor = 0.9)).escalaCalibrada(listOf(maniobra("Ma-13", 600.0))),
+            1e-9,
+        )
         assertEquals(1.0, EstimadorLlegada(perfil(via, factor = 1.25)).escalaCalibrada(emptyList()), 1e-9)
         // Ya más lenta que Valhalla × factor: no se toca.
         val lenta = RitmoVia(40.0, pasadas = 5, km = 50.0) // 900 s
-        assertEquals(1.0, EstimadorLlegada(perfil(lenta, factor = 1.25)).escalaCalibrada(listOf(maniobra("Ma-13", 600.0))), 1e-9)
+        assertEquals(
+            1.0,
+            EstimadorLlegada(perfil(lenta, factor = 1.25)).escalaCalibrada(listOf(maniobra("Ma-13", 600.0))),
+            1e-9,
+        )
     }
 }

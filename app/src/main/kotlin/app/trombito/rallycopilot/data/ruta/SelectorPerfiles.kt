@@ -265,12 +265,16 @@ internal object SelectorPerfiles {
             }.maxByOrNull { relacion(rapida, it) }
     }
 
-    /** Duración máxima (s): [factor] veces la rápida de Valhalla, sin pasar de [minutosMax] min extra. */
+    /** Duración máxima (s): [factor] veces la rápida de Valhalla, sin pasar de [minutosMax] min personales extra. */
     private fun topeDuracion(
         rapida: Candidata,
         factor: Double,
         minutosMax: Double,
-    ): Double = minOf(factor * rapida.ruta.tiempoS, rapida.ruta.tiempoS + minutosMax * SEGUNDOS_POR_MINUTO)
+    ): Double {
+        // Los minutos que ve Joan son personales: con la rápida a ×1,25 de Valhalla, +15 min suyos son +12 de Valhalla.
+        val escala = (rapida.tiempoPersonalS / rapida.ruta.tiempoS).takeIf { it.isFinite() && it > 1.0 } ?: 1.0
+        return minOf(factor * rapida.ruta.tiempoS, rapida.ruta.tiempoS + minutosMax * SEGUNDOS_POR_MINUTO / escala)
+    }
 
     private fun relacion(
         rapida: Candidata,

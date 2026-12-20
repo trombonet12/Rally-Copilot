@@ -551,4 +551,12 @@ class SelectorPerfilesTest {
             cand(137.5, 7.0, marca = 2.0, conocidosKm = 10.0) // +8 min sobre la base, +17,5 sobre la rápida
         assertSame(base, enLarga(PerfilRuta.EQUILIBRADA, base, conocidaFuera))
     }
+
+    @Test
+    fun `los topes de minutos cuentan minutos personales: con factor 1,25 el tope de equilibrada son 12 minutos de Valhalla`() {
+        val lenta = cand(120.0, 2.0, marca = 500.0, personalMin = 150.0) // Valhalla 120 min, Joan 150 (×1,25)
+        val dentro = cand(132.0, 6.0, marca = 1.0, personalMin = 165.0) // +12 de Valhalla = +15 personales: entra
+        val fuera = cand(133.0, 12.0, marca = 2.0, personalMin = 166.25) // +13 de Valhalla = +16,25 personales: fuera
+        assertSame(dentro, SelectorPerfiles.elegir(PerfilRuta.EQUILIBRADA, lenta, listOf(dentro, fuera)))
+    }
 }
