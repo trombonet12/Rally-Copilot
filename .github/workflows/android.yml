@@ -554,7 +554,7 @@ jobs:
           path: play
 
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        if: steps.play.outputs.subir == 'true' && vars.PLAY_PISTA_CERRADA != 'ninguna'
+        if: steps.play.outputs.subir == 'true'
         with:
           name: play-script
           path: play-script
@@ -572,8 +572,26 @@ jobs:
             echo "existe=false" >> "$GITHUB_OUTPUT"
           fi
 
-      - name: Subir el AAB
+      # Un reintento (p. ej. tras un 503 de Play en la promoción) no puede repetir la subida: Play rechaza un
+      # versionCode que ya existe. Si ya está en la pista internal, se salta «Subir el AAB» y se sigue con la promoción.
+      - name: Comprobar si el versionCode ya está en internal
+        id: ya
         if: steps.play.outputs.subir == 'true'
+        # Si la comprobación falla (red, 503), no hay salida `presente` y se sube como siempre.
+        continue-on-error: true
+        env:
+          PLAY_SERVICE_ACCOUNT_JSON: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
+          VERSION_CODE: ${{ needs.release.outputs.code }}
+        run: >-
+          node play-script/play-promocionar.mjs
+          --paquete app.trombito.rallycopilot
+          --version-code "$VERSION_CODE"
+          --de internal
+          --comprobar
+          >> "$GITHUB_OUTPUT"
+
+      - name: Subir el AAB
+        if: steps.play.outputs.subir == 'true' && steps.ya.outputs.presente != 'true'
         uses: r0adkll/upload-google-play@e738b9dd8f2476ea806d921b64aacd24f34515a5 # v1.1.5
         with:
           serviceAccountJsonPlainText: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}

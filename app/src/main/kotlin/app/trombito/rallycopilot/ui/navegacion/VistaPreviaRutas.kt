@@ -23,11 +23,13 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -43,6 +45,7 @@ import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.trombito.rallycopilot.R
@@ -73,6 +76,12 @@ const val ETIQUETA_BARRA_CURVAS = "nav-barra-curvas-"
 
 /** Prefijo de la hora de llegada de cada ruta (+ el perfil en minúsculas). */
 const val ETIQUETA_HORA_LLEGADA = "nav-hora-llegada-"
+
+/** Prefijo del aviso «+X min» de las rutas más lentas que la Rápida (+ el perfil en minúsculas). */
+const val ETIQUETA_MAS_LENTA = "nav-mas-lenta-"
+
+/** Escala de letra máxima dentro de un chip de ruta (1,0: el tamaño normal, el único en que caben tres a 440 dpi). */
+private const val ESCALA_LETRA_MAX_CHIP = 1.0f
 
 private const val OPACIDAD_NO_DISPONIBLE = 0.6f
 private const val OPACIDAD_ICONO_TENUE = 0.6f
@@ -198,6 +207,7 @@ private fun Opciones(
         SinRutaPosible(acciones.onReintentar, modifier)
         return
     }
+    val rapidaS = (vista.opciones[PerfilRuta.MAS_RAPIDA] as? OpcionRuta.Lista)?.tiempoS
     Row(modifier, horizontalArrangement = Arrangement.spacedBy(Espacio.s)) {
         vista.perfilesVisibles.forEach { perfil ->
             OpcionRutaTarjeta(
@@ -207,6 +217,7 @@ private fun Opciones(
                         opcion = vista.opciones[perfil] ?: OpcionRuta.Cargando,
                         seleccionada = vista.perfil == perfil,
                         ahoraMs = ahoraMs,
+                        rapidaS = rapidaS.takeIf { perfil != PerfilRuta.MAS_RAPIDA },
                     ),
                 onClick = { acciones.onPerfil(perfil) },
                 modifier = Modifier.weight(1f),
@@ -252,6 +263,8 @@ private data class ChipRuta(
     val opcion: OpcionRuta,
     val seleccionada: Boolean,
     val ahoraMs: Long,
+    /** Tiempo de la chip Rápida (null en ella misma o si aún no está): sirve al aviso «+X min». */
+    val rapidaS: Double? = null,
 )
 
 @Composable
@@ -265,7 +278,9 @@ private fun OpcionRutaTarjeta(
     val seleccionada = chip.seleccionada
     val colores = MaterialTheme.colorScheme
     val nombre = stringResource(nombreRuta(perfil))
-    val resumen = resumenOpcion(opcion, chip.ahoraMs)
+    val extraMin =
+        chip.rapidaS?.let { r -> (opcion as? OpcionRuta.Lista)?.let { minutosMasLenta(it.tiempoS, r) } }
+    val resumen = resumenOpcion(opcion, chip.ahoraMs, extraMin)
     val descripcion = stringResource(R.string.navegacion_ui_ruta_descripcion, nombre, resumen)
     val estado = if (seleccionada) stringResource(R.string.navegacion_ui_ruta_seleccionada) else null
     val disponible = opcion is OpcionRuta.Lista || opcion is OpcionRuta.Cargando
@@ -285,21 +300,27 @@ private fun OpcionRutaTarjeta(
                     estado?.let { stateDescription = it }
                 },
     ) {
-        Column(
-            modifier = Modifier.padding(horizontal = Espacio.m, vertical = Espacio.s),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(Espacio.xs),
-        ) {
-            val colorIcono = if (seleccionada) colores.primary else colores.onSurface
-            val icono = iconoRuta(perfil)
-            Icon(icono, contentDescription = null, tint = colorIcono)
-            Text(
-                text = stringResource(tituloRuta(perfil)),
-                style = MaterialTheme.typography.labelLarge,
-                color = if (seleccionada) colores.primary else colores.onSurface,
-                maxLines = 1,
-            )
-            ContenidoOpcion(chip)
+        // Tres chips comparten el ancho de la pantalla: con letra grande «Equilibrada», la hora y los km no caben (se
+        // cortaban). El texto del chip no crece más que el tamaño normal; el resto de la pantalla sí escala.
+        val densidad = LocalDensity.current
+        val acotada = Density(densidad.density, densidad.fontScale.coerceAtMost(ESCALA_LETRA_MAX_CHIP))
+        CompositionLocalProvider(LocalDensity provides acotada) {
+            Column(
+                modifier = Modifier.padding(horizontal = Espacio.m, vertical = Espacio.s),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(Espacio.xs),
+            ) {
+                val colorIcono = if (seleccionada) colores.primary else colores.onSurface
+                val icono = iconoRuta(perfil)
+                Icon(icono, contentDescription = null, tint = colorIcono)
+                Text(
+                    text = stringResource(tituloRuta(perfil)),
+                    style = MaterialTheme.typography.labelLarge,
+                    color = if (seleccionada) colores.primary else colores.onSurface,
+                    maxLines = 1,
+                )
+                ContenidoOpcion(chip)
+            }
         }
     }
 }
@@ -312,7 +333,7 @@ private fun ContenidoOpcion(chip: ChipRuta) {
         }
 
         is OpcionRuta.Lista -> {
-            ContenidoLista(chip.perfil, opcion, chip.ahoraMs)
+            ContenidoLista(chip.perfil, opcion, chip.ahoraMs, chip.rapidaS)
         }
 
         OpcionRuta.SinDatos -> {
@@ -348,9 +369,11 @@ private fun ContenidoLista(
     perfil: PerfilRuta,
     opcion: OpcionRuta.Lista,
     ahoraMs: Long,
+    rapidaS: Double?,
 ) {
     val colores = MaterialTheme.colorScheme
     val curvasM = opcion.curvasM
+    val extraMin = rapidaS?.let { minutosMasLenta(opcion.tiempoS, it) }
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
         Text(
             text = duracionConUnidades(formatearDuracionRuta(opcion.tiempoS)),
@@ -370,6 +393,17 @@ private fun ContenidoLista(
             maxLines = 1,
             modifier = Modifier.testTag(ETIQUETA_HORA_LLEGADA + claveRuta(perfil)),
         )
+        extraMin?.let {
+            Text(
+                text = stringResource(R.string.navegacion_ui_ruta_mas_lenta, it),
+                style = MaterialTheme.typography.labelMedium,
+                fontWeight = FontWeight.Bold,
+                color = colores.onSurface,
+                maxLines = 1,
+                softWrap = false,
+                modifier = Modifier.testTag(ETIQUETA_MAS_LENTA + claveRuta(perfil)),
+            )
+        }
         if (curvasM != null && curvasM >= MIN_CURVAS_M) {
             BarraCurvas(perfil, curvasM, opcion.distanciaM)
         } else {
@@ -467,6 +501,7 @@ private fun TextoNoDisponible(
 private fun resumenOpcion(
     opcion: OpcionRuta,
     ahoraMs: Long,
+    extraMin: Int? = null,
 ): String =
     when (opcion) {
         OpcionRuta.Cargando -> {
@@ -486,7 +521,8 @@ private fun resumenOpcion(
                     R.string.navegacion_ui_ruta_llegada,
                     formatearHoraLlegada(ahoraMs, opcion.tiempoS),
                 )
-            "$conCurvas, $llegada"
+            val masLenta = extraMin?.let { ", " + stringResource(R.string.navegacion_ui_ruta_mas_lenta_voz, it) }
+            "$conCurvas, $llegada${masLenta.orEmpty()}"
         }
 
         OpcionRuta.SinDatos -> {

@@ -82,10 +82,47 @@ class VistaPreviaRutasTest {
             banco.textos(banco.conEtiqueta(ETIQUETA_RUTA_RAPIDA)),
         )
         assertEquals(
-            listOf("Curvas", "1 h 15 min", "Llegada 01:15", "9,8 de 24,0 km"),
+            listOf("Curvas", "1 h 15 min", "Llegada 01:15", "+52 min", "9,8 de 24,0 km"),
             banco.textos(banco.conEtiqueta(ETIQUETA_RUTA_SINUOSA)),
         )
         assertEquals(listOf("Llegada 00:23"), banco.textos(banco.conEtiqueta(ETIQUETA_HORA_LLEGADA + "mas_rapida")))
+    }
+
+    @Test
+    fun `una ruta mas lenta que la rapida avisa con mas X min y la rapida no`() {
+        poner(
+            vista(
+                PerfilRuta.MAS_RAPIDA to OpcionRuta.Lista(rutaDePrueba(18_400.0, 1_380.0), curvasM = 2_000.0),
+                PerfilRuta.SINUOSA to
+                    OpcionRuta.Lista(rutaDePruebaDistinta(24_000.0, 1_620.0, 0.06), curvasM = 9_800.0),
+            ),
+        )
+        assertEquals(listOf("+4 min"), banco.textos(banco.conEtiqueta(ETIQUETA_MAS_LENTA + "sinuosa")))
+        assertFalse(banco.hay(ETIQUETA_MAS_LENTA + "mas_rapida"))
+        assertTrue(
+            banco.descripcion(banco.conEtiqueta(ETIQUETA_RUTA_SINUOSA)).orEmpty().contains("4 min más lenta"),
+        )
+    }
+
+    @Test
+    @Config(qualifiers = "w411dp-h891dp-440dpi", fontScale = 1.3f)
+    fun `el aviso de mas lenta cabe en tema claro y oscuro a 440 dpi con letra grande`() {
+        listOf(true, false).forEach { oscuro ->
+            poner(
+                vista(
+                    PerfilRuta.MAS_RAPIDA to OpcionRuta.Lista(rutaDePrueba(18_400.0, 1_380.0), curvasM = 2_000.0),
+                    PerfilRuta.SINUOSA to
+                        OpcionRuta.Lista(rutaDePruebaDistinta(24_000.0, 5_700.0, 0.06), curvasM = 9_800.0),
+                ),
+                oscuro,
+            )
+            assertEquals(listOf("+72 min"), banco.textos(banco.conEtiqueta(ETIQUETA_MAS_LENTA + "sinuosa")))
+            val aviso = banco.conEtiqueta(ETIQUETA_MAS_LENTA + "sinuosa").size.width
+            assertTrue(aviso in 1..banco.conEtiqueta(ETIQUETA_RUTA_SINUOSA).size.width)
+            // La letra del chip no pasa del tamaño normal (labelMedium: 16 sp de interlineado a 2,75 px/dp): con 1,3
+            // sin tope mediría 57 px y los textos de los chips se cortaban.
+            assertTrue(banco.conEtiqueta(ETIQUETA_MAS_LENTA + "sinuosa").size.height <= 46)
+        }
     }
 
     @Test

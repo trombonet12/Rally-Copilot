@@ -25,6 +25,8 @@ data class RitmoVia(
 data class ViajeHistorico(
     val realS: Double,
     val previstoS: Double?,
+    /** Inicio del viaje (epoch ms): los más recientes mandan en el factor. */
+    val inicioMs: Long = 0L,
 )
 
 /**
@@ -36,19 +38,31 @@ data class PerfilRitmo(
     val factorPersonal: Double = FACTOR_PERSONAL_DEFECTO,
 ) {
     companion object {
-        const val FACTOR_PERSONAL_DEFECTO = 1.12
-        const val FACTOR_PERSONAL_MIN = 1.0
-        const val FACTOR_PERSONAL_MAX = 1.4
+        /** Sin historial el factor es 1: se enseña el tiempo tal cual (decisión de Joan, 2026-12-20). */
+        const val FACTOR_PERSONAL_DEFECTO = 1.0
+        const val FACTOR_PERSONAL_MIN = 0.8
+        const val FACTOR_PERSONAL_MAX = 1.5
         const val VIAJES_MIN = 3
 
+        /** Cuántos viajes recientes cuentan en la mediana. */
+        const val VIAJES_VENTANA = 10
+
+        /** Razón real/previsto fuera de 0,5–2,0: parada larga, bucle o viaje que no es el previsto; no cuenta. */
+        const val RAZON_MIN = 0.5
+        const val RAZON_MAX = 2.0
+
         /**
-         * Factor personal desde el histórico: mediana de real/previsto de los viajes con previsto conocido, acotada a
-         * 1,0–1,4. Con menos de [VIAJES_MIN] viajes utilizables, el defecto.
+         * Factor personal desde el histórico: mediana de real/previsto de los [VIAJES_VENTANA] viajes más recientes
+         * con previsto conocido y razón entre [RAZON_MIN] y [RAZON_MAX], acotada a 0,8–1,5. Con menos de [VIAJES_MIN]
+         * viajes utilizables, el defecto (1,0).
          */
         fun factorDesdeHistorico(viajes: List<ViajeHistorico>): Double {
             val razones =
                 viajes
+                    .sortedByDescending { it.inicioMs }
                     .mapNotNull { v -> v.previstoS?.takeIf { it > 0.0 && v.realS > 0.0 }?.let { v.realS / it } }
+                    .filter { it in RAZON_MIN..RAZON_MAX }
+                    .take(VIAJES_VENTANA)
                     .sorted()
             if (razones.size < VIAJES_MIN) return FACTOR_PERSONAL_DEFECTO
             val mitad = razones.size / 2

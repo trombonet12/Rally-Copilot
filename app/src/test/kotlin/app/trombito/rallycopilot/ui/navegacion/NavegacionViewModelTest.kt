@@ -318,7 +318,7 @@ class NavegacionViewModelTest {
         }
 
     @Test
-    fun `sin historico la vista previa ya no es optimista Valhalla por 1,12`() =
+    fun `sin historico la vista previa ya no es optimista Valhalla por 1,0`() =
         runTest {
             rutasOk()
             val vm = crear()
@@ -329,7 +329,7 @@ class NavegacionViewModelTest {
             val previa = vm.uiState.value.vistaPrevia!!
             val opciones = previa.opciones
             val rapida = opciones.getValue(PerfilRuta.MAS_RAPIDA) as OpcionRuta.Lista
-            assertEquals(1_380.0 * 1.12, rapida.tiempoS, 1e-9)
+            assertEquals(1_380.0 * 1.0, rapida.tiempoS, 1e-9)
         }
 
     @Test

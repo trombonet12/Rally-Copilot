@@ -29,14 +29,14 @@ class TiempoEstimadoRutaTest {
 
     @Test
     fun `sin historico es el tiempo de Valhalla por el factor personal de partida`() {
-        assertEquals(150.0 * 1.12, ruta.tiempoEstimadoS(PerfilRitmo()), 1e-9)
+        assertEquals(150.0 * 1.0, ruta.tiempoEstimadoS(PerfilRitmo()), 1e-9)
     }
 
     @Test
     fun `la espera de las paradas se suma multiplicada por el factor personal`() {
         assertEquals(150.0 * 1.2 + 26.0 * 1.2, ruta.tiempoEstimadoS(PerfilRitmo(factorPersonal = 1.2), 26.0), 1e-9)
         val sinManiobras = ruta.copy(maniobras = emptyList())
-        assertEquals(150.0 * 1.12 + 10.0 * 1.12, sinManiobras.tiempoEstimadoS(PerfilRitmo(), 10.0), 1e-9)
+        assertEquals(150.0 * 1.0 + 10.0 * 1.0, sinManiobras.tiempoEstimadoS(PerfilRitmo(), 10.0), 1e-9)
     }
 
     @Test
@@ -45,9 +45,19 @@ class TiempoEstimadoRutaTest {
 
         val estimado = ruta.tiempoEstimadoS(lenta)
 
-        // Ma-13: 100 s / (25 / 36) = 144 s; el resto, 50 s × 1,12.
-        assertEquals(144.0 + 56.0, estimado, 0.01)
+        // Ma-13: 100 s / (25 / 36) = 144 s; el resto, 50 s × 1,0.
+        assertEquals(144.0 + 50.0, estimado, 0.01)
         assertTrue(estimado > ruta.tiempoEstimadoS(PerfilRitmo()))
+    }
+
+    @Test
+    fun `un factor calibrado por los viajes reales sube una ruta que el ritmo por via deja corta`() {
+        // Ma-13 a 100 s sería 100 s con una vía rápida; el resto, 50 s. Con factor 1,25 la ruta no baja de 150 × 1,25.
+        val rapida = PerfilRitmo(mapOf(IdVia("Ma-13") to RitmoVia(72.0, pasadas = 5, km = 50.0)), factorPersonal = 1.25)
+        assertEquals(150.0 * 1.25, ruta.tiempoEstimadoS(rapida), 1e-6)
+        // Sin calibrar (factor 1) manda el ritmo por vía, que es menor que Valhalla.
+        val sinCalibrar = PerfilRitmo(mapOf(IdVia("Ma-13") to RitmoVia(72.0, pasadas = 5, km = 50.0)))
+        assertTrue(ruta.tiempoEstimadoS(sinCalibrar) < 150.0)
     }
 
     @Test

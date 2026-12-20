@@ -6,13 +6,7 @@ Cada pregunta: contexto, opciones y **recomendación**. Mientras no hay respuest
 ella. Las preguntas se hacen en el chat de 4 en 4 hasta acabarlas; la respuesta pasa a DECISIONES.md y la pregunta
 se marca como respondida. Ordenadas por el hito que bloquean.
 
-Estado: **2 abiertas** (2026-12-20) · todas respondidas en el chat (2026-10-28, 2026-10-31, 2026-11-01, 2026-11-07, 2026-11-08 y 2026-11-14). Las respuestas están en [docs/DECISIONES.md](docs/DECISIONES.md#respuestas-de-joan-a-questionsmd-2026-10-28).
-
-## Abiertas (2026-12-20): rutas y carreteras conocidas
-Salen de `docs/informes/2026-12-20-rutas-carreteras-conocidas.md`; no bloquean nada (hoy Equilibrada y Curvas mantienen sus topes de ×1,25 y ×1,6 sobre la rápida de Valhalla).
-- **Tope en minutos para Equilibrada y Curvas.** Contexto: sus techos son relativos (×1,25 y ×1,6), así que en 30 min dan 37 y 48 min, pero en 3 h dan 3 h 45 min y casi 5 h. Opciones: (a) dejarlo como está; (b) añadir un tope absoluto, p. ej. +15 min en Equilibrada y +30 min en Curvas, además del factor; (c) tope absoluto solo en trayectos largos (> 1 h). **Recomendación: (b)** con esos valores: en trayectos cortos no cambia nada y evita las vueltas enormes de los largos.
-- ~~**Candidatas por vías conocidas para la Rápida.**~~ — **respondida (2026-12-20, en el chat)**: SÍ, la app genera rutas candidatas extra que pasen por las carreteras conocidas de Joan, con los mismos topes (+15 % de tiempo y como mucho +8 min, +25 % de km); la Rápida sigue preseleccionada y «Tu camino» se quita (Joan eligió la Rápida el 19-12 porque «Tu camino» daba una ruta absurda). Implementada en este PR (`PasosPorConocidas`); registrada en DECISIONES § v2.6.x.
-- **Aviso «+X min» en el chip de la ruta.** Contexto: la ruta elegida puede ser más lenta que la más rápida (por lo conocido o por el perfil) y hoy no se ve. Opciones: (a) nada; (b) «+4 min» pequeño bajo el tiempo en Equilibrada y Curvas; (c) «+4 min» en cualquier chip que no sea la más rápida, incluida la Rápida si lo conocido la apartó de la más rápida personal. **Recomendación: (c)**: es la forma de que Joan vea cuánto cuesta lo conocido antes de salir.
+Estado: **0 abiertas** (2026-12-20) · todas respondidas en el chat (2026-10-28, 2026-10-31, 2026-11-01, 2026-11-07, 2026-11-08 y 2026-11-14). Las respuestas están en [docs/DECISIONES.md](docs/DECISIONES.md#respuestas-de-joan-a-questionsmd-2026-10-28).
 
 ## Respondidas tras usar la v1.5.0 (2026-11-14, en el chat)
 Van a H22–H25 (ver [ROADMAP.md](ROADMAP.md)).

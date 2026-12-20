@@ -252,8 +252,8 @@ class NavegacionEnMapaVerticalTest : NavegacionEnMapaBase() {
         val equilibrada = banco.textos(banco.conEtiqueta(ETIQUETA_RUTA_EQUILIBRADA))
         val sinuosa = banco.textos(banco.conEtiqueta(ETIQUETA_RUTA_SINUOSA))
         assertEquals(listOf("Rápida", "23 min", "2,0 de 18,4 km"), sinHoraLlegada(rapida))
-        assertEquals(listOf("Equilibrada", "28 min", "5,2 de 20,1 km"), sinHoraLlegada(equilibrada))
-        assertEquals(listOf("Curvas", "1 h 15 min", "9,8 de 24,0 km"), sinHoraLlegada(sinuosa))
+        assertEquals(listOf("Equilibrada", "28 min", "+5 min", "5,2 de 20,1 km"), sinHoraLlegada(equilibrada))
+        assertEquals(listOf("Curvas", "1 h 15 min", "+52 min", "9,8 de 24,0 km"), sinHoraLlegada(sinuosa))
         listOf(rapida, equilibrada, sinuosa).forEach { textos ->
             assertTrue("hora de llegada en $textos", textos.any { REGEX_LLEGADA.matches(it) })
         }
@@ -272,7 +272,7 @@ class NavegacionEnMapaVerticalTest : NavegacionEnMapaBase() {
             sinHoraLlegada(banco.textos(banco.conEtiqueta(ETIQUETA_RUTA_RAPIDA))),
         )
         assertEquals(
-            listOf("Equilibrada", "28 min", "20,1 km"),
+            listOf("Equilibrada", "28 min", "+5 min", "20,1 km"),
             sinHoraLlegada(banco.textos(banco.conEtiqueta(ETIQUETA_RUTA_EQUILIBRADA))),
         )
     }

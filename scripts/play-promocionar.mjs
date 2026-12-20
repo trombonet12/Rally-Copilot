@@ -5,8 +5,10 @@
 // La cuenta de servicio llega por la variable de entorno PLAY_SERVICE_ACCOUNT_JSON; nunca se imprime ni ella, ni su
 // clave, ni el JWT, ni el token.
 // Uso: node scripts/play-promocionar.mjs --paquete app.x --version-code 221 [--de internal] [--a alpha]
-//        [--estado draft|completed] [--seco]
+//        [--estado draft|completed] [--seco] [--comprobar]
 // --seco hace todo salvo el commit: borra la edición, así que no cambia nada en Play.
+// --comprobar solo mira si el versionCode ya está en la pista --de e imprime `presente=true|false` (formato de
+// $GITHUB_OUTPUT); no promociona ni cambia nada. Sirve a android.yml para saltar la subida del AAB al reintentar.
 
 import { createSign } from 'node:crypto';
 import { pathToFileURL } from 'node:url';
@@ -21,7 +23,7 @@ const b64url = (buf) => Buffer.from(buf).toString('base64url');
 
 /** Lee los argumentos (`--clave valor` o `--clave=valor`; `--seco` es booleano). */
 export function leerArgs(argv) {
-  const opciones = { de: 'internal', a: 'alpha', estado: 'draft', seco: false };
+  const opciones = { de: 'internal', a: 'alpha', estado: 'draft', seco: false, comprobar: false };
   const claves = { paquete: 'paquete', 'version-code': 'versionCode', de: 'de', a: 'a', estado: 'estado' };
   for (let i = 0; i < argv.length; i++) {
     let arg = argv[i];
@@ -35,6 +37,10 @@ export function leerArgs(argv) {
     if (!arg.startsWith('--')) throw new ErrorPromocion(`argumento inesperado: ${arg}`);
     if (nombre === 'seco') {
       opciones.seco = true;
+      continue;
+    }
+    if (nombre === 'comprobar') {
+      opciones.comprobar = true;
       continue;
     }
     if (!(nombre in claves)) throw new ErrorPromocion(`opción desconocida: --${nombre}`);
@@ -171,6 +177,16 @@ export async function promocionar(opciones, deps = {}) {
     if (!edicion) throw new ErrorPromocion('Google no devolvió el id de la edición');
 
     const origen = await llamar('GET', `${base}/${edicion}/tracks/${encodeURIComponent(opciones.de)}`);
+    if (opciones.comprobar) {
+      const presente = (origen?.releases ?? []).some((r) =>
+        (r.versionCodes ?? []).map(String).includes(String(opciones.versionCode)),
+      );
+      const id = edicion;
+      edicion = null;
+      await llamar('DELETE', `${base}/${id}`);
+      out(`presente=${presente}`);
+      return 0;
+    }
     const release = buscarRelease(origen, opciones.versionCode, opciones.de);
     const cuerpo = construirCuerpoTrack(release, opciones.a, opciones.estado);
     await llamar('PUT', `${base}/${edicion}/tracks/${encodeURIComponent(opciones.a)}`, { cuerpo });

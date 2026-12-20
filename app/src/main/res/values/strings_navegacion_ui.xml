@@ -66,6 +66,8 @@
     <string name="navegacion_ui_ruta_sin_curvas">Sin curvas</string>
     <string name="navegacion_ui_ruta_curvas_de">%1$s de %2$s km</string>
     <string name="navegacion_ui_ruta_llegada">Llegada %1$s</string>
+    <string name="navegacion_ui_ruta_mas_lenta">+%1$d min</string>
+    <string name="navegacion_ui_ruta_mas_lenta_voz">%1$d min más lenta que la rápida</string>
     <string name="navegacion_ui_ir">IR</string>
     <string name="navegacion_ui_sin_ruta">No hay una ruta posible hasta ese punto con los mapas instalados.</string>
     <string name="navegacion_ui_probar_otra_vez">Probar otra vez</string>

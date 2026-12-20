@@ -502,4 +502,62 @@ class SelectorPerfilesTest {
     fun `una candidata con otra geometria nunca cuenta como repetida`() {
         assertFalse(mismaRuta(cand(21.0, 3.0, marca = 1.0), cand(21.0, 3.0, marca = 2.0)))
     }
+
+    // Topes absolutos (2.6.x): como mucho +15 min Equilibrada y +30 min Curvas sobre la rápida de Valhalla, además
+    // de sus factores (×1,25 y ×1,6). En 120 min los factores darían +30 y +72 min.
+    private val larga = cand(tiempoMin = 120.0, curvasKm = 2.0, marca = 500.0)
+
+    private fun enLarga(
+        perfil: PerfilRuta,
+        vararg otras: Candidata,
+    ) = SelectorPerfiles.elegir(perfil, larga, otras.toList())
+
+    @Test
+    fun `equilibrada en un trayecto largo no pasa de 15 minutos extra aunque el factor deje mas`() {
+        val justo = cand(135.0, 6.0, marca = 1.0) // +15 min: entra
+        val pasa = cand(136.0, 12.0, marca = 2.0) // ×1,13 pero +16 min: fuera
+        assertSame(justo, enLarga(PerfilRuta.EQUILIBRADA, justo, pasa))
+    }
+
+    @Test
+    fun `curvas en un trayecto largo no pasa de 30 minutos extra aunque el factor deje mas`() {
+        val justo = cand(150.0, 9.0, marca = 1.0) // +30 min: entra
+        val pasa = cand(151.0, 15.0, marca = 2.0) // ×1,26 pero +31 min: fuera
+        assertSame(justo, enLarga(PerfilRuta.SINUOSA, justo, pasa))
+    }
+
+    @Test
+    fun `en trayectos cortos manda el factor y los topes absolutos no cambian nada`() {
+        val equilibradaOk = cand(25.0, 8.0, marca = 1.0) // ×1,25 de 20 = 25 min: entra
+        assertSame(equilibradaOk, elegir(PerfilRuta.EQUILIBRADA, equilibradaOk, cand(25.1, 20.0, marca = 2.0)))
+        val curvasOk = cand(32.0, 9.0, marca = 3.0) // ×1,6 de 20 = 32 min: entra
+        val equilibrada = cand(22.0, 3.0, marca = 5.0) // la que ocupa el chip de Equilibrada
+        assertSame(curvasOk, elegir(PerfilRuta.SINUOSA, equilibrada, curvasOk, cand(32.1, 20.0, marca = 4.0)))
+    }
+
+    @Test
+    fun `los reintentos por ruta repetida tambien respetan los topes absolutos`() {
+        val copia = cand(121.0, 5.0, marca = 500.0) // repite la geometría de la rápida
+        val dentro = cand(135.0, 9.0, marca = 1.0)
+        val fuera = cand(140.0, 14.0, marca = 2.0) // dentro de ×1,6 pero +20 min
+        assertSame(dentro, enLarga(PerfilRuta.EQUILIBRADA, copia, dentro, fuera))
+        val curvasFuera = cand(160.0, 20.0, marca = 3.0) // dentro de ×2,0 pero +40 min
+        assertTrue(mismaRuta(larga, enLarga(PerfilRuta.SINUOSA, copia, curvasFuera)))
+    }
+
+    @Test
+    fun `la conocida de equilibrada y curvas tampoco rompe el tope absoluto`() {
+        val base = cand(130.0, 6.0, marca = 1.0)
+        val conocidaFuera =
+            cand(137.5, 7.0, marca = 2.0, conocidosKm = 10.0) // +8 min sobre la base, +17,5 sobre la rápida
+        assertSame(base, enLarga(PerfilRuta.EQUILIBRADA, base, conocidaFuera))
+    }
+
+    @Test
+    fun `los topes de minutos son personales, con factor 1,25 el de equilibrada es 12 min`() {
+        val lenta = cand(120.0, 2.0, marca = 500.0, personalMin = 150.0) // Valhalla 120 min, Joan 150 (×1,25)
+        val dentro = cand(132.0, 6.0, marca = 1.0, personalMin = 165.0) // +12 de Valhalla = +15 personales: entra
+        val fuera = cand(133.0, 12.0, marca = 2.0, personalMin = 166.25) // +13 de Valhalla = +16,25 personales: fuera
+        assertSame(dentro, SelectorPerfiles.elegir(PerfilRuta.EQUILIBRADA, lenta, listOf(dentro, fuera)))
+    }
 }

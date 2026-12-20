@@ -133,8 +133,8 @@ class EleccionRutaRecalculoTest {
             assertEquals(listOf(listOf(porDelante)), enrutador.caminosPedidos)
             val esperada = "navegacion recalculo elegida=via_actual candidatas=via_actual,perfil paso=1"
             assertEquals(esperada, registro.lineas.first())
-            // Cada parte del tiempo personal queda en el registro: 700 s de Valhalla por el factor 1,12 = 784.
-            val partes = "personal_s=784 factor=1.12 paradas_s=0 incidencias_s=0"
+            // Cada parte del tiempo personal queda en el registro: 700 s de Valhalla por el factor 1,0 = 700.
+            val partes = "personal_s=700 factor=1.00 paradas_s=0 incidencias_s=0"
             assertEquals("eleccion candidatas=2 elegida=via_actual $partes", registro.lineas.last())
         }
 

@@ -399,11 +399,11 @@ class SeguidorRutaTest {
 
     @Test
     fun `con el estimador de llegada la via conocida y la desconocida se corrigen`() {
-        // Ma-13 a 54 km/h reales (Valhalla va a 36): 100 s -> 66,67 s; Ma-10 sin historico: 50 s x 1,12 = 56 s.
+        // Ma-13 a 54 km/h reales (Valhalla va a 36): 100 s -> 66,67 s; Ma-10 sin historico: 50 s x 1,0 = 50 s.
         val perfil = PerfilRitmo(mapOf(IdVia("Ma-13") to RitmoVia(54.0, pasadas = 3, km = 20.0)))
         val seguidor = SeguidorRuta(rutaConVias(), EstimadorLlegada(perfil).comoAjuste())
-        assertEquals(66.667 + 56.0, seguidor.actualizar(p(0.0, 0.0), 0).tiempoRestanteS, 0.01)
-        assertEquals(33.333 + 56.0, seguidor.actualizar(p(500.0, 0.0), 0).tiempoRestanteS, 0.01)
+        assertEquals(66.667 + 50.0, seguidor.actualizar(p(0.0, 0.0), 0).tiempoRestanteS, 0.01)
+        assertEquals(33.333 + 50.0, seguidor.actualizar(p(500.0, 0.0), 0).tiempoRestanteS, 0.01)
     }
 
     @Test

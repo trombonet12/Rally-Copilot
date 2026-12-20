@@ -14,12 +14,12 @@ interface ProveedorPerfilRitmo {
     suspend fun perfil(): PerfilRitmo
 }
 
-/** Sin histórico: siempre el perfil de partida (Valhalla × factor personal por defecto). */
+/** Sin histórico: siempre el perfil de partida (Valhalla × factor 1). */
 object SinPerfilRitmo : ProveedorPerfilRitmo {
     override suspend fun perfil(): PerfilRitmo = PerfilRitmo()
 }
 
-/** Factor personal del [PerfilRitmo] acotado a su rango válido (1,0-1,4). */
+/** Factor personal del [PerfilRitmo] acotado a su rango válido (0,8-1,5). */
 fun PerfilRitmo.factorAcotado(): Double = factorPersonal.coerceIn(MIN_FACTOR, MAX_FACTOR)
 
 /**
@@ -35,9 +35,10 @@ fun Ruta.tiempoEstimadoS(
     esperaParadasS: Double = 0.0,
 ): Double {
     val espera = esperaParadasS * perfil.factorAcotado()
-    val ajuste = EstimadorLlegada(perfil).comoAjuste()
+    val estimador = EstimadorLlegada(perfil)
+    val ajuste = estimador.comoAjuste()
     if (maniobras.isEmpty()) return tiempoS * perfil.factorAcotado() + espera
-    return maniobras.sumOf { ajuste.tiempoS(it, 1.0) } + espera
+    return maniobras.sumOf { ajuste.tiempoS(it, 1.0) } * estimador.escalaCalibrada(maniobras) + espera
 }
 
 private const val MIN_FACTOR = PerfilRitmo.FACTOR_PERSONAL_MIN

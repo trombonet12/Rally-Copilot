@@ -64,6 +64,7 @@ class ProveedorPerfilRitmoImpl
                             ViajeHistorico(
                                 (it.finMs - it.inicioMs) / MS_POR_S,
                                 it.tiempoPrevistoS,
+                                it.inicioMs,
                             )
                         }
                     ConstructorPerfilRitmo.construir(velocidades, viajes)

@@ -9,7 +9,7 @@ data class TramoEstimable(
 
 /**
  * Hora de llegada realista. Por tramo: con histórico suficiente de la vía, longitud / velocidad media real (entre
- * 0,6× y 1,6× la de Valhalla); si no, tiempo de Valhalla × factor personal (1,0–1,4). Encima, la corrección en vivo
+ * 0,6× y 1,6× la de Valhalla); si no, tiempo de Valhalla × factor personal (0,8–1,5). Encima, la corrección en vivo
  * ([RitmoViaje.factor]) a lo que queda.
  */
 class EstimadorLlegada(
@@ -45,6 +45,22 @@ class EstimadorLlegada(
                 )
             tiempoPrevistoS(tramo) * (ritmoViaje?.factor ?: 1.0)
         }
+
+    /**
+     * Escala (≥ 1) para que el tiempo de una ruta, sumado por vías, no quede por debajo de lo que dicen los viajes
+     * reales: Valhalla × el factor personal (real/previsto de los viajes recientes). El ritmo por vía no cuenta las
+     * esperas y suele quedarse corto; con factor ≤ 1 o sin maniobras vale 1. Multiplica a cada tramo de la ruta.
+     */
+    fun escalaCalibrada(maniobras: List<Maniobra>): Double {
+        val factor = factorPersonal()
+        val valhalla = maniobras.sumOf { it.tiempoS }
+        if (factor <= 1.0 || valhalla <= 0.0) return 1.0
+        val porVias =
+            maniobras.sumOf { m ->
+                tiempoPrevistoS(TramoEstimable(m.vias.firstOrNull()?.let { IdVia(it) }, m.longitudM, m.tiempoS))
+            }
+        return if (porVias > 0.0) (valhalla * factor / porVias).coerceAtLeast(1.0) else 1.0
+    }
 
     private fun factorPersonal(): Double =
         perfil.factorPersonal.coerceIn(PerfilRitmo.FACTOR_PERSONAL_MIN, PerfilRitmo.FACTOR_PERSONAL_MAX)
