@@ -210,7 +210,8 @@ class EnrutadorValhalla internal constructor(
             "eleccion candidatas=${medidas.size} elegida=${medidas.indexOf(elegida)} perfil=${perfil.name} " +
                 (elegida.valoracion?.enRegistro() ?: "personal_s=${elegida.tiempoPersonalS.toLong()}"),
         )
-        registro.info(ETIQUETA_DIAGNOSTICO, lineaConocidas(medidas, eleccion))
+        lineasCandidatas(medidas, elegida).forEach { registro.info(ETIQUETA_DIAGNOSTICO, it) }
+        registro.info(ETIQUETA_DIAGNOSTICO, lineaConocidas(medidas, eleccion, conocidas.hayHistorial()))
         return ResultadoRuta.Ok(elegida.ruta, candidatas.calculoMs(), elegida.curvasM)
     }
 

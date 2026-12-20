@@ -68,8 +68,16 @@ internal class EleccionRutaRecalculo(
         val nombre = elegida?.first?.origen
         registro.info(
             ETIQUETA_DIAGNOSTICO,
-            "navegacion recalculo elegida=${nombre ?: "ninguna"} candidatas=$usadas",
+            "navegacion recalculo elegida=${nombre ?: "ninguna"} candidatas=$usadas " +
+                "paso=${if (nombre == VIA_ACTUAL) 1 else 0}",
         )
+        candidatas.forEachIndexed { i, c ->
+            registro.info(
+                ETIQUETA_DIAGNOSTICO,
+                "navegacion recalculo candidata i=$i origen=${c.origen} valhalla_s=${c.ruta.tiempoS.toLong()} " +
+                    "valhalla_m=${c.ruta.longitudM.toLong()} paso=${if (c.origen == VIA_ACTUAL) 1 else 0}",
+            )
+        }
         if (elegida != null) {
             registro.info(ETIQUETA_DIAGNOSTICO, lineaEleccion(valoradas.size, elegida.first.origen, elegida.second))
         }

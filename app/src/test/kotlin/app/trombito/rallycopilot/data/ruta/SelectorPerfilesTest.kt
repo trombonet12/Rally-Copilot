@@ -106,14 +106,13 @@ class SelectorPerfilesTest {
 
     // --- Carreteras conocidas: puntuación por fracción conocida con topes de desvío ---
 
-    /** Una candidata de [km] kilómetros de ruta (la geometría la da [marca]), con [conocidosKm] sobre vías conducidas. */
+    /** Una candidata de [km] km (la geometría la da [marca]), con [conocidosKm] km sobre vías conducidas. */
     private fun larga(
         tiempoMin: Double,
         km: Double,
         marca: Double,
         conocidosKm: Double,
         curvasKm: Double = 4.0,
-        personalMin: Double = tiempoMin,
     ) = Candidata(
         Ruta(
             puntos = listOf(PuntoGeo(39.5 + marca * 0.001, 2.6), PuntoGeo(39.6 + marca * 0.001, 2.7)),
@@ -123,7 +122,7 @@ class SelectorPerfilesTest {
         ),
         curvasKm * 1_000.0,
         conocidosKm * 1_000.0,
-        personalMin * 60.0,
+        tiempoMin * 60.0,
     )
 
     /** La rápida de referencia, ya muy conocida: ninguna candidata la sustituye y Equilibrada/Curvas no la repiten. */
@@ -302,8 +301,14 @@ class SelectorPerfilesTest {
         val eleccion = SelectorPerfiles.elegirConDetalle(PerfilRuta.EQUILIBRADA, rapidaK, listOf(hoy, dentro))
         assertEquals(
             "conocidas rapida_s=1200 rapida_m=10020 base_s=1260 base_m=10001 elegida_s=1320 elegida_m=10002 " +
-                "fraccion_conocida=0.80 tope_recorto=0",
-            lineaConocidas(medidas, eleccion),
+                "fraccion_conocida=0.80 tope_recorto=0 historial=1 use_distance=0.2 peso=0.2 tope_tiempo=0.15 " +
+                "tope_min=8 tope_km=0.25 paso=0",
+            lineaConocidas(medidas, eleccion, historial = true),
+        )
+        assertEquals(
+            "candidata i=1 elegida=0 valhalla_s=1260 valhalla_m=10001 personal_s=1260 curvas_m=6000 conocidos_m=0 " +
+                "fraccion_conocida=0.00",
+            lineasCandidatas(medidas, eleccion.elegida)[1],
         )
     }
 

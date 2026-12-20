@@ -54,9 +54,6 @@ private const val ESPERA_BUSQUEDA_MS = 250L
 private const val MS_SEGUNDO = 1_000.0
 private const val LONGITUD_MINIMA_BUSQUEDA = 2
 
-/** Etiqueta con la que se anotan en el registro de diagnóstico los avisos de las rutas. */
-private const val ETIQUETA_DIAGNOSTICO = "Diagnostico"
-
 /** Lo máximo que la vista previa espera al perfil de ritmo; pasado, enseña el tiempo con el perfil de partida. */
 private const val ESPERA_PERFIL_MS = 1_500L
 

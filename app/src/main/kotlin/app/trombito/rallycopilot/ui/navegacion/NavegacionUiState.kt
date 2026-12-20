@@ -86,8 +86,8 @@ data class MarcadorParada(
 
 /**
  * Las tres rutas candidatas (rápida, equilibrada y con curvas) hacia [destino] pasando por las [paradas] intermedias,
- * en orden; [perfil] es la elegida (siempre la más rápida al empezar, ya con lo conocido ponderado; después, la que Joan
- * toque: [elegidaAMano]).
+ * en orden; [perfil] es la elegida (siempre la más rápida al empezar, ya con lo conocido ponderado; después, la que
+ * Joan toque: [elegidaAMano]).
  */
 data class VistaPrevia(
     val destino: Destino,

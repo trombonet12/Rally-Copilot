@@ -40,8 +40,9 @@ internal data class Candidata(
  *
  * Carreteras conocidas (H24, rehecha en la 2.6.x): una puntuación por fracción conocida, no un filtro. Entre las
  * candidatas que el perfil admite (mismos topes de duración y, en Equilibrada, ganar curvas a la rápida; en Curvas, no
- * tener menos curvas que la de siempre) gana la de menor `tiempoPersonalS × (1 − [PESO_CONOCIDAS] × fracción conocida)`,
- * con `fracción = conocidosM / longitudM`: una ruta larga no gana por serlo. Solo sustituye a la de siempre (la que se
+ * tener menos curvas que la de siempre) gana la de menor puntuación
+ * `tiempoPersonalS × (1 − [PESO_CONOCIDAS] × fracción conocida)`, con `fracción = conocidosM / longitudM`: una ruta
+ * larga no gana por serlo. Solo sustituye a la de siempre (la que se
  * elegiría sin histórico) una candidata con más fracción conocida que ella y puntuación estrictamente menor. Topes de
  * desvío, sobre el tiempo y los km reales (no los bonificados) y en los tres perfiles: como mucho [TOPE_TIEMPO] más de
  * tiempo personal y [TOPE_MINUTOS] min más que la de siempre, y [TOPE_DISTANCIA] más de km. En Rápida, la de siempre es
@@ -57,6 +58,7 @@ internal data class Candidata(
  * Equilibrada (si no, no sería «Curvas»). Si ninguna candidata es distinta, devuelve la de siempre (repetida) y la
  * vista previa oculta ese chip.
  */
+@Suppress("TooManyFunctions") // un selector puro: un paso por perfil y por criterio
 internal object SelectorPerfiles {
     const val FACTOR_MAX_CURVAS = 1.6
     const val FACTOR_MAX_CURVAS_REINTENTO = 2.0
@@ -289,6 +291,7 @@ internal fun Candidata.repite(otra: Candidata): Boolean = this === otra || Compa
 internal fun lineaConocidas(
     medidas: List<Candidata>,
     eleccion: SelectorPerfiles.EleccionPerfil,
+    historial: Boolean,
 ): String {
     val rapida = medidas.minByOrNull { it.tiempoPersonalS } ?: eleccion.base
     val elegida = eleccion.elegida
@@ -297,5 +300,24 @@ internal fun lineaConocidas(
         "base_s=${base.tiempoPersonalS.toLong()} base_m=${base.ruta.longitudM.toLong()} " +
         "elegida_s=${elegida.tiempoPersonalS.toLong()} elegida_m=${elegida.ruta.longitudM.toLong()} " +
         "fraccion_conocida=${String.format(Locale.ROOT, "%.2f", elegida.fraccionConocida)} " +
-        "tope_recorto=${if (eleccion.topeRecorto) 1 else 0}"
+        "tope_recorto=${if (eleccion.topeRecorto) 1 else 0} historial=${if (historial) 1 else 0} " +
+        "use_distance=${VarianteRuta.USE_DISTANCE_DESEMPATE} peso=${SelectorPerfiles.PESO_CONOCIDAS} " +
+        "tope_tiempo=${SelectorPerfiles.TOPE_TIEMPO} tope_min=${SelectorPerfiles.TOPE_MINUTOS.toInt()} " +
+        "tope_km=${SelectorPerfiles.TOPE_DISTANCIA} paso=0"
 }
+
+/**
+ * Una línea por candidata para el registro (sin coordenadas): su duración y longitud según Valhalla, el tiempo
+ * personal, los metros de curvas y de vías conducidas con su fracción; `elegida=1` marca la que salió. Sin ella no se
+ * puede saber qué había entre lo que elegir ni cuánto se apartó la ruta de la más rápida.
+ */
+internal fun lineasCandidatas(
+    medidas: List<Candidata>,
+    elegida: Candidata,
+): List<String> =
+    medidas.mapIndexed { i, c ->
+        "candidata i=$i elegida=${if (c === elegida) 1 else 0} valhalla_s=${c.ruta.tiempoS.toLong()} " +
+            "valhalla_m=${c.ruta.longitudM.toLong()} personal_s=${c.tiempoPersonalS.toLong()} " +
+            "curvas_m=${c.curvasM.toLong()} conocidos_m=${c.conocidosM.toLong()} " +
+            "fraccion_conocida=${String.format(Locale.ROOT, "%.2f", c.fraccionConocida)}"
+    }
