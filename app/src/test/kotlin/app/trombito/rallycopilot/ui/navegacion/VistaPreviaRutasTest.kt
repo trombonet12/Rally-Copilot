@@ -82,7 +82,7 @@ class VistaPreviaRutasTest {
             banco.textos(banco.conEtiqueta(ETIQUETA_RUTA_RAPIDA)),
         )
         assertEquals(
-            listOf("Curvas", "1 h 15 min", "Llegada 01:15", "9,8 de 24,0 km"),
+            listOf("Curvas", "1 h 15 min", "Llegada 01:15", "+52 min", "9,8 de 24,0 km"),
             banco.textos(banco.conEtiqueta(ETIQUETA_RUTA_SINUOSA)),
         )
         assertEquals(listOf("Llegada 00:23"), banco.textos(banco.conEtiqueta(ETIQUETA_HORA_LLEGADA + "mas_rapida")))

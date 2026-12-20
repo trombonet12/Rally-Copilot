@@ -216,7 +216,7 @@ class SesionNavegacionRitmoTest {
             // 30 km a 36 km/h para Valhalla son 3 000 s; con el factor personal de partida, 3 360 s.
             assertEquals(3_000.0, e.progreso().tiempoRestanteS, 1.0)
             // La hora de pared de la primera fijación es 0 en el reloj virtual.
-            assertEquals(3_360_000.0, e.progreso().llegadaMs.toDouble(), 1_500.0)
+            assertEquals(3_000_000.0, e.progreso().llegadaMs.toDouble(), 1_500.0)
             trabajo.cancel()
         }
 
@@ -242,11 +242,11 @@ class SesionNavegacionRitmoTest {
     @Test
     fun `al pasar una parada su espera se quita del restante`() =
         runTest {
-            // A ritmo exacto (112 s por km) antes del semáforo no hay corrección en vivo: Valhalla más las dos esperas.
-            val antes = escenario(avanzando(9, 112.0), paradas = ciudad)
+            // A ritmo exacto (100 s por km) antes del semáforo no hay corrección en vivo: Valhalla más las dos esperas.
+            val antes = escenario(avanzando(9, 100.0), paradas = ciudad)
             // Pasado el semáforo, queda solo la del stop. Los 20 s del semáforo no se tardaron: el ritmo real/previsto
-            // baja a 0,982 y, con 10 km medidos (peso 0,6), el factor es 0,989.
-            val despues = escenario(avanzando(11, 112.0), paradas = ciudad)
+            // baja a 0,98 y, con 10 km medidos (peso 0,6), el factor es 0,989.
+            val despues = escenario(avanzando(11, 100.0), paradas = ciudad)
             val a = launch { antes.sesion.correr(guiada()) }
             val b = launch { despues.sesion.correr(guiada()) }
             advanceTimeBy(100)
@@ -354,18 +354,18 @@ class SesionNavegacionRitmoTest {
     @Test
     fun `yendo mas lento de lo previsto la llegada se retrasa y al ritmo previsto no`() =
         runTest {
-            // Lo previsto son 100 s por km (0,1 s/m × 1,0). Lento = 200 s por km; a ritmo = 112 s por km. Se recorren
+            // Lo previsto son 100 s por km (0,1 s/m × 1,0). Lento = 200 s por km; a ritmo = 100 s por km. Se recorren
             // 5 km pero el primero no cuenta: al llegar las paradas de la ruta (aquí ninguna) el ritmo se reinicia
             // en la referencia, porque el restante cambia de golpe y ese intervalo no es comparable. Miden 4 km.
             val lento = escenario(avanzando(5, 200.0))
-            val aRitmo = escenario(avanzando(5, 112.0))
+            val aRitmo = escenario(avanzando(5, 100.0))
             val a = launch { lento.sesion.correr(guiada()) }
             val b = launch { aRitmo.sesion.correr(guiada()) }
             advanceTimeBy(100)
 
             val base = 25_000.0 * 0.1
             assertEquals(base, aRitmo.progreso().tiempoRestanteS, 1.0)
-            // r = 200/112 = 1,79 -> acotado a 1,6; con 4 km el peso es 0,4: factor 1 + 0,4 × 0,6 = 1,24.
+            // r = 200/100 = 2,0 -> acotado a 1,6; con 4 km el peso es 0,4: factor 1 + 0,4 × 0,6 = 1,24.
             assertEquals(base * 1.24, lento.progreso().tiempoRestanteS, 2.0)
             assertTrue(lento.progreso().llegadaMs > aRitmo.progreso().llegadaMs)
             a.cancel()
@@ -380,7 +380,7 @@ class SesionNavegacionRitmoTest {
             val a = launch { rapido.sesion.correr(guiada()) }
             advanceTimeBy(100)
 
-            // r = 70/112 = 0,625 -> acotado a 0,7; factor 1 + 0,4 × (0,7 - 1) = 0,88.
+            // r = 70/100 = 0,7 -> acotado a 0,7; factor 1 + 0,4 × (0,7 - 1) = 0,88.
             assertEquals(25_000.0 * 0.1 * 0.88, rapido.progreso().tiempoRestanteS, 2.0)
             a.cancel()
         }

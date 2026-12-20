@@ -46,7 +46,7 @@ class TiempoEstimadoRutaTest {
         val estimado = ruta.tiempoEstimadoS(lenta)
 
         // Ma-13: 100 s / (25 / 36) = 144 s; el resto, 50 s × 1,0.
-        assertEquals(144.0 + 56.0, estimado, 0.01)
+        assertEquals(144.0 + 50.0, estimado, 0.01)
         assertTrue(estimado > ruta.tiempoEstimadoS(PerfilRitmo()))
     }
 

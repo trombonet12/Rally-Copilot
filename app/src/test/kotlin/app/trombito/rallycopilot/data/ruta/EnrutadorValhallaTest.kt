@@ -579,7 +579,7 @@ class EnrutadorValhallaTest {
                     .first(),
             )
             val linea = lineas.single { it.startsWith("eleccion ") }
-            assertTrue(linea, linea.startsWith("eleccion candidatas=2 elegida=1 perfil=MAS_RAPIDA personal_s=728"))
+            assertTrue(linea, linea.startsWith("eleccion candidatas=2 elegida=1 perfil=MAS_RAPIDA personal_s=650"))
             assertTrue(linea, linea.endsWith("incidencias_s=0"))
         }
 

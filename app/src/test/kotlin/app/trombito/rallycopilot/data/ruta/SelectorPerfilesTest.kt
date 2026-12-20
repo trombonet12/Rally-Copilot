@@ -531,7 +531,8 @@ class SelectorPerfilesTest {
         val equilibradaOk = cand(25.0, 8.0, marca = 1.0) // ×1,25 de 20 = 25 min: entra
         assertSame(equilibradaOk, elegir(PerfilRuta.EQUILIBRADA, equilibradaOk, cand(25.1, 20.0, marca = 2.0)))
         val curvasOk = cand(32.0, 9.0, marca = 3.0) // ×1,6 de 20 = 32 min: entra
-        assertSame(curvasOk, elegir(PerfilRuta.SINUOSA, curvasOk, cand(32.1, 20.0, marca = 4.0)))
+        val equilibrada = cand(22.0, 3.0, marca = 5.0) // la que ocupa el chip de Equilibrada
+        assertSame(curvasOk, elegir(PerfilRuta.SINUOSA, equilibrada, curvasOk, cand(32.1, 20.0, marca = 4.0)))
     }
 
     @Test
