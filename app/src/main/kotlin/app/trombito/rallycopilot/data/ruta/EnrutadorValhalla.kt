@@ -133,8 +133,8 @@ class EnrutadorValhalla internal constructor(
     ): ResultadoRuta = resolver(origen, paradas, destino, perfil, medirSiempre = true, rumbo = null)
 
     /**
-     * El camino habitual: una sola petición rápida con los [pasoPor] como locations `through`; sin variantes ni
-     * selector (el camino lo fija Joan). Mide las curvas para el chip.
+     * Una sola petición rápida con los [pasoPor] como locations `through`; sin variantes ni selector. La usa el
+     * recálculo para la ruta que sigue la vía actual. Mide las curvas.
      */
     override suspend fun rutaPorCamino(
         origen: PuntoGeo,
@@ -203,12 +203,14 @@ class EnrutadorValhalla internal constructor(
             coroutineScope {
                 (listOf(rapida.ruta) + candidatas.otras()).map { async { candidatas.medida(it) } }.awaitAll()
             }
-        val elegida = SelectorPerfiles.elegir(perfil, medidas.first(), medidas.drop(1))
+        val eleccion = SelectorPerfiles.elegirConDetalle(perfil, medidas.first(), medidas.drop(1))
+        val elegida = eleccion.elegida
         registro.info(
             ETIQUETA_DIAGNOSTICO,
             "eleccion candidatas=${medidas.size} elegida=${medidas.indexOf(elegida)} perfil=${perfil.name} " +
                 (elegida.valoracion?.enRegistro() ?: "personal_s=${elegida.tiempoPersonalS.toLong()}"),
         )
+        registro.info(ETIQUETA_DIAGNOSTICO, lineaConocidas(medidas, eleccion))
         return ResultadoRuta.Ok(elegida.ruta, candidatas.calculoMs(), elegida.curvasM)
     }
 

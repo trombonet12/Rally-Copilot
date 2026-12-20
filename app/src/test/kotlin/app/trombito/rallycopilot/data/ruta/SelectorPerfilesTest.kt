@@ -104,7 +104,35 @@ class SelectorPerfilesTest {
         assertEquals(true, c >= e && e >= r)
     }
 
-    // --- Preferencia suave por vías conocidas (H24) ---
+    // --- Carreteras conocidas: puntuación por fracción conocida con topes de desvío ---
+
+    /** Una candidata de [km] kilómetros de ruta (la geometría la da [marca]), con [conocidosKm] sobre vías conducidas. */
+    private fun larga(
+        tiempoMin: Double,
+        km: Double,
+        marca: Double,
+        conocidosKm: Double,
+        curvasKm: Double = 4.0,
+        personalMin: Double = tiempoMin,
+    ) = Candidata(
+        Ruta(
+            puntos = listOf(PuntoGeo(39.5 + marca * 0.001, 2.6), PuntoGeo(39.6 + marca * 0.001, 2.7)),
+            maniobras = emptyList(),
+            longitudM = km * 1_000.0,
+            tiempoS = tiempoMin * 60.0,
+        ),
+        curvasKm * 1_000.0,
+        conocidosKm * 1_000.0,
+        personalMin * 60.0,
+    )
+
+    /** La rápida de referencia, ya muy conocida: ninguna candidata la sustituye y Equilibrada/Curvas no la repiten. */
+    private val rapidaK = Candidata(rapida.ruta, rapida.curvasM, 9_000.0)
+
+    private fun elegirK(
+        perfil: PerfilRuta,
+        vararg otras: Candidata,
+    ) = SelectorPerfiles.elegir(perfil, rapidaK, otras.toList())
 
     @Test
     fun `sin vias conocidas elige exactamente como antes en los tres perfiles`() {
@@ -115,78 +143,168 @@ class SelectorPerfilesTest {
     }
 
     @Test
-    fun `equilibrada prefiere la conocida si cuesta un 8 por ciento mas de tiempo`() {
+    fun `equilibrada prefiere la mas conocida si cuesta poco mas de tiempo`() {
         val hoy = cand(21.0, 6.0, marca = 1.0) // la que elegiría hoy
-        val conocida = cand(22.68, 4.0, marca = 2.0, conocidosKm = 5.0) // +8 % sobre 21 min y ≤ 25 min
-        assertSame(hoy, elegir(PerfilRuta.EQUILIBRADA, hoy))
-        assertSame(conocida, elegir(PerfilRuta.EQUILIBRADA, hoy, conocida))
+        val conocida = cand(22.0, 4.0, marca = 2.0, conocidosKm = 8.0) // +4,8 % con el 80 % conocido
+        assertSame(hoy, elegirK(PerfilRuta.EQUILIBRADA, hoy))
+        assertSame(conocida, elegirK(PerfilRuta.EQUILIBRADA, hoy, conocida))
     }
 
     @Test
-    fun `curvas prefiere la conocida si cuesta un 8 por ciento mas de tiempo`() {
+    fun `curvas prefiere la mas conocida si cuesta poco mas de tiempo`() {
         val hoy = cand(25.0, 9.0, marca = 1.0)
-        val conocida = cand(27.0, 9.0, marca = 2.0, conocidosKm = 3.0) // +8 %, mismas curvas
-        assertSame(conocida, elegir(PerfilRuta.SINUOSA, hoy, conocida))
+        val conocida = cand(26.0, 9.0, marca = 2.0, conocidosKm = 8.0) // mismas curvas
+        assertSame(conocida, elegirK(PerfilRuta.SINUOSA, hoy, conocida))
     }
 
     @Test
-    fun `no gana la conocida si cuesta un 15 por ciento mas de tiempo`() {
+    fun `una conocida que apenas se conoce no compensa un desvio`() {
+        // El 10 % conocido vale un 1,2 % de tiempo; costar un 5 % más no sale a cuenta.
         val hoy = cand(21.0, 6.0, marca = 1.0)
-        val lenta = cand(24.15, 4.0, marca = 2.0, conocidosKm = 9.0) // +15 % sobre 21 min, aún dentro de 1,25 × 20
-        assertSame(hoy, elegir(PerfilRuta.EQUILIBRADA, hoy, lenta))
-        val hoyC = cand(25.0, 9.0, marca = 3.0)
-        val lentaC = cand(28.75, 8.0, marca = 4.0, conocidosKm = 9.0) // +15 %
-        assertSame(hoyC, elegir(PerfilRuta.SINUOSA, hoyC, lentaC))
+        val casiDesconocida = cand(22.05, 4.0, marca = 2.0, conocidosKm = 1.0)
+        assertSame(hoy, elegirK(PerfilRuta.EQUILIBRADA, hoy, casiDesconocida))
     }
 
     @Test
-    fun `el limite es un 10 por ciento sobre la elegida hoy`() {
+    fun `tope de tiempo del 15 por ciento sobre la de siempre en los tres perfiles`() {
         val hoy = cand(21.0, 6.0, marca = 1.0)
-        val justo = cand(23.1, 4.0, marca = 2.0, conocidosKm = 2.0)
-        val pasado = cand(23.2, 4.0, marca = 3.0, conocidosKm = 9.0)
-        assertSame(justo, elegir(PerfilRuta.EQUILIBRADA, hoy, justo, pasado))
+        val dentro = cand(24.1, 4.0, marca = 2.0, conocidosKm = 9.0) // +14,8 %, dentro de 1,25 × 20
+        val fuera = cand(24.3, 4.0, marca = 3.0, conocidosKm = 9.5) // +15,7 %
+        assertSame(dentro, elegirK(PerfilRuta.EQUILIBRADA, hoy, dentro))
+        assertSame(hoy, elegirK(PerfilRuta.EQUILIBRADA, hoy, fuera))
+        val hoyC = cand(25.0, 9.0, marca = 4.0)
+        val dentroC = cand(28.7, 9.0, marca = 5.0, conocidosKm = 9.0) // +14,8 %
+        val fueraC = cand(28.9, 9.0, marca = 6.0, conocidosKm = 9.5) // +15,6 %
+        assertSame(dentroC, elegirK(PerfilRuta.SINUOSA, hoyC, dentroC))
+        assertSame(hoyC, elegirK(PerfilRuta.SINUOSA, hoyC, fueraC))
+        val dentroR = cand(22.9, 5.0, marca = 7.0, conocidosKm = 9.0)
+        val fueraR = cand(23.1, 5.0, marca = 8.0, conocidosKm = 9.5)
+        assertSame(dentroR, elegir(PerfilRuta.MAS_RAPIDA, dentroR, fueraR))
+        assertSame(rapida, elegir(PerfilRuta.MAS_RAPIDA, fueraR))
     }
 
     @Test
-    fun `la conocida respeta el tope del chip aunque este dentro del 10 por ciento`() {
+    fun `tope de 8 minutos manda cuando el trayecto es largo`() {
+        // 60 min: el 15 % serían 9 min, pero el tope son 8.
+        val base = larga(60.0, 50.0, marca = 0.0, conocidosKm = 0.0)
+        val dentro = larga(67.9, 50.0, marca = 1.0, conocidosKm = 45.0)
+        val fuera = larga(68.1, 50.0, marca = 2.0, conocidosKm = 50.0)
+        assertSame(dentro, SelectorPerfiles.elegir(PerfilRuta.MAS_RAPIDA, base, listOf(dentro, fuera)))
+        assertSame(base, SelectorPerfiles.elegir(PerfilRuta.MAS_RAPIDA, base, listOf(fuera)))
+    }
+
+    @Test
+    fun `tope de distancia del 25 por ciento sobre la de siempre`() {
+        val base = larga(21.0, 10.0, marca = 0.0, conocidosKm = 0.0, curvasKm = 6.0)
+        val dentro = larga(22.0, 12.4, marca = 1.0, conocidosKm = 11.0) // +24 % de km
+        val fuera = larga(22.0, 12.6, marca = 2.0, conocidosKm = 12.6) // +26 % de km, toda conocida
+        assertSame(dentro, SelectorPerfiles.elegir(PerfilRuta.EQUILIBRADA, rapidaK, listOf(base, dentro)))
+        assertSame(base, SelectorPerfiles.elegir(PerfilRuta.EQUILIBRADA, rapidaK, listOf(base, fuera)))
+        assertSame(rapida, SelectorPerfiles.elegir(PerfilRuta.MAS_RAPIDA, rapida, listOf(fuera)))
+    }
+
+    @Test
+    fun `el tope mira el tiempo real y no el bonificado`() {
+        // 24,3 min con el 100 % conocido puntuaría 19,4 (menos que 21), pero el tope real (+15 %) la deja fuera.
+        val hoy = cand(21.0, 6.0, marca = 1.0)
+        val fuera = larga(24.3, 10.0, marca = 2.0, conocidosKm = 10.0)
+        assertSame(hoy, elegirK(PerfilRuta.EQUILIBRADA, hoy, fuera))
+    }
+
+    @Test
+    fun `caso de 30 minutos frente a una vuelta de 100 minutos toda conocida`() {
+        val rapida30 = larga(30.0, 25.0, marca = 0.0, conocidosKm = 0.0, curvasKm = 2.0)
+        val vuelta = larga(100.0, 80.0, marca = 1.0, conocidosKm = 80.0, curvasKm = 20.0)
+        PerfilRuta.entries.forEach {
+            val elegida = SelectorPerfiles.elegir(it, rapida30, listOf(vuelta))
+            assertTrue("$it no puede elegir la vuelta", elegida.ruta.tiempoS <= 48 * 60.0)
+        }
+    }
+
+    @Test
+    fun `gana la de mayor fraccion conocida y no la de mas metros conocidos`() {
+        val hoy = larga(21.0, 10.0, marca = 0.0, conocidosKm = 0.0, curvasKm = 6.0)
+        val fraccion = larga(21.5, 10.0, marca = 1.0, conocidosKm = 4.0) // 40 %, 4 km
+        val metros = larga(21.5, 12.4, marca = 2.0, conocidosKm = 4.8) // 38,7 %, 4,8 km
+        // La rápida es conocida para no ceder su sitio en Equilibrada.
+        val rapidaConocida = Candidata(rapida.ruta, rapida.curvasM, 9_000.0)
+        assertSame(
+            fraccion,
+            SelectorPerfiles.elegir(PerfilRuta.EQUILIBRADA, rapidaConocida, listOf(hoy, metros, fraccion)),
+        )
+    }
+
+    @Test
+    fun `una ruta larga no gana por sumar mas metros conocidos`() {
+        val hoy = cand(21.0, 6.0, marca = 1.0, conocidosKm = 5.0) // 50 % de 10 km
+        val larga = larga(22.0, 12.0, marca = 2.0, conocidosKm = 5.5) // más metros, 46 %
+        val rapidaConocida = Candidata(rapida.ruta, rapida.curvasM, 9_000.0)
+        assertSame(hoy, SelectorPerfiles.elegir(PerfilRuta.EQUILIBRADA, rapidaConocida, listOf(hoy, larga)))
+    }
+
+    @Test
+    fun `la conocida respeta el tope del chip aunque este dentro del tope de desvio`() {
         // Curvas: la elegida hoy dura 31,9 min; la conocida 34,9 (+9,4 %) pasa de 1,6 × 20 = 32 min.
         val hoy = cand(31.9, 9.0, marca = 1.0)
         val fuera = cand(34.9, 8.0, marca = 2.0, conocidosKm = 9.0)
-        assertSame(hoy, elegir(PerfilRuta.SINUOSA, hoy, fuera))
+        assertSame(hoy, elegirK(PerfilRuta.SINUOSA, hoy, fuera))
         // Equilibrada: la elegida hoy dura 24 min; la conocida 26 (+8 %) pasa de 1,25 × 20 = 25 min.
         val hoyE = cand(24.0, 8.0, marca = 3.0)
         val fueraE = cand(26.0, 9.0, marca = 4.0, conocidosKm = 9.0)
-        assertSame(hoyE, elegir(PerfilRuta.EQUILIBRADA, hoyE, fueraE))
+        assertSame(hoyE, elegirK(PerfilRuta.EQUILIBRADA, hoyE, fueraE))
     }
 
     @Test
     fun `equilibrada no cambia por una conocida que no gana curvas a la rapida`() {
         val hoy = cand(21.0, 6.0, marca = 1.0)
         val sinCurvas = cand(21.5, 1.0, marca = 2.0, conocidosKm = 9.0)
-        assertSame(hoy, elegir(PerfilRuta.EQUILIBRADA, hoy, sinCurvas))
+        assertSame(hoy, elegirK(PerfilRuta.EQUILIBRADA, hoy, sinCurvas))
     }
 
     @Test
-    fun `gana la de mas metros conocidos y a empate la de hoy`() {
+    fun `a igual fraccion conocida se queda la de hoy aunque otra sea mas rapida`() {
         val hoy = cand(21.0, 6.0, marca = 1.0, conocidosKm = 4.0)
-        val menos = cand(21.5, 4.0, marca = 2.0, conocidosKm = 3.0)
-        val mas = cand(22.0, 4.0, marca = 3.0, conocidosKm = 6.0)
-        val empate = cand(21.2, 4.0, marca = 4.0, conocidosKm = 4.0)
-        // La rápida lleva muchos metros conocidos para que no ceda su sitio a `hoy` (Equilibrada no puede repetirla).
+        val empate = cand(20.5, 4.0, marca = 2.0, conocidosKm = 4.0)
         val rapidaConocida = Candidata(rapida.ruta, rapida.curvasM, 9_000.0)
-
-        fun equilibrada(vararg otras: Candidata) =
-            SelectorPerfiles.elegir(PerfilRuta.EQUILIBRADA, rapidaConocida, otras.toList())
-        assertSame(mas, equilibrada(hoy, menos, mas, empate))
-        assertSame(hoy, equilibrada(hoy, menos, empate))
+        assertSame(hoy, SelectorPerfiles.elegir(PerfilRuta.EQUILIBRADA, rapidaConocida, listOf(hoy, empate)))
     }
 
     @Test
-    fun `rapida prefiere una conocida dentro del 10 por ciento y no una que pasa`() {
-        val dentro = cand(21.8, 5.0, marca = 1.0, conocidosKm = 3.0) // +9 % sobre 20 min
-        val fuera = cand(22.5, 5.0, marca = 2.0, conocidosKm = 9.0) // +12,5 %
+    fun `rapida prefiere una conocida dentro del tope y no una que pasa`() {
+        val dentro = cand(21.8, 5.0, marca = 1.0, conocidosKm = 8.0)
+        val fuera = cand(23.5, 5.0, marca = 2.0, conocidosKm = 10.0) // +17,5 %
         assertSame(dentro, elegir(PerfilRuta.MAS_RAPIDA, dentro, fuera))
         assertSame(rapida, elegir(PerfilRuta.MAS_RAPIDA, fuera))
+    }
+
+    @Test
+    fun `el detalle dice la de siempre y si un tope recorto a una conocida`() {
+        val hoy = cand(21.0, 6.0, marca = 1.0)
+        val dentro = cand(22.0, 4.0, marca = 2.0, conocidosKm = 8.0)
+        val fuera = cand(24.4, 4.0, marca = 3.0, conocidosKm = 10.0)
+        val sin = SelectorPerfiles.elegirConDetalle(PerfilRuta.EQUILIBRADA, rapidaK, listOf(hoy, dentro))
+        assertSame(dentro, sin.elegida)
+        assertSame(hoy, sin.base)
+        assertFalse(sin.topeRecorto)
+        val con = SelectorPerfiles.elegirConDetalle(PerfilRuta.EQUILIBRADA, rapidaK, listOf(hoy, fuera))
+        assertSame(hoy, con.elegida)
+        assertTrue(con.topeRecorto)
+        val rapidaDetalle = SelectorPerfiles.elegirConDetalle(PerfilRuta.MAS_RAPIDA, rapida, listOf(fuera))
+        assertSame(rapida, rapidaDetalle.base)
+        assertTrue(rapidaDetalle.topeRecorto)
+    }
+
+    @Test
+    fun `la linea del registro lleva rapida, base, elegida, fraccion y tope sin coordenadas`() {
+        val hoy = cand(21.0, 6.0, marca = 1.0)
+        val dentro = cand(22.0, 4.0, marca = 2.0, conocidosKm = 8.0)
+        val medidas = listOf(rapidaK, hoy, dentro)
+        val eleccion = SelectorPerfiles.elegirConDetalle(PerfilRuta.EQUILIBRADA, rapidaK, listOf(hoy, dentro))
+        assertEquals(
+            "conocidas rapida_s=1200 rapida_m=10020 base_s=1260 base_m=10001 elegida_s=1320 elegida_m=10002 " +
+                "fraccion_conocida=0.80 tope_recorto=0",
+            lineaConocidas(medidas, eleccion),
+        )
     }
 
     // --- Elección por tiempo personal (v2.4) ---
@@ -268,11 +386,11 @@ class SelectorPerfilesTest {
     }
 
     @Test
-    fun `rapida conocida compite por tiempo personal dentro del 10 por ciento`() {
-        // Con su ritmo, la de Joan es de 18 min; la conocida tarda 19,6 (+8,9 %) y gana por conocer sus vías.
+    fun `rapida conocida compite por tiempo personal dentro del tope de desvio`() {
+        // Con su ritmo, la de Joan es de 18 min; la conocida tarda 19 (+5,6 %) y gana por conocer sus vías.
         val mia = cand(21.0, 5.0, marca = 1.0, personalMin = 18.0)
-        val conocida = cand(21.5, 5.0, marca = 2.0, conocidosKm = 4.0, personalMin = 19.6)
-        val lejos = cand(22.0, 5.0, marca = 3.0, conocidosKm = 9.0, personalMin = 20.0) // +11 % sobre 18
+        val conocida = cand(21.5, 5.0, marca = 2.0, conocidosKm = 8.0, personalMin = 19.0)
+        val lejos = cand(22.0, 5.0, marca = 3.0, conocidosKm = 9.0, personalMin = 20.8) // +15,6 % sobre 18
         assertSame(conocida, elegir(PerfilRuta.MAS_RAPIDA, mia, conocida, lejos))
         assertSame(mia, elegir(PerfilRuta.MAS_RAPIDA, mia, lejos))
     }
@@ -295,7 +413,7 @@ class SelectorPerfilesTest {
     fun `curvas no cambia a una conocida con menos curvas que la de siempre`() {
         val hoy = cand(25.0, 9.0, marca = 1.0)
         val menosCurvas = cand(26.0, 7.0, marca = 2.0, conocidosKm = 5.0) // +4 %, pero con menos curvas
-        val igualCurvas = cand(26.5, 9.0, marca = 3.0, conocidosKm = 2.0)
+        val igualCurvas = cand(26.0, 9.0, marca = 3.0, conocidosKm = 6.0)
         assertSame(hoy, elegir(PerfilRuta.SINUOSA, hoy, menosCurvas))
         assertSame(igualCurvas, elegir(PerfilRuta.SINUOSA, hoy, menosCurvas, igualCurvas))
     }
