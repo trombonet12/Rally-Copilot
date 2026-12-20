@@ -1,6 +1,6 @@
 # Estado
 
-> Propósito: estado de la sesión y próxima acción exacta · Audiencia: agentes y Joan · Actualizado: 2026-12-18 · Relacionado: [../ROADMAP.md](../ROADMAP.md), [../QUESTIONS.md](../QUESTIONS.md)
+> Propósito: estado de la sesión y próxima acción exacta · Audiencia: agentes y Joan · Actualizado: 2026-12-20 · Relacionado: [../ROADMAP.md](../ROADMAP.md), [../QUESTIONS.md](../QUESTIONS.md)
 
 | Campo | Valor |
 |---|---|
@@ -9,11 +9,13 @@
 | Último commit | ver `git log -1` |
 
 ## Próxima acción
+0. **PR «rutas y carreteras conocidas»** (rama `fix/rutas-conocidas-sin-tu-camino`, sin fusionar ni subir versión): quita «Tu camino», pondera lo conocido por fracción con topes (+15 % y +8 min de tiempo, +25 % de km) y preselecciona la Rápida. Cambia la interfaz: Joan tiene que ver capturas antes de fusionar (las hace Trombito Local en el emulador, a 440 dpi, tema claro y oscuro): vista previa de rutas (ya sin el chip «Tu camino»; 3 chips Rápida/Equilibrada/Curvas con la Rápida elegida) y la animación «buscando camino» (ya sin la candidata verde). Para confirmar el caso de las 1 h 40 min en el Poco F3 (`docs/informes/2026-12-20-rutas-carreteras-conocidas.md` § 5): `adb pull` de `registros/rally.log` y de `copias/rally-ultima.zip`; las líneas nuevas `conocidas …` del registro dan rápida, base y elegida. Preguntas abiertas en QUESTIONS.md (tope en minutos de Equilibrada/Curvas y aviso «+X min»). Las release de datos conservan solo las 3 últimas: `app/datos-incluidos.properties` se repina al publicar una nueva (ver DECISIONES § v2.6.x).
 1. **v2.6** según ROADMAP § v2.6: recoge el feedback de Joan tras conducir con la 2.5 (ya hecho) y los restos menores; la lleva otro worker.
 2. Tests inestables en Windows: `InstaladorDatosTest`, `HojaConduccionTest` «mantener pulsados los km», `UncaughtExceptionsBeforeTest` (excepción de corrutina que se cuela entre tests); `test-hooks.sh` falla con `MSYS_NO_PATHCONV=1` exportado.
 3. Entorno: desde el 2026-12-18 se trabaja en **Orca IDE** (guía `c:\Github\APPS\GUIA-ORCA.md`, `orca.yaml` en la raíz, reglas comunes en `~/.claude/CLAUDE.md`). `.github/dependabot.yml` repuesto (semanal, minor+patch agrupados) y el PR del grupo Gradle (compileSdk 37.1) listo para fusionar.
 
 ## Completado
+- 2026-12-20 · Rutas y carreteras conocidas (PR abierto): informe de la causa, «Tu camino» fuera (motor, proveedor, chip, guiado), puntuación por fracción conocida con topes, Rápida siempre preseleccionada, registro `conocidas …`, datos fijados a `datos-2026.12.18-31`.
 - 2026-12-18 · Paso a Orca IDE: repos al día, worktrees viejos retirados, capturas v2.2 en `.gitignore`, capa global `~/.claude/CLAUDE.md` y `orca.yaml`.
 - 2026-12-13 · **v2.5.0**: ver ROADMAP § v2.5. Revisión independiente por frente y 10 gates.
 - 2026-12-11 · **v2.4.0**: ver ROADMAP § v2.4. Auditoría de Fable del Perfil, revisión independiente por frente y 8 gates.
