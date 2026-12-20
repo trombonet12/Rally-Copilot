@@ -74,6 +74,9 @@ const val ETIQUETA_BARRA_CURVAS = "nav-barra-curvas-"
 /** Prefijo de la hora de llegada de cada ruta (+ el perfil en minúsculas). */
 const val ETIQUETA_HORA_LLEGADA = "nav-hora-llegada-"
 
+/** Prefijo del aviso «+X min» de las rutas más lentas que la Rápida (+ el perfil en minúsculas). */
+const val ETIQUETA_MAS_LENTA = "nav-mas-lenta-"
+
 private const val OPACIDAD_NO_DISPONIBLE = 0.6f
 private const val OPACIDAD_ICONO_TENUE = 0.6f
 private const val MIN_CURVAS_M = 100.0
@@ -198,6 +201,7 @@ private fun Opciones(
         SinRutaPosible(acciones.onReintentar, modifier)
         return
     }
+    val rapidaS = (vista.opciones[PerfilRuta.MAS_RAPIDA] as? OpcionRuta.Lista)?.tiempoS
     Row(modifier, horizontalArrangement = Arrangement.spacedBy(Espacio.s)) {
         vista.perfilesVisibles.forEach { perfil ->
             OpcionRutaTarjeta(
@@ -207,6 +211,7 @@ private fun Opciones(
                         opcion = vista.opciones[perfil] ?: OpcionRuta.Cargando,
                         seleccionada = vista.perfil == perfil,
                         ahoraMs = ahoraMs,
+                        rapidaS = rapidaS.takeIf { perfil != PerfilRuta.MAS_RAPIDA },
                     ),
                 onClick = { acciones.onPerfil(perfil) },
                 modifier = Modifier.weight(1f),
@@ -252,6 +257,8 @@ private data class ChipRuta(
     val opcion: OpcionRuta,
     val seleccionada: Boolean,
     val ahoraMs: Long,
+    /** Tiempo de la chip Rápida (null en ella misma o si aún no está): sirve al aviso «+X min». */
+    val rapidaS: Double? = null,
 )
 
 @Composable
@@ -265,7 +272,7 @@ private fun OpcionRutaTarjeta(
     val seleccionada = chip.seleccionada
     val colores = MaterialTheme.colorScheme
     val nombre = stringResource(nombreRuta(perfil))
-    val resumen = resumenOpcion(opcion, chip.ahoraMs)
+    val resumen = resumenOpcion(opcion, chip.ahoraMs, chip.rapidaS?.let { r -> (opcion as? OpcionRuta.Lista)?.let { minutosMasLenta(it.tiempoS, r) } })
     val descripcion = stringResource(R.string.navegacion_ui_ruta_descripcion, nombre, resumen)
     val estado = if (seleccionada) stringResource(R.string.navegacion_ui_ruta_seleccionada) else null
     val disponible = opcion is OpcionRuta.Lista || opcion is OpcionRuta.Cargando
@@ -312,7 +319,7 @@ private fun ContenidoOpcion(chip: ChipRuta) {
         }
 
         is OpcionRuta.Lista -> {
-            ContenidoLista(chip.perfil, opcion, chip.ahoraMs)
+            ContenidoLista(chip.perfil, opcion, chip.ahoraMs, chip.rapidaS)
         }
 
         OpcionRuta.SinDatos -> {
@@ -348,9 +355,11 @@ private fun ContenidoLista(
     perfil: PerfilRuta,
     opcion: OpcionRuta.Lista,
     ahoraMs: Long,
+    rapidaS: Double?,
 ) {
     val colores = MaterialTheme.colorScheme
     val curvasM = opcion.curvasM
+    val extraMin = rapidaS?.let { minutosMasLenta(opcion.tiempoS, it) }
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
         Text(
             text = duracionConUnidades(formatearDuracionRuta(opcion.tiempoS)),
@@ -370,6 +379,17 @@ private fun ContenidoLista(
             maxLines = 1,
             modifier = Modifier.testTag(ETIQUETA_HORA_LLEGADA + claveRuta(perfil)),
         )
+        extraMin?.let {
+            Text(
+                text = stringResource(R.string.navegacion_ui_ruta_mas_lenta, it),
+                style = MaterialTheme.typography.labelMedium,
+                fontWeight = FontWeight.Bold,
+                color = colores.onSurface,
+                maxLines = 1,
+                softWrap = false,
+                modifier = Modifier.testTag(ETIQUETA_MAS_LENTA + claveRuta(perfil)),
+            )
+        }
         if (curvasM != null && curvasM >= MIN_CURVAS_M) {
             BarraCurvas(perfil, curvasM, opcion.distanciaM)
         } else {
@@ -467,6 +487,7 @@ private fun TextoNoDisponible(
 private fun resumenOpcion(
     opcion: OpcionRuta,
     ahoraMs: Long,
+    extraMin: Int? = null,
 ): String =
     when (opcion) {
         OpcionRuta.Cargando -> {
@@ -486,7 +507,8 @@ private fun resumenOpcion(
                     R.string.navegacion_ui_ruta_llegada,
                     formatearHoraLlegada(ahoraMs, opcion.tiempoS),
                 )
-            "$conCurvas, $llegada"
+            val masLenta = extraMin?.let { ", " + stringResource(R.string.navegacion_ui_ruta_mas_lenta_voz, it) }
+            "$conCurvas, $llegada${masLenta.orEmpty()}"
         }
 
         OpcionRuta.SinDatos -> {

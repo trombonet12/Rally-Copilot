@@ -89,6 +89,40 @@ class VistaPreviaRutasTest {
     }
 
     @Test
+    fun `una ruta mas lenta que la rapida avisa con mas X min y la rapida no`() {
+        poner(
+            vista(
+                PerfilRuta.MAS_RAPIDA to OpcionRuta.Lista(rutaDePrueba(18_400.0, 1_380.0), curvasM = 2_000.0),
+                PerfilRuta.SINUOSA to
+                    OpcionRuta.Lista(rutaDePruebaDistinta(24_000.0, 1_620.0, 0.06), curvasM = 9_800.0),
+            ),
+        )
+        assertEquals(listOf("+4 min"), banco.textos(banco.conEtiqueta(ETIQUETA_MAS_LENTA + "sinuosa")))
+        assertFalse(banco.hay(ETIQUETA_MAS_LENTA + "mas_rapida"))
+        assertTrue(
+            banco.descripcion(banco.conEtiqueta(ETIQUETA_RUTA_SINUOSA)).orEmpty().contains("4 min más lenta"),
+        )
+    }
+
+    @Test
+    @Config(qualifiers = "w411dp-h891dp-440dpi", fontScale = 1.3f)
+    fun `el aviso de mas lenta cabe en tema claro y oscuro a 440 dpi con letra grande`() {
+        listOf(true, false).forEach { oscuro ->
+            poner(
+                vista(
+                    PerfilRuta.MAS_RAPIDA to OpcionRuta.Lista(rutaDePrueba(18_400.0, 1_380.0), curvasM = 2_000.0),
+                    PerfilRuta.SINUOSA to
+                        OpcionRuta.Lista(rutaDePruebaDistinta(24_000.0, 5_700.0, 0.06), curvasM = 9_800.0),
+                ),
+                oscuro,
+            )
+            assertEquals(listOf("+72 min"), banco.textos(banco.conEtiqueta(ETIQUETA_MAS_LENTA + "sinuosa")))
+            val aviso = banco.conEtiqueta(ETIQUETA_MAS_LENTA + "sinuosa").size.width
+            assertTrue(aviso in 1..banco.conEtiqueta(ETIQUETA_RUTA_SINUOSA).size.width)
+        }
+    }
+
+    @Test
     fun `el relleno de la barra es la proporcion de curvas sobre la distancia`() {
         poner(
             vista(
