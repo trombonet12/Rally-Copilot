@@ -49,6 +49,11 @@ internal data class Candidata(
  * la rápida personal; en Equilibrada y Curvas, la elegida del perfil sin histórico (su propio techo ya es ×1,25 y
  * ×1,6 la rápida de Valhalla: medirlo contra la rápida anularía el perfil).
  *
+ * Topes absolutos (decisión de Joan, 2026-12-20): además de su factor, Equilibrada dura como mucho [MINUTOS_MAX_EQUILIBRADA]
+ * min más que la rápida de Valhalla y Curvas [MINUTOS_MAX_CURVAS] min más (manda el menor de los dos). En trayectos cortos
+ * no cambia nada (30 min × 1,6 = +18 min); en largos evita las vueltas enormes (3 h × 1,6 serían +108 min). Valen
+ * también en los reintentos por ruta repetida y en las candidatas conocidas.
+ *
  * Por construcción Curvas ≥ Equilibrada ≥ Rápida en metros de curvas.
  *
  * Nunca se enseña la misma ruta dos veces (decisión de Joan, 2026-11-23): «la misma» es por geometría
@@ -64,6 +69,12 @@ internal object SelectorPerfiles {
     const val FACTOR_MAX_CURVAS_REINTENTO = 2.0
     const val FACTOR_MAX_EQUILIBRADA = 1.25
     const val MINUTOS_EXTRA_MIN = 0.5
+
+    /** Tope absoluto de Equilibrada: minutos extra como mucho sobre la rápida de Valhalla (además de su factor). */
+    const val MINUTOS_MAX_EQUILIBRADA = 15.0
+
+    /** Tope absoluto de Curvas: minutos extra como mucho sobre la rápida de Valhalla (además de su factor). */
+    const val MINUTOS_MAX_CURVAS = 30.0
 
     /**
      * Peso de la fracción conocida en la puntuación: una ruta toda conocida «vale» un 20 % menos de tiempo. Mayor que
@@ -187,13 +198,16 @@ internal object SelectorPerfiles {
     private fun admitidasCurvas(
         rapida: Candidata,
         otras: List<Candidata>,
-    ): List<Candidata> = (listOf(rapida) + otras).filter { it.ruta.tiempoS <= FACTOR_MAX_CURVAS * rapida.ruta.tiempoS }
+    ): List<Candidata> = (listOf(rapida) + otras).filter { it.ruta.tiempoS <= topeDuracion(rapida, FACTOR_MAX_CURVAS, MINUTOS_MAX_CURVAS) }
 
     private fun admitidasEquilibrada(
         rapida: Candidata,
         otras: List<Candidata>,
     ): List<Candidata> =
-        otras.filter { it.ruta.tiempoS <= FACTOR_MAX_EQUILIBRADA * rapida.ruta.tiempoS && it.curvasM > rapida.curvasM }
+        otras.filter {
+            it.ruta.tiempoS <= topeDuracion(rapida, FACTOR_MAX_EQUILIBRADA, MINUTOS_MAX_EQUILIBRADA) &&
+                it.curvasM > rapida.curvasM
+        }
 
     /**
      * La admitida de menor puntuación (ver [puntuacion]) entre las que dentro de los topes de desvío ([TOPE_TIEMPO],
@@ -224,7 +238,7 @@ internal object SelectorPerfiles {
         excluir: List<Candidata> = emptyList(),
         piso: Double = Double.NEGATIVE_INFINITY,
     ): Candidata? {
-        val tope = factor * rapida.ruta.tiempoS
+        val tope = topeDuracion(rapida, factor, MINUTOS_MAX_CURVAS)
         return (listOf(rapida) + otras)
             .filter { it.ruta.tiempoS <= tope && it.curvasM > piso && excluir.none { e -> it.repite(e) } }
             .sortedBy { it.ruta.tiempoS }
@@ -241,12 +255,19 @@ internal object SelectorPerfiles {
         factor: Double,
         excluir: List<Candidata> = emptyList(),
     ): Candidata? {
-        val tope = factor * rapida.ruta.tiempoS
+        val tope = topeDuracion(rapida, factor, MINUTOS_MAX_EQUILIBRADA)
         return otras
             .filter {
                 it.ruta.tiempoS <= tope && it.curvasM > rapida.curvasM && excluir.none { e -> it.repite(e) }
             }.maxByOrNull { relacion(rapida, it) }
     }
+
+    /** Duración máxima (s) para un perfil: [factor] veces la rápida de Valhalla, sin pasar de [minutosMax] min extra. */
+    private fun topeDuracion(
+        rapida: Candidata,
+        factor: Double,
+        minutosMax: Double,
+    ): Double = minOf(factor * rapida.ruta.tiempoS, rapida.ruta.tiempoS + minutosMax * SEGUNDOS_POR_MINUTO)
 
     private fun relacion(
         rapida: Candidata,
